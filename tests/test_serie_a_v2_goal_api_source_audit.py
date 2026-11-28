@@ -92,12 +92,12 @@ class GoalApiSourceAuditTests(unittest.TestCase):
     def test_serie_a_statistics_coverage_is_not_complete(self) -> None:
         coverage = self.manifest["serie_a_coverage"]
         self.assertEqual(coverage["total_matches"], 4736)
-        self.assertEqual(coverage["finished_matches"], 4475)
-        self.assertEqual(coverage["upcoming_matches"], 261)
-        self.assertEqual(coverage["match_statistics_matches"], 1520)
+        self.assertEqual(coverage["finished_matches"], 4476)
+        self.assertEqual(coverage["upcoming_matches"], 260)
+        self.assertEqual(coverage["match_statistics_matches"], 1521)
         self.assertAlmostEqual(
             coverage["match_statistics_finished_coverage_fraction"],
-            1520 / 4475,
+            1521 / 4476,
             places=12,
         )
         self.assertAlmostEqual(
