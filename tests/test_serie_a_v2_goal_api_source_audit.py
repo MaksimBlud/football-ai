@@ -173,7 +173,7 @@ class GoalApiSourceAuditTests(unittest.TestCase):
         self.assertIs(gate["outcome_read_before_gate"], False)
         self.assertIs(candidate["opened_2026_27_outcomes_used"], False)
         self.assertEqual(
-            self.manifest["original_v2"]["eligible_completed_primary_forecasts_observed"],
+            self.manifest["original_v2"]["eligible_primary_completed_events_observed"],
             0,
         )
         self.assertIs(
