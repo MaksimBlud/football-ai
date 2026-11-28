@@ -8,7 +8,7 @@
 
 GOAL API advertises a Free plan without a credit card and says the same endpoints are available on Free with a lower daily allowance. The public pricing page did not expose a numeric Free quota at review time. The OpenAPI description says odds and predictions require a paid plan.
 
-The official Serie A coverage page reports **4,736 matches (2005–2027), 4,475 finished, 261 upcoming, and match statistics for 1,520 matches**. That is approximately **34.0% of the finished-match count**. The page does not provide a per-season or per-field breakdown, so current 2026/27 statistics completeness cannot be inferred.
+The official Serie A coverage page reports **4,736 matches (2005–2027), 4,476 finished, 260 upcoming, and match statistics for 1,521 matches**. That is approximately **34.0% of the finished-match count**. The page does not provide a per-season or per-field breakdown, so current 2026/27 statistics completeness cannot be inferred. A same-day fresh re-read changed the displayed counts from 4,475 finished / 1,520 with statistics to 4,476 finished / 1,521 with statistics; the page exposes no publication/version timestamp, so its counts are mutable rather than an immutable coverage snapshot.
 
 The documented `GET /fixtures/{id}/statistics` response uses a generic `MatchStatistics` schema: `hasStatistics` plus first-half/full-time/second-half arrays of rows containing string fields `type`, `home`, and `away`. The OpenAPI does not enumerate statistic-type values or document `corner_kicks` / `shots_on_target`. It therefore does not establish semantic coverage for the original V2 feature vector. In particular, six frozen features are corner-derived.
 
@@ -38,7 +38,7 @@ These pages are mutable. This audit records URLs and the review date; it does no
 | Odds / predictions | OpenAPI says paid plan required | Do not use; no paid calls |
 | WebSocket | Free plan allows 0 concurrent match subscriptions | Not needed for this research |
 | Serie A history | 2005–2027 fixtures/results | History alone does not establish statistics coverage |
-| Serie A match statistics | 1,520 of 4,475 finished matches | About 34.0% overall; season/field coverage unknown |
+| Serie A match statistics | 1,520 of 4,476 finished matches | About 34.0% overall; season/field coverage unknown |
 | Statistic schema | Generic string rows: `type`, `home`, `away` | No documented field-level semantic mapping |
 
 The coverage page also reports 4,731 matches with lineups and 3,713 with goals/cards/substitutions events. Those are separate coverage counters; they do not prove complete team-level match statistics for the 19 V2 features.
