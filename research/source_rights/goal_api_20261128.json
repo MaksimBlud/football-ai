@@ -45,7 +45,7 @@
     "shadow_residual_lambda": 1,
     "stability_gate_passed": false,
     "outcome_read_gate_required_completed_primary_events": 30,
-    "eligible_completed_primary_forecasts_observed": 0,
+    "eligible_primary_completed_events_observed": 0,
     "outcome_read_gate_open": false,
     "outcome_read_before_gate": false
   },
