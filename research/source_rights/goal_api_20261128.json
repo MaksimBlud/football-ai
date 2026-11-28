@@ -63,16 +63,23 @@
   "serie_a_coverage": {
     "season_range": "2005-2027",
     "total_matches": 4736,
-    "finished_matches": 4475,
-    "upcoming_matches": 261,
+    "finished_matches": 4476,
+    "upcoming_matches": 260,
     "match_lineups": 4731,
-    "match_statistics_matches": 1520,
-    "match_statistics_finished_coverage_fraction": 0.3396648044692737,
+    "match_statistics_matches": 1521,
+    "match_statistics_finished_coverage_fraction": 0.3398123324396783,
     "match_statistics_finished_coverage_pct_rounded": 34,
     "goals_cards_substitutions_events": 3713,
     "per_season_breakdown_published": false,
     "per_field_coverage_published": false,
-    "current_2026_27_match_statistics_coverage_authenticated": false
+    "current_2026_27_match_statistics_coverage_authenticated": false,
+    "coverage_page_version_or_publication_timestamp_published": false,
+    "coverage_page_changed_during_same_day_audit": true,
+    "prior_same_day_read": {
+      "finished_matches": 4475,
+      "upcoming_matches": 261,
+      "match_statistics_matches": 1520
+    }
   },
   "statistics_schema": {
     "endpoint": "GET /fixtures/{id}/statistics",
@@ -143,5 +150,5 @@
   "target_outcomes_scored": false,
   "production_pkl_changed": false,
   "original_v2_contract_changed": false,
-  "reason": "GOAL API has a no-card Free plan, but its exact daily quota is not published on the reviewed pricing page. Its public Serie A coverage page reports match statistics for only 1,520 of 4,475 finished matches (about 34%) without per-season or per-field breakdown. The OpenAPI MatchStatistics schema exposes generic string rows but no enumerated statistic types; it does not document corners or shots-on-target, so the original six corner-derived V2 features cannot be verified. The Terms grant no licence or representation as to underlying sports-data IP, make the user responsible for required authorizations, and do not explicitly settle internal ML training/inference or private archive retention. No source first-observed or per-field correction timestamp is documented. Keep HOLD; no account, key, API request, download, Supabase access, feature calculation, inference or outcome read was performed."
+  "reason": "GOAL API has a no-card Free plan, but its exact daily quota is not published on the reviewed pricing page. A fresh same-day re-read of its Serie A coverage page changed the displayed counts from 4,475 finished / 1,520 with statistics to 4,476 finished / 1,521 with statistics; no page version/publication timestamp is exposed. The latest coverage remains only about 34.0% of finished matches, with no per-season or per-field breakdown. The OpenAPI MatchStatistics schema exposes generic string rows but no enumerated statistic types; it does not document corners or shots-on-target, so the original six corner-derived V2 features cannot be verified. The Terms grant no licence or representation as to underlying sports-data IP and do not explicitly settle internal ML training/inference or private archive retention. No source first-observed or per-field correction timestamp is documented. Keep HOLD; no account, key, API request, download, Supabase access, feature calculation, inference or outcome read was performed."
 }
