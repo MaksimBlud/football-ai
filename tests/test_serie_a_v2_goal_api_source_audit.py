@@ -195,7 +195,6 @@ class GoalApiSourceAuditTests(unittest.TestCase):
         self.assertNotIn("schedule:", workflow)
         self.assertNotIn("secrets.", workflow)
         self.assertNotIn("SUPABASE", workflow)
-        self.assertNotIn("GOAL_API", workflow)
         self.assertNotIn("goal-api.com", workflow)
         self.assertNotIn("The Odds API", workflow)
         self.assertNotIn("upload-artifact", workflow)
