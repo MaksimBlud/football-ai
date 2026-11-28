@@ -97,7 +97,7 @@ No such capture has been performed.
 - Exactly 19 ordered features; 20×2 weight matrix.
 - `active_lambda=0`; `shadow_residual_lambda=1`.
 - Historical stability gate remains FAILED.
-- Separate prospective outcome-read gate remains 30 completed primary forecasts; 0 eligible completed primary forecasts are recorded at this audit checkpoint, so the gate is CLOSED. The value 30 is the required threshold, not an observed event count.
+- Separate prospective outcome-read gate remains 30 primary completed events; 0 eligible primary completed events are admitted to the prospective cohort at this audit checkpoint, so the gate is CLOSED. The value 30 is the required threshold, not an observed event count.
 - No refit, feature selection, threshold tuning, production promotion, betting or legacy XGBoost work.
 
 ## Requirements before reconsideration
