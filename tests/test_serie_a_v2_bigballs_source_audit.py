@@ -385,3 +385,20 @@ def test_2026_11_29_bigballs_current_season_coverage_does_not_clear_free_entitle
     assert audit["integration_allowed"] is False
     assert audit["automated_capture_authorized"] is False
     assert audit["frozen_inference_authorized"] is False
+
+
+
+def test_openapi_documents_per_team_last_written_time_but_not_first_observation_or_field_history():
+    recheck = json.loads(
+        (ROOT / "research" / "source_rights" / "bigballs_data_quality_recheck_20261129.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    provenance = recheck["openapi"]["statistics_provenance"]
+    assert provenance["schema_field"] == "FixtureTeamStatistics.stats_as_of"
+    assert provenance["per_team_last_written_timestamp_documented"] is True
+    assert provenance["per_field_timestamp"] is False
+    assert provenance["first_observation_timestamp"] is False
+    assert provenance["correction_history"] is False
+    assert provenance["exact_response_body_sha256_required"] is True
+    assert recheck["decision"] == "HOLD_NO_INTEGRATION"
