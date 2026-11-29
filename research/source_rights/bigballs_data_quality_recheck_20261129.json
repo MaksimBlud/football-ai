@@ -49,7 +49,18 @@
       "The upstream feed generally posts within about 30 minutes after full time.",
       "The expected_goals field is omitted below Solo."
     ],
-    "upstream_first_observation_or_per_field_correction_timestamp_documented": false
+    "upstream_first_observation_or_per_field_correction_timestamp_documented": false,
+    "statistics_provenance": {
+      "schema_field": "FixtureTeamStatistics.stats_as_of",
+      "per_team_last_written_timestamp_documented": true,
+      "semantics": "When this team's stat line was last written by its producer; distinct from response cache age.",
+      "per_field_timestamp": false,
+      "first_observation_timestamp": false,
+      "correction_history": false,
+      "required_archive_gate_order": "source kickoff < stats_as_of <= local statistics receipt < quote snapshot",
+      "exact_response_body_sha256_required": true,
+      "interpretation": "Supports a last-written-before-quote check for the exact archived response; does not prove first observation or enumerate later per-field corrections."
+    }
   },
   "serie_a_page": {
     "url": "https://bigballsdata.com/serie-a-api",
@@ -80,7 +91,7 @@
     "The global pricing page conflicts internally on Free season depth; the dedicated Serie A page says current season only.",
     "The data-quality measurements are labelled Pro and Ultra and do not prove Free-plan field entitlement.",
     "The public documentation does not identify upstream licensors and field-level sublicensing rights.",
-    "No upstream first-observation or per-field correction timestamp is documented."
+    "The OpenAPI documents a per-team stats_as_of last-written timestamp, but not first observation or per-field correction history."
   ],
   "provider_account_or_key_created": false,
   "provider_api_request_made": false,
