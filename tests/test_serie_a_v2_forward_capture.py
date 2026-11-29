@@ -426,6 +426,8 @@ def test_main_rejects_invalid_source_attestation_before_database_import_or_quote
     monkeypatch.setenv("GITHUB_REPOSITORY", forward_capture.REPOSITORY)
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     monkeypatch.setenv("GITHUB_TOKEN", "test-github-token")
+    monkeypatch.setattr(forward_capture, "require_private_repository",
+                        lambda **kwargs: events.append("private_repository_check") or {"repository": forward_capture.REPOSITORY, "private": True})
     monkeypatch.setitem(sys.modules, "database", fake_database)
     monkeypatch.setattr(builtins, "__import__", tracked_import)
     monkeypatch.setattr(attestor, "attest_latest_source", invalid_attestation)
