@@ -345,3 +345,43 @@ def test_2026_11_27_live_serie_a_endpoint_registry_follow_up_keeps_integration_o
     assert audit["integration_allowed"] is False
     assert audit["automated_capture_authorized"] is False
     assert audit["frozen_inference_authorized"] is False
+
+
+def test_2026_11_29_bigballs_current_season_coverage_does_not_clear_free_entitlement():
+    evidence_path = ROOT / "research/source_rights/bigballs_data_quality_recheck_20261129.json"
+    evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+
+    assert evidence["reviewed_at_utc"] == "2026-11-29T16:49:31Z"
+    assert evidence["data_quality"]["current_season"] == "2026/27"
+    assert evidence["data_quality"]["current_season_finished_matches"] == 110
+    assert evidence["data_quality"]["current_season_fields"] == {
+        "corners_pct": 100,
+        "half_time_corners_pct": 100,
+        "corner_line_pct": 100,
+        "odds_pct": 100,
+        "events_pct": 100,
+        "live_stats_pct": 100,
+        "cards_pct": 100,
+    }
+    assert evidence["data_quality"]["page_plan_label"] == ["Pro", "Ultra"]
+    assert evidence["openapi"]["minimum_plan"] == "free"
+    assert evidence["serie_a_page"]["statistics_capability_matrix_minimum_plan"] == "edge"
+    assert evidence["serie_a_page"]["statistics_faq_route_claim"] == "free"
+    assert evidence["serie_a_page"]["free_season_scope"] == "current season only"
+    assert evidence["pricing_page"]["free_plan_scope_summary"] == "current season"
+    assert evidence["pricing_page"]["free_plan_bullet_scope"] == "current plus most-recent season"
+    assert evidence["terms"]["private_api_response_storage_permitted"] is True
+    assert evidence["terms"]["internal_model_training_evaluation_backtesting_permitted"] is True
+    assert evidence["terms"]["upstream_field_level_rights_independently_verified"] is False
+    assert evidence["decision"] == "HOLD_NO_INTEGRATION"
+    assert evidence["provider_api_request_made"] is False
+    assert evidence["source_data_downloaded"] is False
+    assert evidence["feature_calculation_performed"] is False
+    assert evidence["inference_performed"] is False
+    assert evidence["protected_target_outcomes_read"] is False
+
+    audit = load_audit()
+    assert audit["decision"] == "HOLD_NO_INTEGRATION"
+    assert audit["integration_allowed"] is False
+    assert audit["automated_capture_authorized"] is False
+    assert audit["frozen_inference_authorized"] is False
