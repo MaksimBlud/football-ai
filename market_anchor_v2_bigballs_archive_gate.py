@@ -101,10 +101,11 @@ def validate_private_prequote_archive(
     """Validate an already-captured synthetic/private source bundle.
 
     The function deliberately requires explicit project authorization and
-    private storage. Receipt times prove only when this project possessed the
-    exact bytes; they do not prove the provider's upstream first-observation or
-    per-field correction times. Missing statistics remain missing; no zero,
-    median, feature value, or prediction is fabricated here.
+    private storage. In addition to local receipt/archive chronology, it checks
+    each team's documented stats_as_of (last written by its producer) against
+    source kickoff, local receipt and quote time. This is not a first-observation
+    timestamp or per-field correction history. Missing statistics remain
+    missing; no zero, median, feature value, or prediction is fabricated here.
     """
     rights_manifest = _load_verified_rights_manifest()
     if rights_manifest.get("decision") != "APPROVED":
@@ -225,6 +226,21 @@ def validate_private_prequote_archive(
     if stats_home.get("team_id") != home_id or stats_away.get("team_id") != away_id:
         raise ArchiveGateError("statistics team IDs do not match the source match sides")
 
+    stats_as_of_by_side: dict[str, str] = {}
+    for side_name, side in (("home", stats_home), ("away", stats_away)):
+        stats_as_of = _utc(side.get("stats_as_of"), f"{side_name}.stats_as_of")
+        if not source_kickoff < stats_as_of:
+            raise ArchiveGateError(f"{side_name}.stats_as_of must follow source kickoff")
+        if stats_as_of > stats_received:
+            raise ArchiveGateError(
+                f"{side_name}.stats_as_of must not be later than local statistics receipt"
+            )
+        if not stats_as_of < quote_snapshot:
+            raise ArchiveGateError(
+                f"{side_name}.stats_as_of must strictly precede the quote snapshot"
+            )
+        stats_as_of_by_side[side_name] = stats_as_of.isoformat()
+
     missing_stat_fields: list[str] = []
     for side_name, side in (("home", stats_home), ("away", stats_away)):
         for field in ("corner_kicks", "yellow_cards", "red_cards"):
@@ -252,6 +268,9 @@ def validate_private_prequote_archive(
         "candidate_sha256": expected,
         "match_body_sha256": match_sha,
         "statistics_body_sha256": stats_sha,
+        "stats_as_of_utc_by_side": stats_as_of_by_side,
+        "provider_stats_as_of_before_quote": True,
+        "provider_stats_as_of_is_last_written_not_first_observed": True,
         "missing_stat_fields": missing_stat_fields,
         "upstream_first_observation_proven": False,
         "feature_values_imputed": False,
