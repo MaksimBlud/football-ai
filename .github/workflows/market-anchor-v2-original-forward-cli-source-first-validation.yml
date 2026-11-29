@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/v2-original-forward-cli-source-first-and-live-hold-20261129-run11
+      - research/v2-original-forward-private-repo-gate-on-1013-20261129-run11
     paths:
       - "serie_a_v2_forward_capture.py"
       - "tests/test_serie_a_v2_forward_capture.py"
@@ -11,6 +12,7 @@ on:
   pull_request:
     branches:
       - main
+      - research/v2-original-forward-cli-source-first-and-live-hold-20261129-run11
     paths:
       - "serie_a_v2_forward_capture.py"
       - "tests/test_serie_a_v2_forward_capture.py"
@@ -42,6 +44,11 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install exact offline regression runtime
         run: python -m pip install pytest==9.2.0 numpy==2.4.6 pandas==3.1.1 scipy==1.17.1 scikit-learn==1.9.1 requests==2.34.2 supabase==2.34.1
+      - name: Confirm exact push SHA
+        if: github.event_name == 'push'
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - name: Compile and run original V2 forward source-first tests
         run: |
           python -m py_compile serie_a_v2_forward_capture.py serie_a_v2_attest_real_source.py
