@@ -22,7 +22,8 @@
       "league_index_changed": true,
       "serie_a_source_line_unchanged": true,
       "serie_a_source_line": "| `ITA_1_serie-a` | Serie A | Italy | fixturedownload + ESPN + fd.co.uk | ✅ | full season |"
-    }
+    },
+    "reviewed_commit_date_utc": "2026-11-29T06:44:56Z"
   },
   "decision": "HOLD_NONCOMMERCIAL_AND_UPSTREAM_RIGHTS_AND_FIELD_PROVENANCE_UNRESOLVED",
   "scope": {
