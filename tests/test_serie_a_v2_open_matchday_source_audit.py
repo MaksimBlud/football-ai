@@ -7,6 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = ROOT / "research/source_rights/open_matchday_20261127.json"
+LATEST_MANIFEST_PATH = ROOT / "research/source_rights/open_matchday_20261129.json"
 CANDIDATE_PATH = ROOT / "research/models/market_anchor_v2_serie_a_frozen_candidate.json"
 REPORT_PATH = ROOT / "research/SERIE_A_V2_OPEN_MATCHDAY_CURRENT_FORM_SOURCE_AUDIT_20261111.md"
 WORKFLOW_PATH = ROOT / ".github/workflows/market-anchor-v2-open-matchday-source-audit.yml"
@@ -42,6 +43,7 @@ class OpenMatchdaySourceAuditTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        cls.latest_manifest = json.loads(LATEST_MANIFEST_PATH.read_text(encoding="utf-8"))
         cls.candidate = json.loads(CANDIDATE_PATH.read_text(encoding="utf-8"))
 
     def test_source_decision_is_fail_closed_hold(self):
@@ -154,6 +156,71 @@ class OpenMatchdaySourceAuditTests(unittest.TestCase):
             "paid_provider_calls",
         ):
             self.assertEqual(safety[key], 0)
+
+
+    def test_20261129_checkpoint_pins_upstream_commit_and_metadata_blob(self):
+        provider = self.latest_manifest["provider"]
+        coverage = self.latest_manifest["observed_serie_a_catalogue_metadata"]
+        self.assertEqual(provider["repository"], "oladeeayo/open-matchday")
+        self.assertEqual(provider["reviewed_commit"], "a210fd80ce1d09189d86ec6e70d80308469d4deb")
+        self.assertEqual(provider["build_summary_blob_sha1"], "ae4fc84b7549196aaee078e5f8bd45a269cdb3d7")
+        self.assertEqual(provider["build_generated_utc"], "2026-11-29T06:34:09Z")
+        self.assertEqual(provider["reviewed_commit_date_utc"], "2026-11-29T06:44:56Z")
+        self.assertEqual(provider["league_index_blob_sha1"], "d40ba0c5c5cc3de45187a92df69007c4643369a8")
+        self.assertEqual(coverage["results_rows"], 124)
+        self.assertEqual(coverage["rows_with_corner_totals_reported_by_build_summary"], 124)
+        self.assertEqual(coverage["fixtures_rows"], 256)
+        self.assertEqual(coverage["latest_result_match_date"], "2026-11-28")
+        self.assertEqual(coverage["errors_reported_by_build_summary"], [])
+
+    def test_20261129_metadata_delta_is_recorded_without_inference(self):
+        freshness = self.latest_manifest["freshness"]
+        self.assertEqual(freshness["results_rows_since_2026_11_27_checkpoint"], 4)
+        self.assertEqual(freshness["corner_rows_since_2026_11_27_checkpoint"], 4)
+        self.assertEqual(freshness["fixture_rows_delta_vs_2026_11_27_checkpoint"], -4)
+        self.assertTrue(freshness["latest_match_date_advanced_since_2026_11_27_checkpoint"])
+        self.assertIn("does not explain why", freshness["interpretation"])
+        self.assertFalse(self.latest_manifest["provider"]["non_build_document_blobs_unchanged_since_2026_11_27"])
+        comparison = self.latest_manifest["provider"]["non_build_document_blob_comparison"]
+        self.assertTrue(comparison["readme_unchanged"])
+        self.assertTrue(comparison["disclaimer_unchanged"])
+        self.assertTrue(comparison["data_dictionary_unchanged"])
+        self.assertTrue(comparison["league_index_changed"])
+        self.assertTrue(comparison["serie_a_source_line_unchanged"])
+
+    def test_20261129_checkpoint_remains_hold_and_preserves_frozen_v2(self):
+        latest = self.latest_manifest
+        self.assertEqual(latest["decision"], "HOLD_NONCOMMERCIAL_AND_UPSTREAM_RIGHTS_AND_FIELD_PROVENANCE_UNRESOLVED")
+        rights = latest["rights"]
+        self.assertFalse(rights["upstream_rights_cleared_for_private_ml_research"])
+        self.assertFalse(rights["written_permission_for_private_raw_storage"])
+        self.assertFalse(rights["written_permission_for_model_training_or_evaluation"])
+        self.assertFalse(rights["explicit_permission_for_existing_model_inference"])
+        self.assertFalse(latest["chronology"]["upstream_first_seen_before_quote_proof"])
+        self.assertFalse(latest["observed_serie_a_catalogue_metadata"]["per_match_completeness_of_all_six_corner_fields_verified"])
+        self.assertFalse(latest["observed_serie_a_catalogue_metadata"]["all_19_original_v2_features_covered_for_each_event"])
+        self.assertEqual(latest["model_contract"]["candidate_sha256"], EXPECTED_CANDIDATE_SHA)
+        self.assertEqual(latest["model_contract"]["feature_count"], 19)
+        self.assertEqual(latest["model_contract"]["weights_shape"], [20, 2])
+        self.assertEqual(latest["model_contract"]["active_lambda"], 0)
+        self.assertEqual(latest["model_contract"]["shadow_lambda"], 1)
+        self.assertEqual(latest["model_contract"]["historical_stability_gate"], "FAILED")
+        self.assertEqual(latest["model_contract"]["prospective_outcome_gate"], "CLOSED_0_OF_30")
+
+    def test_20261129_review_performed_metadata_only(self):
+        safety = self.latest_manifest["safety"]
+        self.assertFalse(safety["raw_dataset_downloaded"])
+        self.assertFalse(safety["raw_dataset_archived"])
+        self.assertFalse(safety["protected_2026_27_outcomes_read"])
+        self.assertEqual(safety["provider_api_calls"], 0)
+        self.assertEqual(safety["supabase_reads"], 0)
+        self.assertEqual(safety["supabase_writes"], 0)
+        self.assertEqual(safety["supabase_ddl"], 0)
+        self.assertEqual(safety["saved_quote_reads"], 0)
+        self.assertEqual(safety["feature_builds"], 0)
+        self.assertEqual(safety["inference_runs"], 0)
+        self.assertEqual(safety["production_pkl_changes"], 0)
+        self.assertEqual(safety["paid_provider_calls"], 0)
 
 
 if __name__ == "__main__":

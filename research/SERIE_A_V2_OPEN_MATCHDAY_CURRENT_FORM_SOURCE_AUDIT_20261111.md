@@ -253,3 +253,20 @@ The rights and provenance decision is unchanged:
 **Disposition remains `HOLD_NO_INTEGRATION`.** The new build is a freshness checkpoint, not new match coverage or a rights change. Do not download the CSVs, build features, run inference, or use this source for the frozen V2 until the rights, per-field provenance, feature completeness and private retention gates are independently satisfied.
 
 The frozen candidate, 19-feature order, 20×2 weights, scaler/imputer, `active_lambda=0`, `shadow_lambda=1`, failed historical stability gate and closed prospective 0/30 outcome gate remain unchanged. No model-quality claim follows from this source metadata.
+
+
+## Latest upstream checkpoint — 2026-11-29 10:53 UTC (metadata only)
+
+A fresh read of the public upstream repository metadata observed:
+
+- Upstream `master` commit: `a210fd80ce1d09189d86ec6e70d80308469d4deb` — `Daily data refresh 2026-11-29`, committed at `2026-11-29T06:44:56Z`.
+- `build_summary.json` blob SHA-1: `ae4fc84b7549196aaee078e5f8bd45a269cdb3d7`; size 38,012 bytes; generated at `2026-11-29T06:34:09Z`.
+- Serie A 2026/27 aggregate metadata: **124 result rows, 124 rows with corner totals reported, 256 fixtures, latest date 2026-11-28, zero build errors**.
+
+Compared with the 2026-11-27 checkpoint (120 result rows, 120 corner rows, 260 fixtures, latest date 2026-11-23), result and corner-row counters each increased by four and the latest date advanced by five days. The fixture counter decreased by four (260 to 256); the aggregate summary does not explain this, so no cause is inferred.
+
+The current `LEAGUE_INDEX.md` blob changed to `d40ba0c5c5cc3de45187a92df69007c4643369a8`, but its Serie A source row is unchanged: `fixturedownload + ESPN + fd.co.uk`. The README, DISCLAIMER and DATA_DICTIONARY blobs are unchanged from the prior checkpoint. This does not remove the Football-Data restriction or establish FotMob/other upstream rights.
+
+This was a **metadata-only** review. No result/fixture CSV, score, match row, goal event, provider API, odds, Supabase row, or protected outcome was downloaded or read. No private source archive or SHA-256 of match data was created; the Git commit and build-summary Git blob SHA identify only the aggregate metadata reviewed.
+
+**Disposition remains `HOLD_NO_INTEGRATION`.** The 124/124 aggregate counters do not prove all six frozen corner fields, yellow/red-card completeness, stable match identity, per-field first-seen/correction times, private retention rights, or permission for original V2 inference/training. Source-before-quote remains unapproved. No feature build, inference, refit, quote read, Supabase write/DDL, paid request, production artifact change, schedule change, main update or merge occurred. The original candidate SHA, 19-feature order, 20×2 weights, `active_lambda=0`, `shadow_lambda=1`, failed historical stability gate and closed prospective 0/30 outcome gate remain unchanged.
