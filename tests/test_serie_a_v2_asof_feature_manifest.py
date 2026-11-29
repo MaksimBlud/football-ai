@@ -691,7 +691,8 @@ def test_5dollar_adapter_default_rights_manifest_is_hold(tmp_path):
     assert rights["free_serie_a_entitlement_conflict"] is True
     assert rights["free_history_months"] == 3
     quality = rights["data_quality_last_12_months"]
-    assert quality["finished_matches"] == 382
+    assert quality["finished_matches"] == 380
+    assert quality["fixtures"] == 380
     assert quality["corners_pct"] == quality["cards_pct"] == 100
     assert quality["plan_for_12_month_window"] == "Pro and Ultra"
     assert quality["does_not_establish_free_community_field_entitlement"] is True
