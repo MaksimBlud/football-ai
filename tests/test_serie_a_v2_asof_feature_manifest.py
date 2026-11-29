@@ -1134,6 +1134,15 @@ def test_5dollar_openapi_recheck_preserves_fail_closed_source_rights():
     assert audit["rights"]["private_research_archive_authorized"] is False
 
     assert manifest["approval_status"] == "HOLD"
+    assert manifest["reviewed_at_utc"] == "2026-11-29"
+    assert manifest["data_quality_last_12_months"]["finished_matches"] == 380
+    assert manifest["data_quality_last_12_months"]["fixtures"] == 380
+    assert manifest["data_quality_current_season_2026_27"]["finished"] == 120
+    assert manifest["data_quality_current_season_2026_27"]["plan_label"] == "Pro and Ultra"
+    assert manifest["free_plan_stats_explicitly_listed_in_pricing"] is False
+    assert manifest["league_fixtures_stats_plan_entitlement_explicit"] is False
+    assert manifest["fixture_statistics_endpoint_live_only"] is True
+    assert manifest["official_page_recheck_2026_11_29"]["decision"] == "HOLD"
     assert manifest["provider_private_retention_permitted"] is False
     assert manifest["upstream_rights_confirmed"] is False
     assert manifest["free_serie_a_required_fields_confirmed"] is False
