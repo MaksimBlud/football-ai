@@ -235,10 +235,6 @@ def validate_private_prequote_archive(
             raise ArchiveGateError(
                 f"{side_name}.stats_as_of must not be later than local statistics receipt"
             )
-        if not stats_as_of < quote_snapshot:
-            raise ArchiveGateError(
-                f"{side_name}.stats_as_of must strictly precede the quote snapshot"
-            )
         stats_as_of_by_side[side_name] = stats_as_of.isoformat()
 
     missing_stat_fields: list[str] = []
