@@ -1,3 +1,50 @@
+## 2026-11-29 21:00 UTC — current V2 chain, CLI guards, and no-quote runtime proof
+
+### Fresh repository state and merge control
+- Fresh `main` is still `40887ebb215730190d7a6c7a1693373ec4afcdfc` (2026-10-18); the repository is public (`private=false`) and branch protection is disabled. No main write, repository-visibility change, branch-protection change, schedule change, or agent-setting change was made.
+- `PROJECT_CONTINUITY.md` on main remains the older 2026-10-18 checkpoint. This addendum is on documentation PR #985 only.
+- HUMAN-MERGE remains mandatory. No PR was merged.
+
+### Current exact V2 dependency chain
+- #781 root live-access hold: HEAD `7c7d444de452ab2d0765001283d3a16ff60a1620`, base main `40887ebb...`, OPEN, Ready for review, mergeable. Eight PR validation workflows succeeded on the exact head (including Research, Serie A, Bundesliga, Ligue 1, Eredivisie, Product, La Liga and Recover Candidate); exact push frozen-suite run #46281254823 also succeeded. Not merged, so the hold is not active on main.
+- #980 private-artifact gate: HEAD `a95b72a80474b069b1911f7b2a8c37d39f52b3ca`, based exactly on #781 `7c7d444...`, OPEN Draft. Exact-head private-gate run #46293159800 and frozen-V2 push run #46293157083 succeeded.
+- #981 source-first original-forward gate: HEAD `5952f51f1a199b5d24b784aadc4f0394b1d34788`, based exactly on #980 `a95b72a...`, OPEN Draft. Exact-head private-gate run #46293892271, frozen-V2 run #46293892342, and source-first validation #46293897617 succeeded.
+- #982 private/redirect-safe original-forward chain: HEAD `2649a0b0494c8640fa2376edf9d83ee5a3fa2d6f`, based exactly on #981 `5952f51...`, OPEN Draft. Exact-head private-gate run #46293971929, frozen-V2 run #46293971943, and source-first validation #46293975534 succeeded.
+- #1017 direct original live-diagnostic CLI guard: HEAD `2c146353b7bd98234e84f1835267d4ae1d3bfef3`, based exactly on #982 `2649a0b...`, OPEN Draft. Push frozen-V2 run #46304357006 and PR runs #46304436064 / #46304436098 succeeded. It guards before database import, saved-quote read, source download or output creation.
+- #1014 current-form source/forward CLI guards were restacked onto exact #1017 HEAD. HEAD `f65d1eb02dafb0006eed089c1aea7a4eb16adb5e`, base exactly `2c146353...`, 8 ahead / 0 behind, OPEN Draft, mergeable. Frozen-V2 matrix run #46309334308 passed on Python 3.11 and 3.12; source-first validation #46309340081 passed on Python 3.11 and 3.12. The stale continuity addendum from its previous branch was intentionally excluded.
+- #985 documentation PR is OPEN Draft; this addendum records the current chain.
+- Old source-first/private-guard PRs #1013 and #1015 were closed as superseded by the more complete #982 implementation; comments explain not to merge them. No code was merged.
+
+### Original frozen candidate and scientific gates
+- Candidate file: `research/models/market_anchor_v2_serie_a_frozen_candidate.json`; embedded artifact SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
+- Exact original ordered features: 19; weight matrix 20×2; 3,799 training rows; training cutoff `2026-06-30T23:59:59Z`; training fingerprint `f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098`.
+- `active_lambda=0` remains exact de-vigged market fallback; `shadow_residual_lambda=1` is diagnostic research only. Candidate is research-only; automatic promotion is false; no 2026/27 outcomes were used for fit/selection.
+- Historical stability gate remains FAILED. Frozen protocol records only 2 dual-metric wins across 6 prior seasons, Brier bootstrap probability better than market 0.6831, LogLoss probability 0.6317, and positive upper 95% bootstrap bounds (Brier 0.0032368771; LogLoss 0.0060389577). Required: at least 4/6 dual wins, both probabilities >=0.95 and both upper bounds <0.
+- The separate prospective evaluation gate remains CLOSED at 0/30 eligible completed forecasts. No independent prospective Brier/LogLoss comparison exists; no V2-over-market claim is justified.
+
+### Real free source/forward runtime — main, 2026-11-29
+- Current-form Source Capture run #46273745605 succeeded: 10 historical CSVs / 3,920 historical rows plus one 2026/27 source CSV / 120 lagged rows; 120 completed fixtures passed the feature-input metadata gate (the gate query selects only match date and team names, not score/result fields). Eleven source files. Source artifact #15315476725, 440,668 bytes, SHA-256 `e75fc98a4e63229573d3d7cd6da8a47da4a8bfe8079c6e7f56d979f065e73a43`.
+- Current-form Forward run #46286795177 succeeded in read-only/no-bet mode. It verified that source artifact and parent run #46273745605, candidate SHA and source timing; `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, paid calls 0, Supabase writes 0. It uploaded artifact #15320406550 (441,852 bytes; ZIP SHA-256 `882e61ca5807dd06a93c361b907545e6e1c342dfcd93ad75cd0dc4e379b86499`).
+- Original V2 Forward run #46286478961 succeeded: source attestation verified 10 historical files / 3,800 historical rows; `quotes_seen=0`, future quotes checked 0, V2 diagnostic previews 0, forecasts created 0, paid calls 0, Supabase writes 0. Small diagnostic artifact #15320575292 (1,459 bytes; SHA-256 `9060a8cbf9b1ff5dae9b1303163007c6ef145f6cfa936f4c71296fd9035bcd6d`).
+- Free diagnostic run #46278553602 succeeded with 3,800 historical rows, paid requests 0 and Supabase writes 0. Its public artifact #15317216437 is 425,065 bytes, ZIP SHA-256 `986544a92847aa033aac4006456de8530feb60ec57f292ac7ace978c883b4a8c`.
+- Important: because the repository is public and #781 is not merged, the current main workflows still uploaded source-containing Actions artifacts publicly. Do not treat the new private-storage guards as active on main. The current-form forward artifact includes the exact source ZIPs despite zero quotes/shadow forecasts. The root hold and private-storage chain still require manual integration and explicit rights clearance; schedules were not changed.
+
+### Supabase — strictly pre-match odds metadata only
+- Read-only query of `public.odds_snapshots`; no scores, results, settlements or target outcomes selected.
+- 3,966 total snapshots; 3,915 satisfy strict `snapshot_time_utc < created_at < commence_time_utc`; 327 unique events; latest strict snapshot `2026-10-13T14:48:53Z`; 0 future events with a strictly persisted pre-match quote.
+- No new saved pre-match quote exists for a prospective V2 capture. Existing October 13 quotes cannot be backfilled into the preregistered cohort.
+
+### Separate Supabase security finding — no database changes made
+- Supabase Security Advisor reports RLS disabled on five public tables: `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, `public.epl_ai_market_pair_ledger`. This is a critical exposure finding. Do not auto-enable RLS without designing policies because that can block legitimate application access. No DDL or writes were executed.
+
+### Next safe work
+1. Keep #781 → #980 → #981 → #982 → #1017 → #1014 in exact order; all remain unmerged.
+2. Continue V2-only offline guard/inventory tests and source provenance verification on isolated branches.
+3. Do not run live source capture while the repo is public and the root hold is not on main.
+4. Resume source-before-quote capture only after owner-controlled private storage/provider-rights clearance and the live hold is explicitly resolved.
+5. Keep target outcome reads embargoed until the preregistered 30-primary-completed-forecast gate; then compare Brier and LogLoss against de-vigged market and frozen incumbent. No refit, threshold tuning or promotion.
+
+
 ## 2026-11-28 01:32 UTC — strict current-form gate restacked on provider-rights chain
 
 ## 2026-11-29 02:10 UTC — fresh V2 recovery and source-rights checkpoint
