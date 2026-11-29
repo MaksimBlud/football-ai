@@ -12,6 +12,7 @@ on:
       - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
       - ".github/workflows/recover-market-anchor-v2-candidate.yml"
       - ".github/workflows/market-anchor-v2-private-artifact-gate-validation.yml"
+      - ".github/workflows/serie-a-frozen-v2-shadow-tests.yml"
   pull_request:
     branches:
       - research/v2-workflow-live-access-hold-20261110-run11
@@ -23,6 +24,7 @@ on:
       - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
       - ".github/workflows/recover-market-anchor-v2-candidate.yml"
       - ".github/workflows/market-anchor-v2-private-artifact-gate-validation.yml"
+      - ".github/workflows/serie-a-frozen-v2-shadow-tests.yml"
 
 permissions:
   contents: read
