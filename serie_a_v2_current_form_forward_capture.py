@@ -19,7 +19,8 @@ import zipfile
 
 import pandas as pd
 import requests
-from supabase import create_client
+
+from serie_a_v2_forward_capture import require_private_repository
 
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
 from serie_a_v2_asof_feature_manifest import build_manifest
@@ -554,9 +555,10 @@ def main() -> None:
     if os.environ.get("GITHUB_REF") != "refs/heads/main":
         raise RuntimeError("current-form V2 source/forecast workflow must run from main")
     token = os.environ.get("GITHUB_TOKEN", "")
+    require_private_repository(token=token)
     url, key = os.environ.get("SUPABASE_URL", ""), os.environ.get("SUPABASE_KEY", "")
-    if not token or not url or not key:
-        raise RuntimeError("GitHub actions:read and Supabase read-only credentials are required")
+    if not url or not key:
+        raise RuntimeError("Supabase read-only credentials are required after V2 live-access and private-storage checks")
     now = datetime.now(timezone.utc)
     archives = discover_archives(token=token)
     raw_cache = {}
@@ -576,6 +578,9 @@ def main() -> None:
         verify_parent_run=verify_parent,
         write_sources_to=args.sources_output_dir,
     )
+    # Initialize Supabase only after explicit rights/private-storage clearance
+    # and successful verification of the current-form source archive.
+    from supabase import create_client
     client = create_client(url, key)
     quotes = fetch_saved_upcoming_serie_a_quotes(client, now=now)
     report = prepare_forward_capture(

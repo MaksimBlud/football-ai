@@ -66,9 +66,11 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           test -n "$SUPABASE_URL"
           test -n "$SUPABASE_KEY"
+          test -n "$GITHUB_TOKEN"
           python serie_a_v2_current_form_source_capture.py \
             --output-dir artifacts/serie_a_v2_current_form_source_capture
       - name: Archive source bytes and gate manifest for future quotes only

@@ -204,3 +204,52 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["target_outcome_evaluation_gate"]["outcome_gate_open"] is False
     assert report["paid_provider_calls"] == report["supabase_writes"] == 0
     assert report["model_refit_or_promotion"] is False
+
+
+
+def test_current_form_source_cli_holds_before_supabase_or_public_csv_access(monkeypatch, tmp_path):
+    import builtins
+    import sys
+    import serie_a_v2_current_form_source_capture as source_module
+
+    output_dir = tmp_path / "source-output"
+    monkeypatch.setenv("GITHUB_REPOSITORY", source_module.REPOSITORY)
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-read-only-token")
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "synthetic")
+    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+    monkeypatch.setattr(
+        sys, "argv",
+        ["serie_a_v2_current_form_source_capture.py", "--output-dir", str(output_dir)],
+    )
+    monkeypatch.setattr(
+        source_module, "capture_source_archive",
+        lambda **_kwargs: pytest.fail("public CSV capture must not run while live access is held"),
+    )
+    original_import = builtins.__import__
+
+    def guarded_import(name, *args, **kwargs):
+        if name == "supabase":
+            raise AssertionError("Supabase must not be imported while current-form access is held")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    with pytest.raises(PermissionError, match="MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"):
+        source_module.main()
+    assert not output_dir.exists()
+
+    # An explicit flag alone is insufficient: exact private-storage verification
+    # must run before the Supabase client or any public source download.
+    events = []
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+
+    def reject_public_repository(*, token):
+        events.append(("private_repository_check", token))
+        raise PermissionError("exact repository is public")
+
+    monkeypatch.setattr(source_module, "require_private_repository", reject_public_repository)
+    with pytest.raises(PermissionError, match="exact repository is public"):
+        source_module.main()
+    assert events == [("private_repository_check", "synthetic-read-only-token")]
+    assert not output_dir.exists()

@@ -18,7 +18,8 @@ from typing import Any, Mapping
 
 import pandas as pd
 import requests
-from supabase import create_client
+
+from serie_a_v2_forward_capture import require_private_repository
 
 from historical_football_signal_lab import FEATURE_SETS
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
@@ -289,9 +290,12 @@ def main() -> None:
         raise RuntimeError("current-form source capture must run in the original GitHub repository")
     if os.environ.get("GITHUB_REF") != "refs/heads/main":
         raise RuntimeError("current-form V2 source/forecast workflow must run from main")
+    token = os.environ.get("GITHUB_TOKEN", "")
+    require_private_repository(token=token)
     url, key = os.environ.get("SUPABASE_URL", ""), os.environ.get("SUPABASE_KEY", "")
     if not url or not key:
-        raise RuntimeError("Supabase read-only source gate credentials are missing")
+        raise RuntimeError("Supabase read-only source-gate credentials are required after V2 live-access and private-storage checks")
+    from supabase import create_client
     client = create_client(url, key)
     report = capture_source_archive(
         output_dir=args.output_dir, client=client, now=datetime.now(timezone.utc)
