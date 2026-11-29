@@ -169,3 +169,113 @@ def test_real_quote_diagnostic_refuses_both_teams_without_prior_match_history():
     assert report["per_fixture_feature_coverage"][0]["observed_frozen_feature_count"] == 0
     assert report["no_bet"] is True
     assert report["supabase_writes"] == report["paid_provider_requests"] == 0
+
+
+
+def test_original_v2_live_diagnostic_gate_defaults_to_deny(monkeypatch):
+    import serie_a_v2_live_diagnostic_report as diagnostic
+    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+    with pytest.raises(PermissionError, match="source/quote access is held"):
+        diagnostic.require_v2_live_access()
+
+
+def test_original_v2_live_diagnostic_private_repository_gate_rejects_public_repo(monkeypatch):
+    import serie_a_v2_live_diagnostic_report as diagnostic
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+
+    class Response:
+        url = diagnostic.GITHUB_API
+        status_code = 200
+        def json(self):
+            return {"full_name": diagnostic.REPOSITORY, "private": False}
+
+    with pytest.raises(PermissionError, match="repository to be private"):
+        diagnostic.require_private_repository(
+            token="read-token", get=lambda url, **kwargs: Response()
+        )
+
+
+def test_original_v2_live_diagnostic_private_repository_gate_requires_exact_metadata(monkeypatch):
+    import serie_a_v2_live_diagnostic_report as diagnostic
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    calls = []
+
+    class Response:
+        url = diagnostic.GITHUB_API
+        status_code = 200
+        def json(self):
+            return {"full_name": diagnostic.REPOSITORY, "private": True}
+
+    def fake_get(url, **kwargs):
+        calls.append((url, kwargs))
+        return Response()
+
+    result = diagnostic.require_private_repository(token="read-token", get=fake_get)
+    assert result == {"repository": diagnostic.REPOSITORY, "private": True}
+    assert len(calls) == 1
+    assert calls[0][0] == diagnostic.GITHUB_API
+    assert calls[0][1]["allow_redirects"] is False
+    assert calls[0][1]["headers"]["Authorization"] == "Bearer read-token"
+
+
+def test_original_v2_live_diagnostic_main_denies_before_database_or_io(monkeypatch):
+    import builtins
+    import sys
+    import serie_a_v2_live_diagnostic_report as diagnostic
+    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+    monkeypatch.setattr(sys, "argv", [
+        "serie_a_v2_live_diagnostic_report.py",
+        "--output", "unused.json", "--raw-source-dir", "unused-sources",
+    ])
+    original_import = builtins.__import__
+    def guarded_import(name, *args, **kwargs):
+        if name == "database":
+            raise AssertionError("database import occurred before live-access gate")
+        return original_import(name, *args, **kwargs)
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    monkeypatch.setattr(diagnostic, "fetch_saved_upcoming_serie_a_quotes",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("quote read")))
+    monkeypatch.setattr(diagnostic, "fetch_public_history",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("source download")))
+    with pytest.raises(PermissionError, match="source/quote access is held"):
+        diagnostic.main()
+
+
+def test_original_v2_live_diagnostic_main_rejects_public_repo_before_database(monkeypatch):
+    import builtins
+    import sys
+    import serie_a_v2_live_diagnostic_report as diagnostic
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("GITHUB_TOKEN", "read-token")
+    monkeypatch.setattr(sys, "argv", [
+        "serie_a_v2_live_diagnostic_report.py",
+        "--output", "unused.json", "--raw-source-dir", "unused-sources",
+    ])
+    class Response:
+        url = diagnostic.GITHUB_API
+        status_code = 200
+        def json(self):
+            return {"full_name": diagnostic.REPOSITORY, "private": False}
+    monkeypatch.setattr(diagnostic.requests, "get", lambda *a, **k: Response())
+    original_import = builtins.__import__
+    def guarded_import(name, *args, **kwargs):
+        if name == "database":
+            raise AssertionError("database import occurred before private-repository gate")
+        return original_import(name, *args, **kwargs)
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    with pytest.raises(PermissionError, match="repository to be private"):
+        diagnostic.main()
+
+
+def test_original_v2_live_diagnostic_workflow_scopes_github_token_to_gated_step():
+    from pathlib import Path
+    workflow = (Path(__file__).resolve().parents[1] /
+                ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml").read_text(encoding="utf-8")
+    live_step = workflow.split(
+        "      - name: Fetch and SHA-archive public source, preview original frozen V2 diagnostics", 1
+    )[1].split("      - name: Archive diagnostic and exact public CSV bytes for provenance", 1)[0]
+    job_header = workflow.split("    steps:", 1)[0]
+    assert "GITHUB_TOKEN: ${{ github.token }}" in live_step
+    assert "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true'" in live_step
+    assert "steps.private-storage.outputs.is_private == 'true'" in live_step
+    assert "GITHUB_TOKEN" not in job_header

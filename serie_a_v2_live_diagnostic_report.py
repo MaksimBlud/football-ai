@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 import hashlib
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -26,6 +27,44 @@ from serie_a_v2_frozen_shadow_preview import (
 PUBLIC_BASE = "https://www.football-data.co.uk/mmz4281"
 PAID_PROVIDER_REQUESTS = 0
 MAX_PUBLIC_SOURCE_FILES = len(SERIE_A_RUNTIME_CONFIG.historical_source.season_codes)
+
+REPOSITORY = "MaksimBlud/football-ai"
+GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
+LIVE_ACCESS_FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
+
+
+def require_v2_live_access() -> None:
+    """Fail closed unless the owner explicitly clears the original V2 live hold."""
+    if os.environ.get(LIVE_ACCESS_FLAG, "false").strip().lower() != "true":
+        raise PermissionError(
+            "original V2 diagnostic source/quote access is held; "
+            f"{LIVE_ACCESS_FLAG}=true is required"
+        )
+
+
+def require_private_repository(*, token: str, get=requests.get) -> dict:
+    """Require authenticated metadata proving this exact repository is private."""
+    require_v2_live_access()
+    if not isinstance(token, str) or not token.strip():
+        raise ValueError("GitHub read token missing for private-repository verification")
+    response = get(GITHUB_API, headers={
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }, timeout=30, allow_redirects=False)
+    if getattr(response, "url", None) != GITHUB_API:
+        raise ValueError("unexpected GitHub repository metadata response URL")
+    status = getattr(response, "status_code", None)
+    if status != 200:
+        raise ValueError(f"GitHub repository metadata request returned HTTP {status}")
+    data = response.json()
+    if not isinstance(data, dict) or data.get("full_name") != REPOSITORY:
+        raise ValueError("GitHub repository metadata identity mismatch")
+    if data.get("private") is not True:
+        raise PermissionError(
+            "original V2 diagnostic access requires the exact GitHub repository to be private"
+        )
+    return {"repository": REPOSITORY, "private": True}
 
 
 def _source_codes() -> list[str]:
@@ -193,6 +232,11 @@ def main() -> None:
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--raw-source-dir", type=Path, required=True)
     args = p.parse_args()
+    # This guard must run before importing the database client, reading quotes,
+    # downloading public source bytes, or creating output files.
+    require_private_repository(
+        token=os.environ.get("GITHUB_TOKEN", ""), get=requests.get
+    )
     from database import supabase
     now = datetime.now(timezone.utc)
     quotes = fetch_saved_upcoming_serie_a_quotes(supabase, now=now)
