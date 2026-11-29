@@ -14,7 +14,7 @@ from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_forward_capture import (
     ARTIFACT_NAME, ARCHIVE_REPORT, SOURCE_DIR,
     discover_archives, prepare_forward_capture, verify_source_run,
-    SOURCE_WORKFLOW_PATH,
+    SOURCE_WORKFLOW_PATH, GITHUB_API, REPOSITORY, require_private_repository,
 )
 
 NOW = datetime(2026, 10, 14, 7, 0, tzinfo=timezone.utc)
@@ -370,6 +370,8 @@ def test_main_attests_real_source_and_parent_before_database_import_or_quote_rea
     monkeypatch.setenv("GITHUB_REPOSITORY", forward_capture.REPOSITORY)
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     monkeypatch.setenv("GITHUB_TOKEN", "test-github-token")
+    monkeypatch.setattr(forward_capture, "require_private_repository",
+                        lambda **kwargs: events.append("private_repository_check") or {"repository": forward_capture.REPOSITORY, "private": True})
     monkeypatch.setitem(sys.modules, "database", fake_database)
     monkeypatch.setattr(builtins, "__import__", tracked_import)
     monkeypatch.setattr(attestor, "attest_latest_source", fake_attest)
@@ -385,6 +387,7 @@ def test_main_attests_real_source_and_parent_before_database_import_or_quote_rea
     forward_capture.main()
 
     assert events == [
+        "private_repository_check",
         "source_attestation",
         "database_import",
         "saved_quote_read",
@@ -437,4 +440,95 @@ def test_main_rejects_invalid_source_attestation_before_database_import_or_quote
     with pytest.raises(ValueError, match="source-only contract"):
         forward_capture.main()
 
-    assert events == ["source_attestation"]
+    assert events == ["private_repository_check", "source_attestation"]
+
+
+def test_require_private_repository_rejects_missing_token_without_http(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    calls = []
+    with pytest.raises(ValueError, match="token missing"):
+        require_private_repository(token=" ", get=lambda *args, **kwargs: calls.append(args))
+    assert calls == []
+
+
+def test_require_private_repository_rejects_public_repository_before_source_or_quote_access(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+
+    class Response:
+        url = GITHUB_API
+        status_code = 200
+        def json(self):
+            return {"full_name": REPOSITORY, "private": False}
+
+    calls = []
+    def fake_get(url, **kwargs):
+        calls.append((url, kwargs))
+        assert kwargs.get("allow_redirects") is False
+        return Response()
+
+    with pytest.raises(PermissionError, match="repository to be private"):
+        require_private_repository(token="read-only-test-token", get=fake_get)
+    assert len(calls) == 1
+    assert calls[0][0] == GITHUB_API
+
+
+def test_require_private_repository_rejects_wrong_repository_identity(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+
+    class Response:
+        url = GITHUB_API
+        status_code = 200
+        def json(self):
+            return {"full_name": "someone-else/football-ai", "private": True}
+
+    with pytest.raises(ValueError, match="identity mismatch"):
+        require_private_repository(
+            token="read-only-test-token",
+            get=lambda url, **kwargs: Response(),
+        )
+
+
+def test_require_private_repository_rejects_redirect_or_non_200_response(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+
+    class Response:
+        url = "https://example.invalid/repository"
+        status_code = 200
+        def json(self):
+            return {"full_name": REPOSITORY, "private": True}
+
+    with pytest.raises(ValueError, match="response URL"):
+        require_private_repository(
+            token="read-only-test-token",
+            get=lambda url, **kwargs: Response(),
+        )
+
+
+def test_main_rejects_public_repository_before_source_attestation(tmp_path, monkeypatch):
+    import sys
+    import serie_a_v2_attest_real_source as attestor
+    import serie_a_v2_forward_capture as forward_capture
+
+    events = []
+    monkeypatch.setenv("GITHUB_REPOSITORY", forward_capture.REPOSITORY)
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("GITHUB_TOKEN", "read-only-test-token")
+
+    def reject_public_repository(*, token):
+        assert token == "read-only-test-token"
+        events.append("private_repository_check")
+        raise PermissionError("original V2 source/quote access requires the exact GitHub repository to be private")
+
+    monkeypatch.setattr(forward_capture, "require_private_repository", reject_public_repository)
+    monkeypatch.setattr(attestor, "attest_latest_source",
+                        lambda **kwargs: events.append("source_attestation"))
+    monkeypatch.setattr(sys, "argv", [
+        "serie_a_v2_forward_capture.py",
+        "--output", str(tmp_path / "report.json"),
+        "--sources-output-dir", str(tmp_path / "sources"),
+    ])
+
+    with pytest.raises(PermissionError, match="repository to be private"):
+        forward_capture.main()
+
+    assert events == ["private_repository_check"]
