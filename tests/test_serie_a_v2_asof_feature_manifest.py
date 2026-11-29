@@ -684,9 +684,9 @@ def test_5dollar_adapter_default_rights_manifest_is_hold(tmp_path):
     raw = DEFAULT_RIGHTS_MANIFEST.read_bytes()
     assert hashlib.sha256(raw).hexdigest() == DEFAULT_RIGHTS_MANIFEST_SHA256
     rights = json.loads(raw.decode("utf-8"))
-    assert rights["reviewed_at_utc"] == "2026-11-25"
-    assert rights["reviewed_at_time_utc"] == "2026-11-25T22:04:00Z"
-    assert rights["measured_data_quality_page_reviewed_at_utc"] == "2026-11-25"
+    assert rights["reviewed_at_utc"] == "2026-11-29"
+    assert rights["reviewed_at_time_utc"] == "2026-11-29T01:50:23Z"
+    assert rights["measured_data_quality_page_reviewed_at_utc"] == "2026-11-29"
     assert rights["measured_data_quality_plan"] == "Pro and Ultra"
     assert rights["free_serie_a_entitlement_conflict"] is True
     assert rights["free_history_months"] == 3
