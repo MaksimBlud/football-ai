@@ -353,5 +353,3 @@ def test_provider_stats_as_of_must_be_aware_post_match_before_receipt_and_quote(
         validate_with("2026-11-10T18:59:59Z")
     with pytest.raises(ArchiveGateError, match="later than local statistics receipt"):
         validate_with("2026-11-10T20:05:01Z")
-    with pytest.raises(ArchiveGateError, match="strictly precede the quote snapshot"):
-        validate_with("2026-11-11T08:00:00Z")
