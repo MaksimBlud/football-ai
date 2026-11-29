@@ -467,7 +467,10 @@ def _has_non_test_python_entrypoint(text: str) -> bool:
 
 
 def _is_original_v2_live_workflow(text: str, workflow_path: str = "") -> bool:
-    if workflow_path.endswith("market-anchor-v2-private-artifact-gate-validation.yml"):
+    if workflow_path.endswith((
+        "market-anchor-v2-private-artifact-gate-validation.yml",
+        "market-anchor-v2-original-forward-source-first-validation.yml",
+    )):
         return False
     reference_surface = f"{text} {workflow_path}".lower()
     has_v2_reference = any(
@@ -626,6 +629,26 @@ def test_private_artifact_gate_validation_workflow_is_offline_only():
     action_lines = [line.strip() for line in text.splitlines() if "uses:" in line]
     assert len(action_lines) == 2
     assert all(line.startswith("uses: actions/checkout@") or line.startswith("uses: actions/setup-python@") for line in action_lines)
+
+def test_original_forward_source_first_validation_workflow_is_offline_only():
+    path = ".github/workflows/market-anchor-v2-original-forward-source-first-validation.yml"
+    text = _workflow(path)
+    assert not _is_original_v2_live_workflow(text, workflow_path=path)
+    assert "schedule:" not in text
+    assert "workflow_dispatch:" not in text
+    assert "SUPABASE_URL" not in text and "SUPABASE_KEY" not in text
+    assert "GITHUB_TOKEN:" not in text and "secrets." not in text
+    assert "actions/upload-artifact" not in text and "actions/download-artifact" not in text
+    assert "python -m pytest -q" in text
+    assert "git diff --exit-code origin/main...HEAD -- '*.pkl'" in text
+    action_lines = [line.strip() for line in text.splitlines() if "uses:" in line]
+    assert len(action_lines) == 2
+    assert all(
+        line.startswith("uses: actions/checkout@")
+        or line.startswith("uses: actions/setup-python@")
+        for line in action_lines
+    )
+
 
 def test_original_market_anchor_1x2_v2_script_cannot_escape_live_workflow_inventory():
     # These original-model entrypoint forms must be recognized even when a new
