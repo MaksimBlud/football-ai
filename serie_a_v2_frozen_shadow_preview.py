@@ -8,6 +8,7 @@ Results are ephemeral diagnostics, NEVER prospective-admissible or production.
 from __future__ import annotations
 
 import argparse
+import os
 from datetime import datetime, timezone, timedelta
 import json
 import math
@@ -268,6 +269,9 @@ def main() -> None:
     parser.add_argument("--saved-supabase-quotes", action="store_true", required=True,
                         help="Read existing odds_snapshots only; never calls Odds API")
     args = parser.parse_args()
+    token = os.environ.get("GITHUB_TOKEN", "")
+    from serie_a_v2_forward_capture import require_private_repository
+    require_private_repository(token=token)
     from database import supabase
     now = datetime.now(timezone.utc)
     features = json.loads(args.features_json.read_text(encoding="utf-8"))

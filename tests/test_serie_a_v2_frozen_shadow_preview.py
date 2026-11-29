@@ -220,3 +220,64 @@ def test_preserve_exact_frozen_predictions_with_explicit_imputation_diagnostics(
     assert row["historical_team_coverage"] is None
     assert row["market_1x2"] == pytest.approx(row["active_market_fallback_1x2"])
     assert row["no_bet"] is True
+
+
+def test_cli_default_denies_before_database_import(monkeypatch, tmp_path):
+    import builtins
+    import sys
+    import serie_a_v2_frozen_shadow_preview as preview
+
+    features = tmp_path / "features.json"
+    features.write_text("[]", encoding="utf-8")
+    monkeypatch.setenv("GITHUB_TOKEN", "")
+    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+    monkeypatch.setattr(sys, "argv", [
+        "serie_a_v2_frozen_shadow_preview.py",
+        "--features-json", str(features),
+        "--saved-supabase-quotes",
+    ])
+    original_import = builtins.__import__
+
+    def guarded_import(name, *args, **kwargs):
+        if name == "database":
+            raise AssertionError("database must not be imported while V2 live access is held")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    with pytest.raises(PermissionError, match="MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"):
+        preview.main()
+
+
+def test_cli_rejects_public_repository_before_database_import(monkeypatch, tmp_path):
+    import builtins
+    import sys
+    import serie_a_v2_forward_capture as forward
+    import serie_a_v2_frozen_shadow_preview as preview
+
+    features = tmp_path / "features.json"
+    features.write_text("[]", encoding="utf-8")
+    events = []
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-read-only-token")
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setattr(sys, "argv", [
+        "serie_a_v2_frozen_shadow_preview.py",
+        "--features-json", str(features),
+        "--saved-supabase-quotes",
+    ])
+
+    def reject_public_repository(*, token):
+        events.append(("private_repository_check", token))
+        raise PermissionError("exact repository is public")
+
+    monkeypatch.setattr(forward, "require_private_repository", reject_public_repository)
+    original_import = builtins.__import__
+
+    def guarded_import(name, *args, **kwargs):
+        if name == "database":
+            raise AssertionError("database must not be imported for a public repository")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    with pytest.raises(PermissionError, match="exact repository is public"):
+        preview.main()
+    assert events == [("private_repository_check", "synthetic-read-only-token")]
