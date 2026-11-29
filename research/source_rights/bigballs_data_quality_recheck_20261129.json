@@ -1,0 +1,93 @@
+{
+  "schema_version": "MARKET_ANCHOR_1X2_V2_BIGBALLS_PUBLIC_DOC_RECHECK_V1",
+  "provider": "Big Balls Sports Data",
+  "reviewed_at_utc": "2026-11-29T16:49:31Z",
+  "evidence_type": "PUBLIC_OFFICIAL_DOCUMENTATION_ONLY",
+  "data_quality": {
+    "url": "https://bigballsdata.com/docs/data-quality/3405541143",
+    "page_plan_label": [
+      "Pro",
+      "Ultra"
+    ],
+    "current_season": "2026/27",
+    "current_season_date_range": [
+      "2026-08-23",
+      "2026-11-09"
+    ],
+    "current_season_finished_matches": 110,
+    "current_season_fields": {
+      "corners_pct": 100,
+      "half_time_corners_pct": 100,
+      "corner_line_pct": 100,
+      "odds_pct": 100,
+      "events_pct": 100,
+      "live_stats_pct": 100,
+      "cards_pct": 100
+    },
+    "last_12_months_finished_matches": 380,
+    "last_12_months_fields_pct": {
+      "corners": 100,
+      "half_time_corners": 100,
+      "corner_line": 100,
+      "odds": 100,
+      "events": 100,
+      "live_stats": 100,
+      "cards": 100
+    },
+    "entitlement_note": "The page is labelled Pro and Ultra; these measurements do not establish Free-plan entitlement."
+  },
+  "openapi": {
+    "url": "https://bigballsdata.com/openapi.json",
+    "version": "1.0.0",
+    "current_api_version": "2026-11-09",
+    "operation": "GET /v1/matches/{id}/statistics",
+    "summary": "Per-team post-match team statistics (soccer)",
+    "minimum_plan": "free",
+    "description_facts": [
+      "Stored-only; never fetches upstream on request.",
+      "Statistics are persisted hourly.",
+      "The upstream feed generally posts within about 30 minutes after full time.",
+      "The expected_goals field is omitted below Solo."
+    ],
+    "upstream_first_observation_or_per_field_correction_timestamp_documented": false
+  },
+  "serie_a_page": {
+    "url": "https://bigballsdata.com/serie-a-api",
+    "statistics_capability_matrix_minimum_plan": "edge",
+    "statistics_faq_route_claim": "free",
+    "faq_expected_goals_minimum_plan": "solo",
+    "free_season_scope": "current season only"
+  },
+  "pricing_page": {
+    "url": "https://bigballsdata.com/pricing",
+    "free_plan_scope_summary": "current season",
+    "free_plan_bullet_scope": "current plus most-recent season",
+    "free_plan_statistics_claim": "scores, standings, stats"
+  },
+  "terms": {
+    "url": "https://bigballsdata.com/legal/terms",
+    "effective_date": "2026-08-10",
+    "private_api_response_storage_permitted": true,
+    "internal_model_training_evaluation_backtesting_permitted": true,
+    "raw_feed_resale_or_redistribution_permitted": false,
+    "raw_field_republication_permitted": false,
+    "upstream_field_level_rights_independently_verified": false,
+    "retention_after_account_closure_explicitly_defined": false
+  },
+  "decision": "HOLD_NO_INTEGRATION",
+  "blockers": [
+    "The OpenAPI and Serie A FAQ say the statistics route is Free, while the dedicated Serie A capability matrix says Edge.",
+    "The global pricing page conflicts internally on Free season depth; the dedicated Serie A page says current season only.",
+    "The data-quality measurements are labelled Pro and Ultra and do not prove Free-plan field entitlement.",
+    "The public documentation does not identify upstream licensors and field-level sublicensing rights.",
+    "No upstream first-observation or per-field correction timestamp is documented."
+  ],
+  "provider_account_or_key_created": false,
+  "provider_api_request_made": false,
+  "source_data_downloaded": false,
+  "supabase_accessed": false,
+  "feature_calculation_performed": false,
+  "inference_performed": false,
+  "protected_target_outcomes_read": false,
+  "model_or_production_artifact_changed": false
+}
