@@ -317,3 +317,60 @@ def test_unverified_parent_cannot_admit_quote():
     assert report["v2_current_form_shadow_captured"] == 0
     assert report["blocked"]["SOURCE_PARENT_UNVERIFIED"] == 1
     assert report["rows"][0]["status"] == "SOURCE_PARENT_UNVERIFIED"
+
+
+
+def test_current_form_forward_cli_holds_before_archive_or_supabase_access(monkeypatch, tmp_path):
+    import builtins
+    import sys
+    import serie_a_v2_current_form_forward_capture as forward_module
+
+    output = tmp_path / "forward.json"
+    sources = tmp_path / "sources"
+    monkeypatch.setenv("GITHUB_REPOSITORY", forward_module.REPOSITORY)
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-read-only-token")
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "synthetic")
+    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+    monkeypatch.setattr(
+        sys, "argv",
+        ["serie_a_v2_current_form_forward_capture.py", "--output", str(output),
+         "--sources-output-dir", str(sources)],
+    )
+    monkeypatch.setattr(
+        forward_module, "discover_archives",
+        lambda **_kwargs: pytest.fail("archive discovery must not run while live access is held"),
+    )
+    monkeypatch.setattr(
+        forward_module, "verify_latest_source_archive",
+        lambda *_args, **_kwargs: pytest.fail("source verification must not run while live access is held"),
+    )
+    original_import = builtins.__import__
+
+    def guarded_import(name, *args, **kwargs):
+        if name == "supabase":
+            raise AssertionError("Supabase must not be imported while current-form access is held")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    with pytest.raises(PermissionError, match="MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"):
+        forward_module.main()
+    assert not output.exists()
+    assert not sources.exists()
+
+    # Even an explicitly enabled flag must pass the exact private-repository
+    # preflight before source artifacts, Supabase, or saved quotes are touched.
+    events = []
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+
+    def reject_public_repository(*, token):
+        events.append(("private_repository_check", token))
+        raise PermissionError("exact repository is public")
+
+    monkeypatch.setattr(forward_module, "require_private_repository", reject_public_repository)
+    with pytest.raises(PermissionError, match="exact repository is public"):
+        forward_module.main()
+    assert events == [("private_repository_check", "synthetic-read-only-token")]
+    assert not output.exists()
+    assert not sources.exists()
