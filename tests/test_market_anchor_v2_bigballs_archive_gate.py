@@ -41,12 +41,14 @@ def _bundle():
         "data": {
             "home": {
                 "team_id": "team-home",
+                "stats_as_of": "2026-11-10T20:04:00Z",
                 "corner_kicks": 5,
                 "yellow_cards": 2,
                 "red_cards": 0,
             },
             "away": {
                 "team_id": "team-away",
+                "stats_as_of": "2026-11-10T20:04:30Z",
                 "corner_kicks": 3,
                 "yellow_cards": 1,
                 "red_cards": 0,
@@ -106,6 +108,12 @@ def test_valid_synthetic_private_bundle_passes_and_performs_no_inference():
     assert result["status"] == "VERIFIED_PRIVATE_PREQUOTE_LAGGED_SOURCE"
     assert result["candidate_sha256"] == CANDIDATE_SHA
     assert result["missing_stat_fields"] == []
+    assert result["stats_as_of_utc_by_side"] == {
+        "home": "2026-11-10T20:04:00+00:00",
+        "away": "2026-11-10T20:04:30+00:00",
+    }
+    assert result["provider_stats_as_of_before_quote"] is True
+    assert result["provider_stats_as_of_is_last_written_not_first_observed"] is True
     assert result["upstream_first_observation_proven"] is False
     assert result["feature_values_imputed"] is False
     assert result["feature_calculation_performed"] is False
@@ -323,3 +331,27 @@ def test_provider_rights_manifest_must_name_big_balls():
     rights["provider"] = "Another Provider"
     with pytest.raises(ArchiveGateError, match="does not match Big Balls"):
         _validate((rights, archive, match_body, statistics_body, None, None))
+
+
+
+def test_provider_stats_as_of_must_be_aware_post_match_before_receipt_and_quote():
+    def validate_with(value=None, *, remove=False):
+        rights, archive, match_body, statistics_body, _, statistics = _bundle()
+        if remove:
+            del statistics["data"]["home"]["stats_as_of"]
+        else:
+            statistics["data"]["home"]["stats_as_of"] = value
+        statistics_body = _body(statistics)
+        archive["statistics_body_sha256"] = hashlib.sha256(statistics_body).hexdigest()
+        return _validate((rights, archive, match_body, statistics_body, None, None))
+
+    with pytest.raises(ArchiveGateError, match="offset-aware UTC timestamp"):
+        validate_with(remove=True)
+    with pytest.raises(ArchiveGateError, match="offset-aware UTC timestamp"):
+        validate_with("2026-11-10T20:04:00")
+    with pytest.raises(ArchiveGateError, match="must follow source kickoff"):
+        validate_with("2026-11-10T18:59:59Z")
+    with pytest.raises(ArchiveGateError, match="later than local statistics receipt"):
+        validate_with("2026-11-10T20:05:01Z")
+    with pytest.raises(ArchiveGateError, match="strictly precede the quote snapshot"):
+        validate_with("2026-11-11T08:00:00Z")
