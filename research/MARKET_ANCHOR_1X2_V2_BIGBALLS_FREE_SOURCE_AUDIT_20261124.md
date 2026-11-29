@@ -315,7 +315,8 @@ for each side, an offline archive validator can require
 `source_kickoff < stats_as_of <= local_statistics_receipt < quote_snapshot`
 
 and preserve the exact response-body SHA-256. The updated synthetic gate rejects missing,
-naive, pre-kickoff, post-receipt and quote-time-or-later stats_as_of values.
+naive, pre-kickoff and post-receipt stats_as_of values; because the receipt must itself
+strictly precede the quote, this also excludes quote-time-or-later provider timestamps.
 
 **Limit:** stats_as_of is a per-team last-written timestamp, not a first-observed timestamp
 and not a per-field correction history. It improves the last-write chronology but does not
