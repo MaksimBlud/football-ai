@@ -20,7 +20,7 @@ import pandas as pd
 import requests
 
 from serie_a_v2_frozen_shadow_preview import (
-    fetch_saved_upcoming_serie_a_quotes, parse_utc,
+    FROZEN_SHA, fetch_saved_upcoming_serie_a_quotes, parse_utc,
 )
 from serie_a_v2_live_diagnostic_report import make_report
 from serie_a_v2_prequote_source_archive_gate import (
@@ -265,6 +265,42 @@ def prepare_forward_capture(
     }
 
 
+def validate_prequote_source_attestation(attestation: dict, *, checked_at: datetime) -> None:
+    """Fail closed unless a real, SHA-verified original source archive was attested before quote access."""
+    if checked_at.tzinfo is None:
+        raise ValueError("prequote source-attestation clock must be timezone-aware")
+    required = {
+        "schema_version": "SERIE_A_ORIGINAL_V2_REAL_SOURCE_ATTESTATION_V1",
+        "mode": "SOURCE_ARCHIVE_ONLY_NO_PREDICTION_NO_BET",
+        "verified_pre_prospective_source_files": 10,
+        "verified_original_v2_sha256": FROZEN_SHA,
+        "source_archive_sha256_verified": True,
+        "old_season_only": True,
+        "protected_2026_27_results_read": False,
+        "quotes_read": 0,
+        "forecasts_created": 0,
+        "eligible_for_frozen_prospective_cohort": False,
+        "eligible_for_product_publication": False,
+        "no_bet": True,
+        "paid_provider_calls": 0,
+        "supabase_reads": 0,
+        "supabase_writes": 0,
+        "model_refit_or_promotion": False,
+    }
+    if not isinstance(attestation, dict) or any(
+        attestation.get(key) != value for key, value in required.items()
+    ):
+        raise ValueError("prequote source attestation violates the frozen original V2 source-only contract")
+    provenance = attestation.get("source_run_provenance")
+    if not isinstance(provenance, dict):
+        raise ValueError("prequote source attestation lacks successful parent-run provenance")
+    artifact_created = parse_utc(attestation["source_artifact_created_at_utc"])
+    run_completed = parse_utc(provenance["run_completed_at_utc"])
+    checked = checked_at.astimezone(timezone.utc)
+    if not artifact_created <= run_completed < checked:
+        raise ValueError("original V2 source archive and successful parent run were not complete before quote access")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
@@ -272,10 +308,20 @@ def main() -> None:
     args = parser.parse_args()
     if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
         raise RuntimeError("wrong GitHub repository scope")
+    if os.environ.get("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED") != "true":
+        raise RuntimeError("original V2 live quote access is disabled pending explicit provider-rights and private-artifact clearance")
     token = os.environ.get("GITHUB_TOKEN", "")
+    from serie_a_v2_attest_real_source import attest_latest_source
+    source_check_at = datetime.now(timezone.utc)
+    source_attestation = attest_latest_source(token=token, now=source_check_at)
+    validate_prequote_source_attestation(source_attestation, checked_at=source_check_at)
+
+    # Do not import the Supabase client or read saved quotes until the real
+    # source ZIP, exact candidate SHA, parent workflow and source-only contract
+    # have all been verified above.
     from database import supabase
-    now = datetime.now(timezone.utc)
-    quotes = fetch_saved_upcoming_serie_a_quotes(supabase, now=now)
+    quote_read_at = datetime.now(timezone.utc)
+    quotes = fetch_saved_upcoming_serie_a_quotes(supabase, now=quote_read_at)
     archives = discover_archives(token=token)
     report = prepare_forward_capture(
         quotes, archives, as_of_utc=datetime.now(timezone.utc),
@@ -283,6 +329,7 @@ def main() -> None:
         verify_parent_run=lambda a, qt: verify_source_run(a, quote_time=qt, token=token),
         write_archives_to=args.sources_output_dir,
     )
+    report["prequote_source_attestation"] = source_attestation
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True)+"\n", encoding="utf-8")
     print(json.dumps({k: report[k] for k in (

@@ -256,3 +256,185 @@ def test_catalog_rejects_missing_parent_run_identity_even_with_valid_digest():
     with pytest.raises(ValueError,match="missing GitHub parent run identity"):
         discover_archives(token="test-token",
                           get=lambda url,headers,timeout:Response())
+
+
+def _valid_prequote_source_attestation(now):
+    from datetime import timedelta
+
+    return {
+        "schema_version": "SERIE_A_ORIGINAL_V2_REAL_SOURCE_ATTESTATION_V1",
+        "mode": "SOURCE_ARCHIVE_ONLY_NO_PREDICTION_NO_BET",
+        "source_artifact_id": 123,
+        "source_artifact_created_at_utc": (now - timedelta(seconds=3)).isoformat(),
+        "source_artifact_sha256": "a" * 64,
+        "source_run_id": 456,
+        "source_run_provenance": {
+            "run_completed_at_utc": (now - timedelta(seconds=2)).isoformat(),
+        },
+        "verified_pre_prospective_source_files": 10,
+        "verified_original_v2_sha256": FROZEN_SHA,
+        "source_archive_sha256_verified": True,
+        "old_season_only": True,
+        "protected_2026_27_results_read": False,
+        "quotes_read": 0,
+        "forecasts_created": 0,
+        "eligible_for_frozen_prospective_cohort": False,
+        "eligible_for_product_publication": False,
+        "no_bet": True,
+        "paid_provider_calls": 0,
+        "supabase_reads": 0,
+        "supabase_writes": 0,
+        "model_refit_or_promotion": False,
+    }
+
+
+def test_main_blocks_live_quote_access_without_explicit_provider_clearance(tmp_path, monkeypatch):
+    import sys
+    import serie_a_v2_attest_real_source as attestor
+    import serie_a_v2_forward_capture as forward_capture
+
+    events = []
+    monkeypatch.setenv("GITHUB_REPOSITORY", forward_capture.REPOSITORY)
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "false")
+    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+    monkeypatch.setattr(attestor, "attest_latest_source",
+                        lambda **kwargs: events.append("source_attestation"))
+    monkeypatch.setattr(forward_capture, "fetch_saved_upcoming_serie_a_quotes",
+                        lambda *args, **kwargs: events.append("saved_quote_read"))
+    monkeypatch.setattr(sys, "argv", [
+        "serie_a_v2_forward_capture.py",
+        "--output", str(tmp_path / "report.json"),
+        "--sources-output-dir", str(tmp_path / "sources"),
+    ])
+
+    with pytest.raises(RuntimeError, match="disabled pending explicit provider-rights"):
+        forward_capture.main()
+
+    assert events == []
+
+
+def test_main_attests_real_source_and_parent_before_database_import_or_quote_read(tmp_path, monkeypatch):
+    import builtins
+    import sys
+    import types
+    import serie_a_v2_attest_real_source as attestor
+    import serie_a_v2_forward_capture as forward_capture
+
+    events = []
+    proof_holder = {}
+
+    def fake_attest(*, token, now):
+        assert token == "test-github-token"
+        assert now.tzinfo is not None
+        events.append("source_attestation")
+        proof = _valid_prequote_source_attestation(now)
+        proof_holder["proof"] = proof
+        return proof
+
+    original_import = builtins.__import__
+
+    def tracked_import(name, globals=None, locals=None, fromlist=(), level=0):
+        if name == "database":
+            events.append("database_import")
+        return original_import(name, globals, locals, fromlist, level)
+
+    fake_database = types.ModuleType("database")
+    fake_database.supabase = object()
+
+    def fake_quote_read(client, *, now):
+        assert client is fake_database.supabase
+        assert now.tzinfo is not None
+        events.append("saved_quote_read")
+        return []
+
+    def fake_discover(*, token):
+        assert token == "test-github-token"
+        events.append("quote_archive_catalog")
+        return []
+
+    def fake_prepare(quotes, archives, **kwargs):
+        assert quotes == [] and archives == []
+        events.append("prepare_forward_capture")
+        return {
+            "mode": "RESTORED_ORIGINAL_V2_RESEARCH_ONLY_NO_BET",
+            "quotes_seen": 0,
+            "future_quotes_checked": 0,
+            "v2_diagnostic_previews_captured": 0,
+            "blocked_no_prior_source": 0,
+            "eligible_for_frozen_prospective_cohort": False,
+            "paid_provider_calls": 0,
+            "supabase_writes": 0,
+            "no_bet": True,
+        }
+
+    monkeypatch.setenv("GITHUB_REPOSITORY", forward_capture.REPOSITORY)
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("GITHUB_TOKEN", "test-github-token")
+    monkeypatch.setitem(sys.modules, "database", fake_database)
+    monkeypatch.setattr(builtins, "__import__", tracked_import)
+    monkeypatch.setattr(attestor, "attest_latest_source", fake_attest)
+    monkeypatch.setattr(forward_capture, "fetch_saved_upcoming_serie_a_quotes", fake_quote_read)
+    monkeypatch.setattr(forward_capture, "discover_archives", fake_discover)
+    monkeypatch.setattr(forward_capture, "prepare_forward_capture", fake_prepare)
+    monkeypatch.setattr(sys, "argv", [
+        "serie_a_v2_forward_capture.py",
+        "--output", str(tmp_path / "report.json"),
+        "--sources-output-dir", str(tmp_path / "sources"),
+    ])
+
+    forward_capture.main()
+
+    assert events == [
+        "source_attestation",
+        "database_import",
+        "saved_quote_read",
+        "quote_archive_catalog",
+        "prepare_forward_capture",
+    ]
+    saved = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
+    assert saved["prequote_source_attestation"] == proof_holder["proof"]
+    assert saved["prequote_source_attestation"]["source_archive_sha256_verified"] is True
+
+
+def test_main_rejects_invalid_source_attestation_before_database_import_or_quote_read(tmp_path, monkeypatch):
+    import builtins
+    import sys
+    import types
+    import serie_a_v2_attest_real_source as attestor
+    import serie_a_v2_forward_capture as forward_capture
+
+    events = []
+    original_import = builtins.__import__
+
+    def tracked_import(name, globals=None, locals=None, fromlist=(), level=0):
+        if name == "database":
+            events.append("database_import")
+        return original_import(name, globals, locals, fromlist, level)
+
+    fake_database = types.ModuleType("database")
+    fake_database.supabase = object()
+
+    def invalid_attestation(*, token, now):
+        events.append("source_attestation")
+        proof = _valid_prequote_source_attestation(now)
+        proof["source_archive_sha256_verified"] = False
+        return proof
+
+    monkeypatch.setenv("GITHUB_REPOSITORY", forward_capture.REPOSITORY)
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("GITHUB_TOKEN", "test-github-token")
+    monkeypatch.setitem(sys.modules, "database", fake_database)
+    monkeypatch.setattr(builtins, "__import__", tracked_import)
+    monkeypatch.setattr(attestor, "attest_latest_source", invalid_attestation)
+    monkeypatch.setattr(forward_capture, "fetch_saved_upcoming_serie_a_quotes",
+                        lambda *args, **kwargs: events.append("saved_quote_read"))
+    monkeypatch.setattr(sys, "argv", [
+        "serie_a_v2_forward_capture.py",
+        "--output", str(tmp_path / "report.json"),
+        "--sources-output-dir", str(tmp_path / "sources"),
+    ])
+
+    with pytest.raises(ValueError, match="source-only contract"):
+        forward_capture.main()
+
+    assert events == ["source_attestation"]
