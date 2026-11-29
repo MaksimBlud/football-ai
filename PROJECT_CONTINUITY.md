@@ -1,3 +1,29 @@
+## 2026-11-29 21:10 UTC — final V2 live-CLI inventory and exact child PR
+
+### New direct-entrypoint finding and PR #1018
+- A full AST inventory of `serie_a_v2_*.py` found a fifth direct live-data entrypoint missed by the earlier workflow/CLI audit: `serie_a_v2_frozen_shadow_preview.py` imported `database` and read saved upcoming odds directly from `main()` without the V2 live-access/private-repository gate.
+- PR #1018 adds the same private/live preflight before that database import, with default-deny and public-repository CLI regressions.
+- A new AST inventory regression discovers every V2 module importing `database` or `supabase`, requires the inventory to remain exactly five known entrypoints, and verifies each main() calls `require_private_repository` before any external data boundary.
+- Exact PR #1018 chain: base #1014 HEAD `f65d1eb02dafb0006eed089c1aea7a4eb16adb5e`; head `b639ac48da31ca5fa9ae70346609e52a3d63deeb`; 2 ahead / 0 behind; OPEN Draft, mergeable.
+- Exact frozen-V2 PR matrix #46310202734: 159 tests passed on Python 3.11 and 159 on Python 3.12.
+- Exact source-first PR matrix #46310202728: 108 tests passed on Python 3.11 and 108 on Python 3.12.
+- Exact frozen-V2 push #46310196619: SUCCESS. No live access or database read occurred in these offline tests.
+
+### Current direct CLI coverage
+The five known V2 modules that import `database`/`supabase` are now covered in the isolated PR chain:
+1. `serie_a_v2_forward_capture.py` — #982 source-before-quote + private gate.
+2. `serie_a_v2_live_diagnostic_report.py` — #1017 direct CLI guard.
+3. `serie_a_v2_current_form_source_capture.py` — #1014 direct CLI guard.
+4. `serie_a_v2_current_form_forward_capture.py` — #1014 direct CLI guard.
+5. `serie_a_v2_frozen_shadow_preview.py` — #1018 direct CLI guard.
+
+The AST inventory test will fail if another V2 module starts importing database/Supabase without being explicitly added to the guarded inventory. All five entrypoints remain default-deny because the repository is public and the owner-controlled live flag is false.
+
+### Current exact review chain
+`#781 (7c7d444...)` → `#980 (a95b72a...)` → `#981 (5952f51...)` → `#982 (2649a0b...)` → `#1017 (2c14635...)` → `#1014 (f65d1eb...)` → `#1018 (b639ac4...)`.
+All are OPEN and unmerged; #781 is Ready for review, the descendants are Draft. #1013 and #1015 were closed as superseded by #982's more complete source-first/private-guard implementation. HUMAN-MERGE remains mandatory.
+
+
 ## 2026-11-29 21:00 UTC — current V2 chain, CLI guards, and no-quote runtime proof
 
 ### Fresh repository state and merge control
