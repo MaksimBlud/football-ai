@@ -1,5 +1,76 @@
 ## 2026-11-28 01:32 UTC — strict current-form gate restacked on provider-rights chain
 
+## 2026-11-29 02:10 UTC — fresh V2 recovery and source-rights checkpoint
+
+### Repository and merge control
+
+- Fresh main remains 40887ebb215730190d7a6c7a1693373ec4afcdfc.
+- PROJECT_CONTINUITY.md on main is still the older blob 2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b; this checkpoint is on the existing documentation PR #985 branch only.
+- GitHub reports main as public and not protected. No repository visibility, branch protection, ruleset, schedule, or agent setting was changed.
+- HUMAN-MERGE remains mandatory. No PR was merged and main was not changed.
+
+### Root V2 live-access hold and dependent chain
+
+- PR #781 is Ready for review, mergeable, not merged. Exact head 74bcb38422b751ea444a616e72312ca715c52d7c; 8/8 exact-head GitHub Actions checks succeeded. Older 805955... and c249e0... references in earlier notes are stale; use the current PR API head 74bcb384... .
+- PR #980 is Draft, head 82bd10ebcdbe50e730da47ad4bf3f1803f2c9508, based on the exact #781 head 74bcb384... .
+- PR #981 is Draft, head 1e889a36ee9c45a9417df5f45e4ab95c392f0c28, based on the exact #980 head 82bd10... .
+- PR #982 is still mergeable=false: head 728e4f0ed7ea3ad868c12c8e90bdd5d3902f8b5b, base #981 head 1e889a... . GitHub compare reports a 12-ahead / 12-behind divergence.
+- Downstream #983 and #984 are also not aligned to their immediate parent heads: #983 records base SHA bb3561af... while #982 head is 728e4f...; #984 records base SHA 4c8317f... while #983 head is d1b321... . Do not integrate #982-#984 until the chain is restacked and exact-head CI is repeated.
+
+### Direct source-before-quote and persisted-time status
+
+- Main's original forward CLI still has the unsafe order: it reads saved odds before discovering and verifying the source archive. #981 contains the direct CLI source-first correction, but that correction is not on main.
+- The #1008 branch contains the current-form persisted quote-time guard: it requires the saved quote row's created_at, verifies snapshot_time_utc <= created_at < kickoff and capture clock, and reports quote_row_created_at_utc. Exact #1008 head 8045daaf... has one isolated source-first validation run passed; it is Draft and does not have a full seven-workflow CI set.
+- #1009 is Ready for review, mergeable against main, exact head 16e4f81d...; 7/7 checks passed.
+- #1010 is Ready for review, mergeable against main, exact head 6d0ffcde...; 7/7 checks passed.
+- #1011 GOAL API audit is Ready for review, mergeable against main, exact head a323af75...; 7/7 checks passed (not 10/10).
+
+### Freshly updated 5Dollar source-rights branch
+
+- Existing PR #800 was updated on its research branch; exact head is e533b90caa1d6807e0d57133a2fe78e2ab65d0ba. The new commit refreshes the canonical rights manifest, pins its exact SHA-256, and adds regression assertions for the current official-page evidence.
+- Exact-head #800 checks: the frozen V2 shadow test workflow passed, the push workflow passed, and all six other PR validation workflows passed (7/7 PR checks total). The PR remains Draft and HOLD; no account, key, API request, odds request, source download or integration was performed.
+- Fresh 5Dollar official-page review: the data-quality page reports 120/120 finished 2026/27 fixtures through 2026-11-24 and 380/380 in its last-12-month view, with the data-quality plan label Pro and Ultra. The pricing page does not explicitly list match statistics on Free; the Serie A page claims free statistics but the data-quality page says Pro/Ultra, and the separate statistics endpoint is described as live-only. Upstream licensors and private archive retention remain unresolved. Keep HOLD.
+
+### Big Balls official-page recheck
+
+- Current Terms (effective 2026-08-10) explicitly permit storing API responses and using stored data for internal model training, evaluation and backtesting; raw-feed resale/redistribution is prohibited.
+- The free-plan scope conflicts: global pricing says current + most-recent season in one bullet, while its summary, the Serie A page and soccer hub say current season only.
+- Statistics entitlement conflicts: pricing/soccer hub and the FAQ describe Free stats, but the Serie A capability matrix marks advanced match statistics Edge. Current and historical multi-book odds require Edge at $149/month.
+- The coverage page says last updated 2026-11-23 but last refreshed 2026-11-06; 59/148 endpoints were confirmed serving, Soccer 23/148, and soccer team_stats is Partial. No per-fixture first-observed or per-field correction timestamp was confirmed.
+- Big Balls remains a promising private-statistics candidate but cannot be treated as a verified free source for the frozen 19-feature history plus market quotes. Existing #952 remains HOLD; no account, API key, API call, data download or integration was made.
+
+### Latest real GitHub Actions runtime evidence
+
+- Source Capture run 46155416831: 120 completed primary events passed the feature-input source gate; 120 current-season prior-day rows and 11 source files were recorded. Source archive SHA-256: 4606992bd4cb455abfb3d4ac6a70c77a8da780ac4e4a44d4558aea4791f81dbf. This is the feature-input gate, not the prospective model-evaluation gate.
+- Free Real-Quote Diagnostic run 46159866436: 53 tests passed; 0 eligible/future quotes and 0 forecasts.
+- Original Forward run 46167017151: 71 tests passed, historical source archive verified, 0 eligible quotes and 0 forecasts.
+- Current-Form Forward run 46167580207: 120 current-season history rows, source archive SHA verified, 0 eligible quotes, 0 shadow forecasts, target_outcomes_read=false.
+- These main-branch workflows still publish public Actions artifacts because #781/#980 have not been manually integrated and the repository is public. Do not start new source captures or use the public archive until the hold/private-artifact chain is integrated and source rights are cleared.
+
+### Supabase — strictly pre-match odds only
+
+- Read-only query was restricted to public.odds_snapshots and selected no scores, results, settlements or outcome fields.
+- 3,966 total snapshots; 3,915 satisfy strict snapshot_time_utc < created_at < commence_time_utc; 327 unique events.
+- 51 rows are persisted at or after kickoff and are excluded; 0 rows have missing created_at; 0 have created_at before snapshot_time_utc; 0 have equal snapshot_time_utc and created_at.
+- 0 future events have a strictly persisted pre-match quote. Latest strict Serie A snapshot is 2026-10-13 14:48:53 UTC.
+- Supabase writes/DDL remain 0.
+
+### Frozen model and evaluation gate
+
+- Original MARKET_ANCHOR_1X2_V2 remains unchanged: 19 features, 20x2 weight matrix, 3,799 training rows, candidate SHA-256 a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6.
+- active_lambda=0 remains the market; shadow_lambda=1 remains research-only. Historical stability remains FAILED. Prospective evaluation gate remains 0/30.
+- No independent Brier or LogLoss result exists. No superiority claim is permitted.
+- No production .pkl, scaler, imputer, weights, feature contract, production XGBoost model, or target outcomes were changed/read.
+
+### Next safe sequence
+
+1. Human review/merge decision for #781 using exact head 74bcb384... and its 8/8 CI; do not merge automatically.
+2. After #781 is integrated by the user, revalidate #980 and #981 on fresh main; then restack #982-#984 instead of merging the diverged branches.
+3. Continue free-source rights work without provider API calls; #800 and #952 remain HOLD until the free field/history entitlements and upstream rights are clear.
+4. Obtain only authorized private source captures and strict pre-match quotes; verify source archive SHA and source completion before quote snapshot and persisted created_at before kickoff.
+5. Run the frozen original V2 only after the data contract is satisfied; preserve the 30-primary-completed-event outcome gate and evaluate Brier/LogLoss only on the allowed independent cohort.
+
+Safety for this checkpoint: main unchanged; no PR merged; no Supabase writes/DDL; no paid API requests; no provider API calls; no production artifact changes; no target-outcome reads; no model weights or contract changes.
 ### New child PR #992 — exact-head regression result
 
 - [PR #992](https://github.com/MaksimBlud/football-ai/pull/992) is OPEN / Draft / mergeable, based on the exact #991 HEAD `6b39c22b8064f029fdf8ddf29a58d150841ed965`; its own exact HEAD is `4be834880a6362b040acc9fe3f2309761288bbb8`.
