@@ -300,3 +300,27 @@ The new evidence is preserved in `research/source_rights/bigballs_data_quality_r
 **HOLD_NO_INTEGRATION remains unchanged.** No Free-plan entitlement is assumed, no current-season completeness is inferred for Free, and no provider capture or inference is authorized. The endpoint remains post-match and can only be considered as a lagged input for a later fixture after the plan, upstream-rights and provenance questions are resolved. It cannot provide same-fixture pre-kickoff statistics.
 
 The frozen candidate SHA, 19-feature order, 20×2 weights, scaler/imputer, `active_lambda=0`, `shadow_residual_lambda=1`, and 30-primary-completed-forecast outcome gate remain unchanged.
+
+
+## Superseding 2026-11-29 timestamp-schema recheck
+
+A fresh read of the official OpenAPI confirms that each FixtureTeamStatistics side exposes
+**stats_as_of**: the time that team's stat line was last written by its producer. The schema
+explicitly distinguishes this from response-cache age. The route remains stored-only and
+post-match; the upstream generally posts within about 30 minutes after full time.
+
+This is a useful, narrower provenance signal that was not represented in the earlier gate:
+for each side, an offline archive validator can require
+
+`source_kickoff < stats_as_of <= local_statistics_receipt < quote_snapshot`
+
+and preserve the exact response-body SHA-256. The updated synthetic gate rejects missing,
+naive, pre-kickoff, post-receipt and quote-time-or-later stats_as_of values.
+
+**Limit:** stats_as_of is a per-team last-written timestamp, not a first-observed timestamp
+and not a per-field correction history. It improves the last-write chronology but does not
+resolve upstream licensor/sublicensing rights, conflicting Free endpoint/season documentation,
+or current-season per-fixture completeness. The canonical rights decision remains
+`HOLD_NO_INTEGRATION`; the validator still refuses all live capture/inference while that
+manifest is held. No API call, account/key, download, Supabase access, feature calculation,
+inference, protected-outcome read, or model change was performed.
