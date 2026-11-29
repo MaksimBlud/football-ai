@@ -267,3 +267,23 @@ Official references reviewed:
 - Free-plan limits and conflicting stats descriptions: https://footballdata.io/help/what-data-can-i-get-from-the-free-plan and https://footballdata.io/help/what-are-the-api-rate-limits-and-request-quotas
 
 No source, quote, feature, outcome, or model data was accessed. Original V2 candidate SHA, 19-feature order, weights, scaler/imputer, `active_lambda=0`, `shadow_lambda=1`, stability gate and 30-event outcome gate remain unchanged. No workflow, schedule, Supabase, production artifact, main branch or other-agent setting was changed. HUMAN-MERGE only.
+
+
+### 6. SportStatsAPI — HOLD: free plan excludes the original V2 match-stat fields (2026-11-29)
+
+Official public documentation reviewed on 2026-11-29:
+
+- The Free API plan is limited to 100 requests/day and 5/minute, current-season fixtures/results/live scores/tables/top scorers/basic match details, and data that may be up to 15 minutes old. It is explicitly non-commercial and requires a visible credit link.
+- The official FAQ and football API page explicitly exclude match statistics (including corners, cards and shots), team-season statistics, line-ups, player statistics and past seasons from Free. The advertised football plan starts at USD 79/month; odds are a separate paid add-on and are not considered.
+- The published terms permit building statistical/prediction models and AI-assisted analysis, and permit caching plus a historical database for own applications/research without a fixed deletion deadline. However, the Free plan remains non-commercial, and the provider says its commercial suppliers and their agreements are confidential; third-party source rights are not cleared by the standard plan.
+- Since six unchanged original V2 features are corner-derived, Free cannot supply the full frozen 19-feature vector. The 15-minute freshness statement is not a per-fixture first-observed or correction timestamp and cannot establish source-before-quote.
+
+**Decision: HOLD_FREE_TIER_NO_MATCH_STATISTICS.** No account/key, API request, source download, archive, quote access, Supabase operation, feature calculation, inference or outcome read was performed. Do not integrate or substitute/impute missing corner features. Reconsider only if the user separately authorizes a paid plan and the required upstream/source-rights and per-fixture provenance questions are resolved; no paid route is authorized here.
+
+Official references reviewed:
+- Free football API: https://sportstatsapi.com/developers/free-football-api/
+- Football API coverage and Free/paid field split: https://sportstatsapi.com/football-api/
+- Terms of service (published 2026-11-11): https://sportstatsapi.com/legal/terms/
+- Acceptable use policy (updated 2026-10-29): https://sportstatsapi.com/legal/acceptable-use/
+- Pricing: https://sportstatsapi.com/pricing/
+
