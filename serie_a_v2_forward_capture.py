@@ -34,6 +34,41 @@ GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
 SCHEMA_VERSION = "SERIE_A_ORIGINAL_V2_FORWARD_SOURCE_BEFORE_QUOTE_V1"
 
 
+def require_v2_live_access() -> None:
+    """Fail closed unless the owner explicitly clears the original V2 source/quote hold."""
+    allowed = os.environ.get("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "false")
+    if allowed.strip().lower() != "true":
+        raise RuntimeError(
+            "original V2 live quote access is disabled pending explicit provider-rights and private-artifact clearance"
+        )
+
+
+def require_private_repository(*, token: str, get=requests.get) -> dict:
+    """Fail closed before source/artifact/quote access unless this exact repo is private."""
+    require_v2_live_access()
+    if not isinstance(token, str) or not token.strip():
+        raise ValueError("GitHub Actions read token missing for private-repository verification")
+    url = GITHUB_API
+    response = get(url, headers={
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }, timeout=30, allow_redirects=False)
+    if getattr(response, "url", None) != url:
+        raise ValueError("unexpected GitHub repository metadata response URL")
+    status = getattr(response, "status_code", None)
+    if status != 200:
+        raise ValueError(f"GitHub repository metadata request returned HTTP {status}")
+    data = response.json()
+    if not isinstance(data, dict) or data.get("full_name") != REPOSITORY:
+        raise ValueError("GitHub repository metadata identity mismatch")
+    if data.get("private") is not True:
+        raise PermissionError(
+            "original V2 source/quote access requires the exact GitHub repository to be private"
+        )
+    return {"repository": REPOSITORY, "private": True}
+
+
 def _github_json(url: str, *, token: str, get=requests.get) -> dict:
     if not token:
         raise ValueError("GitHub Actions read token missing")
@@ -308,9 +343,8 @@ def main() -> None:
     args = parser.parse_args()
     if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
         raise RuntimeError("wrong GitHub repository scope")
-    if os.environ.get("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED") != "true":
-        raise RuntimeError("original V2 live quote access is disabled pending explicit provider-rights and private-artifact clearance")
     token = os.environ.get("GITHUB_TOKEN", "")
+    require_private_repository(token=token)
     from serie_a_v2_attest_real_source import attest_latest_source
     source_check_at = datetime.now(timezone.utc)
     source_attestation = attest_latest_source(token=token, now=source_check_at)
