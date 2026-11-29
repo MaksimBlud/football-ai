@@ -532,3 +532,39 @@ def test_main_rejects_public_repository_before_source_attestation(tmp_path, monk
         forward_capture.main()
 
     assert events == ["private_repository_check"]
+
+
+def test_require_private_repository_accepts_exact_private_repository(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+
+    class Response:
+        url = GITHUB_API
+        status_code = 200
+        def json(self):
+            return {"full_name": REPOSITORY, "private": True}
+
+    def fake_get(url, **kwargs):
+        assert url == GITHUB_API
+        assert kwargs.get("allow_redirects") is False
+        assert kwargs["headers"]["Authorization"] == "Bearer read-only-test-token"
+        return Response()
+
+    assert require_private_repository(
+        token="read-only-test-token", get=fake_get,
+    ) == {"repository": REPOSITORY, "private": True}
+
+
+def test_require_private_repository_rejects_non_200_metadata_response(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+
+    class Response:
+        url = GITHUB_API
+        status_code = 503
+        def json(self):
+            raise AssertionError("non-200 response body must not be trusted")
+
+    with pytest.raises(ValueError, match="HTTP 503"):
+        require_private_repository(
+            token="read-only-test-token",
+            get=lambda url, **kwargs: Response(),
+        )
