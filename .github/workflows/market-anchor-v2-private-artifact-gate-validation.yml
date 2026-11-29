@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - research/v2-private-artifact-gate-restacked-on-781-20261127-run11
+      - research/v2-original-forward-source-first-restacked-on-980-20261127-run11
+      - research/v2-original-forward-private-redirect-restacked-on-981-20261127-run11
     paths:
       - "tests/test_serie_a_v2_workflow_external_access_hold.py"
       - ".github/workflows/serie-a-v2-forward-preview.yml"
@@ -12,6 +14,7 @@ on:
       - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
       - ".github/workflows/recover-market-anchor-v2-candidate.yml"
       - ".github/workflows/market-anchor-v2-private-artifact-gate-validation.yml"
+      - ".github/workflows/serie-a-frozen-v2-shadow-tests.yml"
   pull_request:
     branches:
       - research/v2-workflow-live-access-hold-20261110-run11
@@ -23,6 +26,7 @@ on:
       - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
       - ".github/workflows/recover-market-anchor-v2-candidate.yml"
       - ".github/workflows/market-anchor-v2-private-artifact-gate-validation.yml"
+      - ".github/workflows/serie-a-frozen-v2-shadow-tests.yml"
 
 permissions:
   contents: read
