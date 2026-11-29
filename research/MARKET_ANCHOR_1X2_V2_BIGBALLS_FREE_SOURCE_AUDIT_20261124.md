@@ -274,3 +274,29 @@ Official evidence:
 - Soccer hub: https://bigballsdata.com/soccer-api
 - Serie A capability matrix and FAQ: https://bigballsdata.com/serie-a-api
 - Terms: https://bigballsdata.com/legal/terms
+
+
+## Superseding first-party current-season data-quality recheck — 2026-11-29
+
+A fresh public-documentation-only check was performed on 2026-11-29. It does not involve an account, API key, authenticated API request, source download, Supabase access, feature calculation, or inference.
+
+### New measured coverage snapshot
+
+The official [Serie A data-quality page](https://bigballsdata.com/docs/data-quality/3405541143) currently displays a **Pro and Ultra** plan label. It reports 110/110 finished 2026/27 fixtures from 2026-08-23 through 2026-11-09, with 100% coverage for corners, half-time corners, corner line, odds, events, live statistics and cards. Its last-12-month view reports 380/380 finished fixtures with 100% for those fields.
+
+This is useful evidence that the provider currently measures strong Serie A field coverage, but the page is labelled Pro/Ultra. It does **not** establish that the same per-fixture fields are available on Free. The previous aggregate 13-season coverage figures must not be substituted for a Free-plan current-season response.
+
+### Current first-party entitlement contradiction remains
+
+- The [OpenAPI operation](https://bigballsdata.com/openapi.json), current API version 2026-11-09, still marks `GET /v1/matches/{id}/statistics` as Free. Its description says the endpoint is stored-only, statistics are persisted hourly, and the upstream feed generally posts about 30 minutes after full time. `expected_goals` is separately Solo+.
+- The [dedicated Serie A capability matrix](https://bigballsdata.com/serie-a-api) still places advanced match statistics at Edge, while the same page's FAQ says the route is Free.
+- The [global pricing page](https://bigballsdata.com/pricing) says Free includes scores, standings and stats, but its season-depth summary says current season while its Free bullet says current plus most-recent season. The dedicated Serie A page says Free covers the current season only.
+- The [Terms of Service](https://bigballsdata.com/legal/terms), effective 2026-08-10, permit private API-response storage and internal model training/evaluation/backtesting, while prohibiting raw-feed resale and raw-field republication. They do not independently identify upstream licensors or field-level sublicensing authority.
+
+The new evidence is preserved in `research/source_rights/bigballs_data_quality_recheck_20261129.json`. It is a summary of public documentation, **not** a raw API response or provider data archive; it has no source-response SHA and must not be treated as a source-before-quote artifact.
+
+### V2 decision
+
+**HOLD_NO_INTEGRATION remains unchanged.** No Free-plan entitlement is assumed, no current-season completeness is inferred for Free, and no provider capture or inference is authorized. The endpoint remains post-match and can only be considered as a lagged input for a later fixture after the plan, upstream-rights and provenance questions are resolved. It cannot provide same-fixture pre-kickoff statistics.
+
+The frozen candidate SHA, 19-feature order, 20×2 weights, scaler/imputer, `active_lambda=0`, `shadow_residual_lambda=1`, and 30-primary-completed-forecast outcome gate remain unchanged.
