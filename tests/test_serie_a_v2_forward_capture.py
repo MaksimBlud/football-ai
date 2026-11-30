@@ -16,6 +16,7 @@ from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_forward_capture import (
     ARTIFACT_NAME, ARCHIVE_REPORT, SOURCE_DIR,
     QUOTE_CAPTURE_WORKFLOW_FILE, QUOTE_CAPTURE_WORKFLOW_PATH, QUOTE_CAPTURE_WORKFLOW_NAME,
+    QUOTE_CAPTURE_JOB_NAME, _quote_row_sha256,
     capture_forward_with_source_preflight, discover_archives,
     discover_quote_capture_runs, prepare_forward_capture, verify_source_run, SOURCE_WORKFLOW_PATH,
     get_archive, require_private_repository,
@@ -43,6 +44,7 @@ def quote_capture_run(
 ):
     return {
         "run_id": 789,
+        "run_attempt": 1,
         "head_sha": "c" * 40,
         "workflow_path": QUOTE_CAPTURE_WORKFLOW_PATH,
         "workflow_name": QUOTE_CAPTURE_WORKFLOW_NAME,
@@ -50,9 +52,15 @@ def quote_capture_run(
         "event": "workflow_dispatch",
         "status": "completed",
         "conclusion": "success",
-        "created_at": parse_utc("2026-10-14T05:20:00Z"),
-        "run_started_at": parse_utc(started),
-        "run_completed_at": parse_utc(completed),
+        "run_created_at": parse_utc("2026-10-14T05:20:00Z"),
+        "run_started_at": parse_utc("2026-10-14T05:25:00Z"),
+        "job_id": 456,
+        "job_name": QUOTE_CAPTURE_JOB_NAME,
+        "job_run_attempt": 1,
+        "job_head_sha": "c" * 40,
+        "job_created_at": parse_utc("2026-10-14T05:29:00Z"),
+        "job_started_at": parse_utc(started),
+        "job_completed_at": parse_utc(completed),
     }
 
 
@@ -1042,11 +1050,12 @@ def test_original_forward_cli_keeps_live_access_gate_before_private_metadata(mon
 
 
 
-def test_discover_quote_capture_runs_accepts_only_successful_manual_main_runs(monkeypatch):
+def test_discover_quote_capture_runs_uses_exact_successful_snapshot_job_window(monkeypatch):
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
 
     valid = {
         "id": 789,
+        "run_attempt": 1,
         "name": QUOTE_CAPTURE_WORKFLOW_NAME,
         "path": QUOTE_CAPTURE_WORKFLOW_PATH,
         "head_branch": "main",
@@ -1055,35 +1064,144 @@ def test_discover_quote_capture_runs_accepts_only_successful_manual_main_runs(mo
         "status": "completed",
         "conclusion": "success",
         "created_at": "2026-10-14T05:20:00Z",
-        "run_started_at": "2026-10-14T05:30:00Z",
-        "updated_at": "2026-10-14T06:45:00Z",
+        "run_started_at": "2026-10-14T05:25:00Z",
+        # Deliberately later than the job completion. It is not used as proof.
+        "updated_at": "2026-10-14T07:30:00Z",
     }
     ignored = [
         {**valid, "id": 790, "event": "schedule"},
         {**valid, "id": 791, "head_branch": "research/untrusted"},
         {**valid, "id": 792, "conclusion": "failure"},
     ]
-
+    job = {
+        "id": 456,
+        "run_id": 789,
+        "run_attempt": 1,
+        "workflow_name": QUOTE_CAPTURE_WORKFLOW_NAME,
+        "name": QUOTE_CAPTURE_JOB_NAME,
+        "head_branch": "main",
+        "head_sha": "c" * 40,
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-10-14T05:29:00Z",
+        "started_at": "2026-10-14T05:30:00Z",
+        "completed_at": "2026-10-14T06:45:00Z",
+    }
+    responses = [
+        {"workflow_runs": [*ignored, valid]},
+        {"total_count": 1, "jobs": [job]},
+    ]
     calls = []
 
     class Response:
+        def __init__(self, data):
+            self.data = data
         def raise_for_status(self): pass
-        def json(self): return {"workflow_runs": [*ignored, valid]}
+        def json(self): return self.data
 
     def get(url, headers, timeout):
         calls.append(url)
-        return Response()
+        return Response(responses.pop(0))
 
     rows = discover_quote_capture_runs(token="test-token", get=get)
     assert calls == [
         "https://api.github.com/repos/MaksimBlud/football-ai/actions/workflows/"
-        + QUOTE_CAPTURE_WORKFLOW_FILE + "/runs?per_page=100"
+        + QUOTE_CAPTURE_WORKFLOW_FILE + "/runs?per_page=100",
+        "https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/789/jobs?per_page=100",
     ]
     assert len(rows) == 1
     assert rows[0]["run_id"] == 789
-    assert rows[0]["workflow_path"] == QUOTE_CAPTURE_WORKFLOW_PATH
-    assert rows[0]["run_started_at"] == parse_utc("2026-10-14T05:30:00Z")
-    assert rows[0]["run_completed_at"] == parse_utc("2026-10-14T06:45:00Z")
+    assert rows[0]["job_id"] == 456
+    assert rows[0]["job_name"] == "snapshot"
+    assert rows[0]["job_started_at"] == parse_utc("2026-10-14T05:30:00Z")
+    assert rows[0]["job_completed_at"] == parse_utc("2026-10-14T06:45:00Z")
+
+
+@pytest.mark.parametrize("change", ["run_id", "run_attempt", "head_sha", "name", "conclusion"])
+def test_discover_quote_capture_runs_rejects_mismatched_snapshot_job(monkeypatch, change):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    valid = {
+        "id": 789, "run_attempt": 1, "name": QUOTE_CAPTURE_WORKFLOW_NAME,
+        "path": QUOTE_CAPTURE_WORKFLOW_PATH, "head_branch": "main",
+        "head_sha": "c" * 40, "event": "workflow_dispatch",
+        "status": "completed", "conclusion": "success",
+        "created_at": "2026-10-14T05:20:00Z",
+        "run_started_at": "2026-10-14T05:25:00Z",
+    }
+    job = {
+        "id": 456, "run_id": 789, "run_attempt": 1,
+        "workflow_name": QUOTE_CAPTURE_WORKFLOW_NAME,
+        "name": QUOTE_CAPTURE_JOB_NAME, "head_branch": "main",
+        "head_sha": "c" * 40, "status": "completed", "conclusion": "success",
+        "created_at": "2026-10-14T05:29:00Z",
+        "started_at": "2026-10-14T05:30:00Z",
+        "completed_at": "2026-10-14T06:45:00Z",
+    }
+    job_changes = {
+        "run_id": {"run_id": 790},
+        "run_attempt": {"run_attempt": 2},
+        "head_sha": {"head_sha": "d" * 40},
+        "name": {"name": "other-job"},
+        "conclusion": {"conclusion": "failure"},
+    }
+    job.update(job_changes[change])
+    responses = [{"workflow_runs": [valid]}, {"total_count": 1, "jobs": [job]}]
+
+    class Response:
+        def __init__(self, data): self.data = data
+        def raise_for_status(self): pass
+        def json(self): return self.data
+
+    def get(*_args, **_kwargs):
+        return Response(responses.pop(0))
+
+    with pytest.raises(ValueError, match="snapshot job"):
+        discover_quote_capture_runs(token="test-token", get=get)
+
+
+def test_discover_quote_capture_runs_rejects_truncated_job_pagination(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    valid = {
+        "id": 789, "run_attempt": 1, "name": QUOTE_CAPTURE_WORKFLOW_NAME,
+        "path": QUOTE_CAPTURE_WORKFLOW_PATH, "head_branch": "main",
+        "head_sha": "c" * 40, "event": "workflow_dispatch",
+        "status": "completed", "conclusion": "success",
+        "created_at": "2026-10-14T05:20:00Z",
+        "run_started_at": "2026-10-14T05:25:00Z",
+    }
+    job = {
+        "id": 456, "run_id": 789, "run_attempt": 1,
+        "workflow_name": QUOTE_CAPTURE_WORKFLOW_NAME,
+        "name": QUOTE_CAPTURE_JOB_NAME, "head_branch": "main",
+        "head_sha": "c" * 40, "status": "completed", "conclusion": "success",
+        "created_at": "2026-10-14T05:29:00Z",
+        "started_at": "2026-10-14T05:30:00Z",
+        "completed_at": "2026-10-14T06:45:00Z",
+    }
+    responses = [{"workflow_runs": [valid]}, {"total_count": 2, "jobs": [job]}]
+
+    class Response:
+        def __init__(self, data): self.data = data
+        def raise_for_status(self): pass
+        def json(self): return self.data
+
+    def get(*_args, **_kwargs):
+        return Response(responses.pop(0))
+
+    with pytest.raises(ValueError, match="truncated"):
+        discover_quote_capture_runs(token="test-token", get=get)
+
+
+def test_quote_row_sha256_is_canonical_and_content_sensitive():
+    row = quote()
+    digest = _quote_row_sha256(row)
+    assert len(digest) == 64
+    assert _quote_row_sha256(dict(reversed(list(row.items())))) == digest
+    changed = {**row, "home_odds": 1.91}
+    assert _quote_row_sha256(changed) != digest
+    with pytest.raises(ValueError, match="canonical JSON"):
+        _quote_row_sha256({**row, "invalid": float("nan")})
+
 
 
 def test_original_forward_blocks_quote_outside_authenticated_collector_run(monkeypatch):
@@ -1095,6 +1213,28 @@ def test_original_forward_blocks_quote_outside_authenticated_collector_run(monke
         as_of_utc=NOW,
         quote_capture_runs=[run],
         fetch_quotes=lambda: [quote("2026-10-14T06:00:00Z")],
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=lambda archive, quote_time: _fully_verified_parent(archive, quote_time),
+    )
+    assert report["quotes_read_from_supabase"] == 1
+    assert report["quotes_blocked_without_verified_capture_run"] == 1
+    assert report["v2_diagnostic_previews_captured"] == 0
+    assert report["blocked_quote_rows"][0]["status"] == "NO_VERIFIED_QUOTE_CAPTURE_RUN"
+    assert report["rows"] == []
+
+
+def test_original_forward_uses_job_completed_at_not_later_workflow_updated_at(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    raw, metadata = make_source_archive()
+    run = quote_capture_run(completed="2026-10-14T06:45:00Z")
+    # The quote is after the collector job completed but before the later
+    # workflow updated_at that the old implementation treated as completion.
+    late_quote = quote("2026-10-14T06:45:30Z")
+    report = capture_forward_with_source_preflight(
+        metadata,
+        as_of_utc=NOW,
+        quote_capture_runs=[run],
+        fetch_quotes=lambda: [late_quote],
         load_archive=lambda _artifact_id: raw,
         verify_parent_run=lambda archive, quote_time: _fully_verified_parent(archive, quote_time),
     )
