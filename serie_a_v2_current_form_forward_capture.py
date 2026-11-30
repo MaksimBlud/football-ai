@@ -339,6 +339,7 @@ def verify_latest_source_archive(
 def _latest_quotes(quotes: list[dict], *, now: datetime) -> list[dict]:
     latest = {}
     seen = set()
+    event_identity_by_id = {}
     for q in quotes:
         _guard_outcome_free(q)
         if q.get("league") != "SERIE_A":
@@ -347,7 +348,15 @@ def _latest_quotes(quotes: list[dict], *, now: datetime) -> list[dict]:
         home, away = q.get("home_team"), q.get("away_team")
         if not all(isinstance(x, str) and x.strip() for x in (event, home, away)):
             raise ValueError("quote identity is incomplete")
+        event_key, home_key, away_key = event.strip(), home.strip(), away.strip()
+        if home_key.casefold() == away_key.casefold():
+            raise ValueError("identical home/away team identities")
         kickoff = parse_utc(q["commence_time_utc"])
+        fixture_identity = (home_key, away_key, kickoff)
+        previous_identity = event_identity_by_id.get(event_key)
+        if previous_identity is not None and previous_identity != fixture_identity:
+            raise ValueError("conflicting current-form fixture identity for event_id")
+        event_identity_by_id[event_key] = fixture_identity
         snapshot = parse_utc(q["snapshot_time_utc"])
         if snapshot > now or not snapshot < kickoff:
             raise ValueError("invalid current-form quote timing")
@@ -360,7 +369,7 @@ def _latest_quotes(quotes: list[dict], *, now: datetime) -> list[dict]:
             raise ValueError("saved quote row persisted at or after kickoff")
         if created_at > now:
             raise ValueError("saved quote row persisted after capture clock")
-        identity = (event, home, away, kickoff)
+        identity = (event_key, home_key, away_key, kickoff)
         key = (*identity, snapshot)
         if key in seen:
             raise ValueError("duplicate exact current-form quote observation")
