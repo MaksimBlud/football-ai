@@ -32,6 +32,9 @@ from serie_a_v2_prequote_source_archive_gate import (
 REPOSITORY = "MaksimBlud/football-ai"
 ARTIFACT_NAME = "serie-a-v2-free-real-quote-diagnostic"
 SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
+QUOTE_CAPTURE_WORKFLOW_FILE = "serie-a-odds-snapshots.yml"
+QUOTE_CAPTURE_WORKFLOW_PATH = f".github/workflows/{QUOTE_CAPTURE_WORKFLOW_FILE}"
+QUOTE_CAPTURE_WORKFLOW_NAME = "Serie A Odds Snapshots"
 GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
 SCHEMA_VERSION = "SERIE_A_ORIGINAL_V2_FORWARD_SOURCE_BEFORE_QUOTE_V1"
 
@@ -162,6 +165,65 @@ def discover_archives(*, token: str, get=requests.get) -> list[dict]:
     return sorted(out, key=lambda x: (x["created_at"], x["artifact_id"]), reverse=True)
 
 
+def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
+    """Accept only successful manual main-branch runs of the exact Serie A quote collector."""
+    url = (
+        f"{GITHUB_API}/actions/workflows/"
+        f"{QUOTE_CAPTURE_WORKFLOW_FILE}/runs?per_page=100"
+    )
+    data = _github_json(url, token=token, get=get)
+    items = data.get("workflow_runs")
+    if not isinstance(items, list):
+        raise ValueError("GitHub quote workflow response lacks workflow_runs")
+    out = []
+    seen_ids = set()
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("malformed GitHub quote workflow run")
+        if (
+            item.get("path") != QUOTE_CAPTURE_WORKFLOW_PATH
+            or item.get("name") != QUOTE_CAPTURE_WORKFLOW_NAME
+        ):
+            raise ValueError("quote capture workflow identity mismatch")
+        if item.get("head_branch") != "main" or item.get("event") != "workflow_dispatch":
+            continue
+        if item.get("status") != "completed" or item.get("conclusion") != "success":
+            continue
+        run_id = item.get("id")
+        head_sha = item.get("head_sha")
+        if (
+            type(run_id) is not int or run_id <= 0
+            or run_id in seen_ids
+            or not isinstance(head_sha, str)
+            or not re.fullmatch(r"[0-9a-f]{40}", head_sha)
+        ):
+            raise ValueError("successful quote capture run lacks unique id or main SHA")
+        seen_ids.add(run_id)
+        created = parse_utc(item["created_at"])
+        started = parse_utc(item["run_started_at"])
+        completed = parse_utc(item["updated_at"])
+        if not created <= started < completed:
+            raise ValueError("quote capture run timestamps are not strictly ordered")
+        out.append({
+            "run_id": run_id,
+            "head_sha": head_sha,
+            "workflow_path": QUOTE_CAPTURE_WORKFLOW_PATH,
+            "workflow_name": QUOTE_CAPTURE_WORKFLOW_NAME,
+            "head_branch": "main",
+            "event": "workflow_dispatch",
+            "status": "completed",
+            "conclusion": "success",
+            "created_at": created,
+            "run_started_at": started,
+            "run_completed_at": completed,
+        })
+    return sorted(
+        out,
+        key=lambda item: (item["run_started_at"], item["run_id"]),
+        reverse=True,
+    )
+
+
 def verify_source_run(archive: dict, *, quote_time: datetime,
                       token: str, get=requests.get) -> dict:
     """Authenticate artifact parent as our exact successful public CSV collector.
@@ -290,6 +352,9 @@ def prepare_forward_capture(
             "eligible_for_frozen_prospective_cohort": False,
             "no_bet": True,
         }
+        quote_capture_provenance = q.get("_verified_quote_capture_run")
+        if quote_capture_provenance is not None:
+            record["quote_capture_run_provenance"] = quote_capture_provenance
         candidates = []
         for archive in archive_metadata:
             if archive["created_at"] >= quote_time:
@@ -385,6 +450,7 @@ def capture_forward_with_source_preflight(
     fetch_quotes,
     load_archive,
     verify_parent_run,
+    quote_capture_runs: list[dict] | None = None,
     write_archives_to: Path | None = None,
 ) -> dict:
     """Verify the latest source parent and complete ZIP before the first quote read.
@@ -404,6 +470,8 @@ def capture_forward_with_source_preflight(
         raise ValueError("source archive metadata must be a list")
     if not callable(fetch_quotes) or not callable(load_archive) or not callable(verify_parent_run):
         raise ValueError("source preflight callbacks must be callable")
+    if not isinstance(quote_capture_runs, list):
+        raise ValueError("quote capture run metadata must be a list")
 
     now = as_of_utc.astimezone(timezone.utc)
     candidates = []
@@ -442,6 +510,38 @@ def capture_forward_with_source_preflight(
     if not parent_completed < now:
         raise ValueError("source parent workflow is not complete before quote read")
 
+    verified_quote_runs = []
+    for run in quote_capture_runs:
+        if not isinstance(run, dict):
+            raise ValueError("malformed quote capture run metadata")
+        if (
+            run.get("workflow_path") != QUOTE_CAPTURE_WORKFLOW_PATH
+            or run.get("workflow_name") != QUOTE_CAPTURE_WORKFLOW_NAME
+            or run.get("head_branch") != "main"
+            or run.get("event") != "workflow_dispatch"
+            or run.get("status") != "completed"
+            or run.get("conclusion") != "success"
+        ):
+            raise ValueError("quote capture run is not the successful manual main workflow")
+        if type(run.get("run_id")) is not int or run["run_id"] <= 0:
+            raise ValueError("quote capture run has an invalid id")
+        if not isinstance(run.get("head_sha"), str) or not re.fullmatch(r"[0-9a-f]{40}", run["head_sha"]):
+            raise ValueError("quote capture run has an invalid main SHA")
+        created = run.get("created_at")
+        started = run.get("run_started_at")
+        completed = run.get("run_completed_at")
+        if any(
+            not hasattr(value, "tzinfo") or value.tzinfo is None or value.utcoffset() is None
+            for value in (created, started, completed)
+        ):
+            raise ValueError("quote capture run timestamps must be timezone-aware")
+        if not created <= started < completed:
+            raise ValueError("quote capture run timestamps are not strictly ordered")
+        # The source collector must have finished before the odds collector job
+        # started, not merely before the local snapshot clock was assigned.
+        if parent_completed < started:
+            verified_quote_runs.append(run)
+
     artifact_id = chosen.get("artifact_id")
     raw = load_archive(artifact_id)
     if not isinstance(raw, bytes) or not raw or len(raw) > MAX_ZIP_BYTES:
@@ -471,10 +571,47 @@ def capture_forward_with_source_preflight(
         **chosen,
         "verified_parent_completed_at_utc": parent_completed.isoformat(),
     }
-    # This is deliberately the first point at which the saved-quote reader runs.
-    quotes = fetch_quotes()
+    # Do not even read saved quotes unless a successful manual odds-collector run
+    # began strictly after the authenticated source workflow completed.
+    quote_read_skipped = not bool(verified_quote_runs)
+    quotes = [] if quote_read_skipped else fetch_quotes()
     if not isinstance(quotes, list):
         raise ValueError("saved quote reader must return a list")
+    admitted_quotes = []
+    blocked_quote_rows = []
+    if quotes:
+        from serie_a_v2_frozen_shadow_preview import _guard_outcome_free
+        for quote_row in quotes:
+            _guard_outcome_free(quote_row)
+            quote_time = parse_utc(quote_row["snapshot_time_utc"])
+            persisted_at = parse_utc(quote_row["created_at"])
+            matches = [
+                run for run in verified_quote_runs
+                if run["run_started_at"] < quote_time < persisted_at < run["run_completed_at"]
+            ]
+            if len(matches) > 1:
+                raise ValueError("saved quote matches multiple successful Serie A collector runs")
+            if not matches:
+                blocked_quote_rows.append({
+                    "event_id": quote_row.get("event_id"),
+                    "quote_time_utc": quote_time.isoformat(),
+                    "quote_row_created_at_utc": persisted_at.isoformat(),
+                    "kickoff_utc": parse_utc(quote_row["commence_time_utc"]).isoformat(),
+                    "status": "NO_VERIFIED_QUOTE_CAPTURE_RUN",
+                })
+                continue
+            run = matches[0]
+            admitted_quotes.append({
+                **quote_row,
+                "_verified_quote_capture_run": {
+                    "run_id": run["run_id"],
+                    "run_head_sha": run["head_sha"],
+                    "workflow_path": run["workflow_path"],
+                    "run_created_at_utc": run["created_at"].isoformat(),
+                    "run_started_at_utc": run["run_started_at"].isoformat(),
+                    "run_completed_at_utc": run["run_completed_at"].isoformat(),
+                },
+            })
 
     def load_verified_archive(requested_id: int) -> bytes:
         if requested_id != artifact_id:
@@ -489,7 +626,7 @@ def capture_forward_with_source_preflight(
         return parent
 
     report = prepare_forward_capture(
-        quotes,
+        admitted_quotes,
         [verified_archive],
         as_of_utc=now,
         load_archive=load_verified_archive,
@@ -506,9 +643,18 @@ def capture_forward_with_source_preflight(
         "verified_historical_csv_count": proof["archived_csv_count"],
         "verified_historical_match_rows": proof["historical_match_rows"],
         "original_candidate_sha256": proof["original_candidate_sha256"],
-        "quotes_read_after_source_preflight": True,
+        "quote_capture_run_provenance_required": True,
+        "quote_capture_runs_verified_after_source": len(verified_quote_runs),
+        "quote_capture_run_ids": [run["run_id"] for run in verified_quote_runs],
+        "quotes_read_after_source_preflight": not quote_read_skipped,
     }
-    report["quote_read_skipped"] = False
+    report["quote_capture_run_provenance_required"] = True
+    report["quote_capture_runs_verified_after_source"] = len(verified_quote_runs)
+    report["quote_capture_run_ids"] = [run["run_id"] for run in verified_quote_runs]
+    report["quotes_read_from_supabase"] = len(quotes)
+    report["quotes_blocked_without_verified_capture_run"] = len(blocked_quote_rows)
+    report["blocked_quote_rows"] = blocked_quote_rows
+    report["quote_read_skipped"] = quote_read_skipped
     return report
 
 
@@ -527,6 +673,7 @@ def main() -> None:
     require_private_repository(token=token)
     now = datetime.now(timezone.utc)
     archives = discover_archives(token=token)
+    quote_capture_runs = discover_quote_capture_runs(token=token)
     raw_cache = {}
     parent_cache = {}
 
@@ -552,6 +699,7 @@ def main() -> None:
         archives,
         as_of_utc=now,
         fetch_quotes=fetch_quotes,
+        quote_capture_runs=quote_capture_runs,
         load_archive=load_cached_archive,
         verify_parent_run=verify_parent,
         write_archives_to=args.sources_output_dir,
@@ -561,6 +709,8 @@ def main() -> None:
     print(json.dumps({k: report[k] for k in (
         "mode", "quotes_seen", "future_quotes_checked",
         "v2_diagnostic_previews_captured", "blocked_no_prior_source",
+        "quotes_read_from_supabase", "quotes_blocked_without_verified_capture_run",
+        "quote_capture_runs_verified_after_source", "quote_capture_run_provenance_required",
         "eligible_for_frozen_prospective_cohort", "paid_provider_calls",
         "supabase_writes", "no_bet", "source_preflight",
     )}, sort_keys=True))

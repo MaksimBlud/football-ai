@@ -17,6 +17,7 @@ on:
       - research/v2-current-form-persisted-quote-admission-on-1020-20261130-run11
       - research/v2-event-id-fixture-consistency-on-1021-20261130-run11
       - research/v2-strict-persisted-quote-time-on-1022-20261130-run11
+      - research/v2-quote-capture-run-provenance-on-1025-20261130-run11-r2
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
@@ -24,6 +25,7 @@ on:
       - "serie_a_v2_prequote_source_archive_gate.py"
       - "tests/test_serie_a_v2_prequote_source_archive_gate.py"
       - "serie_a_v2_forward_capture.py"
+      - "save_serie_a_odds_snapshot.py"
       - "tests/test_serie_a_v2_forward_capture.py"
       - "serie_a_v2_attest_real_source.py"
       - "tests/test_serie_a_v2_attest_real_source.py"
@@ -65,6 +67,7 @@ on:
       - "serie_a_v2_prequote_source_archive_gate.py"
       - "tests/test_serie_a_v2_prequote_source_archive_gate.py"
       - "serie_a_v2_forward_capture.py"
+      - "save_serie_a_odds_snapshot.py"
       - "tests/test_serie_a_v2_forward_capture.py"
       - "serie_a_v2_attest_real_source.py"
       - "tests/test_serie_a_v2_attest_real_source.py"

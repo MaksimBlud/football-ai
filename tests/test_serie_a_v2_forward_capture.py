@@ -15,8 +15,9 @@ from serie_a_v2_live_diagnostic_report import _source_codes, PUBLIC_BASE
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_forward_capture import (
     ARTIFACT_NAME, ARCHIVE_REPORT, SOURCE_DIR,
+    QUOTE_CAPTURE_WORKFLOW_FILE, QUOTE_CAPTURE_WORKFLOW_PATH, QUOTE_CAPTURE_WORKFLOW_NAME,
     capture_forward_with_source_preflight, discover_archives,
-    prepare_forward_capture, verify_source_run, SOURCE_WORKFLOW_PATH,
+    discover_quote_capture_runs, prepare_forward_capture, verify_source_run, SOURCE_WORKFLOW_PATH,
     get_archive, require_private_repository,
 )
 
@@ -33,6 +34,25 @@ def quote(ts="2026-10-14T06:00:00Z"):
         "created_at": (snapshot + timedelta(seconds=1)).isoformat(),
         "commence_time_utc": "2026-10-20T18:00:00Z",
         "home_odds": 1.92, "draw_odds": 3.45, "away_odds": 4.22,
+    }
+
+
+def quote_capture_run(
+    *, started="2026-10-14T05:30:00Z",
+    completed="2026-10-14T06:45:00Z",
+):
+    return {
+        "run_id": 789,
+        "head_sha": "c" * 40,
+        "workflow_path": QUOTE_CAPTURE_WORKFLOW_PATH,
+        "workflow_name": QUOTE_CAPTURE_WORKFLOW_NAME,
+        "head_branch": "main",
+        "event": "workflow_dispatch",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": parse_utc("2026-10-14T05:20:00Z"),
+        "run_started_at": parse_utc(started),
+        "run_completed_at": parse_utc(completed),
     }
 
 
@@ -310,6 +330,7 @@ def test_original_forward_live_access_defaults_to_denied_before_any_callback(mon
         capture_forward_with_source_preflight(
             [],
             as_of_utc=NOW,
+            quote_capture_runs=[quote_capture_run()],
             fetch_quotes=lambda: calls.append("quotes") or [quote()],
             load_archive=lambda _artifact_id: calls.append("archive"),
             verify_parent_run=lambda *_args: calls.append("parent"),
@@ -338,6 +359,7 @@ def test_original_forward_verifies_parent_and_zip_sha_before_saved_quote_reader(
     report = capture_forward_with_source_preflight(
         metadata,
         as_of_utc=NOW,
+        quote_capture_runs=[quote_capture_run()],
         fetch_quotes=fetch_quotes,
         load_archive=load_archive,
         verify_parent_run=verify_parent,
@@ -367,6 +389,7 @@ def test_original_forward_does_not_read_quotes_when_source_parent_is_invalid(mon
         capture_forward_with_source_preflight(
             metadata,
             as_of_utc=NOW,
+            quote_capture_runs=[quote_capture_run()],
             fetch_quotes=lambda: calls.append("quotes") or [quote()],
             load_archive=lambda _artifact_id: calls.append("archive") or raw,
             verify_parent_run=reject_parent,
@@ -383,6 +406,7 @@ def test_original_forward_does_not_read_quotes_when_source_zip_sha_fails(monkeyp
         capture_forward_with_source_preflight(
             metadata,
             as_of_utc=NOW,
+            quote_capture_runs=[quote_capture_run()],
             fetch_quotes=lambda: calls.append("quotes") or [quote()],
             load_archive=lambda _artifact_id: calls.append("archive") or raw + b"tampered",
             verify_parent_run=lambda archive, quote_time: (
@@ -401,15 +425,17 @@ def test_original_forward_blocks_quote_when_parent_completed_after_quote(monkeyp
     report = capture_forward_with_source_preflight(
         metadata,
         as_of_utc=NOW,
+        quote_capture_runs=[quote_capture_run()],
         fetch_quotes=lambda: [quote("2026-10-14T06:00:00Z")],
         load_archive=lambda _artifact_id: raw,
         verify_parent_run=lambda _archive, _quote_time: parent,
     )
     assert report["source_preflight"]["verified"] is True
+    assert report["quote_read_skipped"] is True
+    assert report["quotes_read_from_supabase"] == 0
+    assert report["quotes_seen"] == 0
     assert report["v2_diagnostic_previews_captured"] == 0
-    assert report["blocked_no_prior_source"] == 1
-    assert report["rows"][0]["status"] == "NO_EARLIER_SOURCE_ARCHIVE"
-    assert report["rows"][0]["v2_preview"] is None
+    assert report["rows"] == []
 
 
 def test_original_forward_does_not_fallback_to_older_archive_when_newest_sha_is_invalid(monkeypatch):
@@ -436,6 +462,7 @@ def test_original_forward_does_not_fallback_to_older_archive_when_newest_sha_is_
         capture_forward_with_source_preflight(
             [older, newer],
             as_of_utc=NOW,
+            quote_capture_runs=[quote_capture_run()],
             fetch_quotes=lambda: calls.append(("quotes", None)) or [quote()],
             load_archive=load_archive,
             verify_parent_run=verify_parent,
@@ -554,6 +581,13 @@ def test_original_forward_cli_verifies_parent_and_zip_before_lazy_database_impor
         return [quote()]
 
     monkeypatch.setattr(forward_module, "discover_archives", discover_archives)
+
+    def discover_quote_runs(*, token):
+        events.append("quote_run_discovery")
+        assert token == "synthetic-token"
+        return [quote_capture_run()]
+
+    monkeypatch.setattr(forward_module, "discover_quote_capture_runs", discover_quote_runs)
     monkeypatch.setattr(forward_module, "verify_source_run", verify_parent)
     monkeypatch.setattr(forward_module, "get_archive", download_archive)
     monkeypatch.setattr(forward_module, "fetch_saved_upcoming_serie_a_quotes", read_quotes)
@@ -582,6 +616,7 @@ def test_original_forward_cli_verifies_parent_and_zip_before_lazy_database_impor
     assert events == [
         "private_repository_check",
         "archive_discovery",
+        "quote_run_discovery",
         "parent_verification",
         "archive_download_and_sha_input",
         "database_import",
@@ -650,6 +685,13 @@ def test_original_forward_cli_invalid_archive_sha_blocks_database_import_and_quo
         raise AssertionError("invalid source ZIP SHA must block saved quote access")
 
     monkeypatch.setattr(forward_module, "discover_archives", discover_archives)
+
+    def discover_quote_runs(*, token):
+        events.append("quote_run_discovery")
+        assert token == "synthetic-token"
+        return [quote_capture_run()]
+
+    monkeypatch.setattr(forward_module, "discover_quote_capture_runs", discover_quote_runs)
     monkeypatch.setattr(forward_module, "verify_source_run", verify_parent)
     monkeypatch.setattr(forward_module, "get_archive", tampered_archive)
     monkeypatch.setattr(
@@ -685,6 +727,7 @@ def test_original_forward_cli_invalid_archive_sha_blocks_database_import_and_quo
     assert events == [
         "private_repository_check",
         "archive_discovery",
+        "quote_run_discovery",
         "parent_verification",
         "archive_download_and_sha_input",
     ]
@@ -996,3 +1039,110 @@ def test_original_forward_cli_keeps_live_access_gate_before_private_metadata(mon
     assert calls == []
     assert not output.parent.exists()
     assert not sources.exists()
+
+
+
+def test_discover_quote_capture_runs_accepts_only_successful_manual_main_runs(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+
+    valid = {
+        "id": 789,
+        "name": QUOTE_CAPTURE_WORKFLOW_NAME,
+        "path": QUOTE_CAPTURE_WORKFLOW_PATH,
+        "head_branch": "main",
+        "head_sha": "c" * 40,
+        "event": "workflow_dispatch",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-10-14T05:20:00Z",
+        "run_started_at": "2026-10-14T05:30:00Z",
+        "updated_at": "2026-10-14T06:45:00Z",
+    }
+    ignored = [
+        {**valid, "id": 790, "event": "schedule"},
+        {**valid, "id": 791, "head_branch": "research/untrusted"},
+        {**valid, "id": 792, "conclusion": "failure"},
+    ]
+
+    calls = []
+
+    class Response:
+        def raise_for_status(self): pass
+        def json(self): return {"workflow_runs": [*ignored, valid]}
+
+    def get(url, headers, timeout):
+        calls.append(url)
+        return Response()
+
+    rows = discover_quote_capture_runs(token="test-token", get=get)
+    assert calls == [
+        "https://api.github.com/repos/MaksimBlud/football-ai/actions/workflows/"
+        + QUOTE_CAPTURE_WORKFLOW_FILE + "/runs?per_page=100"
+    ]
+    assert len(rows) == 1
+    assert rows[0]["run_id"] == 789
+    assert rows[0]["workflow_path"] == QUOTE_CAPTURE_WORKFLOW_PATH
+    assert rows[0]["run_started_at"] == parse_utc("2026-10-14T05:30:00Z")
+    assert rows[0]["run_completed_at"] == parse_utc("2026-10-14T06:45:00Z")
+
+
+def test_original_forward_blocks_quote_outside_authenticated_collector_run(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    raw, metadata = make_source_archive()
+    run = quote_capture_run(started="2026-10-14T06:01:00Z")
+    report = capture_forward_with_source_preflight(
+        metadata,
+        as_of_utc=NOW,
+        quote_capture_runs=[run],
+        fetch_quotes=lambda: [quote("2026-10-14T06:00:00Z")],
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=lambda archive, quote_time: _fully_verified_parent(archive, quote_time),
+    )
+    assert report["quotes_read_from_supabase"] == 1
+    assert report["quotes_blocked_without_verified_capture_run"] == 1
+    assert report["v2_diagnostic_previews_captured"] == 0
+    assert report["blocked_quote_rows"][0]["status"] == "NO_VERIFIED_QUOTE_CAPTURE_RUN"
+    assert report["rows"] == []
+
+
+def test_original_forward_requires_source_parent_completion_before_quote_run_start(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    raw, metadata = make_source_archive()
+    calls = []
+
+    def late_parent(archive, quote_time):
+        calls.append(("parent", quote_time))
+        return _fully_verified_parent(
+            archive, quote_time, completed="2026-10-14T05:31:00Z"
+        )
+
+    report = capture_forward_with_source_preflight(
+        metadata,
+        as_of_utc=NOW,
+        quote_capture_runs=[quote_capture_run(started="2026-10-14T05:30:00Z")],
+        fetch_quotes=lambda: calls.append(("quotes", None)) or [quote()],
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=late_parent,
+    )
+    assert report["quote_read_skipped"] is True
+    assert report["quotes_read_from_supabase"] == 0
+    assert calls == [("parent", NOW)]
+
+
+def test_serie_a_quote_snapshot_clock_is_recorded_after_provider_response():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "save_serie_a_odds_snapshot.py").read_text(encoding="utf-8")
+    main = source.split("def main()", 1)[1]
+    assert main.index("get_h2h_odds(") < main.index("snapshot_time = datetime.now")
+    assert main.index("snapshot_time = datetime.now") < main.index("save_supabase(")
+
+
+def test_original_forward_cli_discovers_quote_capture_runs_before_source_preflight():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "serie_a_v2_forward_capture.py").read_text(encoding="utf-8")
+    main = source.split("def main()", 1)[1]
+    assert main.index("discover_archives(token=token)") < main.index("discover_quote_capture_runs(token=token)")
+    assert main.index("discover_quote_capture_runs(token=token)") < main.index("capture_forward_with_source_preflight(")
+    assert "quote_capture_runs=quote_capture_runs" in main
