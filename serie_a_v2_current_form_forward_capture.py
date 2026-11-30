@@ -39,6 +39,9 @@ REPOSITORY = "MaksimBlud/football-ai"
 GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
 ARTIFACT_NAME = "serie-a-v2-current-form-source-capture"
 SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-current-form-source-capture.yml"
+SOURCE_CAPTURE_SCRIPT_PATH = "serie_a_v2_current_form_source_capture.py"
+EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1 = "a981a7f14fc91651d8e7247e77f3fd4540321138"
+EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "d76a697d3aa24eb0438551ea453ac9a80673f500"
 SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V1"
 MAX_QUOTE_AGE = timedelta(hours=24)
 MAX_SOURCE_AGE = timedelta(hours=24)
@@ -61,6 +64,41 @@ def _github_json(url: str, *, token: str, get=requests.get) -> dict:
     if not isinstance(data, dict):
         raise ValueError("unexpected GitHub API response")
     return data
+
+
+def _verify_source_component_blob(
+    path: str,
+    expected_sha1: str,
+    *,
+    head_sha: str,
+    token: str,
+    get=requests.get,
+    blob_cache: dict[tuple[str, str], str] | None = None,
+    component: str,
+) -> str:
+    """Require the exact source-run workflow/entrypoint bytes at its own commit."""
+    if not re.fullmatch(r"[0-9a-f]{40}", head_sha):
+        raise ValueError("source run has an invalid commit SHA")
+    cache_key = (head_sha, path)
+    if blob_cache is not None and cache_key in blob_cache:
+        cached = blob_cache[cache_key]
+        if cached != expected_sha1:
+            raise ValueError(f"{component} blob cache conflicts with frozen source provenance")
+        return cached
+    metadata = _github_json(
+        f"{GITHUB_API}/contents/{path}?ref={head_sha}",
+        token=token,
+        get=get,
+    )
+    if (
+        metadata.get("path") != path
+        or metadata.get("type") != "file"
+        or metadata.get("sha") != expected_sha1
+    ):
+        raise ValueError(f"{component} blob does not match frozen original V2 source provenance")
+    if blob_cache is not None:
+        blob_cache[cache_key] = expected_sha1
+    return expected_sha1
 
 
 def discover_archives(*, token: str, get=requests.get) -> list[dict]:
@@ -100,16 +138,24 @@ def discover_archives(*, token: str, get=requests.get) -> list[dict]:
 
 
 def verify_source_run(
-    archive: Mapping[str, Any], *, quote_time: datetime, token: str, get=requests.get
+    archive: Mapping[str, Any],
+    *,
+    quote_time: datetime,
+    token: str,
+    get=requests.get,
+    blob_cache: dict[tuple[str, str], str] | None = None,
 ) -> dict:
     run_id = archive.get("run_id")
+    head_sha = archive.get("head_sha")
     if type(run_id) is not int or run_id <= 0:
         raise ValueError("source artifact lacks parent workflow run")
+    if not isinstance(head_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", head_sha):
+        raise ValueError("source artifact has an invalid parent commit SHA")
     run = _github_json(f"{GITHUB_API}/actions/runs/{run_id}", token=token, get=get)
     if (run.get("id") != run_id
             or run.get("path") != SOURCE_WORKFLOW_PATH
             or run.get("head_branch") != "main"
-            or run.get("head_sha") != archive.get("head_sha")
+            or run.get("head_sha") != head_sha
             or run.get("status") != "completed"
             or run.get("conclusion") != "success"
             or run.get("event") not in ("push", "schedule", "workflow_dispatch")):
@@ -118,14 +164,35 @@ def verify_source_run(
     completed = parse_utc(run["updated_at"])
     if not (created <= archive["created_at"] <= completed < quote_time):
         raise ValueError("source workflow/artifact did not finish strictly before quote")
+
+    workflow_blob_sha1 = _verify_source_component_blob(
+        SOURCE_WORKFLOW_PATH,
+        EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1,
+        head_sha=head_sha,
+        token=token,
+        get=get,
+        blob_cache=blob_cache,
+        component="current-form source workflow",
+    )
+    capture_script_blob_sha1 = _verify_source_component_blob(
+        SOURCE_CAPTURE_SCRIPT_PATH,
+        EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1,
+        head_sha=head_sha,
+        token=token,
+        get=get,
+        blob_cache=blob_cache,
+        component="current-form source capture script",
+    )
     return {
         "run_id": run_id,
-        "run_head_sha": archive["head_sha"],
+        "run_head_sha": head_sha,
         "workflow_path": SOURCE_WORKFLOW_PATH,
+        "source_workflow_blob_sha1": workflow_blob_sha1,
+        "source_capture_script_path": SOURCE_CAPTURE_SCRIPT_PATH,
+        "source_capture_script_blob_sha1": capture_script_blob_sha1,
         "run_created_at_utc": created.isoformat(),
         "run_completed_at_utc": completed.isoformat(),
     }
-
 
 def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
     if type(artifact_id) is not int or artifact_id <= 0:
@@ -590,8 +657,12 @@ def main() -> None:
             raw_cache[artifact_id] = get_archive(artifact_id, token=token)
         return raw_cache[artifact_id]
 
+    source_blob_cache: dict[tuple[str, str], str] = {}
+
     def verify_parent(archive: Mapping[str, Any], *, quote_time: datetime) -> dict:
-        return verify_source_run(archive, quote_time=quote_time, token=token)
+        return verify_source_run(
+            archive, quote_time=quote_time, token=token, blob_cache=source_blob_cache
+        )
 
     source_verification = verify_latest_source_archive(
         archives,
