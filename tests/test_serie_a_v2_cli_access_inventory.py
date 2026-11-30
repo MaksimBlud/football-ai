@@ -71,6 +71,41 @@ def _live_calls(tree):
     ]
 
 
+def _contains_external_boundary(node, dynamic_names):
+    for child in ast.walk(node):
+        if _is_external_import(child, dynamic_names):
+            return True
+        if isinstance(child, ast.Call) and _call_name(child.func) in EXTERNAL_CALLS:
+            return True
+    return False
+
+
+def _guard_is_unconditional_and_precedes_boundaries(main, tree):
+    direct_guards = [
+        index for index, statement in enumerate(main.body)
+        if isinstance(statement, ast.Expr)
+        and isinstance(statement.value, ast.Call)
+        and _call_name(statement.value.func) == "require_private_repository"
+    ]
+    if len(direct_guards) != 1:
+        return False
+
+    guard_index = direct_guards[0]
+    all_guard_calls = [
+        node for node in ast.walk(main)
+        if isinstance(node, ast.Call)
+        and _call_name(node.func) == "require_private_repository"
+    ]
+    if len(all_guard_calls) != 1:
+        return False
+
+    dynamic_names = _dynamic_import_names(tree)
+    return all(
+        not _contains_external_boundary(statement, dynamic_names)
+        for statement in main.body[:guard_index + 1]
+    )
+
+
 def test_original_v2_live_cli_inventory_is_complete_and_guarded_before_external_access():
     discovered = {}
     for path in sorted(ROOT.glob("serie_a_v2_*.py")):
@@ -93,17 +128,10 @@ def test_original_v2_live_cli_inventory_is_complete_and_guarded_before_external_
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
             and node.name == "main"
         )
-        guards = [
-            node for node in ast.walk(main)
-            if isinstance(node, ast.Call)
-            and _call_name(node.func) == "require_private_repository"
-        ]
-        assert guards, filename
-        guard_line = min(node.lineno for node in guards)
+        assert _guard_is_unconditional_and_precedes_boundaries(main, tree), filename
 
         boundaries = _live_imports(main) + _live_calls(main)
         assert boundaries, filename
-        assert all(node.lineno > guard_line for node in boundaries), filename
 
 
 
@@ -121,3 +149,44 @@ __import__("database")
 """
     )
     assert len(_live_imports(tree)) == 6
+
+
+
+def test_private_guard_contract_rejects_conditional_nested_late_and_duplicate_guards():
+    samples = {
+        "unconditional": """def main():
+    require_private_repository(token="")
+    from database import supabase
+""",
+        "conditional": """def main():
+    if live:
+        require_private_repository(token="")
+    from database import supabase
+""",
+        "nested": """def main():
+    def guard():
+        require_private_repository(token="")
+    from database import supabase
+""",
+        "late": """def main():
+    from database import supabase
+    require_private_repository(token="")
+""",
+        "try_block": """def main():
+    try:
+        require_private_repository(token="")
+    except Exception:
+        pass
+    from database import supabase
+""",
+        "duplicate": """def main():
+    require_private_repository(token="")
+    if live:
+        require_private_repository(token="")
+    from database import supabase
+""",
+    }
+    for name, source in samples.items():
+        tree = ast.parse(source, filename=f"{name}.py")
+        main = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "main")
+        assert _guard_is_unconditional_and_precedes_boundaries(main, tree) is (name == "unconditional"), name
