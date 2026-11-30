@@ -1451,5 +1451,5 @@ def test_original_source_workflow_blob_pin_matches_exact_repository_bytes():
 
     path = Path(__file__).resolve().parents[1] / SOURCE_WORKFLOW_PATH
     data = path.read_bytes()
-    actual = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\\0" + data).hexdigest()
+    actual = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
     assert EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1 == actual
