@@ -372,6 +372,13 @@ def test_successful_exact_source_workflow_and_prequote_completion_required(monke
             token="test-token", get=get,
         )
 
+    artifact_at_job_start = {**meta, "created_at": parse_utc("2026-10-13T14:40:05Z")}
+    with pytest.raises(ValueError, match="not created inside"):
+        verify_source_run(
+            artifact_at_job_start, quote_time=parse_utc("2026-10-14T06:00:00Z"),
+            token="test-token", get=get,
+        )
+
 
 def test_forward_v2_refuses_unknown_or_late_parent_workflow_before_zip_download():
     raw, metadata = make_source_archive()
