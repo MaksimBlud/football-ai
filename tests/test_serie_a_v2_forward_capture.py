@@ -256,3 +256,61 @@ def test_catalog_rejects_missing_parent_run_identity_even_with_valid_digest():
     with pytest.raises(ValueError,match="missing GitHub parent run identity"):
         discover_archives(token="test-token",
                           get=lambda url,headers,timeout:Response())
+
+
+def test_canonical_quote_writer_never_supplies_client_created_at():
+    """The database, not the collector payload, must assign persisted_at.
+
+    The live odds_snapshots schema has created_at DEFAULT now() and no
+    created_at trigger. Keep the canonical writer from accepting a caller-
+    supplied/backdated created_at value when it upserts a pre-match quote.
+    """
+    import pandas as pd
+    from types import SimpleNamespace
+    import save_odds_snapshot as saver
+
+    captured = {}
+
+    class Query:
+        def upsert(self, rows, *, on_conflict):
+            captured["rows"] = rows
+            captured["on_conflict"] = on_conflict
+            return self
+
+        def execute(self):
+            return SimpleNamespace(data=captured["rows"])
+
+    class Client:
+        def table(self, name):
+            captured["table"] = name
+            return Query()
+
+    row = {
+        "league": "EPL",
+        "snapshot_time_utc": "2026-11-30T05:00:00+00:00",
+        "event_id": "synthetic-v2-created-at-contract",
+        "commence_time_utc": "2026-12-01T18:00:00+00:00",
+        "home_team": "Alpha",
+        "away_team": "Beta",
+        "bookmakers_count": 1,
+        "home_odds": 2.0,
+        "draw_odds": 3.0,
+        "away_odds": 4.0,
+        "home_probability": 0.5,
+        "draw_probability": 0.3,
+        "away_probability": 0.2,
+        # A caller-supplied timestamp must never reach the DB upsert.
+        "created_at": "2026-01-01T00:00:00+00:00",
+    }
+
+    assert "created_at" not in saver.DB_COLUMNS
+    assert saver.save_supabase(
+        pd.DataFrame([row]),
+        supabase_client=Client(),
+    ) == 1
+    assert captured["table"] == "odds_snapshots"
+    assert captured["on_conflict"] == "league,snapshot_time_utc,event_id"
+    assert len(captured["rows"]) == 1
+    assert "created_at" not in captured["rows"][0]
+    assert captured["rows"][0]["snapshot_time_utc"] == row["snapshot_time_utc"]
+    assert captured["rows"][0]["commence_time_utc"] == row["commence_time_utc"]
