@@ -33,6 +33,7 @@ from serie_a_v2_prequote_source_archive_gate import (
 REPOSITORY = "MaksimBlud/football-ai"
 ARTIFACT_NAME = "serie-a-v2-free-real-quote-diagnostic"
 SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
+EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1 = "8c658611ed30066c886b53bc57338cc40b78a750"
 SOURCE_CAPTURE_WORKFLOW_NAME = "Serie A V2 Free Real-Quote Diagnostic"
 SOURCE_CAPTURE_JOB_NAME = "free-diagnostic"
 QUOTE_CAPTURE_WORKFLOW_FILE = "serie-a-odds-snapshots.yml"
@@ -365,10 +366,18 @@ def verify_source_run(archive: dict, *, quote_time: datetime,
         raise ValueError("source archive artifact was not created inside its verified source job")
     if not job_completed < quote_time:
         raise ValueError("source workflow job was not successfully finished before quote")
+
+    workflow_url = f"{GITHUB_API}/contents/{SOURCE_WORKFLOW_PATH}?ref={archive['head_sha']}"
+    workflow_blob = _github_json(workflow_url, token=token, get=get)
+    if (workflow_blob.get("path") != SOURCE_WORKFLOW_PATH
+            or workflow_blob.get("type") != "file"
+            or workflow_blob.get("sha") != EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1):
+        raise ValueError("source workflow YAML blob does not match frozen original V2 source provenance")
     return {
         "run_id": run_id,
         "run_head_sha": archive["head_sha"],
         "workflow_path": SOURCE_WORKFLOW_PATH,
+        "source_workflow_blob_sha1": workflow_blob["sha"],
         "workflow_name": SOURCE_CAPTURE_WORKFLOW_NAME,
         "run_attempt": run_attempt,
         "source_job_id": job_id,
