@@ -7,6 +7,7 @@ All V2 shadow forecasts remain NO_BET / NOT frozen-prospective-admissible.
 from __future__ import annotations
 
 import argparse
+import hashlib
 from datetime import datetime, timezone
 from io import BytesIO
 import json
@@ -35,8 +36,27 @@ SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-free-real-quote-diagnostic.
 QUOTE_CAPTURE_WORKFLOW_FILE = "serie-a-odds-snapshots.yml"
 QUOTE_CAPTURE_WORKFLOW_PATH = f".github/workflows/{QUOTE_CAPTURE_WORKFLOW_FILE}"
 QUOTE_CAPTURE_WORKFLOW_NAME = "Serie A Odds Snapshots"
+QUOTE_CAPTURE_JOB_NAME = "snapshot"
 GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
 SCHEMA_VERSION = "SERIE_A_ORIGINAL_V2_FORWARD_SOURCE_BEFORE_QUOTE_V1"
+
+
+def _quote_row_sha256(row: dict) -> str:
+    """Hash the exact persisted quote row returned by the read-only ledger query.
+
+    This is a reproducible row-content digest, not a provider signature or proof
+    that the database row itself is immutable.
+    """
+    if not isinstance(row, dict):
+        raise ValueError("saved quote row must be an object before hashing")
+    try:
+        canonical = json.dumps(
+            row, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False, allow_nan=False,
+        )
+    except (TypeError, ValueError) as exc:
+        raise ValueError("saved quote row is not canonical JSON") from exc
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def require_v2_live_access() -> None:
@@ -166,7 +186,13 @@ def discover_archives(*, token: str, get=requests.get) -> list[dict]:
 
 
 def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
-    """Accept only successful manual main-branch runs of the exact Serie A quote collector."""
+    """Accept only successful manual main runs with one exact completed snapshot job.
+
+    Workflow-run updated_at is not a job completion attestation. Bind each
+    saved quote to the GitHub Actions job's explicit completed_at instead.
+    The collector workflow currently has exactly one job named snapshot;
+    schema drift, pagination truncation, or ambiguous jobs fail closed.
+    """
     url = (
         f"{GITHUB_API}/actions/workflows/"
         f"{QUOTE_CAPTURE_WORKFLOW_FILE}/runs?per_page=100"
@@ -191,21 +217,59 @@ def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
             continue
         run_id = item.get("id")
         head_sha = item.get("head_sha")
+        run_attempt = item.get("run_attempt")
         if (
             type(run_id) is not int or run_id <= 0
             or run_id in seen_ids
+            or type(run_attempt) is not int or run_attempt <= 0
             or not isinstance(head_sha, str)
             or not re.fullmatch(r"[0-9a-f]{40}", head_sha)
         ):
-            raise ValueError("successful quote capture run lacks unique id or main SHA")
+            raise ValueError("successful quote capture run lacks unique id, attempt, or main SHA")
         seen_ids.add(run_id)
-        created = parse_utc(item["created_at"])
-        started = parse_utc(item["run_started_at"])
-        completed = parse_utc(item["updated_at"])
-        if not created <= started < completed:
-            raise ValueError("quote capture run timestamps are not strictly ordered")
+        run_created = parse_utc(item["created_at"])
+        run_started = parse_utc(item["run_started_at"])
+        if not run_created <= run_started:
+            raise ValueError("quote capture workflow run timestamps are not ordered")
+
+        jobs_url = f"{GITHUB_API}/actions/runs/{run_id}/jobs?per_page=100"
+        jobs_data = _github_json(jobs_url, token=token, get=get)
+        jobs = jobs_data.get("jobs")
+        total_count = jobs_data.get("total_count")
+        if (
+            not isinstance(jobs, list)
+            or type(total_count) is not int
+            or total_count != len(jobs)
+        ):
+            raise ValueError("quote capture job list is malformed or truncated")
+        if len(jobs) != 1 or not isinstance(jobs[0], dict):
+            raise ValueError("quote capture workflow must contain exactly one snapshot job")
+        job = jobs[0]
+        if (
+            job.get("name") != QUOTE_CAPTURE_JOB_NAME
+            or job.get("workflow_name") != QUOTE_CAPTURE_WORKFLOW_NAME
+            or job.get("run_id") != run_id
+            or job.get("run_attempt") != run_attempt
+            or job.get("head_branch") != "main"
+            or job.get("head_sha") != head_sha
+        ):
+            raise ValueError("quote capture snapshot job identity mismatch")
+        if job.get("status") != "completed" or job.get("conclusion") != "success":
+            raise ValueError("successful quote workflow lacks a successful snapshot job")
+        job_id = job.get("id")
+        if type(job_id) is not int or job_id <= 0:
+            raise ValueError("quote capture snapshot job has an invalid id")
+        job_created = parse_utc(job["created_at"])
+        job_started = parse_utc(job["started_at"])
+        job_completed = parse_utc(job["completed_at"])
+        if not (
+            run_created <= job_created <= job_started
+            and run_started <= job_started < job_completed
+        ):
+            raise ValueError("quote capture snapshot job timestamps are not strictly ordered")
         out.append({
             "run_id": run_id,
+            "run_attempt": run_attempt,
             "head_sha": head_sha,
             "workflow_path": QUOTE_CAPTURE_WORKFLOW_PATH,
             "workflow_name": QUOTE_CAPTURE_WORKFLOW_NAME,
@@ -213,13 +277,19 @@ def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
             "event": "workflow_dispatch",
             "status": "completed",
             "conclusion": "success",
-            "created_at": created,
-            "run_started_at": started,
-            "run_completed_at": completed,
+            "run_created_at": run_created,
+            "run_started_at": run_started,
+            "job_id": job_id,
+            "job_name": QUOTE_CAPTURE_JOB_NAME,
+            "job_run_attempt": run_attempt,
+            "job_head_sha": head_sha,
+            "job_created_at": job_created,
+            "job_started_at": job_started,
+            "job_completed_at": job_completed,
         })
     return sorted(
         out,
-        key=lambda item: (item["run_started_at"], item["run_id"]),
+        key=lambda item: (item["job_started_at"], item["run_id"], item["job_id"]),
         reverse=True,
     )
 
@@ -525,21 +595,36 @@ def capture_forward_with_source_preflight(
             raise ValueError("quote capture run is not the successful manual main workflow")
         if type(run.get("run_id")) is not int or run["run_id"] <= 0:
             raise ValueError("quote capture run has an invalid id")
+        if type(run.get("run_attempt")) is not int or run["run_attempt"] <= 0:
+            raise ValueError("quote capture run has an invalid attempt")
         if not isinstance(run.get("head_sha"), str) or not re.fullmatch(r"[0-9a-f]{40}", run["head_sha"]):
             raise ValueError("quote capture run has an invalid main SHA")
-        created = run.get("created_at")
+        if (
+            type(run.get("job_id")) is not int or run["job_id"] <= 0
+            or run.get("job_name") != QUOTE_CAPTURE_JOB_NAME
+            or run.get("job_run_attempt") != run["run_attempt"]
+            or run.get("job_head_sha") != run["head_sha"]
+        ):
+            raise ValueError("quote capture snapshot job identity mismatch")
+        created = run.get("run_created_at")
         started = run.get("run_started_at")
-        completed = run.get("run_completed_at")
+        job_created = run.get("job_created_at")
+        job_started = run.get("job_started_at")
+        job_completed = run.get("job_completed_at")
+        times = (created, started, job_created, job_started, job_completed)
         if any(
             not hasattr(value, "tzinfo") or value.tzinfo is None or value.utcoffset() is None
-            for value in (created, started, completed)
+            for value in times
         ):
-            raise ValueError("quote capture run timestamps must be timezone-aware")
-        if not created <= started < completed:
-            raise ValueError("quote capture run timestamps are not strictly ordered")
-        # The source collector must have finished before the odds collector job
-        # started, not merely before the local snapshot clock was assigned.
-        if parent_completed < started:
+            raise ValueError("quote capture workflow/job timestamps must be timezone-aware")
+        if not (
+            created <= started
+            and created <= job_created <= job_started
+            and started <= job_started < job_completed
+        ):
+            raise ValueError("quote capture workflow/job timestamps are not strictly ordered")
+        # Use the exact snapshot job window, not the broader workflow updated_at.
+        if parent_completed < job_started:
             verified_quote_runs.append(run)
 
     artifact_id = chosen.get("artifact_id")
@@ -587,7 +672,7 @@ def capture_forward_with_source_preflight(
             persisted_at = parse_utc(quote_row["created_at"])
             matches = [
                 run for run in verified_quote_runs
-                if run["run_started_at"] < quote_time < persisted_at < run["run_completed_at"]
+                if run["job_started_at"] < quote_time < persisted_at < run["job_completed_at"]
             ]
             if len(matches) > 1:
                 raise ValueError("saved quote matches multiple successful Serie A collector runs")
@@ -605,11 +690,17 @@ def capture_forward_with_source_preflight(
                 **quote_row,
                 "_verified_quote_capture_run": {
                     "run_id": run["run_id"],
+                    "run_attempt": run["run_attempt"],
                     "run_head_sha": run["head_sha"],
                     "workflow_path": run["workflow_path"],
-                    "run_created_at_utc": run["created_at"].isoformat(),
-                    "run_started_at_utc": run["run_started_at"].isoformat(),
-                    "run_completed_at_utc": run["run_completed_at"].isoformat(),
+                    "job_id": run["job_id"],
+                    "job_name": run["job_name"],
+                    "job_run_attempt": run["job_run_attempt"],
+                    "job_head_sha": run["job_head_sha"],
+                    "job_created_at_utc": run["job_created_at"].isoformat(),
+                    "job_started_at_utc": run["job_started_at"].isoformat(),
+                    "job_completed_at_utc": run["job_completed_at"].isoformat(),
+                    "quote_row_sha256": _quote_row_sha256(quote_row),
                 },
             })
 
