@@ -1701,7 +1701,8 @@ def test_discover_quote_capture_runs_rejects_quote_workflow_blob_mismatch(monkey
         discover_quote_capture_runs(token="test-token", get=get)
 
 
-def test_original_forward_rejects_unpinned_quote_workflow_before_saved_quote_read():
+def test_original_forward_rejects_unpinned_quote_workflow_before_saved_quote_read(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     raw, metadata = make_source_archive()
     run = quote_capture_run()
     run["workflow_blob_sha1"] = "0" * 40
