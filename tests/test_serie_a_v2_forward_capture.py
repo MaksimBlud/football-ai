@@ -277,6 +277,7 @@ def test_canonical_quote_writer_never_supplies_client_created_at(monkeypatch):
     provider_stub = ModuleType("the_odds_service")
     provider_stub.aggregate_event_h2h = lambda _event: None
     provider_stub.get_epl_h2h_odds = lambda: None
+    provider_stub.get_h2h_odds = lambda *_args, **_kwargs: None
     monkeypatch.setitem(sys.modules, "the_odds_service", provider_stub)
 
     source = Path(__file__).resolve().parents[1] / "save_odds_snapshot.py"
