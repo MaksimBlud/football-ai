@@ -32,7 +32,7 @@ def test_audit_is_pinned_to_the_original_frozen_v2_candidate():
     original = json.loads(
         (ROOT / "research/models/market_anchor_v2_serie_a_frozen_candidate.json").read_text(encoding="utf-8")
     )
-    assert candidate["feature_names"] == original["feature_names"]
+    assert candidate["feature_names"] == original["features"]
     assert candidate["feature_names"] == [
         "diff_points_5",
         "diff_points_10",
