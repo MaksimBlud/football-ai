@@ -32,7 +32,8 @@ from serie_a_v2_prequote_source_archive_gate import (
 REPOSITORY = "MaksimBlud/football-ai"
 ARTIFACT_NAME = "serie-a-v2-free-real-quote-diagnostic"
 SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
-QUOTE_CAPTURE_WORKFLOW_PATH = ".github/workflows/serie-a-odds-snapshots.yml"
+QUOTE_CAPTURE_WORKFLOW_FILE = "serie-a-odds-snapshots.yml"
+QUOTE_CAPTURE_WORKFLOW_PATH = f".github/workflows/{QUOTE_CAPTURE_WORKFLOW_FILE}"
 QUOTE_CAPTURE_WORKFLOW_NAME = "Serie A Odds Snapshots"
 GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
 SCHEMA_VERSION = "SERIE_A_ORIGINAL_V2_FORWARD_SOURCE_BEFORE_QUOTE_V1"
@@ -168,7 +169,7 @@ def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
     """Accept only successful manual main-branch runs of the exact Serie A quote collector."""
     url = (
         f"{GITHUB_API}/actions/workflows/"
-        f"{QUOTE_CAPTURE_WORKFLOW_PATH}/runs?per_page=100"
+        f"{QUOTE_CAPTURE_WORKFLOW_FILE}/runs?per_page=100"
     )
     data = _github_json(url, token=token, get=get)
     items = data.get("workflow_runs")
