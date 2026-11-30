@@ -24,6 +24,10 @@ def market(**overrides):
         "home_odds": 2.4, "draw_odds": 3.2, "away_odds": 3.0,
     }
     row.update(overrides)
+    if "created_at" not in overrides:
+        row["created_at"] = (
+            v2_preview.parse_utc(row["snapshot_time_utc"]) + timedelta(seconds=1)
+        ).isoformat()
     return row
 
 
@@ -68,6 +72,7 @@ def test_actual_sha_restored_candidate_is_used_and_shadow_is_not_active_market()
     )
     assert sum(shadow) == pytest.approx(1)
     assert row["model_candidate_sha256"] == v2_preview.FROZEN_SHA
+    assert row["quote_row_created_at_utc"] == market()["created_at"]
     assert row["eligible_for_frozen_prospective_cohort"] is False
     assert row["eligible_for_product_publication"] is False
     assert row["no_bet"] is True
@@ -165,13 +170,25 @@ def test_fallback_uses_latest_qualified_observation_only():
         v2_preview.shadow_preview([market(),market()], [features()], as_of_utc=NOW)
 
 
-def test_read_only_saved_supabase_query_does_not_call_provider():
+def test_read_only_saved_supabase_query_does_not_call_provider(monkeypatch):
+    import serie_a_v2_forward_capture as forward_capture
+
+    timeline = []
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-token")
+    monkeypatch.setattr(
+        forward_capture, "require_private_repository",
+        lambda *, token: timeline.append(("private-repository-gate", token)),
+    )
+
     class Result:
         data = [market()]
     class Q:
-        def __init__(self):
-            self.calls = []
-        def select(self, v): self.calls.append("select");return self
+        def __init__(self): self.calls = []
+        def select(self, v):
+            timeline.append(("select", v))
+            self.calls.append(("select", v))
+            assert "created_at" in v.split(",")
+            return self
         def eq(self, k, v): self.calls.append("eq");assert (k,v)==("league","SERIE_A");return self
         def gt(self, k, v): self.calls.append("gt"); assert k=="commence_time_utc";return self
         def order(self, *a, **kw): self.calls.append("order");return self
@@ -180,11 +197,57 @@ def test_read_only_saved_supabase_query_does_not_call_provider():
     class DB:
         def __init__(self): self.query=Q()
         def table(self, name):
+            timeline.append(("table", name))
             assert name=="odds_snapshots"
             return self.query
     db=DB()
     assert v2_preview.fetch_saved_upcoming_serie_a_quotes(db,now=NOW)==[market()]
-    assert db.query.calls==["select","eq","gt","order","limit","execute"]
+    assert timeline[0] == ("private-repository-gate", "synthetic-token")
+    assert timeline[1] == ("table", "odds_snapshots")
+    assert [call[0] if isinstance(call, tuple) else call for call in db.query.calls] == [
+        "select", "eq", "gt", "order", "limit", "execute"
+    ]
+
+
+def test_saved_quote_reader_fails_closed_before_database_access(monkeypatch):
+    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+    calls = []
+
+    class DB:
+        def table(self, name):
+            calls.append(name)
+            raise AssertionError("database must not be accessed while V2 live access is held")
+
+    with pytest.raises(PermissionError, match="MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=true"):
+        v2_preview.fetch_saved_upcoming_serie_a_quotes(DB(), now=NOW)
+    assert calls == []
+
+
+def test_shadow_preview_rejects_missing_or_backdated_quote_persistence():
+    missing = market()
+    del missing["created_at"]
+    with pytest.raises(ValueError, match="missing created_at"):
+        v2_preview.shadow_preview([missing], [features()], as_of_utc=NOW)
+
+    with pytest.raises(ValueError, match="persisted before snapshot time"):
+        v2_preview.shadow_preview(
+            [market(created_at="2026-10-13T13:59:59Z")], [features()], as_of_utc=NOW
+        )
+
+    with pytest.raises(ValueError, match="persisted at or after kickoff"):
+        v2_preview.shadow_preview(
+            [market(created_at=KICKOFF)], [features()], as_of_utc=NOW
+        )
+
+
+def test_quote_persisted_after_capture_clock_is_blocked():
+    report = v2_preview.shadow_preview(
+        [market(created_at="2026-10-13T16:00:00Z")], [features()], as_of_utc=NOW
+    )
+    assert report["scored"] == 0
+    assert report["blocked"]["FUTURE_QUOTE"] == 1
+
+
 
 
 def test_research_no_promotion_or_outcome_read_source():
