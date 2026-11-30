@@ -19,6 +19,7 @@ from serie_a_v2_forward_capture import (
     QUOTE_CAPTURE_JOB_NAME, _quote_row_sha256,
     capture_forward_with_source_preflight, discover_archives,
     discover_quote_capture_runs, prepare_forward_capture, verify_source_run, SOURCE_WORKFLOW_PATH,
+    EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1,
     get_archive, require_private_repository,
 )
 
@@ -280,6 +281,15 @@ def test_successful_exact_source_workflow_and_prequote_completion_required(monke
         "started_at": "2026-10-13T14:40:05Z",
         "completed_at": "2026-10-13T15:00:00Z",
     }
+    valid_workflow_blob = {
+        "path": SOURCE_WORKFLOW_PATH,
+        "type": "file",
+        "sha": EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1,
+    }
+    workflow_blob_url = (
+        "https://api.github.com/repos/MaksimBlud/football-ai/contents/"
+        + SOURCE_WORKFLOW_PATH + "?ref=" + "a" * 40
+    )
     hits = []
 
     def get(url, headers, timeout):
@@ -288,6 +298,8 @@ def test_successful_exact_source_workflow_and_prequote_completion_required(monke
             return Response(valid_run)
         if url.endswith("/actions/runs/456/jobs?per_page=100"):
             return Response({"total_count": 1, "jobs": [valid_job]})
+        if url == workflow_blob_url:
+            return Response(valid_workflow_blob)
         raise AssertionError("unexpected GitHub URL: " + url)
 
     result = verify_source_run(
@@ -297,8 +309,10 @@ def test_successful_exact_source_workflow_and_prequote_completion_required(monke
     assert hits == [
         "https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/456",
         "https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/456/jobs?per_page=100",
+        workflow_blob_url,
     ]
     assert result["workflow_path"] == SOURCE_WORKFLOW_PATH
+    assert result["source_workflow_blob_sha1"] == EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1
     assert result["workflow_name"] == "Serie A V2 Free Real-Quote Diagnostic"
     assert result["source_job_id"] == 789
     assert result["source_job_name"] == "free-diagnostic"
@@ -343,6 +357,23 @@ def test_successful_exact_source_workflow_and_prequote_completion_required(monke
             verify_source_run(
                 meta, quote_time=parse_utc("2026-10-14T06:00:00Z"),
                 token="test-token", get=bad_job_get,
+            )
+
+    for altered in [
+        {"path": ".github/workflows/other.yml"},
+        {"type": "dir"},
+        {"sha": "0" * 40},
+    ]:
+        def bad_workflow_get(url, headers, timeout):
+            if url.endswith("/actions/runs/456"):
+                return Response(valid_run)
+            if url.endswith("/actions/runs/456/jobs?per_page=100"):
+                return Response({"total_count": 1, "jobs": [valid_job]})
+            return Response({**valid_workflow_blob, **altered})
+        with pytest.raises(ValueError, match="source workflow YAML blob"):
+            verify_source_run(
+                meta, quote_time=parse_utc("2026-10-14T06:00:00Z"),
+                token="test-token", get=bad_workflow_get,
             )
 
     def truncated_jobs_get(url, headers, timeout):
@@ -1413,3 +1444,12 @@ def test_original_forward_cli_discovers_quote_capture_runs_before_source_preflig
     assert main.index("discover_archives(token=token)") < main.index("discover_quote_capture_runs(token=token)")
     assert main.index("discover_quote_capture_runs(token=token)") < main.index("capture_forward_with_source_preflight(")
     assert "quote_capture_runs=quote_capture_runs" in main
+
+
+def test_original_source_workflow_blob_pin_matches_exact_repository_bytes():
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / SOURCE_WORKFLOW_PATH
+    data = path.read_bytes()
+    actual = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\\0" + data).hexdigest()
+    assert EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1 == actual
