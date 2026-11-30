@@ -15,7 +15,7 @@ from serie_a_v2_live_diagnostic_report import _source_codes, PUBLIC_BASE
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_forward_capture import (
     ARTIFACT_NAME, ARCHIVE_REPORT, SOURCE_DIR,
-    QUOTE_CAPTURE_WORKFLOW_PATH, QUOTE_CAPTURE_WORKFLOW_NAME,
+    QUOTE_CAPTURE_WORKFLOW_FILE, QUOTE_CAPTURE_WORKFLOW_PATH, QUOTE_CAPTURE_WORKFLOW_NAME,
     capture_forward_with_source_preflight, discover_archives,
     discover_quote_capture_runs, prepare_forward_capture, verify_source_run, SOURCE_WORKFLOW_PATH,
     get_archive, require_private_repository,
@@ -1048,14 +1048,21 @@ def test_discover_quote_capture_runs_accepts_only_successful_manual_main_runs(mo
         {**valid, "id": 792, "conclusion": "failure"},
     ]
 
+    calls = []
+
     class Response:
         def raise_for_status(self): pass
         def json(self): return {"workflow_runs": [*ignored, valid]}
 
-    rows = discover_quote_capture_runs(
-        token="test-token",
-        get=lambda url, headers, timeout: Response(),
-    )
+    def get(url, headers, timeout):
+        calls.append(url)
+        return Response()
+
+    rows = discover_quote_capture_runs(token="test-token", get=get)
+    assert calls == [
+        "https://api.github.com/repos/MaksimBlud/football-ai/actions/workflows/"
+        + QUOTE_CAPTURE_WORKFLOW_FILE + "/runs?per_page=100"
+    ]
     assert len(rows) == 1
     assert rows[0]["run_id"] == 789
     assert rows[0]["workflow_path"] == QUOTE_CAPTURE_WORKFLOW_PATH
