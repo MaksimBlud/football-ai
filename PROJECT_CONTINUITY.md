@@ -6966,8 +6966,8 @@ No RLS DDL or policy change was applied. Do not enable RLS blindly; policies mus
 - New child [PR #1034](https://github.com/MaksimBlud/football-ai/pull/1034) pins the current-form source workflow YAML and source-capture script at the exact source-run commit:
   - workflow blob `a981a7f14fc91651d8e7247e77f3fd4540321138`;
   - source-capture script blob `d76a697d3aa24eb0438551ea453ac9a80673f500`.
-  - final HEAD `d3ab78365c44b4ac105445a808ec18ffc6ce38c9`, base exactly #1033 HEAD, 4 commits ahead / 0 behind.
-  - exact push run #46535993683 and exact PR run #46536002574 both passed **184 tests on Python 3.11 and 184 on Python 3.12**, compile and production `.pkl` diff guard. PR #1034 remains Draft / HUMAN-MERGE.
+  - final HEAD `ba4f58c6273e4812b18f53968ea1427e07a092c1`, base exactly #1033 HEAD, 6 commits ahead / 0 behind.
+  - exact push run #46536845395 and exact PR run #46536849128 both passed **184 tests on Python 3.11 and 184 on Python 3.12**, compile and production `.pkl` diff guard. The validation workflow also retains the original frozen-shadow test path filter. PR #1034 remains Draft / HUMAN-MERGE.
   - #781's intermediate source workflow/script blobs (`7629ee5bc8cd87d76452ca455c41092a30a49811` / `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4`) are intentionally not accepted by #1034; the exact post-restack #1033 blobs must be present before any source run can be admitted.
 - PRs #657, #659 and #660 were rechecked: all are closed/merged with recorded merge commits. No duplicate work was created for them.
 
