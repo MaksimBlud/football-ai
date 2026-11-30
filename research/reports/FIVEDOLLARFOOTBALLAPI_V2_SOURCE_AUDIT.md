@@ -43,7 +43,17 @@ This is only schema-level compatibility. It does **not** prove:
 
 The candidate is already frozen; this audit does not propose retraining, feature substitution, new imputation or weight changes. The generic Free history window is three months. That may be enough for the model's recent rolling windows once a season is mature, but it is not proven for every team/fixture and cannot reconstruct the candidate's historical training dataset.
 
-## 4. Quote timing — blocking issue
+## 3. Exact frozen 19-feature schema mapping
+
+The main-branch candidate contains these exact 19 ordered names (no additions or substitutions):
+
+`diff_points_5`, `diff_points_10`, `diff_points_venue5`, `diff_goals_for_5`, `diff_goals_for_10`, `diff_goals_against_5`, `diff_goals_against_10`, `diff_corners_for_5`, `diff_corners_for_10`, `diff_corners_against_5`, `diff_corners_against_10`, `diff_yellow_5`, `diff_yellow_10`, `diff_red_5`, `diff_red_10`, `diff_goals_for_venue5`, `diff_goals_against_venue5`, `diff_corners_for_venue5`, `diff_corners_against_venue5`
+
+The documented finished-fixture response exposes `goals.home/away`, `corners.home/away`, `cards.home/away.yellow/red`, team IDs/names, `kickoff_utc` and an explicit `finished` status. Points can be derived from the final score. This is a plausible schema-level mapping for all 19 frozen features, including venue-filtered rolling windows.
+
+This is **not** a Free-plan coverage proof. The provider's separate live-statistics endpoint is described as live match statistics; the candidate's 19 features do not require shots/possession. The mapping remains unverified against authenticated Free responses, per-fixture completeness, exact team identity/alias behavior and the frozen builder's numeric parity. No feature or weight is changed.
+
+## 5. Quote timing — blocking issue
 
 The docs show `opened_at` for the **opening** Bet365 1X2 price. The separate odds-history endpoint returns `recorded_at` for individual ticks, but the docs explicitly say that endpoint requires Ultra; Free and Pro receive `403 insufficient_plan`.
 
@@ -51,7 +61,7 @@ The reviewed Free/Pro fixture-odds response does not document a timestamp for th
 
 No quote is accepted for V2 until the exact pre-kickoff price field and its timing semantics are demonstrated with a permitted no-cost response.
 
-## 5. Safe source-before-quote design (not activated)
+## 6. Safe source-before-quote design (not activated)
 
 If the entitlement and quote contract are resolved, the safe design is:
 
@@ -66,7 +76,7 @@ If the entitlement and quote contract are resolved, the safe design is:
 
 Client receipt time proves when this project received the bytes, not when the provider first observed or last corrected each field. That limitation must remain explicit.
 
-## 6. Frozen-model and safety invariants
+## 7. Frozen-model and safety invariants
 
 - Original candidate SHA-256: `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
 - 19 ordered features; 20×2 weights.
@@ -79,7 +89,7 @@ Client receipt time proves when this project received the bytes, not when the pr
 
 **HOLD — do not integrate or schedule capture.** Reconsider only after the Free Serie A entitlement, finished-fixture field coverage, current pre-match 1X2 field/timestamp and acceptable private source-before-quote receipt/SHA protocol are demonstrated without a paid plan or protected-outcome access.
 
-## 7. Trust-center timing limitation
+## 8. Trust-center timing limitation
 
 The provider's Trust Center reports live-stat age from its own database and measures event-capture delay against the feed's own event minute. It explicitly does not claim an independent end-to-end clock for that probe. This is useful operational monitoring, but it does not provide a per-fixture first-observed timestamp or a per-field correction history for completed-match statistics. It therefore does not close the source-observation gap above.
 
