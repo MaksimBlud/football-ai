@@ -378,6 +378,10 @@ def test_original_forward_verifies_parent_and_zip_sha_before_saved_quote_reader(
     assert report["source_preflight"]["source_artifact_sha256"] == metadata[0]["sha256"]
     assert report["source_preflight"]["original_candidate_sha256"] == FROZEN_SHA
     assert report["source_preflight"]["quotes_read_after_source_preflight"] is True
+    quote_provenance = report["rows"][0]["quote_capture_run_provenance"]
+    assert quote_provenance["job_id"] == 456
+    assert quote_provenance["job_completed_at_utc"] == "2026-10-14T06:45:00+00:00"
+    assert quote_provenance["quote_row_sha256"] == _quote_row_sha256(quote())
     assert report["v2_diagnostic_previews_captured"] == 1
     assert report["eligible_for_frozen_prospective_cohort"] is False
     assert report["no_bet"] is True
