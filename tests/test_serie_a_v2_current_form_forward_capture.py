@@ -641,8 +641,8 @@ def test_current_form_forward_cli_skips_supabase_when_no_pinned_collector_run_fo
     monkeypatch.setattr(
         forward_module, "verify_latest_source_archive",
         lambda *_args, **_kwargs: {
-            "status": "VERIFIED", "verified": True, "artifact_id": archive["artifact_id"],
-            "parent_run": parent,
+            "status": "VERIFIED", "verified": True, "fresh_for_new_quote": True,
+            "artifact_id": archive["artifact_id"], "parent_run": parent,
         },
     )
     monkeypatch.setattr(forward_module, "discover_quote_capture_runs", lambda **_kwargs: [])
@@ -661,6 +661,67 @@ def test_current_form_forward_cli_skips_supabase_when_no_pinned_collector_run_fo
     forward_module.main()
     report = json.loads(output.read_text(encoding="utf-8"))
     assert report["quote_read_skipped"] is True
+    assert report["quote_read_skip_reason"] == "NO_POST_SOURCE_COLLECTOR_RUN"
+    assert report["quotes_read_from_supabase"] == 0
+    assert report["quote_capture_runs_verified_after_source"] == 0
+    assert report["quotes_seen"] == 0
+    assert report["target_outcomes_read"] is False
+    assert report["target_outcomes_scored"] is False
+
+
+
+def test_current_form_forward_cli_skips_collector_discovery_and_supabase_when_source_is_stale(
+    monkeypatch, tmp_path
+):
+    import builtins
+    import sys
+    import serie_a_v2_current_form_forward_capture as forward_module
+
+    output = tmp_path / "forward.json"
+    sources = tmp_path / "sources"
+    raw, archives = make_archive()
+    archive = archives[0]
+    parent = valid_parent(archive, quote_time=datetime.now(timezone.utc))
+    monkeypatch.setenv("GITHUB_REPOSITORY", forward_module.REPOSITORY)
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-read-only-token")
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "synthetic")
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setattr(
+        sys, "argv",
+        ["serie_a_v2_current_form_forward_capture.py", "--output", str(output),
+         "--sources-output-dir", str(sources)],
+    )
+    monkeypatch.setattr(forward_module, "require_private_repository", lambda **_kwargs: None)
+    monkeypatch.setattr(forward_module, "discover_archives", lambda **_kwargs: archives)
+    monkeypatch.setattr(
+        forward_module, "verify_latest_source_archive",
+        lambda *_args, **_kwargs: {
+            "status": "VERIFIED", "verified": True, "fresh_for_new_quote": False,
+            "artifact_id": archive["artifact_id"], "parent_run": parent,
+        },
+    )
+    monkeypatch.setattr(
+        forward_module, "discover_quote_capture_runs",
+        lambda **_kwargs: pytest.fail("collector catalog must not be queried for a stale source"),
+    )
+    monkeypatch.setattr(
+        forward_module, "fetch_saved_upcoming_serie_a_quotes",
+        lambda *_args, **_kwargs: pytest.fail("saved quotes must not be read for a stale source"),
+    )
+    original_import = builtins.__import__
+
+    def guarded_import(name, *args, **kwargs):
+        if name == "supabase":
+            raise AssertionError("Supabase must not be imported for a stale source archive")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    forward_module.main()
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["quote_read_skipped"] is True
+    assert report["quote_read_skip_reason"] == "SOURCE_ARCHIVE_NOT_FRESH"
     assert report["quotes_read_from_supabase"] == 0
     assert report["quote_capture_runs_verified_after_source"] == 0
     assert report["quotes_seen"] == 0
