@@ -29,6 +29,31 @@ def test_audit_is_pinned_to_the_original_frozen_v2_candidate():
     assert candidate["shadow_lambda"] == 1
     assert candidate["historical_stability_gate"] == "FAILED"
     assert candidate["prospective_outcome_gate"] == "CLOSED"
+    original = json.loads(
+        (ROOT / "research/models/market_anchor_v2_serie_a_frozen_candidate.json").read_text(encoding="utf-8")
+    )
+    assert candidate["feature_names"] == original["feature_names"]
+    assert candidate["feature_names"] == [
+        "diff_points_5",
+        "diff_points_10",
+        "diff_points_venue5",
+        "diff_goals_for_5",
+        "diff_goals_for_10",
+        "diff_goals_against_5",
+        "diff_goals_against_10",
+        "diff_corners_for_5",
+        "diff_corners_for_10",
+        "diff_corners_against_5",
+        "diff_corners_against_10",
+        "diff_yellow_5",
+        "diff_yellow_10",
+        "diff_red_5",
+        "diff_red_10",
+        "diff_goals_for_venue5",
+        "diff_goals_against_venue5",
+        "diff_corners_for_venue5",
+        "diff_corners_against_venue5"
+    ]
 
 
 def test_terms_allow_internal_models_and_cache_but_not_raw_feed_redistribution():
@@ -79,6 +104,21 @@ def test_documented_fixture_fields_are_only_schema_level_not_proven_free_coverag
     assert f["current_season_per_fixture_completeness_verified"] is False
     assert f["free_plan_finished_fixture_stats_verified"] is False
 
+
+
+def test_all_19_frozen_features_have_a_schema_level_provider_field_map():
+    m = manifest()
+    names = m["candidate"]["feature_names"]
+    mapping = m["fixture_schema"]["provider_field_mapping"]
+    assert len(names) == 19
+    assert len(set(names)) == 19
+    assert list(mapping.keys()) == names
+    assert m["fixture_schema"]["schema_level_mapping_possible"] is True
+    assert m["fixture_schema"]["documented_team_ids_and_names_available"] is True
+    assert m["fixture_schema"]["documented_kickoff_utc_and_finished_status_available"] is True
+    assert m["fixture_schema"]["finished_fixture_filter_supported"] is True
+    assert m["fixture_schema"]["free_plan_finished_fixture_stats_verified"] is False
+    assert m["fixture_schema"]["exact_19_feature_semantic_parity_verified"] is False
 
 def test_free_quote_timestamp_contract_fails_closed():
     q = manifest()["quote_timing"]
