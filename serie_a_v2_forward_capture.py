@@ -531,7 +531,7 @@ def capture_forward_with_source_preflight(
         started = run.get("run_started_at")
         completed = run.get("run_completed_at")
         if any(
-            not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None
+            not hasattr(value, "tzinfo") or value.tzinfo is None or value.utcoffset() is None
             for value in (created, started, completed)
         ):
             raise ValueError("quote capture run timestamps must be timezone-aware")
