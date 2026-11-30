@@ -613,7 +613,7 @@ def capture_forward_with_source_preflight(
         job_completed = run.get("job_completed_at")
         times = (created, started, job_created, job_started, job_completed)
         if any(
-            not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None
+            not hasattr(value, "tzinfo") or value.tzinfo is None or value.utcoffset() is None
             for value in times
         ):
             raise ValueError("quote capture workflow/job timestamps must be timezone-aware")
