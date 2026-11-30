@@ -284,7 +284,8 @@ def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
             )
             workflow_blob = _github_json(workflow_url, token=token, get=get)
             if (
-                workflow_blob.get("path") != QUOTE_CAPTURE_WORKFLOW_PATH
+                not isinstance(workflow_blob, dict)
+                or workflow_blob.get("path") != QUOTE_CAPTURE_WORKFLOW_PATH
                 or workflow_blob.get("type") != "file"
                 or workflow_blob.get("sha") != EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1
             ):
