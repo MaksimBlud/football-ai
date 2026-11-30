@@ -68,7 +68,7 @@
   "fixture_schema": {
     "full_time_goals_available_in_documented_fixture_response": true,
     "full_time_corners_available_in_documented_fixture_response": true,
-    "_full_time_cards_available_in_documented_fixture_response": true,
+    "full_time_cards_available_in_documented_fixture_response": true,
     "event_timeline_includes_goals_corners_yellow_red_cards": true,
     "original_v2_required_feature_families": [
       "points",
