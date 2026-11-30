@@ -1215,6 +1215,14 @@ def test_discover_quote_capture_runs_uses_exact_successful_snapshot_job_window(m
     assert rows[0]["job_completed_at"] == parse_utc("2026-10-14T06:45:00Z")
 
 
+@pytest.mark.parametrize(
+    "catalog",
+    [
+        {"workflow_runs": []},
+        {"total_count": 2, "workflow_runs": [{"id": 789}]},
+        {"total_count": 0, "workflow_runs": [{"id": 789}]},
+    ],
+)
 def test_discover_quote_capture_runs_rejects_incomplete_run_catalog_before_job_lookup(monkeypatch, catalog):
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     calls = []
@@ -1236,14 +1244,6 @@ def test_discover_quote_capture_runs_rejects_incomplete_run_catalog_before_job_l
     assert calls[0].endswith("/actions/workflows/" + QUOTE_CAPTURE_WORKFLOW_FILE + "/runs?per_page=100")
 
 
-@pytest.mark.parametrize(
-    "catalog",
-    [
-        {"workflow_runs": []},
-        {"total_count": 2, "workflow_runs": [{"id": 789}]},
-        {"total_count": 0, "workflow_runs": [{"id": 789}]},
-    ],
-)
 @pytest.mark.parametrize("change", ["run_id", "run_attempt", "head_sha", "name", "conclusion"])
 def test_discover_quote_capture_runs_rejects_mismatched_snapshot_job(monkeypatch, change):
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
