@@ -781,33 +781,40 @@ def main() -> None:
     quote_capture_runs = []
     quotes = []
     quote_read_skipped = True
+    quote_read_skip_reason = "SOURCE_ARCHIVE_NOT_VERIFIED"
     selected_archives = []
     selected_archive_id = None
     preverified_parent = None
     if source_verification.get("verified") is True:
-        selected_archive_id = source_verification.get("artifact_id")
-        selected_archives = [
-            archive for archive in archives
-            if archive.get("artifact_id") == selected_archive_id
-        ]
-        if len(selected_archives) != 1:
-            raise ValueError("verified latest source artifact is missing or ambiguous in archive catalog")
-        preverified_parent = source_verification.get("parent_run")
-        if not isinstance(preverified_parent, dict):
-            raise ValueError("verified latest source artifact lacks its authenticated parent run")
-        source_parent_completed = parse_utc(preverified_parent["run_completed_at_utc"])
-        discovered_quote_runs = discover_quote_capture_runs(token=token)
-        quote_capture_runs = [
-            run for run in discovered_quote_runs
-            if run["job_started_at"] > source_parent_completed
-        ]
-        # No successful pinned collector job after source completion means no
-        # Supabase initialization and no saved-quote read.
-        if quote_capture_runs:
-            from supabase import create_client
-            client = create_client(url, key)
-            quotes = fetch_saved_upcoming_serie_a_quotes(client, now=now)
-            quote_read_skipped = False
+        if source_verification.get("fresh_for_new_quote") is not True:
+            quote_read_skip_reason = "SOURCE_ARCHIVE_NOT_FRESH"
+        else:
+            selected_archive_id = source_verification.get("artifact_id")
+            selected_archives = [
+                archive for archive in archives
+                if archive.get("artifact_id") == selected_archive_id
+            ]
+            if len(selected_archives) != 1:
+                raise ValueError("verified latest source artifact is missing or ambiguous in archive catalog")
+            preverified_parent = source_verification.get("parent_run")
+            if not isinstance(preverified_parent, dict):
+                raise ValueError("verified latest source artifact lacks its authenticated parent run")
+            source_parent_completed = parse_utc(preverified_parent["run_completed_at_utc"])
+            discovered_quote_runs = discover_quote_capture_runs(token=token)
+            quote_capture_runs = [
+                run for run in discovered_quote_runs
+                if run["job_started_at"] > source_parent_completed
+            ]
+            # No successful pinned collector job after source completion means no
+            # Supabase initialization and no saved-quote read.
+            if quote_capture_runs:
+                from supabase import create_client
+                client = create_client(url, key)
+                quotes = fetch_saved_upcoming_serie_a_quotes(client, now=now)
+                quote_read_skipped = False
+                quote_read_skip_reason = None
+            else:
+                quote_read_skip_reason = "NO_POST_SOURCE_COLLECTOR_RUN"
 
     def verify_preverified_parent(archive: Mapping[str, Any], *, quote_time: datetime) -> dict:
         if selected_archive_id is None or archive.get("artifact_id") != selected_archive_id:
@@ -830,6 +837,7 @@ def main() -> None:
     )
     report["latest_source_archive_verification"] = source_verification
     report["quote_read_skipped"] = quote_read_skipped
+    report["quote_read_skip_reason"] = quote_read_skip_reason
     report["quotes_read_from_supabase"] = len(quotes)
     report["quote_capture_runs_verified_after_source"] = len(quote_capture_runs)
     report["quote_capture_run_ids"] = [run["run_id"] for run in quote_capture_runs]
@@ -841,6 +849,7 @@ def main() -> None:
         "candidate_sha256": report["candidate_sha256"],
         "quotes_seen": report["quotes_seen"],
         "quote_read_skipped": report["quote_read_skipped"],
+        "quote_read_skip_reason": report["quote_read_skip_reason"],
         "quote_capture_runs_verified_after_source": report["quote_capture_runs_verified_after_source"],
         "latest_source_archive_verification": report["latest_source_archive_verification"],
         "v2_current_form_shadow_captured": report["v2_current_form_shadow_captured"],
