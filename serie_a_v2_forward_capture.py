@@ -201,8 +201,13 @@ def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
     )
     data = _github_json(url, token=token, get=get)
     items = data.get("workflow_runs")
-    if not isinstance(items, list):
-        raise ValueError("GitHub quote workflow response lacks workflow_runs")
+    total_count = data.get("total_count")
+    if (
+        not isinstance(items, list)
+        or type(total_count) is not int
+        or total_count != len(items)
+    ):
+        raise ValueError("GitHub quote workflow run list is malformed or truncated")
     out = []
     seen_ids = set()
     for item in items:
