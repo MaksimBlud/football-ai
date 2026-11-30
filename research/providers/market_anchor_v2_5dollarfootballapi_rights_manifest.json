@@ -13,7 +13,28 @@
     "active_lambda": 0,
     "shadow_lambda": 1,
     "historical_stability_gate": "FAILED",
-    "prospective_outcome_gate": "CLOSED"
+    "prospective_outcome_gate": "CLOSED",
+    "feature_names": [
+      "diff_points_5",
+      "diff_points_10",
+      "diff_points_venue5",
+      "diff_goals_for_5",
+      "diff_goals_for_10",
+      "diff_goals_against_5",
+      "diff_goals_against_10",
+      "diff_corners_for_5",
+      "diff_corners_for_10",
+      "diff_corners_against_5",
+      "diff_corners_against_10",
+      "diff_yellow_5",
+      "diff_yellow_10",
+      "diff_red_5",
+      "diff_red_10",
+      "diff_goals_for_venue5",
+      "diff_goals_against_venue5",
+      "diff_corners_for_venue5",
+      "diff_corners_against_venue5"
+    ]
   },
   "official_sources": {
     "terms": "https://5dollarfootballapi.com/terms",
@@ -80,7 +101,32 @@
     ],
     "exact_19_feature_semantic_parity_verified": false,
     "current_season_per_fixture_completeness_verified": false,
-    "free_plan_finished_fixture_stats_verified": false
+    "free_plan_finished_fixture_stats_verified": false,
+    "documented_team_ids_and_names_available": true,
+    "documented_kickoff_utc_and_finished_status_available": true,
+    "finished_fixture_filter_supported": true,
+    "schema_level_mapping_possible": true,
+    "provider_field_mapping": {
+      "diff_points_5": "derive 3/1/0 points from goals.home/goals.away and status=finished; last 5 team matches",
+      "diff_points_10": "derive 3/1/0 points from goals.home/goals.away and status=finished; last 10 team matches",
+      "diff_points_venue5": "same points derivation restricted to target venue; last 5",
+      "diff_goals_for_5": "goals.home/goals.away mapped to each team; last 5",
+      "diff_goals_for_10": "goals.home/goals.away mapped to each team; last 10",
+      "diff_goals_against_5": "opponent goals from goals.home/goals.away; last 5",
+      "diff_goals_against_10": "opponent goals from goals.home/goals.away; last 10",
+      "diff_corners_for_5": "corners.home/corners.away mapped to each team; last 5",
+      "diff_corners_for_10": "corners.home/corners.away mapped to each team; last 10",
+      "diff_corners_against_5": "opponent corners from corners.home/corners.away; last 5",
+      "diff_corners_against_10": "opponent corners from corners.home/corners.away; last 10",
+      "diff_yellow_5": "cards.home.yellow/cards.away.yellow; last 5",
+      "diff_yellow_10": "cards.home.yellow/cards.away.yellow; last 10",
+      "diff_red_5": "cards.home.red/cards.away.red; last 5",
+      "diff_red_10": "cards.home.red/cards.away.red; last 10",
+      "diff_goals_for_venue5": "goals.home/goals.away filtered to target venue; last 5",
+      "diff_goals_against_venue5": "opponent goals filtered to target venue; last 5",
+      "diff_corners_for_venue5": "corners.home/corners.away filtered to target venue; last 5",
+      "diff_corners_against_venue5": "opponent corners filtered to target venue; last 5"
+    }
   },
   "quote_timing": {
     "one_x_two_opening_opened_at_documented": true,
