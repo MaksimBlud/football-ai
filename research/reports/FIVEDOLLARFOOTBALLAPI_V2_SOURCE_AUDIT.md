@@ -43,7 +43,7 @@ This is only schema-level compatibility. It does **not** prove:
 
 The candidate is already frozen; this audit does not propose retraining, feature substitution, new imputation or weight changes. The generic Free history window is three months. That may be enough for the model's recent rolling windows once a season is mature, but it is not proven for every team/fixture and cannot reconstruct the candidate's historical training dataset.
 
-## 3. Exact frozen 19-feature schema mapping
+## 4. Exact frozen 19-feature schema mapping
 
 The main-branch candidate contains these exact 19 ordered names (no additions or substitutions):
 
@@ -85,12 +85,13 @@ Client receipt time proves when this project received the bytes, not when the pr
 - Prospective outcome-read gate remains CLOSED.
 - No provider API call, account/key creation, data download, Supabase access/write/DDL, protected 2026/27 target-outcome read, inference, training/refit, weight/feature/threshold change, production `.pkl` change, schedule change or promotion.
 
-## Decision
-
-**HOLD — do not integrate or schedule capture.** Reconsider only after the Free Serie A entitlement, finished-fixture field coverage, current pre-match 1X2 field/timestamp and acceptable private source-before-quote receipt/SHA protocol are demonstrated without a paid plan or protected-outcome access.
-
 ## 8. Trust-center timing limitation
 
 The provider's Trust Center reports live-stat age from its own database and measures event-capture delay against the feed's own event minute. It explicitly does not claim an independent end-to-end clock for that probe. This is useful operational monitoring, but it does not provide a per-fixture first-observed timestamp or a per-field correction history for completed-match statistics. It therefore does not close the source-observation gap above.
 
 The generic API history paragraph says Free has three months and Pro has twelve months; the separate Community Access page advertises twelve months for that distinct $0 plan. The audit records those as separate plan claims and does not assume Community eligibility.
+
+## Decision
+
+**HOLD — do not integrate or schedule capture.** Reconsider only after the Free Serie A entitlement, finished-fixture field coverage, current pre-match 1X2 field/timestamp and acceptable private source-before-quote receipt/SHA protocol are demonstrated without a paid plan or protected-outcome access.
+
