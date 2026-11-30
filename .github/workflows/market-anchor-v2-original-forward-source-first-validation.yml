@@ -81,8 +81,8 @@ jobs:
             serie_a_v2_prequote_source_archive_gate.py \
             serie_a_v2_live_diagnostic_report.py \
             serie_a_v2_asof_feature_manifest.py \
-            serie_a_v2_frozen_shadow_preview.py \\
-            serie_a_v2_current_form_forward_capture.py \\
+            serie_a_v2_frozen_shadow_preview.py \
+            serie_a_v2_current_form_forward_capture.py \
             serie_a_v2_current_form_source_capture.py
       - name: Run original V2 source-first and frozen-contract regressions
         run: |
@@ -94,8 +94,8 @@ jobs:
             tests/test_serie_a_v2_live_diagnostic_report.py \
             tests/test_serie_a_v2_asof_feature_manifest.py \
             tests/test_serie_a_v2_atalanta_alias.py \
-            tests/test_serie_a_v2_frozen_shadow_preview.py \\
-            tests/test_serie_a_v2_current_form_forward_capture.py \\
+            tests/test_serie_a_v2_frozen_shadow_preview.py \
+            tests/test_serie_a_v2_current_form_forward_capture.py \
             tests/test_serie_a_v2_current_form_source_capture.py
       - name: Guard production model binaries
         run: git diff --exit-code origin/main...HEAD -- '*.pkl'
