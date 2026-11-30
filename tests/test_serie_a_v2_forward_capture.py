@@ -581,6 +581,13 @@ def test_original_forward_cli_verifies_parent_and_zip_before_lazy_database_impor
         return [quote()]
 
     monkeypatch.setattr(forward_module, "discover_archives", discover_archives)
+
+    def discover_quote_runs(*, token):
+        events.append("quote_run_discovery")
+        assert token == "synthetic-token"
+        return [quote_capture_run()]
+
+    monkeypatch.setattr(forward_module, "discover_quote_capture_runs", discover_quote_runs)
     monkeypatch.setattr(forward_module, "verify_source_run", verify_parent)
     monkeypatch.setattr(forward_module, "get_archive", download_archive)
     monkeypatch.setattr(forward_module, "fetch_saved_upcoming_serie_a_quotes", read_quotes)
@@ -609,6 +616,7 @@ def test_original_forward_cli_verifies_parent_and_zip_before_lazy_database_impor
     assert events == [
         "private_repository_check",
         "archive_discovery",
+        "quote_run_discovery",
         "parent_verification",
         "archive_download_and_sha_input",
         "database_import",
@@ -677,6 +685,13 @@ def test_original_forward_cli_invalid_archive_sha_blocks_database_import_and_quo
         raise AssertionError("invalid source ZIP SHA must block saved quote access")
 
     monkeypatch.setattr(forward_module, "discover_archives", discover_archives)
+
+    def discover_quote_runs(*, token):
+        events.append("quote_run_discovery")
+        assert token == "synthetic-token"
+        return [quote_capture_run()]
+
+    monkeypatch.setattr(forward_module, "discover_quote_capture_runs", discover_quote_runs)
     monkeypatch.setattr(forward_module, "verify_source_run", verify_parent)
     monkeypatch.setattr(forward_module, "get_archive", tampered_archive)
     monkeypatch.setattr(
@@ -712,6 +727,7 @@ def test_original_forward_cli_invalid_archive_sha_blocks_database_import_and_quo
     assert events == [
         "private_repository_check",
         "archive_discovery",
+        "quote_run_discovery",
         "parent_verification",
         "archive_download_and_sha_input",
     ]
