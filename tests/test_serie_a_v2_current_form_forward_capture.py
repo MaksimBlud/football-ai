@@ -22,6 +22,12 @@ from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL, REQUIRED_COLUMNS,
 )
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
+from serie_a_v2_forward_capture import (
+    EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
+    QUOTE_CAPTURE_JOB_NAME,
+    QUOTE_CAPTURE_WORKFLOW_NAME,
+    QUOTE_CAPTURE_WORKFLOW_PATH,
+)
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes
 
 
@@ -63,6 +69,29 @@ def make_current_csv():
             f"{day.strftime('%d/%m/%Y')},Juventus,Napoli,1,0,H,5,3,2,1,0,0"
         )
     return (header + "\n" + "\n".join(rows) + "\n").encode()
+
+
+
+def valid_quote_capture_runs(item=None):
+    item = item or quote()
+    snapshot = datetime.fromisoformat(item["snapshot_time_utc"].replace("Z", "+00:00"))
+    persisted = datetime.fromisoformat(item["created_at"].replace("Z", "+00:00"))
+    job_started = snapshot - timedelta(seconds=10)
+    job_completed = persisted + timedelta(seconds=10)
+    return [{
+        "run_id": 456, "run_attempt": 1, "head_sha": "b" * 40,
+        "workflow_path": QUOTE_CAPTURE_WORKFLOW_PATH,
+        "workflow_name": QUOTE_CAPTURE_WORKFLOW_NAME,
+        "workflow_blob_sha1": EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
+        "head_branch": "main", "event": "workflow_dispatch",
+        "status": "completed", "conclusion": "success",
+        "run_created_at": job_started - timedelta(seconds=20),
+        "run_started_at": job_started - timedelta(seconds=10),
+        "job_id": 789, "job_name": QUOTE_CAPTURE_JOB_NAME,
+        "job_run_attempt": 1, "job_head_sha": "b" * 40,
+        "job_created_at": job_started - timedelta(seconds=5),
+        "job_started_at": job_started, "job_completed_at": job_completed,
+    }]
 
 
 def make_archive():
@@ -306,6 +335,7 @@ def test_current_form_v2_scores_only_future_quote_with_prequote_source_and_stays
         as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
         load_archive=lambda artifact_id: raw,
         verify_parent_run=valid_parent,
+        quote_capture_runs=valid_quote_capture_runs(quote()),
         write_sources_to=tmp_path,
     )
     assert report["quotes_seen"] == 1
@@ -414,6 +444,60 @@ def test_current_form_rejects_identical_home_away_before_source_io():
     assert calls == []
 
 
+
+def test_current_form_quote_requires_a_successful_pinned_collector_run_after_source_parent():
+    raw, archives = make_archive()
+    calls = []
+    report = prepare_forward_capture(
+        [quote()], archives,
+        as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+        load_archive=lambda _artifact_id: calls.append("load") or raw,
+        verify_parent_run=lambda archive, *, quote_time: (
+            calls.append("parent") or valid_parent(archive, quote_time=quote_time)
+        ),
+        quote_capture_runs=[],
+    )
+    assert report["v2_current_form_shadow_captured"] == 0
+    assert report["blocked"]["QUOTE_CAPTURE_RUN_UNVERIFIED"] == 1
+    assert report["rows"][0]["status"] == "QUOTE_CAPTURE_RUN_UNVERIFIED"
+    assert calls == ["parent"]
+
+
+def test_current_form_rejects_quote_collector_workflow_yaml_sha_tampering():
+    raw, archives = make_archive()
+    run = valid_quote_capture_runs(quote())[0]
+    run["workflow_blob_sha1"] = "0" * 40
+    with pytest.raises(ValueError, match="frozen YAML SHA"):
+        prepare_forward_capture(
+            [quote()], archives,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda _artifact_id: raw,
+            verify_parent_run=valid_parent,
+            quote_capture_runs=[run],
+        )
+
+
+def test_current_form_collector_job_must_start_after_source_parent_completion():
+    raw, archives = make_archive()
+    run = valid_quote_capture_runs(quote())[0]
+    source_completed = datetime.fromisoformat(PARENT_COMPLETED)
+    run["run_created_at"] = source_completed - timedelta(minutes=2)
+    run["run_started_at"] = source_completed - timedelta(minutes=1)
+    run["job_created_at"] = source_completed - timedelta(seconds=30)
+    run["job_started_at"] = source_completed - timedelta(seconds=10)
+    run["job_completed_at"] = datetime(2026, 10, 19, 5, 31, tzinfo=timezone.utc)
+    report = prepare_forward_capture(
+        [quote()], archives,
+        as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=valid_parent,
+        quote_capture_runs=[run],
+    )
+    assert report["v2_current_form_shadow_captured"] == 0
+    assert report["blocked"]["QUOTE_CAPTURE_RUN_UNVERIFIED"] == 1
+    assert report["rows"][0]["status"] == "QUOTE_CAPTURE_RUN_UNVERIFIED"
+
+
 def test_real_archive_verification_is_reported_even_without_any_fresh_quote(tmp_path):
     raw, archives = make_archive()
     report = verify_latest_source_archive(
@@ -480,6 +564,7 @@ def test_source_archive_digest_tampering_fails_closed():
             as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
             load_archive=lambda _artifact_id: raw + b"tampered",
             verify_parent_run=valid_parent,
+            quote_capture_runs=valid_quote_capture_runs(quote()),
         )
 
 
@@ -504,6 +589,7 @@ def test_current_form_source_older_than_24h_at_quote_is_blocked():
         as_of_utc=datetime(2026, 10, 19, 7, 5, tzinfo=timezone.utc),
         load_archive=lambda _artifact_id: raw,
         verify_parent_run=valid_parent,
+        quote_capture_runs=valid_quote_capture_runs(stale_quote),
     )
     assert report["v2_current_form_shadow_captured"] == 0
     assert report["blocked"]["SOURCE_ARCHIVE_TOO_OLD"] == 1
@@ -524,6 +610,62 @@ def test_unverified_parent_cannot_admit_quote():
     assert report["blocked"]["SOURCE_PARENT_UNVERIFIED"] == 1
     assert report["rows"][0]["status"] == "SOURCE_PARENT_UNVERIFIED"
 
+
+
+
+def test_current_form_forward_cli_skips_supabase_when_no_pinned_collector_run_follows_source(
+    monkeypatch, tmp_path
+):
+    import builtins
+    import sys
+    import serie_a_v2_current_form_forward_capture as forward_module
+
+    output = tmp_path / "forward.json"
+    sources = tmp_path / "sources"
+    raw, archives = make_archive()
+    archive = archives[0]
+    parent = valid_parent(archive, quote_time=datetime.now(timezone.utc))
+    monkeypatch.setenv("GITHUB_REPOSITORY", forward_module.REPOSITORY)
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-read-only-token")
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "synthetic")
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setattr(
+        sys, "argv",
+        ["serie_a_v2_current_form_forward_capture.py", "--output", str(output),
+         "--sources-output-dir", str(sources)],
+    )
+    monkeypatch.setattr(forward_module, "require_private_repository", lambda **_kwargs: None)
+    monkeypatch.setattr(forward_module, "discover_archives", lambda **_kwargs: archives)
+    monkeypatch.setattr(
+        forward_module, "verify_latest_source_archive",
+        lambda *_args, **_kwargs: {
+            "status": "VERIFIED", "verified": True, "artifact_id": archive["artifact_id"],
+            "parent_run": parent,
+        },
+    )
+    monkeypatch.setattr(forward_module, "discover_quote_capture_runs", lambda **_kwargs: [])
+    monkeypatch.setattr(
+        forward_module, "fetch_saved_upcoming_serie_a_quotes",
+        lambda *_args, **_kwargs: pytest.fail("saved quotes must not be read without a post-source collector run"),
+    )
+    original_import = builtins.__import__
+
+    def guarded_import(name, *args, **kwargs):
+        if name == "supabase":
+            raise AssertionError("Supabase must not be imported without a post-source collector run")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    forward_module.main()
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["quote_read_skipped"] is True
+    assert report["quotes_read_from_supabase"] == 0
+    assert report["quote_capture_runs_verified_after_source"] == 0
+    assert report["quotes_seen"] == 0
+    assert report["target_outcomes_read"] is False
+    assert report["target_outcomes_scored"] is False
 
 
 def test_current_form_forward_cli_holds_before_archive_or_supabase_access(monkeypatch, tmp_path):
