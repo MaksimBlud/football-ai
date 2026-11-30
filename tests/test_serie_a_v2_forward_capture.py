@@ -1724,5 +1724,5 @@ def test_quote_capture_workflow_blob_pin_matches_exact_repository_bytes():
     from pathlib import Path
     path = Path(__file__).resolve().parents[1] / QUOTE_CAPTURE_WORKFLOW_PATH
     data = path.read_bytes()
-    actual = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\\0" + data).hexdigest()
+    actual = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
     assert EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1 == actual
