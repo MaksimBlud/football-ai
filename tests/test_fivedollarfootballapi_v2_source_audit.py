@@ -3,6 +3,7 @@
 These tests do not contact the provider, create an account, read outcomes,
 access Supabase, calculate features, or run the frozen candidate.
 """
+import hashlib
 import json
 from pathlib import Path
 
@@ -14,6 +15,12 @@ WORKFLOW_PATH = ROOT / ".github/workflows/serie-a-v2-5dollarfootballapi-source-a
 
 def manifest():
     return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+
+
+def git_blob_sha1(path: Path) -> str:
+    data = path.read_bytes()
+    header = f"blob {len(data)}\\0".encode("ascii")
+    return hashlib.sha1(header + data).hexdigest()
 
 
 def test_audit_is_pinned_to_the_original_frozen_v2_candidate():
@@ -33,6 +40,15 @@ def test_audit_is_pinned_to_the_original_frozen_v2_candidate():
         (ROOT / "research/models/market_anchor_v2_serie_a_frozen_candidate.json").read_text(encoding="utf-8")
     )
     assert candidate["feature_names"] == original["features"]
+    candidate_path = ROOT / "research/models/market_anchor_v2_serie_a_frozen_candidate.json"
+    builder_path = ROOT / "historical_football_signal_lab.py"
+    assert candidate["git_blob_sha1"] == "ac1303f6b096664983fbf52443bd0a381b23ba21"
+    assert candidate["feature_builder_path"] == "historical_football_signal_lab.py"
+    assert candidate["feature_builder_git_blob_sha1"] == "401b3a0893371bfa4a488ec92a4a54af2678c8f7"
+    assert git_blob_sha1(candidate_path) == candidate["git_blob_sha1"]
+    assert git_blob_sha1(builder_path) == candidate["feature_builder_git_blob_sha1"]
+    asof_source = (ROOT / "serie_a_v2_asof_feature_manifest.py").read_text(encoding="utf-8")
+    assert f'FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA = "{candidate["feature_builder_git_blob_sha1"]}"' in asof_source
     assert candidate["feature_names"] == [
         "diff_points_5",
         "diff_points_10",
