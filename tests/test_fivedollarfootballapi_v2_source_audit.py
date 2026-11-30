@@ -1,0 +1,138 @@
+"""Offline contract tests for the 5DollarFootballAPI source audit.
+
+These tests do not contact the provider, create an account, read outcomes,
+access Supabase, calculate features, or run the frozen candidate.
+"""
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST_PATH = ROOT / "research/providers/market_anchor_v2_5dollarfootballapi_rights_manifest.json"
+REPORT_PATH = ROOT / "research/reports/FIVEDOLLARFOOTBALLAPI_V2_SOURCE_AUDIT.md"
+WORKFLOW_PATH = ROOT / ".github/workflows/serie-a-v2-5dollarfootballapi-source-audit.yml"
+
+
+def manifest():
+    return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+
+
+def test_audit_is_pinned_to_the_original_frozen_v2_candidate():
+    m = manifest()
+    candidate = m["candidate"]
+    assert candidate["name"] == "MARKET_ANCHOR_1X2_V2"
+    assert candidate["artifact_sha256"] == (
+        "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6"
+    )
+    assert candidate["feature_count"] == 19
+    assert candidate["weight_shape"] == [20, 2]
+    assert candidate["active_lambda"] == 0
+    assert candidate["shadow_lambda"] == 1
+    assert candidate["historical_stability_gate"] == "FAILED"
+    assert candidate["prospective_outcome_gate"] == "CLOSED"
+
+
+def test_terms_allow_internal_models_and_cache_but_not_raw_feed_redistribution():
+    rights = manifest()["rights"]
+    assert rights["internal_models_allowed"] is True
+    assert rights["internal_tools_allowed"] is True
+    assert rights["api_response_caching_allowed"] is True
+    assert rights["raw_feed_resale_or_redistribution_allowed"] is False
+    assert rights["free_public_product_attribution_required"] is True
+    assert rights["private_internal_attribution_required"] is False
+
+
+def test_free_and_community_limits_are_recorded_without_assuming_eligibility():
+    m = manifest()
+    free = m["free_plan"]
+    community = m["community_access"]
+    assert free["price_usd_per_month"] == 0
+    assert free["requests_per_hour"] == 60
+    assert free["requests_per_minute_cap"] == 20
+    assert free["history_window_months"] == 3
+    assert free["batch_fixture_odds_available"] is False
+    assert free["serie_a_entitlement"] == "CONFLICTING_OFFICIAL_DOCUMENTATION"
+    assert community["price_usd_per_month"] == 0
+    assert community["requests_per_hour"] == 300
+    assert community["history_window_months"] == 12
+    assert community["eligibility_is_self_attested"] is True
+    assert community["user_eligibility_assumed"] is False
+    assert community["activated"] is False
+
+
+def test_serie_a_free_claim_conflicts_with_data_quality_plan_label():
+    s = manifest()["serie_a_public_evidence"]
+    assert s["dedicated_page_claims_free_tier"] is True
+    assert s["data_quality_page_minimum_plan"] == "Pro"
+    assert s["dedicated_page_finished_matches_last_12_months"] == 381
+    assert s["data_quality_page_finished_matches_last_12_months"] == 384
+    assert "conflict" in s["plan_and_count_conflict"].lower()
+
+
+def test_documented_fixture_fields_are_only_schema_level_not_proven_free_coverage():
+    f = manifest()["fixture_schema"]
+    assert f["full_time_goals_available_in_documented_fixture_response"] is True
+    assert f["full_time_corners_available_in_documented_fixture_response"] is True
+    assert f["full_time_cards_available_in_documented_fixture_response"] is True
+    assert f["event_timeline_includes_goals_corners_yellow_red_cards"] is True
+    assert len(f["original_v2_required_feature_families"]) == 5
+    assert f["exact_19_feature_semantic_parity_verified"] is False
+    assert f["current_season_per_fixture_completeness_verified"] is False
+    assert f["free_plan_finished_fixture_stats_verified"] is False
+
+
+def test_free_quote_timestamp_contract_fails_closed():
+    q = manifest()["quote_timing"]
+    assert q["one_x_two_opening_opened_at_documented"] is True
+    assert q["odds_history_recorded_at_documented"] is True
+    assert q["odds_history_minimum_plan"] == "Ultra"
+    assert q["odds_history_available_on_free"] is False
+    assert q["odds_history_available_on_pro"] is False
+    assert q["current_pre_match_price_timestamp_documented"] is False
+    assert q["current_quote_freshness_semantics_verified"] is False
+
+
+def test_client_receipt_and_sha_are_a_future_design_not_an_activated_capture():
+    s = manifest()["source_observation"]
+    assert s["provider_first_observed_timestamp_documented"] is False
+    assert s["per_field_correction_timestamp_documented"] is False
+    assert s["client_response_received_at_can_be_recorded"] is True
+    assert s["raw_response_sha256_can_be_recorded"] is True
+    assert s["source_before_quote_can_be_enforced_by_sequential_capture"] is True
+    assert s["sequential_capture_protocol_activated"] is False
+
+
+def test_no_live_access_or_model_changes_are_authorized():
+    m = manifest()
+    assert m["research_decision"] == "HOLD_CONFLICTING_FREE_ENTITLEMENT_AND_QUOTE_TIMESTAMP"
+    assert m["automated_capture_authorized"] is False
+    assert m["frozen_inference_authorized"] is False
+    assert m["integration_allowed"] is False
+    assert m["account_created"] is False
+    assert m["api_key_created"] is False
+    assert m["provider_api_calls"] == 0
+    assert m["provider_data_downloads"] == 0
+    assert m["supabase_reads"] == 0
+    assert m["supabase_writes"] == 0
+    assert m["protected_2026_27_target_outcomes_read"] is False
+    assert m["model_or_weight_changes"] == 0
+    assert m["production_pkl_changes"] == 0
+    assert m["schedule_changes"] == 0
+
+
+def test_report_and_offline_only_workflow_are_present_and_safe():
+    report = REPORT_PATH.read_text(encoding="utf-8")
+    workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
+    assert "HOLD_CONFLICTING_FREE_ENTITLEMENT_AND_QUOTE_TIMESTAMP" in report
+    assert "source_response_received_at < quote_response_received_at < kickoff" in report
+    assert "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6" in report
+    assert "pull_request:" in workflow
+    assert "schedule:" not in workflow
+    assert "workflow_dispatch:" not in workflow
+    assert "secrets." not in workflow
+    assert "SUPABASE" not in workflow
+    assert "THE_ODDS_API" not in workflow
+    assert "api.5dollarfootballapi.com" not in workflow
+    assert "permissions:\n  contents: read" in workflow
+    assert "persist-credentials: false" in workflow
+    assert "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683" in workflow
+    assert "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065" in workflow
