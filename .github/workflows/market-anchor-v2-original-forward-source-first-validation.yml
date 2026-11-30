@@ -12,6 +12,7 @@ on:
       - research/v2-quote-run-catalog-completeness-on-1030-20261130-run11
       - research/v2-original-source-workflow-yaml-sha-on-1031-20261130-run11
       - research/v2-original-forward-event-identity-restack-on-1032-20261130-run11
+      - research/v2-quote-collector-workflow-yaml-sha-on-1024-20261130-run11
     paths:
       - "serie_a_v2_forward_capture.py"
       - "serie_a_v2_frozen_shadow_preview.py"
