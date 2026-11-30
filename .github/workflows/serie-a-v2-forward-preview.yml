@@ -16,8 +16,10 @@ on:
     branches:
       - main
       - research/v2-strict-persisted-quote-time-on-1022-20261130-run11
+      - research/v2-quote-job-provenance-on-1028-20261130-run11
       - research/v2-quote-capture-run-provenance-on-1025-20261130-run11-r2
       - research/v2-quote-job-provenance-on-1028-20261130-run11
+      - research/v2-source-job-provenance-on-1029-20261130-run11
     paths:
       - "serie_a_v2_forward_capture.py"
       - "save_serie_a_odds_snapshot.py"
