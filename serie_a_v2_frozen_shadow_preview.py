@@ -114,16 +114,24 @@ def shadow_preview(
     original = load_verified_original()
     feature_keys = tuple(original["features"])
     feature_by_key: dict[tuple[str, str, str, datetime], Mapping[str, Any]] = {}
+    feature_event_identity: dict[str, tuple[str, str, datetime]] = {}
     for item in feature_snapshots:
         _guard_outcome_free(item)
         if not all(k in item for k in FEATURE_KEYS):
             raise ValueError("feature manifest has missing fields")
         ident = _key(item)
+        if ident[1].casefold() == ident[2].casefold():
+            raise ValueError("identical home/away team identities")
+        previous_identity = feature_event_identity.get(ident[0])
+        if previous_identity is not None and previous_identity != ident[1:]:
+            raise ValueError("conflicting feature fixture identity for event_id")
+        feature_event_identity[ident[0]] = ident[1:]
         if ident in feature_by_key:
             raise ValueError("duplicate feature identity")
         feature_by_key[ident] = item
 
     unique: set[tuple[str, str, str, datetime, datetime]] = set()
+    market_event_identity: dict[str, tuple[str, str, datetime]] = {}
     latest: dict[tuple[str, str, str, datetime], tuple[datetime, Mapping[str, Any]]] = {}
     for row in market_snapshots:
         _guard_outcome_free(row)
@@ -132,8 +140,12 @@ def shadow_preview(
         if row["league"] != "SERIE_A":
             raise ValueError("non-Serie-A observations forbidden")
         ident = _key(row)
-        if ident[1] == ident[2]:
+        if ident[1].casefold() == ident[2].casefold():
             raise ValueError("identical home/away team identities")
+        previous_identity = market_event_identity.get(ident[0])
+        if previous_identity is not None and previous_identity != ident[1:]:
+            raise ValueError("conflicting market fixture identity for event_id")
+        market_event_identity[ident[0]] = ident[1:]
         snapshot = parse_utc(row["snapshot_time_utc"])
         observation_key = (*ident, snapshot)
         if observation_key in unique:

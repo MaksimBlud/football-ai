@@ -246,6 +246,53 @@ def test_current_form_rejects_bad_persistence_before_any_source_io_or_output(
     assert not output_dir.exists()
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("away_team", "Roma"),
+        ("commence_time_utc", "2026-10-19T20:00:00Z"),
+    ],
+)
+def test_current_form_rejects_conflicting_event_id_fixture_before_source_io_or_output(
+    field, value, tmp_path
+):
+    raw, archives = make_archive()
+    first = quote()
+    conflicting = quote()
+    conflicting[field] = value
+    calls = []
+    output_dir = tmp_path / "must-not-be-created"
+    with pytest.raises(ValueError, match="conflicting current-form fixture identity for event_id"):
+        prepare_forward_capture(
+            [first, conflicting], archives,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda _artifact_id: calls.append("load") or raw,
+            verify_parent_run=lambda archive, *, quote_time: (
+                calls.append("parent") or valid_parent(archive, quote_time=quote_time)
+            ),
+            write_sources_to=output_dir,
+        )
+    assert calls == []
+    assert not output_dir.exists()
+
+
+def test_current_form_rejects_identical_home_away_before_source_io():
+    raw, archives = make_archive()
+    item = quote()
+    item["away_team"] = item["home_team"]
+    calls = []
+    with pytest.raises(ValueError, match="identical home/away team identities"):
+        prepare_forward_capture(
+            [item], archives,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda _artifact_id: calls.append("load") or raw,
+            verify_parent_run=lambda archive, *, quote_time: (
+                calls.append("parent") or valid_parent(archive, quote_time=quote_time)
+            ),
+        )
+    assert calls == []
+
+
 def test_real_archive_verification_is_reported_even_without_any_fresh_quote(tmp_path):
     raw, archives = make_archive()
     report = verify_latest_source_archive(

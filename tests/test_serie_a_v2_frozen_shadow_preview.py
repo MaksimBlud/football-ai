@@ -161,6 +161,34 @@ def test_feature_identity_and_frozen_feature_list_cannot_be_guessed():
         v2_preview.shadow_preview([market()], [features(), features()], as_of_utc=NOW)
 
 
+@pytest.mark.parametrize(
+    "tamper",
+    [
+        {"away_team": "Roma"},
+        {"commence_time_utc": "2026-10-20T19:00:00Z"},
+    ],
+)
+def test_market_event_id_cannot_be_reused_for_a_conflicting_fixture(tamper):
+    with pytest.raises(ValueError, match="conflicting market fixture identity for event_id"):
+        v2_preview.shadow_preview(
+            [market(), market(**tamper)], [features()], as_of_utc=NOW
+        )
+
+
+@pytest.mark.parametrize(
+    "tamper",
+    [
+        {"away_team": "Roma"},
+        {"commence_time_utc": "2026-10-20T19:00:00Z"},
+    ],
+)
+def test_feature_event_id_cannot_be_reused_for_a_conflicting_fixture(tamper):
+    with pytest.raises(ValueError, match="conflicting feature fixture identity for event_id"):
+        v2_preview.shadow_preview(
+            [market()], [features(), features(**tamper)], as_of_utc=NOW
+        )
+
+
 def test_fallback_uses_latest_qualified_observation_only():
     earlier = market(snapshot_time_utc="2026-10-13T12:00:00Z",home_odds=3.0)
     report = v2_preview.shadow_preview([market(),earlier], [features()], as_of_utc=NOW)
