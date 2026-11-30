@@ -192,6 +192,7 @@ def test_current_form_v2_scores_only_future_quote_with_prequote_source_and_stays
     assert report["v2_current_form_shadow_captured"] == 1
     row = report["rows"][0]
     assert row["status"] == "CURRENT_FORM_V2_SHADOW_CAPTURED_PREKICKOFF"
+    assert row["quote_row_created_at_utc"] == quote()["created_at"]
     preview = row["v2_preview"]
     assert preview["model_candidate_sha256"] == FROZEN_SHA
     assert preview["eligible_for_current_form_forward_shadow"] is True
@@ -209,6 +210,40 @@ def test_current_form_v2_scores_only_future_quote_with_prequote_source_and_stays
     assert report["production_or_supabase_writes"] == 0
     assert report["paid_provider_calls"] == 0
     assert len(list(tmp_path.glob("current-form-source-artifact-*.zip"))) == 1
+
+
+@pytest.mark.parametrize(
+    ("created_at", "message"),
+    [
+        (None, "missing created_at"),
+        ("2026-10-19T05:29:59Z", "persisted before declared snapshot time"),
+        ("2026-10-19T05:40:01Z", "persisted after capture clock"),
+        ("2026-10-19T18:00:00Z", "persisted at or after kickoff"),
+    ],
+)
+def test_current_form_rejects_bad_persistence_before_any_source_io_or_output(
+    created_at, message, tmp_path
+):
+    raw, archives = make_archive()
+    item = quote()
+    if created_at is None:
+        del item["created_at"]
+    else:
+        item["created_at"] = created_at
+    calls = []
+    output_dir = tmp_path / "must-not-be-created"
+    with pytest.raises(ValueError, match=message):
+        prepare_forward_capture(
+            [item], archives,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda _artifact_id: calls.append("load") or raw,
+            verify_parent_run=lambda archive, *, quote_time: (
+                calls.append("parent") or valid_parent(archive, quote_time=quote_time)
+            ),
+            write_sources_to=output_dir,
+        )
+    assert calls == []
+    assert not output_dir.exists()
 
 
 def test_real_archive_verification_is_reported_even_without_any_fresh_quote(tmp_path):
