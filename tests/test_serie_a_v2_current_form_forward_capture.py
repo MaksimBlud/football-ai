@@ -1,5 +1,6 @@
 from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
+from pathlib import Path
 import hashlib
 import json
 import zipfile
@@ -10,8 +11,12 @@ from serie_a_v2_current_form_forward_capture import (
     ARTIFACT_NAME,
     MANIFEST_FILENAME,
     SOURCE_WORKFLOW_PATH,
+    SOURCE_CAPTURE_SCRIPT_PATH,
+    EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1,
+    EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1,
     prepare_forward_capture,
     verify_latest_source_archive,
+    verify_source_run,
 )
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL, REQUIRED_COLUMNS,
@@ -177,6 +182,121 @@ def valid_parent(archive, *, quote_time):
         "run_created_at_utc": PARENT_CREATED,
         "run_completed_at_utc": PARENT_COMPLETED,
     }
+
+
+def _github_response(payload):
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return payload
+
+    return Response()
+
+
+def _source_run_payload():
+    return {
+        "id": 123,
+        "path": SOURCE_WORKFLOW_PATH,
+        "head_branch": "main",
+        "head_sha": HEAD,
+        "status": "completed",
+        "conclusion": "success",
+        "event": "schedule",
+        "created_at": PARENT_CREATED,
+        "updated_at": PARENT_COMPLETED,
+    }
+
+
+def _source_component_metadata(component_path, **altered):
+    expected = (
+        EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1
+        if component_path == SOURCE_WORKFLOW_PATH
+        else EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1
+    )
+    return {"path": component_path, "type": "file", "sha": expected, **altered}
+
+
+def test_verify_source_run_pins_exact_workflow_and_capture_script_at_parent_commit():
+    archive = {"run_id": 123, "head_sha": HEAD, "created_at": ARTIFACT_CREATED}
+    responses = {
+        f"https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/123":
+            _source_run_payload(),
+        f"https://api.github.com/repos/MaksimBlud/football-ai/contents/{SOURCE_WORKFLOW_PATH}?ref={HEAD}":
+            _source_component_metadata(SOURCE_WORKFLOW_PATH),
+        f"https://api.github.com/repos/MaksimBlud/football-ai/contents/{SOURCE_CAPTURE_SCRIPT_PATH}?ref={HEAD}":
+            _source_component_metadata(SOURCE_CAPTURE_SCRIPT_PATH),
+    }
+    calls = []
+
+    def get(url, headers, timeout):
+        calls.append(url)
+        assert headers["Accept"] == "application/vnd.github+json"
+        assert timeout == 30
+        return _github_response(responses[url])
+
+    quote_time = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
+    cache = {}
+    proof = verify_source_run(
+        archive, quote_time=quote_time, token="synthetic-github-token",
+        get=get, blob_cache=cache,
+    )
+    assert proof["source_workflow_blob_sha1"] == EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1
+    assert proof["source_capture_script_path"] == SOURCE_CAPTURE_SCRIPT_PATH
+    assert proof["source_capture_script_blob_sha1"] == EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1
+    assert calls == list(responses)
+    assert cache == {
+        (HEAD, SOURCE_WORKFLOW_PATH): EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1,
+        (HEAD, SOURCE_CAPTURE_SCRIPT_PATH): EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1,
+    }
+
+
+@pytest.mark.parametrize(
+    ("path", "altered", "message"),
+    [
+        (SOURCE_WORKFLOW_PATH, {"path": ".github/workflows/other.yml"}, "source workflow blob"),
+        (SOURCE_WORKFLOW_PATH, {"type": "dir"}, "source workflow blob"),
+        (SOURCE_WORKFLOW_PATH, {"sha": "0" * 40}, "source workflow blob"),
+        (SOURCE_CAPTURE_SCRIPT_PATH, {"path": "other.py"}, "source capture script blob"),
+        (SOURCE_CAPTURE_SCRIPT_PATH, {"type": "dir"}, "source capture script blob"),
+        (SOURCE_CAPTURE_SCRIPT_PATH, {"sha": "0" * 40}, "source capture script blob"),
+    ],
+)
+def test_verify_source_run_rejects_changed_source_workflow_or_capture_script(path, altered, message):
+    archive = {"run_id": 123, "head_sha": HEAD, "created_at": ARTIFACT_CREATED}
+    responses = [
+        _source_run_payload(),
+        _source_component_metadata(SOURCE_WORKFLOW_PATH, **(
+            altered if path == SOURCE_WORKFLOW_PATH else {}
+        )),
+    ]
+    if path == SOURCE_CAPTURE_SCRIPT_PATH:
+        responses.append(_source_component_metadata(SOURCE_CAPTURE_SCRIPT_PATH, **altered))
+
+    def get(_url, headers, timeout):
+        return _github_response(responses.pop(0))
+
+    quote_time = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
+    with pytest.raises(ValueError, match=message):
+        verify_source_run(
+            archive, quote_time=quote_time, token="synthetic-github-token", get=get
+        )
+
+
+def test_current_form_source_workflow_and_capture_script_constants_match_git_blobs():
+    root = Path(__file__).resolve().parents[1]
+
+    def git_blob_sha1(path):
+        data = (root / path).read_bytes()
+        header = b"blob " + str(len(data)).encode("ascii") + bytes([0])
+        return hashlib.sha1(header + data).hexdigest()
+
+    assert git_blob_sha1(SOURCE_WORKFLOW_PATH) == EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1
+    assert (
+        git_blob_sha1(SOURCE_CAPTURE_SCRIPT_PATH)
+        == EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1
+    )
 
 
 def test_current_form_v2_scores_only_future_quote_with_prequote_source_and_stays_no_bet(tmp_path):

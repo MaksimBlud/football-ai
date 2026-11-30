@@ -13,9 +13,15 @@ on:
       - research/v2-original-source-workflow-yaml-sha-on-1031-20261130-run11
       - research/v2-original-forward-event-identity-restack-on-1032-20261130-run11
       - research/v2-quote-collector-workflow-yaml-sha-on-1024-20261130-run11
+      - research/v2-current-form-source-workflow-sha-on-1033-20261130-run11
     paths:
       - "serie_a_v2_forward_capture.py"
       - "serie_a_v2_frozen_shadow_preview.py"
+      - "serie_a_v2_current_form_forward_capture.py"
+      - "serie_a_v2_current_form_source_capture.py"
+      - "tests/test_serie_a_v2_current_form_forward_capture.py"
+      - "tests/test_serie_a_v2_current_form_source_capture.py"
+      - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
       - "tests/test_serie_a_v2_frozen_shadow_preview.py"
       - "tests/test_serie_a_v2_forward_capture.py"
       - ".github/workflows/market-anchor-v2-original-forward-source-first-validation.yml"
@@ -26,6 +32,11 @@ on:
       - "serie_a_v2_forward_capture.py"
       - "tests/test_serie_a_v2_forward_capture.py"
       - "serie_a_v2_frozen_shadow_preview.py"
+      - "serie_a_v2_current_form_forward_capture.py"
+      - "serie_a_v2_current_form_source_capture.py"
+      - "tests/test_serie_a_v2_current_form_forward_capture.py"
+      - "tests/test_serie_a_v2_current_form_source_capture.py"
+      - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
       - "tests/test_serie_a_v2_frozen_shadow_preview.py"
       - ".github/workflows/market-anchor-v2-original-forward-source-first-validation.yml"
       - ".github/workflows/serie-a-frozen-v2-shadow-tests.yml"
@@ -71,7 +82,9 @@ jobs:
             serie_a_v2_prequote_source_archive_gate.py \
             serie_a_v2_live_diagnostic_report.py \
             serie_a_v2_asof_feature_manifest.py \
-            serie_a_v2_frozen_shadow_preview.py
+            serie_a_v2_frozen_shadow_preview.py \
+            serie_a_v2_current_form_forward_capture.py \
+            serie_a_v2_current_form_source_capture.py
       - name: Run original V2 source-first and frozen-contract regressions
         run: |
           python -m pytest -q \
@@ -82,6 +95,8 @@ jobs:
             tests/test_serie_a_v2_live_diagnostic_report.py \
             tests/test_serie_a_v2_asof_feature_manifest.py \
             tests/test_serie_a_v2_atalanta_alias.py \
-            tests/test_serie_a_v2_frozen_shadow_preview.py
+            tests/test_serie_a_v2_frozen_shadow_preview.py \
+            tests/test_serie_a_v2_current_form_forward_capture.py \
+            tests/test_serie_a_v2_current_form_source_capture.py
       - name: Guard production model binaries
         run: git diff --exit-code origin/main...HEAD -- '*.pkl'
