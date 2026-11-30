@@ -356,7 +356,7 @@ def verify_source_run(archive: dict, *, quote_time: datetime,
             or artifact_created.tzinfo is None
             or artifact_created.utcoffset() is None):
         raise ValueError("source archive artifact creation time must be timezone-aware")
-    if not job_started <= artifact_created <= job_completed:
+    if not job_started < artifact_created <= job_completed:
         raise ValueError("source archive artifact was not created inside its verified source job")
     if not job_completed < quote_time:
         raise ValueError("source workflow job was not successfully finished before quote")
