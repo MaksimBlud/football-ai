@@ -1715,7 +1715,7 @@ def test_original_forward_rejects_unpinned_quote_workflow_before_saved_quote_rea
             fetch_quotes=lambda: calls.append("quotes") or [quote()],
             load_archive=lambda _artifact_id: calls.append("archive") or raw,
             verify_parent_run=lambda archive, quote_time: (
-                calls.append("parent") or fake_verified_parent_run(archive, quote_time)
+                calls.append("parent") or _fully_verified_parent(archive, quote_time)
             ),
         )
     assert calls == ["parent"]
