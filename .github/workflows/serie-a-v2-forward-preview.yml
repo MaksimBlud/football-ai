@@ -14,6 +14,15 @@ on:
     - cron: "8 8 * * *"
   push:
     branches: [main]
+  pull_request:
+    branches:
+      - main
+      - research/v2-strict-persisted-quote-time-on-1022-20261130-run11
+    paths:
+      - "serie_a_v2_forward_capture.py"
+      - "save_serie_a_odds_snapshot.py"
+      - "tests/test_serie_a_v2_forward_capture.py"
+      - ".github/workflows/serie-a-v2-forward-preview.yml"
     paths:
       - "serie_a_v2_forward_capture.py"
       - "serie_a_v2_prequote_source_archive_gate.py"
