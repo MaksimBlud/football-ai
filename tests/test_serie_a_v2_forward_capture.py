@@ -1453,3 +1453,136 @@ def test_original_source_workflow_blob_pin_matches_exact_repository_bytes():
     data = path.read_bytes()
     actual = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
     assert EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1 == actual
+
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("away_team", "Roma"),
+        ("commence_time_utc", "2026-10-21T18:00:00Z"),
+    ],
+)
+def test_original_forward_rejects_conflicting_event_id_before_archive_io_or_output(
+    field, value, tmp_path
+):
+    raw, metadata = make_source_archive()
+    first = quote()
+    conflicting = quote("2026-10-14T06:30:00Z")
+    conflicting[field] = value
+    calls = []
+    output_dir = tmp_path / "must-not-be-created"
+
+    with pytest.raises(
+        ValueError, match="conflicting forward fixture identity for event_id"
+    ):
+        prepare_forward_capture(
+            [first, conflicting],
+            metadata,
+            as_of_utc=NOW,
+            load_archive=lambda _artifact_id: calls.append("download") or raw,
+            verify_parent_run=lambda archive, quote_time: (
+                calls.append("parent")
+                or fake_verified_parent_run(archive, quote_time)
+            ),
+            write_archives_to=output_dir,
+        )
+
+    assert calls == []
+    assert not output_dir.exists()
+
+
+def test_original_forward_rejects_identical_home_away_before_archive_io():
+    raw, metadata = make_source_archive()
+    item = quote()
+    item["away_team"] = item["home_team"]
+    calls = []
+
+    with pytest.raises(ValueError, match="identical home/away team identities"):
+        prepare_forward_capture(
+            [item],
+            metadata,
+            as_of_utc=NOW,
+            load_archive=lambda _artifact_id: calls.append("download") or raw,
+            verify_parent_run=lambda archive, quote_time: (
+                calls.append("parent")
+                or fake_verified_parent_run(archive, quote_time)
+            ),
+        )
+
+    assert calls == []
+
+
+def test_original_forward_allows_multiple_snapshots_for_one_unchanged_fixture():
+    raw, metadata = make_source_archive()
+    first = quote()
+    second = quote("2026-10-14T06:30:00Z")
+    calls = []
+
+    report = prepare_forward_capture(
+        [first, second],
+        metadata,
+        as_of_utc=NOW,
+        load_archive=lambda _artifact_id: calls.append("archive") or raw,
+        verify_parent_run=lambda archive, quote_time: (
+            calls.append("parent")
+            or fake_verified_parent_run(archive, quote_time)
+        ),
+    )
+
+    assert calls == ["parent", "archive"]
+    assert report["quotes_seen"] == 2
+    assert report["future_quotes_checked"] == 2
+    assert report["v2_diagnostic_previews_captured"] == 2
+    assert {row["event_id"] for row in report["rows"]} == {first["event_id"]}
+
+
+def test_source_first_rejects_conflicting_event_id_after_quote_read_before_quote_processing(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    raw, metadata = make_source_archive()
+    first = quote()
+    conflicting = quote("2026-10-14T06:30:00Z")
+    conflicting["away_team"] = "Roma"
+    calls = []
+    output_dir = tmp_path / "must-not-be-created"
+
+    def verify_parent(archive, quote_time):
+        calls.append("parent")
+        return _fully_verified_parent(archive, quote_time)
+
+    def load_archive(artifact_id):
+        calls.append("archive")
+        assert artifact_id == metadata[0]["artifact_id"]
+        return raw
+
+    def fetch_quotes():
+        calls.append("quotes")
+        return [first, conflicting]
+
+    monkeypatch.setattr(
+        forward_capture,
+        "make_report",
+        lambda *_args, **_kwargs: pytest.fail(
+            "conflicting event identity must stop before feature construction"
+        ),
+    )
+
+    with pytest.raises(
+        ValueError, match="conflicting forward fixture identity for event_id"
+    ):
+        capture_forward_with_source_preflight(
+            metadata,
+            as_of_utc=NOW,
+            quote_capture_runs=[quote_capture_run()],
+            fetch_quotes=fetch_quotes,
+            load_archive=load_archive,
+            verify_parent_run=verify_parent,
+            write_archives_to=output_dir,
+        )
+
+    # The source artifact is deliberately preflighted before quote reading.
+    # The invalid quote batch must not proceed to per-quote processing/output.
+    assert calls == ["parent", "archive", "quotes"]
+    assert not output_dir.exists()
