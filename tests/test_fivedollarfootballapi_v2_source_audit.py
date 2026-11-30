@@ -99,6 +99,8 @@ def test_client_receipt_and_sha_are_a_future_design_not_an_activated_capture():
     assert s["raw_response_sha256_can_be_recorded"] is True
     assert s["source_before_quote_can_be_enforced_by_sequential_capture"] is True
     assert s["sequential_capture_protocol_activated"] is False
+    assert s["trust_center_event_delay_probe_is_independent_clock"] is False
+    assert s["trust_center_reports_live_stat_age_not_historical_per_field_correction_time"] is True
 
 
 def test_no_live_access_or_model_changes_are_authorized():
