@@ -1186,7 +1186,7 @@ def test_discover_quote_capture_runs_uses_exact_successful_snapshot_job_window(m
         "completed_at": "2026-10-14T06:45:00Z",
     }
     responses = [
-        {"workflow_runs": [*ignored, valid]},
+        {"total_count": len(ignored) + 1, "workflow_runs": [*ignored, valid]},
         {"total_count": 1, "jobs": [job]},
     ]
     calls = []
@@ -1213,6 +1213,35 @@ def test_discover_quote_capture_runs_uses_exact_successful_snapshot_job_window(m
     assert rows[0]["job_name"] == "snapshot"
     assert rows[0]["job_started_at"] == parse_utc("2026-10-14T05:30:00Z")
     assert rows[0]["job_completed_at"] == parse_utc("2026-10-14T06:45:00Z")
+
+
+@pytest.mark.parametrize(
+    "catalog",
+    [
+        {"workflow_runs": []},
+        {"total_count": 2, "workflow_runs": [{"id": 789}]},
+        {"total_count": 0, "workflow_runs": [{"id": 789}]},
+    ],
+)
+def test_discover_quote_capture_runs_rejects_incomplete_run_catalog_before_job_lookup(monkeypatch, catalog):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    calls = []
+
+    class Response:
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return catalog
+
+    def get(url, headers, timeout):
+        calls.append(url)
+        return Response()
+
+    with pytest.raises(ValueError, match="run list is malformed or truncated"):
+        discover_quote_capture_runs(token="test-token", get=get)
+
+    assert len(calls) == 1
+    assert calls[0].endswith("/actions/workflows/" + QUOTE_CAPTURE_WORKFLOW_FILE + "/runs?per_page=100")
 
 
 @pytest.mark.parametrize("change", ["run_id", "run_attempt", "head_sha", "name", "conclusion"])
@@ -1243,7 +1272,7 @@ def test_discover_quote_capture_runs_rejects_mismatched_snapshot_job(monkeypatch
         "conclusion": {"conclusion": "failure"},
     }
     job.update(job_changes[change])
-    responses = [{"workflow_runs": [valid]}, {"total_count": 1, "jobs": [job]}]
+    responses = [{"total_count": 1, "workflow_runs": [valid]}, {"total_count": 1, "jobs": [job]}]
 
     class Response:
         def __init__(self, data): self.data = data
@@ -1276,7 +1305,7 @@ def test_discover_quote_capture_runs_rejects_truncated_job_pagination(monkeypatc
         "started_at": "2026-10-14T05:30:00Z",
         "completed_at": "2026-10-14T06:45:00Z",
     }
-    responses = [{"workflow_runs": [valid]}, {"total_count": 2, "jobs": [job]}]
+    responses = [{"total_count": 1, "workflow_runs": [valid]}, {"total_count": 2, "jobs": [job]}]
 
     class Response:
         def __init__(self, data): self.data = data
