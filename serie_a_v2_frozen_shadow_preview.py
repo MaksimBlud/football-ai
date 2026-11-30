@@ -34,6 +34,7 @@ MARKET_KEYS = (
     "event_id", "league", "home_team", "away_team", "commence_time_utc",
     "snapshot_time_utc", "home_odds", "draw_odds", "away_odds",
 )
+SAVED_QUOTE_KEYS = MARKET_KEYS + ("created_at",)
 FEATURE_KEYS = (
     "event_id", "home_team", "away_team", "commence_time_utc",
     "feature_history_cutoff_utc", "features",
@@ -107,8 +108,8 @@ def shadow_preview(
     This module cannot verify that source; it marks every preview NOT eligible
     for the strict preregistered prospective V2 cohort. Do not persist it.
     """
-    if as_of_utc.tzinfo is None:
-        raise ValueError("as_of_utc must be timezone-aware")
+    if as_of_utc.tzinfo is None or as_of_utc.utcoffset() is None:
+        raise ValueError("as_of_utc must have a real UTC offset")
     now = as_of_utc.astimezone(timezone.utc)
     original = load_verified_original()
     feature_keys = tuple(original["features"])
@@ -140,6 +141,13 @@ def shadow_preview(
         unique.add(observation_key)
         if not snapshot < ident[3]:
             raise ValueError("market quote at or after kickoff")
+        if "created_at" not in row:
+            raise ValueError("market observation is missing created_at")
+        created_at = parse_utc(row["created_at"])
+        if created_at < snapshot:
+            raise ValueError("market quote row persisted before snapshot time")
+        if not created_at < ident[3]:
+            raise ValueError("market quote row persisted at or after kickoff")
         old = latest.get(ident)
         if old is None or snapshot > old[0]:
             latest[ident] = (snapshot, row)
@@ -153,7 +161,8 @@ def shadow_preview(
         if not now < kickoff:
             blocked["EXPIRED_FIXTURE"] += 1
             continue
-        if not snapshot <= now:
+        created_at = parse_utc(row["created_at"])
+        if not snapshot <= now or created_at > now:
             blocked["FUTURE_QUOTE"] += 1
             continue
         if now - snapshot > MAX_QUOTE_AGE:
@@ -207,6 +216,7 @@ def shadow_preview(
             "league": "SERIE_A", "event_id": event_id,
             "home_team": home, "away_team": away,
             "kickoff_utc": kickoff.isoformat(), "market_snapshot_time_utc": snapshot.isoformat(),
+            "quote_row_created_at_utc": created_at.isoformat(),
             "feature_history_cutoff_utc": cutoff.isoformat(),
             "observed_frozen_feature_count": len(feature_keys) - len(missing_names),
             "median_imputed_frozen_feature_count": len(missing_names),
@@ -248,16 +258,46 @@ def shadow_preview(
 
 
 def fetch_saved_upcoming_serie_a_quotes(client: Any, *, now: datetime) -> list[dict]:
-    """Read *existing* observations only. No odds provider call or DB write."""
+    """Read only strictly pre-kickoff persisted quotes after the private V2 access gate."""
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("saved quote capture clock must have a real UTC offset")
+    token = os.environ.get("GITHUB_TOKEN", "")
+    # Import lazily to avoid the forward-capture module cycle. This guard runs
+    # before client.table(), including when this helper is called directly.
+    from serie_a_v2_forward_capture import require_private_repository
+    require_private_repository(token=token)
+
+    now_utc = now.astimezone(timezone.utc)
     items = (
         client.table("odds_snapshots")
-        .select(",".join(MARKET_KEYS))
+        .select(",".join(SAVED_QUOTE_KEYS))
         .eq("league", "SERIE_A")
-        .gt("commence_time_utc", now.astimezone(timezone.utc).isoformat())
+        .gt("commence_time_utc", now_utc.isoformat())
         .order("snapshot_time_utc", desc=True)
         .limit(1000).execute().data or []
     )
-    return list(items)
+    if not isinstance(items, list):
+        raise ValueError("saved quote query returned a non-list payload")
+    validated = []
+    for row in items:
+        if not isinstance(row, Mapping):
+            raise ValueError("saved quote row must be a mapping")
+        _guard_outcome_free(row)
+        if not all(key in row for key in SAVED_QUOTE_KEYS):
+            raise ValueError("saved quote row is missing required market or created_at fields")
+        snapshot = parse_utc(row["snapshot_time_utc"])
+        created_at = parse_utc(row["created_at"])
+        kickoff = parse_utc(row["commence_time_utc"])
+        if not snapshot < kickoff:
+            raise ValueError("saved quote snapshot is at or after kickoff")
+        if created_at < snapshot:
+            raise ValueError("saved quote row persisted before snapshot time")
+        if not created_at < kickoff:
+            raise ValueError("saved quote row persisted at or after kickoff")
+        if snapshot > now_utc or created_at > now_utc:
+            raise ValueError("saved quote row is future-dated relative to capture clock")
+        validated.append(dict(row))
+    return validated
 
 
 def main() -> None:
