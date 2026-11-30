@@ -250,40 +250,134 @@ def test_successful_exact_source_workflow_and_prequote_completion_required(monke
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     _, artifacts = make_source_archive()
     meta = artifacts[0]
+
     class Response:
-        def __init__(self, data): self.data = data
-        def raise_for_status(self): pass
-        def json(self): return self.data
-    valid = {
+        def __init__(self, data):
+            self.data = data
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return self.data
+
+    valid_run = {
         "id": 456, "path": SOURCE_WORKFLOW_PATH,
-        "head_branch": "main", "head_sha": "a"*40,
+        "name": "Serie A V2 Free Real-Quote Diagnostic",
+        "head_branch": "main", "head_sha": "a" * 40,
         "status": "completed", "conclusion": "success",
-        "event": "push",
+        "event": "push", "run_attempt": 1,
         "created_at": "2026-10-13T14:40:00Z",
-        "updated_at": "2026-10-13T15:01:00Z",
+        "run_started_at": "2026-10-13T14:40:01Z",
+        # A later workflow update must not replace the exact job boundary.
+        "updated_at": "2026-10-14T06:01:00Z",
+    }
+    valid_job = {
+        "id": 789, "name": "free-diagnostic",
+        "workflow_name": "Serie A V2 Free Real-Quote Diagnostic",
+        "run_id": 456, "run_attempt": 1,
+        "head_branch": "main", "head_sha": "a" * 40,
+        "status": "completed", "conclusion": "success",
+        "created_at": "2026-10-13T14:40:02Z",
+        "started_at": "2026-10-13T14:40:05Z",
+        "completed_at": "2026-10-13T15:00:00Z",
     }
     hits = []
+
     def get(url, headers, timeout):
         hits.append(url)
-        return Response(valid)
-    result = verify_source_run(meta, quote_time=parse_utc("2026-10-14T06:00:00Z"),
-                               token="test-token", get=get)
-    assert hits == ["https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/456"]
+        if url.endswith("/actions/runs/456"):
+            return Response(valid_run)
+        if url.endswith("/actions/runs/456/jobs?per_page=100"):
+            return Response({"total_count": 1, "jobs": [valid_job]})
+        raise AssertionError("unexpected GitHub URL: " + url)
+
+    result = verify_source_run(
+        meta, quote_time=parse_utc("2026-10-14T06:00:00Z"),
+        token="test-token", get=get,
+    )
+    assert hits == [
+        "https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/456",
+        "https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/456/jobs?per_page=100",
+    ]
     assert result["workflow_path"] == SOURCE_WORKFLOW_PATH
-    assert result["run_completed_at_utc"] == "2026-10-13T15:01:00+00:00"
+    assert result["workflow_name"] == "Serie A V2 Free Real-Quote Diagnostic"
+    assert result["source_job_id"] == 789
+    assert result["source_job_name"] == "free-diagnostic"
+    assert result["source_job_completed_at_utc"] == "2026-10-13T15:00:00+00:00"
+    assert result["run_completed_at_utc"] == result["source_job_completed_at_utc"]
+
     for altered, expected in [
-        ({"path":".github/workflows/other.yml"}, "verified original V2 collector"),
-        ({"head_sha":"b"*40}, "verified original V2 collector"),
-        ({"conclusion":"failure"}, "verified original V2 collector"),
-        ({"status":"in_progress"}, "verified original V2 collector"),
-        ({"event":"workflow_run"}, "verified original V2 collector"),
-        ({"updated_at":"2026-10-14T06:01:00Z"}, "not successfully finished before quote"),
+        ({"path": ".github/workflows/other.yml"}, "verified original V2 collector"),
+        ({"head_sha": "b" * 40}, "verified original V2 collector"),
+        ({"conclusion": "failure"}, "verified original V2 collector"),
+        ({"status": "in_progress"}, "verified original V2 collector"),
+        ({"event": "workflow_run"}, "verified original V2 collector"),
+        ({"run_attempt": 0}, "invalid attempt"),
     ]:
-        def bad_get(url,headers,timeout):
-            return Response({**valid,**altered})
+        def bad_run_get(url, headers, timeout):
+            if url.endswith("/actions/runs/456"):
+                return Response({**valid_run, **altered})
+            return Response({"total_count": 1, "jobs": [valid_job]})
         with pytest.raises(ValueError, match=expected):
-            verify_source_run(meta, quote_time=parse_utc("2026-10-14T06:00:00Z"),
-                              token="test-token", get=bad_get)
+            verify_source_run(
+                meta, quote_time=parse_utc("2026-10-14T06:00:00Z"),
+                token="test-token", get=bad_run_get,
+            )
+
+    for altered, expected in [
+        ({"name": "other-job"}, "job identity mismatch"),
+        ({"workflow_name": "Other Workflow"}, "job identity mismatch"),
+        ({"run_id": 999}, "job identity mismatch"),
+        ({"run_attempt": 2}, "job identity mismatch"),
+        ({"head_branch": "research"}, "job identity mismatch"),
+        ({"head_sha": "b" * 40}, "job identity mismatch"),
+        ({"status": "in_progress"}, "lacks a successful"),
+        ({"conclusion": "failure"}, "lacks a successful"),
+        ({"id": 0}, "invalid id"),
+        ({"completed_at": "2026-10-14T06:00:00Z"}, "finished before quote"),
+    ]:
+        def bad_job_get(url, headers, timeout):
+            if url.endswith("/actions/runs/456"):
+                return Response(valid_run)
+            return Response({"total_count": 1, "jobs": [{**valid_job, **altered}]})
+        with pytest.raises(ValueError, match=expected):
+            verify_source_run(
+                meta, quote_time=parse_utc("2026-10-14T06:00:00Z"),
+                token="test-token", get=bad_job_get,
+            )
+
+    def truncated_jobs_get(url, headers, timeout):
+        if url.endswith("/actions/runs/456"):
+            return Response(valid_run)
+        return Response({"total_count": 2, "jobs": [valid_job]})
+    with pytest.raises(ValueError, match="malformed or truncated"):
+        verify_source_run(
+            meta, quote_time=parse_utc("2026-10-14T06:00:00Z"),
+            token="test-token", get=truncated_jobs_get,
+        )
+
+    def duplicate_jobs_get(url, headers, timeout):
+        if url.endswith("/actions/runs/456"):
+            return Response(valid_run)
+        return Response({"total_count": 2, "jobs": [valid_job, valid_job]})
+    with pytest.raises(ValueError, match="exactly one"):
+        verify_source_run(
+            meta, quote_time=parse_utc("2026-10-14T06:00:00Z"),
+            token="test-token", get=duplicate_jobs_get,
+        )
+
+    late_artifact = {**meta, "created_at": parse_utc("2026-10-13T15:00:01Z")}
+    with pytest.raises(ValueError, match="not created inside"):
+        verify_source_run(
+            late_artifact, quote_time=parse_utc("2026-10-14T06:00:00Z"),
+            token="test-token", get=get,
+        )
+
+    artifact_at_job_start = {**meta, "created_at": parse_utc("2026-10-13T14:40:05Z")}
+    with pytest.raises(ValueError, match="not created inside"):
+        verify_source_run(
+            artifact_at_job_start, quote_time=parse_utc("2026-10-14T06:00:00Z"),
+            token="test-token", get=get,
+        )
 
 
 def test_forward_v2_refuses_unknown_or_late_parent_workflow_before_zip_download():
