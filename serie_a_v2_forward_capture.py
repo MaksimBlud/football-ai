@@ -437,6 +437,52 @@ def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
         raise ValueError("missing or oversized source archive")
     return raw
 
+def validate_forward_quote_identities(quotes: list[dict], *, as_of_utc: datetime) -> list[dict]:
+    """Fail closed if a provider event ID is reused for another fixture.
+
+    This validates the complete persisted quote batch atomically. It is called
+    after the source archive preflight and first quote read in the source-first
+    CLI, and before per-quote processing. Direct callers get the same guard
+    before any archive callback or output-directory creation.
+    """
+    if not isinstance(quotes, list):
+        raise ValueError("saved quote reader must return a list")
+    if as_of_utc.tzinfo is None or as_of_utc.utcoffset() is None:
+        raise ValueError("forward quote identity clock must be timezone-aware")
+    now = as_of_utc.astimezone(timezone.utc)
+    from serie_a_v2_frozen_shadow_preview import _guard_outcome_free
+
+    event_identity_by_id = {}
+    seen_observations = set()
+    for quote in quotes:
+        _guard_outcome_free(quote)
+        if quote.get("league") != "SERIE_A":
+            raise ValueError("forward capture accepts Serie A quotes only")
+        event_id = quote.get("event_id")
+        home = quote.get("home_team")
+        away = quote.get("away_team")
+        if not all(isinstance(value, str) and value.strip()
+                   for value in (event_id, home, away)):
+            raise ValueError("forward quote fixture identity is incomplete")
+        event_key, home_key, away_key = event_id.strip(), home.strip(), away.strip()
+        if home_key.casefold() == away_key.casefold():
+            raise ValueError("identical home/away team identities")
+        quote_time = parse_utc(quote["snapshot_time_utc"])
+        kickoff = parse_utc(quote["commence_time_utc"])
+        if quote_time > now or not quote_time < kickoff:
+            raise ValueError("invalid stored quote timing")
+        fixture_identity = (home_key, away_key, kickoff)
+        previous_identity = event_identity_by_id.get(event_key)
+        if previous_identity is not None and previous_identity != fixture_identity:
+            raise ValueError("conflicting forward fixture identity for event_id")
+        event_identity_by_id[event_key] = fixture_identity
+        observation_key = (event_key, quote_time)
+        if observation_key in seen_observations:
+            raise ValueError("duplicate saved quote observation")
+        seen_observations.add(observation_key)
+    return quotes
+
+
 def prepare_forward_capture(
     quotes: list[dict], archive_metadata: list[dict], *,
     as_of_utc: datetime, load_archive, verify_parent_run,
@@ -451,6 +497,7 @@ def prepare_forward_capture(
     if as_of_utc.tzinfo is None or as_of_utc.utcoffset() is None:
         raise ValueError("as_of_utc must have a real UTC offset")
     now = as_of_utc.astimezone(timezone.utc)
+    quotes = validate_forward_quote_identities(quotes, as_of_utc=now)
     from serie_a_v2_frozen_shadow_preview import _guard_outcome_free
     if write_archives_to is not None:
         write_archives_to.mkdir(parents=True, exist_ok=True)
@@ -729,6 +776,10 @@ def capture_forward_with_source_preflight(
     quotes = [] if quote_read_skipped else fetch_quotes()
     if not isinstance(quotes, list):
         raise ValueError("saved quote reader must return a list")
+    # Validate the entire batch before any quote-specific admission, feature
+    # construction, or output writes. Source archive preflight intentionally
+    # remains before this first saved-quote read.
+    quotes = validate_forward_quote_identities(quotes, as_of_utc=now)
     admitted_quotes = []
     blocked_quote_rows = []
     if quotes:
