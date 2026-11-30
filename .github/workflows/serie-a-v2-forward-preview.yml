@@ -14,6 +14,18 @@ on:
     - cron: "8 8 * * *"
   push:
     branches: [main]
+    paths:
+      - "serie_a_v2_forward_capture.py"
+      - "serie_a_v2_prequote_source_archive_gate.py"
+      - "serie_a_v2_live_diagnostic_report.py"
+      - "serie_a_v2_asof_feature_manifest.py"
+      - "tests/test_serie_a_v2_asof_feature_manifest.py"
+      - "tests/test_serie_a_atalanta_alias.py"
+      - "tests/test_serie_a_v2_forward_capture.py"
+      - "serie_a_v2_attest_real_source.py"
+      - "tests/test_serie_a_v2_attest_real_source.py"
+      - "tests/test_serie_a_v2_manual_quote_trigger_contract.py"
+      - ".github/workflows/serie-a-v2-forward-preview.yml"
   pull_request:
     branches:
       - main
@@ -22,18 +34,6 @@ on:
       - "serie_a_v2_forward_capture.py"
       - "save_serie_a_odds_snapshot.py"
       - "tests/test_serie_a_v2_forward_capture.py"
-      - ".github/workflows/serie-a-v2-forward-preview.yml"
-    paths:
-      - "serie_a_v2_forward_capture.py"
-      - "serie_a_v2_prequote_source_archive_gate.py"
-      - "serie_a_v2_live_diagnostic_report.py"
-      - "serie_a_v2_asof_feature_manifest.py"
-      - "tests/test_serie_a_v2_asof_feature_manifest.py"
-      - "tests/test_serie_a_v2_atalanta_alias.py"
-      - "tests/test_serie_a_v2_forward_capture.py"
-      - "serie_a_v2_attest_real_source.py"
-      - "tests/test_serie_a_v2_attest_real_source.py"
-      - "tests/test_serie_a_v2_manual_quote_trigger_contract.py"
       - ".github/workflows/serie-a-v2-forward-preview.yml"
 
 concurrency:
