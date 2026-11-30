@@ -13,14 +13,17 @@ on:
   schedule:
     - cron: "8 8 * * *"
   push:
-    branches: [main]
+    branches:
+      - main
+      - research/v2-strict-persisted-quote-time-on-1022-20261130-run11
     paths:
       - "serie_a_v2_forward_capture.py"
+      - "save_serie_a_odds_snapshot.py"
       - "serie_a_v2_prequote_source_archive_gate.py"
       - "serie_a_v2_live_diagnostic_report.py"
       - "serie_a_v2_asof_feature_manifest.py"
       - "tests/test_serie_a_v2_asof_feature_manifest.py"
-      - "tests/test_serie_a_atalanta_alias.py"
+      - "tests/test_serie_a_v2_atalanta_alias.py"
       - "tests/test_serie_a_v2_forward_capture.py"
       - "serie_a_v2_attest_real_source.py"
       - "tests/test_serie_a_v2_attest_real_source.py"
