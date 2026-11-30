@@ -156,8 +156,8 @@ def shadow_preview(
         if "created_at" not in row:
             raise ValueError("market observation is missing created_at")
         created_at = parse_utc(row["created_at"])
-        if created_at < snapshot:
-            raise ValueError("market quote row persisted before snapshot time")
+        if not snapshot < created_at:
+            raise ValueError("market quote row persisted at or before snapshot time")
         if not created_at < ident[3]:
             raise ValueError("market quote row persisted at or after kickoff")
         old = latest.get(ident)
@@ -302,8 +302,8 @@ def fetch_saved_upcoming_serie_a_quotes(client: Any, *, now: datetime) -> list[d
         kickoff = parse_utc(row["commence_time_utc"])
         if not snapshot < kickoff:
             raise ValueError("saved quote snapshot is at or after kickoff")
-        if created_at < snapshot:
-            raise ValueError("saved quote row persisted before snapshot time")
+        if not snapshot < created_at:
+            raise ValueError("saved quote row persisted at or before snapshot time")
         if not created_at < kickoff:
             raise ValueError("saved quote row persisted at or after kickoff")
         if snapshot > now_utc or created_at > now_utc:

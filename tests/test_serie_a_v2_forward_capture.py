@@ -117,7 +117,8 @@ def test_forward_v2_scores_only_after_real_prior_archive_and_never_promotes():
     ("created_at", "message"),
     [
         (None, "missing created_at"),
-        ("2026-10-14T05:59:59Z", "persisted before declared snapshot time"),
+        ("2026-10-14T05:59:59Z", "persisted at or before declared snapshot time"),
+        ("2026-10-14T06:00:00Z", "persisted at or before declared snapshot time"),
         ("2026-10-14T07:00:01Z", "persisted after capture clock"),
         ("2026-10-20T18:00:00Z", "persisted at or after kickoff"),
     ],

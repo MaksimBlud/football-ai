@@ -7,6 +7,7 @@ on:
       - research/v2-original-forward-private-redirect-restacked-on-981-20261127-run11
       - research/v2-persisted-quote-time-on-1019-20261130-run11
       - research/v2-event-id-fixture-consistency-on-1021-20261130-run11
+      - research/v2-strict-persisted-quote-time-on-1022-20261130-run11
     paths:
       - "serie_a_v2_forward_capture.py"
       - "serie_a_v2_frozen_shadow_preview.py"
