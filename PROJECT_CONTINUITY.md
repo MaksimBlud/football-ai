@@ -6973,6 +6973,9 @@ No RLS DDL or policy change was applied. Do not enable RLS blindly; policies mus
 
 ### Remaining next task and binding limits
 
-The direct current-form source-capture helper remains a separate defense-in-depth item: the public helper itself can still be called without the CLI's private-repository preflight. Existing #1001/#955 attempts are stale relative to the current chain; restack only the minimal helper-level guard and tests onto the current #1034 chain before any future rights-cleared enablement. Do not enable live capture or merge children ahead of their parents.
+Two separate current-form provenance gaps remain beyond #1034:
+1. The public current-form `capture_source_archive()` helper can still be called without the CLI's private-repository preflight. Existing #1001/#955 attempts are stale relative to the current chain; restack only the minimal helper-level guard and tests onto the current #1034 chain before any future rights-cleared enablement.
+2. Current-form quote rows now require strict persisted chronology (`snapshot_time_utc < created_at < commence_time_utc`, from the #1025 ancestor), but the current-form forward path does not yet bind each quote row to a successful exact quote-collector run. #1033's quote-collector workflow SHA pin applies to the original-forward path only. Port exact collector-run/workflow/script provenance to current-form as a separate child before any quote admission.
+Do not enable live capture or merge children ahead of their parents.
 
 No protected target-outcome evaluation, Brier/LogLoss comparison, market-superiority claim, refit, threshold tuning, candidate/feature/weight/lambda change, production `.pkl` edit, paid API request, Supabase write/DDL, merge, main change, betting action, promotion, schedule change or other-agent setting change occurred in this checkpoint.
