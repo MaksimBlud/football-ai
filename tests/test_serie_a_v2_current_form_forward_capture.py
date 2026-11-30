@@ -209,13 +209,13 @@ def _source_run_payload():
     }
 
 
-def _source_component_metadata(path, **altered):
+def _source_component_metadata(component_path, **altered):
     expected = (
         EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1
-        if path == SOURCE_WORKFLOW_PATH
+        if component_path == SOURCE_WORKFLOW_PATH
         else EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1
     )
-    return {"path": path, "type": "file", "sha": expected, **altered}
+    return {"path": component_path, "type": "file", "sha": expected, **altered}
 
 
 def test_verify_source_run_pins_exact_workflow_and_capture_script_at_parent_commit():
