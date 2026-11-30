@@ -363,8 +363,8 @@ def _latest_quotes(quotes: list[dict], *, now: datetime) -> list[dict]:
         if "created_at" not in q:
             raise ValueError("saved quote row is missing created_at")
         created_at = parse_utc(q["created_at"])
-        if created_at < snapshot:
-            raise ValueError("saved quote row persisted before declared snapshot time")
+        if not snapshot < created_at:
+            raise ValueError("saved quote row persisted at or before declared snapshot time")
         if not created_at < kickoff:
             raise ValueError("saved quote row persisted at or after kickoff")
         if created_at > now:

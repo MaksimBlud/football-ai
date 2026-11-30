@@ -269,8 +269,8 @@ def prepare_forward_capture(
         if "created_at" not in q:
             raise ValueError("saved quote row is missing created_at")
         created_at = parse_utc(q["created_at"])
-        if created_at < quote_time:
-            raise ValueError("saved quote row persisted before declared snapshot time")
+        if not quote_time < created_at:
+            raise ValueError("saved quote row persisted at or before declared snapshot time")
         if not created_at < kickoff:
             raise ValueError("saved quote row persisted at or after kickoff")
         if created_at > now:

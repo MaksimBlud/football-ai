@@ -216,7 +216,8 @@ def test_current_form_v2_scores_only_future_quote_with_prequote_source_and_stays
     ("created_at", "message"),
     [
         (None, "missing created_at"),
-        ("2026-10-19T05:29:59Z", "persisted before declared snapshot time"),
+        ("2026-10-19T05:29:59Z", "persisted at or before declared snapshot time"),
+        ("2026-10-19T05:30:00Z", "persisted at or before declared snapshot time"),
         ("2026-10-19T05:40:01Z", "persisted after capture clock"),
         ("2026-10-19T18:00:00Z", "persisted at or after kickoff"),
     ],
