@@ -78,3 +78,9 @@ Client receipt time proves when this project received the bytes, not when the pr
 ## Decision
 
 **HOLD — do not integrate or schedule capture.** Reconsider only after the Free Serie A entitlement, finished-fixture field coverage, current pre-match 1X2 field/timestamp and acceptable private source-before-quote receipt/SHA protocol are demonstrated without a paid plan or protected-outcome access.
+
+## 7. Trust-center timing limitation
+
+The provider's Trust Center reports live-stat age from its own database and measures event-capture delay against the feed's own event minute. It explicitly does not claim an independent end-to-end clock for that probe. This is useful operational monitoring, but it does not provide a per-fixture first-observed timestamp or a per-field correction history for completed-match statistics. It therefore does not close the source-observation gap above.
+
+The generic API history paragraph says Free has three months and Pro has twelve months; the separate Community Access page advertises twelve months for that distinct $0 plan. The audit records those as separate plan claims and does not assume Community eligibility.
