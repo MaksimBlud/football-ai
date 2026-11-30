@@ -258,16 +258,34 @@ def test_catalog_rejects_missing_parent_run_identity_even_with_valid_digest():
                           get=lambda url,headers,timeout:Response())
 
 
-def test_canonical_quote_writer_never_supplies_client_created_at():
+def test_canonical_quote_writer_never_supplies_client_created_at(monkeypatch):
     """The database, not the collector payload, must assign persisted_at.
 
     The live odds_snapshots schema has created_at DEFAULT now() and no
     created_at trigger. Keep the canonical writer from accepting a caller-
     supplied/backdated created_at value when it upserts a pre-match quote.
     """
+    import importlib.util
+    import sys
+    from pathlib import Path
+    from types import ModuleType, SimpleNamespace
+
     import pandas as pd
-    from types import SimpleNamespace
-    import save_odds_snapshot as saver
+
+    # Load the writer without importing the real provider/config module:
+    # this regression must stay offline and must not require API secrets.
+    provider_stub = ModuleType("the_odds_service")
+    provider_stub.aggregate_event_h2h = lambda _event: None
+    provider_stub.get_epl_h2h_odds = lambda: None
+    monkeypatch.setitem(sys.modules, "the_odds_service", provider_stub)
+
+    source = Path(__file__).resolve().parents[1] / "save_odds_snapshot.py"
+    spec = importlib.util.spec_from_file_location(
+        "_v2_test_save_odds_snapshot", source
+    )
+    saver = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(saver)
 
     captured = {}
 
