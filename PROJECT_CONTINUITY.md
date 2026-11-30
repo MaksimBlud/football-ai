@@ -6916,3 +6916,63 @@ Queries were read-only and did not select score, result, settlement, or target-o
 The current main live workflows remain capable of public source capture/upload because #781 is not merged. The root hold is the first integration priority; after owner HUMAN-MERGE, re-read fresh main and prove the live source/quote steps and raw artifact uploads are skipped. Do not merge children before their current parents. Continue the exact source-first/private-CLI chain and provider-rights review only on separate branches. No source provider is cleared for integration.
 
 No merge or main update, Supabase write/DDL, paid API request, protected target-outcome read, production `.pkl` change, candidate/feature/weight/contract change, betting action, promotion, schedule change, or other-agent setting change occurred in this checkpoint.
+
+
+## 2026-11-30 23:23 UTC — current-form source workflow SHA pin and exact-head validation
+
+This checkpoint is appended only to the existing documentation branch for [PR #985](https://github.com/MaksimBlud/football-ai/pull/985). It does not modify main.
+
+### Fresh main and continuity identity
+
+- Default branch remains `main` at `40887ebb215730190d7a6c7a1693373ec4afcdfc`.
+- `PROJECT_CONTINUITY.md` on main remains blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b` (6,152 lines; latest main entry remains 2026-10-18).
+- This documentation branch's current file blob before this checkpoint was `22406cb0fea38bb6af0100d97e89d9fc27dd6f87`.
+- Original frozen candidate remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 ordered features, original 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`, historical stability gate FAILED.
+
+### Fresh main-branch V2 runtime — no forecast, public source archive still exposed
+
+- Original Forward [run #46514239107](https://github.com/MaksimBlud/football-ai/actions/runs/46514239107), exact main SHA `40887ebb215730190d7a6c7a1693373ec4afcdfc`, SUCCESS at 2026-11-30 21:13 UTC. The source archive SHA verification succeeded; `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `forecasts_created=0`, `paid_provider_calls=0`, `supabase_writes=0`, `no_bet=true`. The report-only artifact #15424885626 was 1,456 bytes (SHA-256 `abd6eb7d5bf1753b447735a1ff4e52d967936d8db5e70844d81f489d6029057f`).
+- Current-Form Forward [run #46516814815](https://github.com/MaksimBlud/football-ai/actions/runs/46516814815), same exact main SHA, SUCCESS at 21:27 UTC. It verified source artifact #15403099369, SHA-256 `de642cbca690bdfbfe9f245c3593702fc66e782c255d948e0b5d01619f645f7a`; manifest metadata reported 120 feature-input gate fixtures, 128 current-season history rows, 3,928 historical rows and 11 source files. It reported `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, `paid_provider_calls=0`, and `production_or_supabase_writes=0`.
+- Despite no quotes or shadows, the Current-Form Forward job uploaded public artifact #15425747425 (442,786 bytes; SHA-256 `97ce7d9e2c65e6c2db1e04a5c7c5376a07faeaee51881fc46ea2e17de0b18eba`). No artifact bytes were downloaded. Because the repository is public and root #781 is unmerged, raw source ZIPs remain publicly publishable by main.
+- These are provenance/runtime facts only, not a prospective forecast or model-quality result. The 120-feature-input gate is distinct from the 30-completed-forecast outcome-evaluation gate, which remains CLOSED.
+
+### Read-only Supabase pre-match ledger
+
+Only `public.odds_snapshots` quote/fixture/timestamp columns were queried; no scores, results, settlement or target-outcome fields were selected.
+
+- Total rows: **3,966**.
+- Rows satisfying strict local chronology `snapshot_time_utc < created_at < commence_time_utc`: **3,915**.
+- Unique events with strict pre-match rows: **327**.
+- Future events with a strict saved pre-match quote: **0**.
+- Latest strict Serie A snapshot: **2026-10-13 14:48:53.042620 UTC**.
+
+This proves only database persistence chronology, not upstream first-observed time. No Supabase write or DDL occurred.
+
+### Critical Supabase security finding
+
+The current Supabase Security Issues endpoint reports **5 critical** `rls_disabled_in_public` findings:
+- `public.teams`
+- `public.predictions`
+- `public.match_statistics`
+- `public.league_prediction_ledger`
+- `public.epl_ai_market_pair_ledger`
+
+No RLS DDL or policy change was applied. Do not enable RLS blindly; policies must first preserve only intended application access. Documentation: https://supabase.com/docs/guides/database/database-linter?lint=0013_rls_disabled_in_public
+
+### Root hold and current exact-head PR chain
+
+- Root [PR #781](https://github.com/MaksimBlud/football-ai/pull/781) remains OPEN / Ready for review / mergeable / unmerged, exact HEAD `7c7d444de452ab2d0765001283d3a16ff60a1620`; exact commit endpoint reports **8/8 SUCCESS**. HUMAN-MERGE only.
+- [PR #1033](https://github.com/MaksimBlud/football-ai/pull/1033) pins the original quote-collector workflow YAML on the #1024 source-first chain. Exact HEAD `d47ac37e7b60271fc7c8be6cd1178661bd421444`; exact run #46533181567 passed **152 tests on Python 3.11 and 152 on Python 3.12**, including compile and production `.pkl` diff guard. It remains Draft.
+- New child [PR #1034](https://github.com/MaksimBlud/football-ai/pull/1034) pins the current-form source workflow YAML and source-capture script at the exact source-run commit:
+  - workflow blob `a981a7f14fc91651d8e7247e77f3fd4540321138`;
+  - source-capture script blob `d76a697d3aa24eb0438551ea453ac9a80673f500`.
+  - final HEAD `d3ab78365c44b4ac105445a808ec18ffc6ce38c9`, base exactly #1033 HEAD, 4 commits ahead / 0 behind.
+  - exact push run #46535993683 and exact PR run #46536002574 both passed **184 tests on Python 3.11 and 184 on Python 3.12**, compile and production `.pkl` diff guard. PR #1034 remains Draft / HUMAN-MERGE.
+  - #781's intermediate source workflow/script blobs (`7629ee5bc8cd87d76452ca455c41092a30a49811` / `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4`) are intentionally not accepted by #1034; the exact post-restack #1033 blobs must be present before any source run can be admitted.
+- PRs #657, #659 and #660 were rechecked: all are closed/merged with recorded merge commits. No duplicate work was created for them.
+
+### Remaining next task and binding limits
+
+The direct current-form source-capture helper remains a separate defense-in-depth item: the public helper itself can still be called without the CLI's private-repository preflight. Existing #1001/#955 attempts are stale relative to the current chain; restack only the minimal helper-level guard and tests onto the current #1034 chain before any future rights-cleared enablement. Do not enable live capture or merge children ahead of their parents.
+
+No protected target-outcome evaluation, Brier/LogLoss comparison, market-superiority claim, refit, threshold tuning, candidate/feature/weight/lambda change, production `.pkl` edit, paid API request, Supabase write/DDL, merge, main change, betting action, promotion, schedule change or other-agent setting change occurred in this checkpoint.
