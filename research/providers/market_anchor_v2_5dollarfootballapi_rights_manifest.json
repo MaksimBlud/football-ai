@@ -64,7 +64,7 @@
     "data_quality_page_cards_percent": 100,
     "data_quality_page_odds_percent": 100,
     "data_quality_page_corner_line_percent": 100,
-    "plan_and_count_conflict": "The dedicated Serie A page says Free; the data-quality table labels Italy Serie A Pro. The pages also report 381 vs 384 finished matches over 12 months."
+    "plan_and_count_conflict": "Unresolved entitlement conflict: the dedicated Serie A page says Free; the data-quality table labels Italy Serie A Pro. The pages also report 381 vs 384 finished matches over 12 months."
   },
   "fixture_schema": {
     "full_time_goals_available_in_documented_fixture_response": true,
