@@ -16,7 +16,7 @@ from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_forward_capture import (
     ARTIFACT_NAME, ARCHIVE_REPORT, SOURCE_DIR,
     QUOTE_CAPTURE_WORKFLOW_FILE, QUOTE_CAPTURE_WORKFLOW_PATH, QUOTE_CAPTURE_WORKFLOW_NAME,
-    QUOTE_CAPTURE_JOB_NAME, _quote_row_sha256,
+    QUOTE_CAPTURE_JOB_NAME, EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1, _quote_row_sha256,
     capture_forward_with_source_preflight, discover_archives,
     discover_quote_capture_runs, prepare_forward_capture, verify_source_run, SOURCE_WORKFLOW_PATH,
     EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1,
@@ -49,6 +49,7 @@ def quote_capture_run(
         "head_sha": "c" * 40,
         "workflow_path": QUOTE_CAPTURE_WORKFLOW_PATH,
         "workflow_name": QUOTE_CAPTURE_WORKFLOW_NAME,
+        "workflow_blob_sha1": EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
         "head_branch": "main",
         "event": "workflow_dispatch",
         "status": "completed",
@@ -1216,9 +1217,15 @@ def test_discover_quote_capture_runs_uses_exact_successful_snapshot_job_window(m
         "started_at": "2026-10-14T05:30:00Z",
         "completed_at": "2026-10-14T06:45:00Z",
     }
+    workflow_blob = {
+        "path": QUOTE_CAPTURE_WORKFLOW_PATH,
+        "type": "file",
+        "sha": EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
+    }
     responses = [
         {"total_count": len(ignored) + 1, "workflow_runs": [*ignored, valid]},
         {"total_count": 1, "jobs": [job]},
+        workflow_blob,
     ]
     calls = []
 
@@ -1237,6 +1244,8 @@ def test_discover_quote_capture_runs_uses_exact_successful_snapshot_job_window(m
         "https://api.github.com/repos/MaksimBlud/football-ai/actions/workflows/"
         + QUOTE_CAPTURE_WORKFLOW_FILE + "/runs?per_page=100",
         "https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/789/jobs?per_page=100",
+        "https://api.github.com/repos/MaksimBlud/football-ai/contents/"
+        + QUOTE_CAPTURE_WORKFLOW_PATH + "?ref=" + "c" * 40,
     ]
     assert len(rows) == 1
     assert rows[0]["run_id"] == 789
@@ -1244,6 +1253,7 @@ def test_discover_quote_capture_runs_uses_exact_successful_snapshot_job_window(m
     assert rows[0]["job_name"] == "snapshot"
     assert rows[0]["job_started_at"] == parse_utc("2026-10-14T05:30:00Z")
     assert rows[0]["job_completed_at"] == parse_utc("2026-10-14T06:45:00Z")
+    assert rows[0]["workflow_blob_sha1"] == EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1
 
 
 @pytest.mark.parametrize(
@@ -1642,3 +1652,78 @@ def test_original_forward_rejects_duplicate_exact_event_snapshot_before_archive_
 
     assert calls == []
     assert not output_dir.exists()
+
+
+@pytest.mark.parametrize(
+    "altered",
+    [
+        {"path": ".github/workflows/other.yml"},
+        {"type": "dir"},
+        {"sha": "0" * 40},
+    ],
+)
+def test_discover_quote_capture_runs_rejects_quote_workflow_blob_mismatch(monkeypatch, altered):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    valid = {
+        "id": 789, "run_attempt": 1, "name": QUOTE_CAPTURE_WORKFLOW_NAME,
+        "path": QUOTE_CAPTURE_WORKFLOW_PATH, "head_branch": "main",
+        "head_sha": "c" * 40, "event": "workflow_dispatch",
+        "status": "completed", "conclusion": "success",
+        "created_at": "2026-10-14T05:20:00Z",
+        "run_started_at": "2026-10-14T05:25:00Z",
+    }
+    job = {
+        "id": 456, "run_id": 789, "run_attempt": 1,
+        "workflow_name": QUOTE_CAPTURE_WORKFLOW_NAME, "name": QUOTE_CAPTURE_JOB_NAME,
+        "head_branch": "main", "head_sha": "c" * 40,
+        "status": "completed", "conclusion": "success",
+        "created_at": "2026-10-14T05:29:00Z",
+        "started_at": "2026-10-14T05:30:00Z",
+        "completed_at": "2026-10-14T06:45:00Z",
+    }
+    blob = {
+        "path": QUOTE_CAPTURE_WORKFLOW_PATH,
+        "type": "file",
+        "sha": EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
+        **altered,
+    }
+    responses = [
+        {"total_count": 1, "workflow_runs": [valid]},
+        {"total_count": 1, "jobs": [job]},
+        blob,
+    ]
+    class Response:
+        def __init__(self, data): self.data = data
+        def raise_for_status(self): pass
+        def json(self): return self.data
+    def get(_url, headers, timeout): return Response(responses.pop(0))
+    with pytest.raises(ValueError, match="quote capture workflow YAML blob"):
+        discover_quote_capture_runs(token="test-token", get=get)
+
+
+def test_original_forward_rejects_unpinned_quote_workflow_before_saved_quote_read(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    raw, metadata = make_source_archive()
+    run = quote_capture_run()
+    run["workflow_blob_sha1"] = "0" * 40
+    calls = []
+    with pytest.raises(ValueError, match="quote capture workflow YAML blob"):
+        capture_forward_with_source_preflight(
+            metadata,
+            as_of_utc=NOW,
+            quote_capture_runs=[run],
+            fetch_quotes=lambda: calls.append("quotes") or [quote()],
+            load_archive=lambda _artifact_id: calls.append("archive") or raw,
+            verify_parent_run=lambda archive, quote_time: (
+                calls.append("parent") or _fully_verified_parent(archive, quote_time)
+            ),
+        )
+    assert calls == ["parent"]
+
+
+def test_quote_capture_workflow_blob_pin_matches_exact_repository_bytes():
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[1] / QUOTE_CAPTURE_WORKFLOW_PATH
+    data = path.read_bytes()
+    actual = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+    assert EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1 == actual

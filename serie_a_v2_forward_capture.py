@@ -39,6 +39,7 @@ SOURCE_CAPTURE_JOB_NAME = "free-diagnostic"
 QUOTE_CAPTURE_WORKFLOW_FILE = "serie-a-odds-snapshots.yml"
 QUOTE_CAPTURE_WORKFLOW_PATH = f".github/workflows/{QUOTE_CAPTURE_WORKFLOW_FILE}"
 QUOTE_CAPTURE_WORKFLOW_NAME = "Serie A Odds Snapshots"
+EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1 = "ead2904052bf416472c763dca200cf77b8bdbe8d"
 QUOTE_CAPTURE_JOB_NAME = "snapshot"
 GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
 SCHEMA_VERSION = "SERIE_A_ORIGINAL_V2_FORWARD_SOURCE_BEFORE_QUOTE_V1"
@@ -211,6 +212,7 @@ def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
         raise ValueError("GitHub quote workflow run list is malformed or truncated")
     out = []
     seen_ids = set()
+    workflow_blob_cache: dict[str, str] = {}
     for item in items:
         if not isinstance(item, dict):
             raise ValueError("malformed GitHub quote workflow run")
@@ -275,12 +277,30 @@ def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
             and run_started <= job_started < job_completed
         ):
             raise ValueError("quote capture snapshot job timestamps are not strictly ordered")
+        workflow_blob_sha1 = workflow_blob_cache.get(head_sha)
+        if workflow_blob_sha1 is None:
+            workflow_url = (
+                f"{GITHUB_API}/contents/{QUOTE_CAPTURE_WORKFLOW_PATH}?ref={head_sha}"
+            )
+            workflow_blob = _github_json(workflow_url, token=token, get=get)
+            if (
+                not isinstance(workflow_blob, dict)
+                or workflow_blob.get("path") != QUOTE_CAPTURE_WORKFLOW_PATH
+                or workflow_blob.get("type") != "file"
+                or workflow_blob.get("sha") != EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1
+            ):
+                raise ValueError(
+                    "quote capture workflow YAML blob does not match frozen original V2 provenance"
+                )
+            workflow_blob_sha1 = workflow_blob["sha"]
+            workflow_blob_cache[head_sha] = workflow_blob_sha1
         out.append({
             "run_id": run_id,
             "run_attempt": run_attempt,
             "head_sha": head_sha,
             "workflow_path": QUOTE_CAPTURE_WORKFLOW_PATH,
             "workflow_name": QUOTE_CAPTURE_WORKFLOW_NAME,
+            "workflow_blob_sha1": workflow_blob_sha1,
             "head_branch": "main",
             "event": "workflow_dispatch",
             "status": "completed",
@@ -713,6 +733,8 @@ def capture_forward_with_source_preflight(
             raise ValueError("quote capture run has an invalid attempt")
         if not isinstance(run.get("head_sha"), str) or not re.fullmatch(r"[0-9a-f]{40}", run["head_sha"]):
             raise ValueError("quote capture run has an invalid main SHA")
+        if run.get("workflow_blob_sha1") != EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1:
+            raise ValueError("quote capture workflow YAML blob does not match frozen original V2 provenance")
         if (
             type(run.get("job_id")) is not int or run["job_id"] <= 0
             or run.get("job_name") != QUOTE_CAPTURE_JOB_NAME
@@ -811,6 +833,7 @@ def capture_forward_with_source_preflight(
                     "run_attempt": run["run_attempt"],
                     "run_head_sha": run["head_sha"],
                     "workflow_path": run["workflow_path"],
+                    "workflow_blob_sha1": run["workflow_blob_sha1"],
                     "job_id": run["job_id"],
                     "job_name": run["job_name"],
                     "job_run_attempt": run["job_run_attempt"],
@@ -853,6 +876,7 @@ def capture_forward_with_source_preflight(
         "verified_historical_match_rows": proof["historical_match_rows"],
         "original_candidate_sha256": proof["original_candidate_sha256"],
         "quote_capture_run_provenance_required": True,
+        "quote_capture_workflow_blob_sha1": EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
         "quote_capture_runs_verified_after_source": len(verified_quote_runs),
         "quote_capture_run_ids": [run["run_id"] for run in verified_quote_runs],
         "quotes_read_after_source_preflight": not quote_read_skipped,
