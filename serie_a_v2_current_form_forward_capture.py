@@ -351,6 +351,15 @@ def _latest_quotes(quotes: list[dict], *, now: datetime) -> list[dict]:
         snapshot = parse_utc(q["snapshot_time_utc"])
         if snapshot > now or not snapshot < kickoff:
             raise ValueError("invalid current-form quote timing")
+        if "created_at" not in q:
+            raise ValueError("saved quote row is missing created_at")
+        created_at = parse_utc(q["created_at"])
+        if created_at < snapshot:
+            raise ValueError("saved quote row persisted before declared snapshot time")
+        if not created_at < kickoff:
+            raise ValueError("saved quote row persisted at or after kickoff")
+        if created_at > now:
+            raise ValueError("saved quote row persisted after capture clock")
         identity = (event, home, away, kickoff)
         key = (*identity, snapshot)
         if key in seen:
@@ -371,12 +380,14 @@ def prepare_forward_capture(
     verify_parent_run,
     write_sources_to: Path | None = None,
 ) -> dict:
-    if as_of_utc.tzinfo is None:
-        raise ValueError("current-form forward clock must be timezone-aware")
+    if as_of_utc.tzinfo is None or as_of_utc.utcoffset() is None:
+        raise ValueError("current-form forward clock must have a real UTC offset")
     now = as_of_utc.astimezone(timezone.utc)
+    # Validate every persisted quote before creating output directories or
+    # verifying/downloading any source archive.
+    latest_quotes = _latest_quotes(quotes, now=now)
     if write_sources_to is not None:
         write_sources_to.mkdir(parents=True, exist_ok=True)
-    latest_quotes = _latest_quotes(quotes, now=now)
     report_rows = []
     blocked = {
         "NO_EARLIER_SOURCE_ARCHIVE": 0,
@@ -392,12 +403,14 @@ def prepare_forward_capture(
     used_sources = {}
     for quote in sorted(latest_quotes, key=lambda q: (parse_utc(q["commence_time_utc"]), q["event_id"])):
         quote_time = parse_utc(quote["snapshot_time_utc"])
+        created_at = parse_utc(quote["created_at"])
         kickoff = parse_utc(quote["commence_time_utc"])
         base = {
             "event_id": quote["event_id"],
             "home_team": quote["home_team"],
             "away_team": quote["away_team"],
             "quote_time_utc": quote_time.isoformat(),
+            "quote_row_created_at_utc": created_at.isoformat(),
             "kickoff_utc": kickoff.isoformat(),
         }
         if not now < kickoff:
