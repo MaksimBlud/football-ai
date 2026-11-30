@@ -51,6 +51,8 @@ The main-branch candidate contains these exact 19 ordered names (no additions or
 
 The documented finished-fixture response exposes `goals.home/away`, `corners.home/away`, `cards.home/away.yellow/red`, team IDs/names, `kickoff_utc` and an explicit `finished` status. Points can be derived from the final score. This is a plausible schema-level mapping for all 19 frozen features, including venue-filtered rolling windows.
 
+The frozen candidate file itself has Git blob SHA-1 `ac1303f6b096664983fbf52443bd0a381b23ba21`. Its original feature builder `historical_football_signal_lab.py` has Git blob SHA-1 `401b3a0893371bfa4a488ec92a4a54af2678c8f7`, matching the unchanged pin in `serie_a_v2_asof_feature_manifest.py`. The offline test recomputes both Git blob hashes from the checked-out bytes; it does not refit or execute the candidate.
+
 This is **not** a Free-plan coverage proof. The provider's separate live-statistics endpoint is described as live match statistics; the candidate's 19 features do not require shots/possession. The mapping remains unverified against authenticated Free responses, per-fixture completeness, exact team identity/alias behavior and the frozen builder's numeric parity. No feature or weight is changed.
 
 ## 5. Quote timing — blocking issue
