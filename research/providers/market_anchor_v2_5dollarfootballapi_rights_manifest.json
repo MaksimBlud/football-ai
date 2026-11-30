@@ -20,7 +20,8 @@
     "docs": "https://5dollarfootballapi.com/docs",
     "data_quality": "https://5dollarfootballapi.com/docs/data-quality",
     "serie_a": "https://5dollarfootballapi.com/serie-a-api",
-    "community_access": "https://5dollarfootballapi.com/community"
+    "community_access": "https://5dollarfootballapi.com/community",
+    "trust_center": "https://5dollarfootballapi.com/trust"
   },
   "rights": {
     "terms_last_updated": "2026-10",
@@ -96,7 +97,9 @@
     "client_response_received_at_can_be_recorded": true,
     "raw_response_sha256_can_be_recorded": true,
     "source_before_quote_can_be_enforced_by_sequential_capture": true,
-    "sequential_capture_protocol_activated": false
+    "sequential_capture_protocol_activated": false,
+    "trust_center_event_delay_probe_is_independent_clock": false,
+    "trust_center_reports_live_stat_age_not_historical_per_field_correction_time": true
   },
   "research_decision": "HOLD_CONFLICTING_FREE_ENTITLEMENT_AND_QUOTE_TIMESTAMP",
   "automated_capture_authorized": false,
@@ -118,5 +121,11 @@
     "Verify the free-plan finished-fixture schema and per-fixture completeness without reading protected target outcomes.",
     "Confirm whether client receipt time plus immutable raw-response SHA is acceptable as the source-before-quote observation record.",
     "Keep all raw provider responses private; add visible attribution if provider data is displayed in a public-facing product."
-  ]
+  ],
+  "plan_history_conflict": {
+    "generic_docs_free_months": 3,
+    "community_page_months": 12,
+    "generic_docs_pro_months": 12,
+    "note": "Community Access is separately documented as 12 months; the generic history paragraph names Free/Pro/Ultra and does not spell out Community."
+  }
 }
