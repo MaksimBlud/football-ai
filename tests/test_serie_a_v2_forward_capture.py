@@ -1586,3 +1586,59 @@ def test_source_first_rejects_conflicting_event_id_after_quote_read_before_quote
     # The invalid quote batch must not proceed to per-quote processing/output.
     assert calls == ["parent", "archive", "quotes"]
     assert not output_dir.exists()
+
+
+
+@pytest.mark.parametrize("field", ["event_id", "home_team", "away_team"])
+def test_original_forward_rejects_missing_fixture_identity_before_archive_io_or_output(
+    field, tmp_path
+):
+    raw, metadata = make_source_archive()
+    item = quote()
+    item[field] = " "
+    calls = []
+    output_dir = tmp_path / "must-not-be-created"
+
+    with pytest.raises(
+        ValueError, match="forward quote fixture identity is incomplete"
+    ):
+        prepare_forward_capture(
+            [item],
+            metadata,
+            as_of_utc=NOW,
+            load_archive=lambda _artifact_id: calls.append("download") or raw,
+            verify_parent_run=lambda archive, quote_time: (
+                calls.append("parent")
+                or fake_verified_parent_run(archive, quote_time)
+            ),
+            write_archives_to=output_dir,
+        )
+
+    assert calls == []
+    assert not output_dir.exists()
+
+
+def test_original_forward_rejects_duplicate_exact_event_snapshot_before_archive_io_or_output(
+    tmp_path
+):
+    raw, metadata = make_source_archive()
+    item = quote()
+    duplicate = dict(item)
+    calls = []
+    output_dir = tmp_path / "must-not-be-created"
+
+    with pytest.raises(ValueError, match="duplicate saved quote observation"):
+        prepare_forward_capture(
+            [item, duplicate],
+            metadata,
+            as_of_utc=NOW,
+            load_archive=lambda _artifact_id: calls.append("download") or raw,
+            verify_parent_run=lambda archive, quote_time: (
+                calls.append("parent")
+                or fake_verified_parent_run(archive, quote_time)
+            ),
+            write_archives_to=output_dir,
+        )
+
+    assert calls == []
+    assert not output_dir.exists()
