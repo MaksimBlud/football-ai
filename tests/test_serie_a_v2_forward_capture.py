@@ -737,10 +737,11 @@ def test_original_forward_cli_verifies_parent_and_zip_before_lazy_database_impor
         assert token == "synthetic-token"
         return raw
 
-    def read_quotes(client, *, now):
+    def read_quotes(client, *, now, _authorization=None):
         events.append("saved_quote_reader")
         assert client is fake_supabase
         assert now == FrozenNow(2026, 10, 14, 7, 0, tzinfo=timezone.utc)
+        assert _authorization is forward_module._ORIGINAL_FORWARD_INTERNAL_AUTHORITY
         return [quote()]
 
     monkeypatch.setattr(forward_module, "discover_archives", discover_archives)
