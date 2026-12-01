@@ -10,8 +10,8 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
-LIVE_GATE = "${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' }}"
-UPLOAD_GATE = "${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' }}"
+LIVE_GATE = "${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' && github.event_name != 'push' }}"
+UPLOAD_GATE = "${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' && github.event_name != 'push' }}"
 
 WORKFLOWS = {
     ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": {
@@ -57,6 +57,21 @@ WORKFLOWS = {
         "private_guard": "Verify private repository storage before live V2 access",
     },
 }
+
+
+def test_push_events_are_offline_only_for_every_live_capable_v2_workflow():
+    """A main-branch push may run offline validation, never source/quote access or uploads."""
+    for path, spec in WORKFLOWS.items():
+        text = _workflow(path)
+        for name in spec["live"]:
+            block = _step_block(text, name)
+            assert "github.event_name != 'push'" in block, (
+                f"{path}: push event must not execute live-capable step {name}"
+            )
+        upload = _step_block(text, spec["upload"])
+        assert "github.event_name != 'push'" in upload, (
+            f"{path}: push event must not publish live artifacts"
+        )
 
 
 def _workflow(path: str) -> str:
