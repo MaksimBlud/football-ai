@@ -1045,11 +1045,7 @@ def test_live_v2_workflows_pin_actions_and_disable_checkout_credentials():
         )
         assert "persist-credentials: true" not in checkout_block
 
-        action_refs = [
-            line.strip().split("uses:", 1)[1].strip()
-            for line in checkout_lines
-            if line.strip().startswith("uses:")
-        ]
+        action_refs = _action_refs(text)
         assert set(action_refs) == set(expected_actions), (
             f"{path}: unexpected or missing GitHub Action references: {action_refs}"
         )
