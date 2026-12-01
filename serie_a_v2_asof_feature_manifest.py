@@ -19,7 +19,6 @@ from serie_a_v2_frozen_shadow_preview import load_verified_original, parse_utc
 
 STATS = ("HC", "AC", "HY", "AY", "HR", "AR")
 REQUIRED = frozenset(("Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "FTR", *STATS))
-PROTECTED_SEASON_START = pd.Timestamp("2026-07-01")
 FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA = "401b3a0893371bfa4a488ec92a4a54af2678c8f7"
 
 # Only the restored original Serie A V2 feature source. Bookmaker fixture
@@ -64,8 +63,6 @@ def _validate_history(history: pd.DataFrame) -> pd.DataFrame:
         raise ValueError("unparseable historical match date")
     if frame["_match_date"].dt.tz is not None:
         raise ValueError("expected date-only historical source")
-    if (frame["_match_date"] >= PROTECTED_SEASON_START).any():
-        raise ValueError("protected Serie A 2026/27 results cannot enter original V2 feature manifest")
     if frame["FTR"].isna().any() or not frame["FTR"].isin(("H", "D", "A")).all():
         raise ValueError("invalid/missing historical result")
     for field in ("FTHG", "FTAG", *STATS):

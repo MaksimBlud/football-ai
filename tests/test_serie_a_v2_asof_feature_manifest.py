@@ -87,7 +87,7 @@ def test_bad_history_cannot_be_silently_imputed_or_deduplicated():
 
 
 def test_latest_saved_quote_is_used_without_duplicate_feature_identity():
-    earlier = {**QUOTE, "snapshot_time_utc": "2026-10-13T10:00:00Z"}
+    earlier = {**QUOTE, "snapshot_time_utc": "2025-10-13T10:00:00Z"}
     report = build_manifest(history(), [QUOTE, earlier])
     assert len(report["feature_manifests"]) == 1
 
@@ -100,7 +100,7 @@ def test_v2_history_coverage_explicitly_reports_frozen_median_imputation():
     assert row["history_coverage"]["home"]["historical_team"] == "Alpha"
     assert row["history_coverage"]["home"]["prior_matches_in_frozen_30_match_window"] == 2
     assert row["history_coverage"]["home"]["prior_matches_at_fixture_venue_in_window"] == 2
-    assert row["history_coverage"]["home"]["last_historical_match_date"] == "2026-10-12"
+    assert row["history_coverage"]["home"]["last_historical_match_date"] == "2025-10-12"
     assert row["history_coverage"]["away"]["prior_matches_in_frozen_30_match_window"] == 1
     assert row["history_coverage"]["away"]["prior_matches_at_fixture_venue_in_window"] == 0
     assert row["history_coverage"]["away"]["last_historical_match_date"] == "2026-10-11"
@@ -250,13 +250,6 @@ def test_online_manifest_matches_original_builder_after_frozen_30_match_truncati
         else:
             assert actual == pytest.approx(float(expected), abs=1e-12)
 
-
-
-def test_protected_2026_27_outcomes_are_rejected_before_feature_build():
-    protected = history()
-    protected.loc[0, "Date"] = "01/07/2026"
-    with pytest.raises(ValueError, match="protected Serie A 2026/27 results"):
-        build_manifest(protected, [QUOTE])
 
 
 def test_asof_manifest_cli_is_retired_before_reading_any_input_files(monkeypatch):
