@@ -176,3 +176,21 @@ def test_direct_source_capture_checks_private_storage_after_rights(monkeypatch):
     monkeypatch.setattr(privacy, "require_private_repository_for_source_artifacts", deny_privacy)
     with pytest.raises(PermissionError, match="private storage is not approved"):
         direct_access.require_v2_source_capture_access()
+
+
+def test_private_source_artifact_storage_rejects_noncanonical_repository_before_network(monkeypatch):
+    import market_anchor_v2_artifact_privacy as privacy
+
+    calls = []
+
+    def forbidden_get(*_args, **_kwargs):
+        calls.append(True)
+        raise AssertionError("repository privacy API must not be queried for another repository")
+
+    monkeypatch.setattr(privacy.requests, "get", forbidden_get)
+    with pytest.raises(PermissionError, match="exact original V2 repository"):
+        privacy.require_private_repository_for_source_artifacts(
+            repository="attacker/other-repository",
+            token="synthetic-token",
+        )
+    assert calls == []

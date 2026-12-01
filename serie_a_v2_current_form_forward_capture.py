@@ -20,6 +20,8 @@ import zipfile
 import pandas as pd
 import requests
 
+import market_anchor_v2_direct_access as direct_access
+
 from serie_a_v2_forward_capture import (
     EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
     QUOTE_CAPTURE_JOB_NAME,
@@ -27,7 +29,7 @@ from serie_a_v2_forward_capture import (
     QUOTE_CAPTURE_WORKFLOW_PATH,
     _quote_row_sha256,
     discover_quote_capture_runs,
-    require_private_repository,
+    require_v2_live_access,
 )
 
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
@@ -55,6 +57,14 @@ MAX_QUOTE_AGE = timedelta(hours=24)
 MAX_SOURCE_AGE = timedelta(hours=24)
 MAX_ARCHIVE_BYTES = 16_000_000
 OLD_CUTOFF = pd.Timestamp("2026-07-01")
+
+
+def _require_current_form_forward_rights() -> dict:
+    """Require owner live hold, distinct provider scopes, and private artifact storage."""
+    require_v2_live_access()
+    source_capture = direct_access.require_v2_source_capture_rights()
+    inference = direct_access.require_v2_inference_access()
+    return {"source_capture": source_capture, "inference": inference}
 
 
 def _github_json(url: str, *, token: str, get=requests.get) -> dict:
@@ -110,6 +120,7 @@ def _verify_source_component_blob(
 
 
 def discover_archives(*, token: str, get=requests.get) -> list[dict]:
+    _require_current_form_forward_rights()
     out, seen_ids = [], set()
     for page in range(1, 4):
         data = _github_json(
@@ -153,6 +164,7 @@ def verify_source_run(
     get=requests.get,
     blob_cache: dict[tuple[str, str], str] | None = None,
 ) -> dict:
+    _require_current_form_forward_rights()
     run_id = archive.get("run_id")
     head_sha = archive.get("head_sha")
     if type(run_id) is not int or run_id <= 0:
@@ -203,6 +215,7 @@ def verify_source_run(
     }
 
 def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
+    _require_current_form_forward_rights()
     if type(artifact_id) is not int or artifact_id <= 0:
         raise ValueError("invalid source artifact id")
     response = get(
@@ -224,6 +237,7 @@ def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
 def verify_and_load_archive(
     raw: bytes, archive: Mapping[str, Any], parent: Mapping[str, Any]
 ) -> tuple[pd.DataFrame, dict]:
+    _require_current_form_forward_rights()
     if not raw or len(raw) > MAX_ARCHIVE_BYTES:
         raise ValueError("current-form source archive is empty or too large")
     digest = hashlib.sha256(raw).hexdigest()
@@ -355,6 +369,7 @@ def verify_latest_source_archive(
     write_sources_to: Path | None = None,
 ) -> dict:
     """Verify the latest successful main source artifact even when all quotes are stale."""
+    _require_current_form_forward_rights()
     if as_of_utc.tzinfo is None:
         raise ValueError("source verification clock must be timezone-aware")
     now = as_of_utc.astimezone(timezone.utc)
@@ -525,6 +540,7 @@ def prepare_forward_capture(
     quote_capture_runs: list[dict] | None = None,
     write_sources_to: Path | None = None,
 ) -> dict:
+    _require_current_form_forward_rights()
     if as_of_utc.tzinfo is None or as_of_utc.utcoffset() is None:
         raise ValueError("current-form forward clock must have a real UTC offset")
     now = as_of_utc.astimezone(timezone.utc)
@@ -740,6 +756,7 @@ def prepare_forward_capture(
 
 
 def main() -> None:
+    _require_current_form_forward_rights()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--sources-output-dir", type=Path, required=True)
@@ -749,7 +766,6 @@ def main() -> None:
     if os.environ.get("GITHUB_REF") != "refs/heads/main":
         raise RuntimeError("current-form V2 source/forecast workflow must run from main")
     token = os.environ.get("GITHUB_TOKEN", "")
-    require_private_repository(token=token)
     url, key = os.environ.get("SUPABASE_URL", ""), os.environ.get("SUPABASE_KEY", "")
     if not url or not key:
         raise RuntimeError("Supabase read-only credentials are required after V2 live-access and private-storage checks")
