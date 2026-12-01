@@ -1,25 +1,18 @@
 # 5DollarFootballAPI — original MARKET_ANCHOR_1X2_V2 source audit
 
 **Review date:** 2026-12-01  
-**Decision:** `HOLD_CONFLICTING_FREE_ENTITLEMENT_AND_QUOTE_TIMESTAMP`  
+**Decision:** `HOLD_UNVERIFIED_FREE_STATISTICS_AND_CURRENT_QUOTE_TIMESTAMP`  
 **Scope:** documentation-only, offline audit. Original frozen V2 only.
 
 ## Executive finding
 
-5DollarFootballAPI remains the strongest no-cost candidate found so far for the *shape* of the original V2 inputs: the documented fixture response includes finished goals, corners, yellow/red cards, team IDs/names and UTC kickoff. Its October 2026 Terms expressly permit use in models and internal tools and allow caching API responses.
+5DollarFootballAPI is now the strongest no-cost candidate identified for the current Serie A forward-only V2 cohort. Its current pricing page explicitly includes Serie A in the Free top-five league set, provides three months of results, and includes all Bet365 odds markets. The dedicated Serie A page explicitly says that fixtures, statistics and full odds are included in Free. The October 2026 Terms allow use in models and internal tools and permit caching API responses.
 
-The 2026-12-01 official recheck did **not** clear the source for integration. It confirmed the key entitlement contradiction and exposed a stronger plan-boundary distinction:
+This improves the previous assessment: **Serie A itself is documented as part of Free**, so the old blanket "Free-vs-Pro Serie A entitlement conflict" is too broad. However, the public 13-season data-quality page is labelled Pro and Ultra, and no authenticated Free response has demonstrated the required finished-match goals/corners/cards fields and per-team rolling-window completeness. The Free quote endpoint also lacks a documented timestamp/freshness semantic for the current/latest pre-match 1X2 price. The tick-history endpoint with `recorded_at` is Ultra-only.
 
-- The dedicated Serie A page says the competition is included in Free.
-- The separate data-quality page labels Italy Serie A **Pro and Ultra**.
-- That data-quality page now reports 127/127 finished 2026/27 fixtures through 2026-11-30 with 100% coverage for corners, half-time corners, corner lines, odds, events, live stats and cards — but under the Pro/Ultra access label.
-- The generic docs state Free history is 3 months, Pro is 12 months and Ultra is all history. Community Access is separately $0 with 12 months and 300 requests/hour, but eligibility is self-attested and is not assumed.
-- The free per-fixture odds endpoint is documented, but only the **opening** 1X2 price has an `opened_at` field. The endpoint does not document a timestamp/freshness semantic for the current/latest pre-match price.
-- The per-tick odds-history endpoint exposes `recorded_at`, but requires **Ultra**; Free and Pro receive `403 insufficient_plan`.
+Decision remains HOLD. No account/key was created, no provider API was called, and no data was downloaded.
 
-No authenticated Free response was reviewed. No account/key was created, no provider API was called, and no data was downloaded. The source remains HOLD.
-
-## 1. Rights — positive for internal models, with upstream limitation
+## 1. Rights — positive for internal models and caching
 
 The Terms page says it was last updated October 2026. Section 4 permits use of data in the user's own products, explicitly including **models and internal tools**, and permits caching API responses. It prohibits resale or redistribution of raw data as a competing feed. Free and Community Access require linked attribution when data is displayed in a public-facing product; private/internal use does not require attribution.
 
@@ -27,38 +20,41 @@ The Terms describe sports data as provided "as is" and do not provide a source-b
 
 Official Terms: https://5dollarfootballapi.com/terms
 
-## 2. Current plan limits and the unresolved Serie A entitlement
+## 2. Current no-cost plan scope
 
-The current API docs state:
+The official pricing page currently states:
 
-| Plan | Price | History | Rate |
-|---|---:|---:|---:|
-| Free | $0 | 3 months | 60 requests/hour; 20/minute cap |
-| Community Access | $0 | 12 months | 300 requests/hour; 20/minute cap |
-| Pro | $5/month | 12 months | 10 requests/minute |
-| Ultra | paid | all supported history | full tick history |
+| Plan | Price | History | Rate / scope |
+|---|---:|---:|---|
+| Free | $0 | 3 months of results | Top five leagues including Serie A; 60 requests/hour, max 20/min; all Bet365 odds markets |
+| Community Access | $0 | 12 months of results and odds | Top five plus one country pack; 300 requests/hour, max 20/min; self-attested eligibility |
+| Pro | $5/month | 12 months | 130+ competitions; 10 requests/min; batch fixture-list odds |
+| Ultra | paid | Full supported history | All leagues, 20 bookmakers and full odds tick history |
 
-Community Access is separately documented as self-attested for specified education/research/developer circumstances. No eligibility or activation is assumed for this user.
+The dedicated Serie A page also says that fixtures, statistics and full odds are included in Free. Thus Serie A top-five inclusion is documented. Community Access may offer a longer history window, but no eligibility or activation is assumed.
 
-The dedicated Serie A page currently says the league is included in Free, lists 4,813 fixtures since 2014, 381 finished matches in the last 12 months, and 100% corner-line coverage.
+Official pricing and coverage:
+- https://5dollarfootballapi.com/pricing
+- https://5dollarfootballapi.com/serie-a-api
+- https://5dollarfootballapi.com/docs/changelog
+- https://5dollarfootballapi.com/docs/education
 
-The data-quality page currently labels Italy Serie A **Pro and Ultra**, lists 384 finished matches in the last 12 months, and reports for 2026/27 (2026-08-23 through 2026-11-30):
+## 3. Current-season completeness — promising, not Free-authenticated
+
+The dedicated Serie A page reports 4,813 fixtures on record since 2014, 381 finished matches in the last 12 months, and 100% corner-line coverage.
+
+The separate data-quality page is labelled **Pro and Ultra**. It reports 384 finished matches in the last 12 months and for 2026/27 (2026-08-23 through 2026-11-30):
 
 - 127 fixtures, 127 finished;
 - 100% corners and half-time corners;
 - 100% corner-line coverage and odds;
 - 100% events, live stats and cards.
 
-The pages expose no immutable publication timestamp; the data-quality page said it had been recounted about two hours before this review. The 381 vs 384 count difference may be refresh timing, but the Free-vs-Pro/Ultra entitlement conflict is material. The current-season coverage figures are **not** proof that a Free key can retrieve those rows.
+The data-quality page said it had been recounted about two hours before this review; it exposes no exact publication timestamp. The 381 vs 384 count difference is therefore treated as a dynamic page-count difference, not as evidence that Serie A is excluded from Free.
 
-Official pages:
-- https://5dollarfootballapi.com/serie-a-api
-- https://5dollarfootballapi.com/docs/data-quality/3405541143
-- https://5dollarfootballapi.com/docs
-- https://5dollarfootballapi.com/docs/changelog
-- https://5dollarfootballapi.com/docs/education
+The remaining issue is narrower: public marketing/docs say Free includes Serie A and the dedicated page says statistics are included, but the per-season completeness table is labelled Pro/Ultra. No authenticated Free response has verified the exact finished-fixture fields or all 19-feature rolling coverage. Do not treat the 127/127 figure as a Free-plan coverage proof.
 
-## 3. Compatibility with the frozen 19-feature contract
+## 4. Compatibility with the frozen 19-feature contract
 
 The documented finished-fixture response includes:
 - full-time goals for/against;
@@ -67,23 +63,28 @@ The documented finished-fixture response includes:
 - team IDs and names;
 - UTC kickoff and explicit `finished` status.
 
-Points can be derived from final scores. At schema level, these fields can map to the five required feature families and all 19 original feature names, including the last-5, last-10 and venue-specific windows.
+Points can be derived from final scores. At schema level, these fields can map to the five required feature families and all 19 original feature names, including last-5, last-10 and venue-specific windows.
 
-The public data-quality page's 127/127 current-season coverage is promising, but its plan label is Pro/Ultra. It does **not** establish Free-plan access, exact per-fixture completeness for a Free key, team-alias parity, or exact numeric parity with the frozen builder. The Free history window is only three months; Community's 12 months may be enough for the current rolling windows, but user eligibility is not assumed and the public plan conflict remains unresolved.
+The Free history window is three months. As of 2026-12-01 that may be enough for a mature 2026/27 rolling cohort, but it does not reproduce the original 2014–2026 training archive and does not prove that every club has ten recent matches plus five same-venue matches within the Free window. The Community 12-month plan could widen that window, but eligibility is not assumed.
 
-No feature substitution, new imputation, threshold change, or weight change is proposed.
+No feature substitution, new imputation, new threshold, refit or weight change is proposed.
 
-## 4. Quote timing — still a hard blocker
+## 5. Quote timing — still a hard blocker
 
-The documented Free per-fixture endpoint is `GET /v1/fixtures/{id}/odds`. Its 1X2 opening price has `opened_at`, but the docs do not provide a timestamp or freshness contract for the current/latest pre-match price.
+The documented Free per-fixture endpoint is `GET /v1/fixtures/{id}/odds`. The 1X2 opening price has an `opened_at` timestamp. The response carries opening, closing and in-play values, but the docs do not provide a timestamp or freshness contract for the current/latest pre-match price.
 
 The separate `GET /v1/fixtures/{id}/odds/history` endpoint returns per-tick `recorded_at` values, but the docs explicitly require **Ultra**; Free and Pro keys receive `403 insufficient_plan`. This endpoint is not an allowed solution under the no-paid-source requirement.
 
 Therefore no current pre-match quote is admissible from the reviewed Free contract. Do not relabel `opened_at` as the observation time of a later/current quote, and do not treat an untimestamped `closing` field as a verified current quote.
 
-## 5. Safe source-before-quote design (not activated)
+Official endpoint documentation:
+- https://5dollarfootballapi.com/docs/fixture
+- https://5dollarfootballapi.com/docs/odds
+- https://5dollarfootballapi.com/docs/odds-history
 
-If the Free Serie A entitlement and quote contract are resolved, the safe no-cron design would be a manually authorized, sequential, one-fixture capture:
+## 6. Safe source-before-quote design (not activated)
+
+If the Free field contract and quote semantics are resolved, the safe no-cron design would be a manually authorized, sequential, one-fixture capture:
 
 1. Request only completed fixtures and required statistics.
 2. Record request-start and response-received UTC times, exact fixture IDs, code SHA and raw-body SHA-256.
@@ -96,7 +97,7 @@ If the Free Serie A entitlement and quote contract are resolved, the safe no-cro
 
 Client receipt time proves when this project received bytes, not when the provider first observed or last corrected each field. That distinction must remain explicit.
 
-## 6. Frozen-model and safety invariants
+## 7. Frozen-model and safety invariants
 
 - Original candidate SHA-256: `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
 - 19 ordered features; 20×2 weights.
@@ -107,4 +108,4 @@ Client receipt time proves when this project received bytes, not when the provid
 
 ## Decision
 
-**HOLD — do not integrate or schedule capture.** Reconsider only after the Free-vs-Pro/Ultra Serie A entitlement, Free finished-fixture access, current pre-match 1X2 timestamp/freshness contract, and acceptable private source-before-quote receipt/SHA protocol are demonstrated without a paid plan or protected-outcome access.
+**HOLD — do not integrate or schedule capture yet.** The source is promising and Free top-five Serie A inclusion is documented, but exact Free finished-statistics coverage and current pre-match quote timestamp/freshness must be demonstrated without a paid plan. Only then can a private source-before-quote SHA-verified capture be considered.
