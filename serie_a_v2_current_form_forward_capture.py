@@ -43,6 +43,7 @@ from serie_a_v2_frozen_shadow_preview import (
     FROZEN_SHA, fetch_saved_upcoming_serie_a_quotes, parse_utc, shadow_preview, _guard_outcome_free,
 )
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes
+from serie_a_v2_public_source_download_budget import _validated_artifact_page
 from serie_a_v2_prequote_source_archive_gate import MAX_ZIP_BYTES
 
 REPOSITORY = "MaksimBlud/football-ai"
@@ -169,29 +170,43 @@ def _verify_source_component_blob(
 
 def discover_archives(*, token: str, get=requests.get) -> list[dict]:
     _require_current_form_forward_rights()
-    out, seen_ids = [], set()
-    for page in range(1, 4):
+    out = []
+    catalog_ids = set()
+    page_size = 100
+    max_pages = 3
+    expected_total = None
+    for page in range(1, max_pages + 1):
         data = _github_json_unchecked(
-            f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page={page}",
+            f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page={page_size}&page={page}",
             token=token, get=get, _authorization=_FORWARD_INTERNAL_AUTHORITY,
         )
-        items = data.get("artifacts")
-        if not isinstance(items, list):
-            raise ValueError("GitHub artifact response lacks artifact list")
+        items, total_count, has_more = _validated_artifact_page(
+            data,
+            page=page,
+            page_size=page_size,
+            max_pages=max_pages,
+            expected_total=expected_total,
+            label="current-form source artifact",
+        )
+        expected_total = total_count
         for item in items:
-            if not isinstance(item, dict) or item.get("name") != ARTIFACT_NAME or item.get("expired") is True:
+            if not isinstance(item, dict):
+                raise ValueError("malformed current-form source artifact item")
+            artifact_id = item.get("id")
+            if type(artifact_id) is not int or artifact_id <= 0 or artifact_id in catalog_ids:
+                raise ValueError("malformed or duplicate current-form artifact catalog id")
+            catalog_ids.add(artifact_id)
+            if item.get("name") != ARTIFACT_NAME or item.get("expired") is True:
                 continue
             run = item.get("workflow_run")
             if not isinstance(run, dict) or run.get("head_branch") != "main":
                 continue
-            run_id, head_sha, artifact_id = run.get("id"), run.get("head_sha"), item.get("id")
+            run_id, head_sha = run.get("id"), run.get("head_sha")
             digest = item.get("digest")
             if (type(run_id) is not int or run_id <= 0
                     or not isinstance(head_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", head_sha)
-                    or type(artifact_id) is not int or artifact_id <= 0 or artifact_id in seen_ids
                     or not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest)):
                 raise ValueError("malformed current-form source artifact metadata")
-            seen_ids.add(artifact_id)
             out.append({
                 "artifact_id": artifact_id,
                 "run_id": run_id,
@@ -199,8 +214,10 @@ def discover_archives(*, token: str, get=requests.get) -> list[dict]:
                 "created_at": parse_utc(item["created_at"]),
                 "sha256": digest.removeprefix("sha256:"),
             })
-        if len(items) < 100:
+        if not has_more:
             break
+        if page == max_pages:
+            raise ValueError("current-form source artifact pagination exceeded its safety bound")
     return sorted(out, key=lambda item: (item["created_at"], item["artifact_id"]), reverse=True)
 
 
