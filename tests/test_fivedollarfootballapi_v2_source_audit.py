@@ -91,7 +91,7 @@ def test_free_and_community_limits_are_recorded_without_assuming_eligibility():
     assert free["requests_per_minute_cap"] == 20
     assert free["history_window_months"] == 3
     assert free["batch_fixture_odds_available"] is False
-    assert free["serie_a_entitlement"] == "CONFLICTING_OFFICIAL_DOCUMENTATION"
+    assert free["serie_a_entitlement"] == "TOP5_FREE_ACCESS_DOCUMENTED; FINISHED_STATS_ACCESS_NOT_AUTHENTICATED"
     assert community["price_usd_per_month"] == 0
     assert community["requests_per_hour"] == 300
     assert community["history_window_months"] == 12
@@ -183,7 +183,7 @@ def test_no_live_access_or_model_changes_are_authorized():
 def test_report_and_offline_only_workflow_are_present_and_safe():
     report = REPORT_PATH.read_text(encoding="utf-8")
     workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
-    assert "HOLD_CONFLICTING_FREE_ENTITLEMENT_AND_QUOTE_TIMESTAMP" in report
+    assert "HOLD_UNVERIFIED_FREE_STATISTICS_AND_CURRENT_QUOTE_TIMESTAMP" in report
     assert "source_response_received_at < quote_response_received_at < kickoff" in report
     assert "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6" in report
     assert "pull_request:" in workflow
