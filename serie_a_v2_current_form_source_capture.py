@@ -409,15 +409,25 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
         (completed["FTHG"] < completed["FTAG"]) != (completed["FTR"] == "A")
     ).any():
         raise ValueError("current-season result does not match full-time goals")
-    identities = []
+    identities: set[tuple[str, str, str]] = set()
+    orientation_by_pair: dict[tuple[str, str, str], tuple[str, str]] = {}
     for _, row in completed.iterrows():
         home = _canonical_team(row["HomeTeam"])
         away = _canonical_team(row["AwayTeam"])
         if home == away:
             raise ValueError("current-season fixture has identical canonical teams")
-        identities.append((row["_parsed_date"].isoformat(), home, away))
-    if len(identities) != len(set(identities)):
-        raise ValueError("current-season source has duplicate fixture identities")
+        match_date = row["_parsed_date"].isoformat()
+        identity = (match_date, home, away)
+        unordered_pair = (match_date, *sorted((home, away)))
+        previous_orientation = orientation_by_pair.get(unordered_pair)
+        if previous_orientation is not None and previous_orientation != (home, away):
+            raise ValueError(
+                "current-season source has reversed duplicate fixture identities"
+            )
+        if identity in identities:
+            raise ValueError("current-season source has duplicate fixture identities")
+        orientation_by_pair[unordered_pair] = (home, away)
+        identities.add(identity)
     completed["Date"] = completed["_parsed_date"].map(
         lambda value: value.strftime("%d/%m/%Y")
     )
