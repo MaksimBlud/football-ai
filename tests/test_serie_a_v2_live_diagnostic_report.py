@@ -6,6 +6,8 @@ import pytest
 
 import serie_a_v2_live_diagnostic_report as diagnostic
 
+_REAL_SOURCE_FIRST_AUTHORITY = diagnostic._require_original_forward_source_first_authority
+
 from serie_a_v2_live_diagnostic_report import (
     PUBLIC_BASE, _source_codes, fetch_public_history, make_report,
 )
@@ -24,6 +26,10 @@ def allow_synthetic_rights(monkeypatch):
     monkeypatch.setattr(
         diagnostic, "require_v2_inference_access",
         lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        diagnostic, "_require_original_forward_source_first_authority",
+        lambda _authorization=None: None,
     )
 
 
@@ -188,6 +194,27 @@ def test_make_report_requires_provider_inference_rights_before_feature_build(mon
     )
     with pytest.raises(PermissionError, match="provider frozen-inference rights unresolved"):
         make_report([quote()], history_fixture(), source_audit(), as_of_utc=NOW)
+
+
+def test_make_report_requires_source_first_internal_authority_before_feature_build(monkeypatch):
+    monkeypatch.setattr(
+        diagnostic, "_require_original_forward_source_first_authority",
+        _REAL_SOURCE_FIRST_AUTHORITY,
+    )
+    monkeypatch.setattr(
+        diagnostic, "build_manifest",
+        lambda *_args, **_kwargs: pytest.fail(
+            "feature construction ran without original source-first authority"
+        ),
+    )
+    for authorization in (None, object()):
+        with pytest.raises(
+            PermissionError, match="unchecked original-forward helper is internal"
+        ):
+            make_report(
+                [quote()], history_fixture(), source_audit(),
+                as_of_utc=NOW, _authorization=authorization,
+            )
 
 
 def test_current_football_data_manifest_denies_automated_capture_and_frozen_inference():
