@@ -288,9 +288,17 @@ def test_retired_live_diagnostic_cli_and_helpers_are_rights_gated():
     }
 
     def first_direct_call(function):
-        assert function.body and isinstance(function.body[0], ast.Expr)
-        assert isinstance(function.body[0].value, ast.Call)
-        return _call_name(function.body[0].value.func)
+        statements = list(function.body)
+        if (
+            statements
+            and isinstance(statements[0], ast.Expr)
+            and isinstance(statements[0].value, ast.Constant)
+            and isinstance(statements[0].value.value, str)
+        ):
+            statements = statements[1:]
+        assert statements and isinstance(statements[0], ast.Expr)
+        assert isinstance(statements[0].value, ast.Call)
+        return _call_name(statements[0].value.func)
 
     assert first_direct_call(functions["fetch_public_history"]) == "require_v2_source_capture_access"
     assert first_direct_call(functions["make_report"]) == "require_v2_inference_access"
