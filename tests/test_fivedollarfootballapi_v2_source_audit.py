@@ -103,7 +103,7 @@ def test_free_and_community_limits_are_recorded_without_assuming_eligibility():
 def test_serie_a_free_claim_conflicts_with_data_quality_plan_label():
     s = manifest()["serie_a_public_evidence"]
     assert s["dedicated_page_claims_free_tier"] is True
-    assert s["data_quality_page_minimum_plan"] == "Pro"
+    assert s["data_quality_page_minimum_plan"] == "Pro and Ultra"
     assert s["dedicated_page_finished_matches_last_12_months"] == 381
     assert s["data_quality_page_finished_matches_last_12_months"] == 384
     assert "conflict" in s["plan_and_count_conflict"].lower()
@@ -194,3 +194,42 @@ def test_report_and_offline_only_workflow_are_present_and_safe():
     assert "persist-credentials: false" in workflow
     assert "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683" in workflow
     assert "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065" in workflow
+
+
+def test_2026_12_01_official_recheck_keeps_free_serie_a_entitlement_on_hold():
+    m = manifest()
+    review = m["latest_official_recheck"]
+    assert m["reviewed_at_utc"] == "2026-12-01T07:56:48Z"
+    assert review["serie_a_dedicated_page"]["claims_free_tier"] is True
+    assert review["serie_a_data_quality_page"]["minimum_plan_label"] == "Pro and Ultra"
+    season = review["serie_a_data_quality_page"]["season_2026_27"]
+    assert season["fixtures"] == 127
+    assert season["finished"] == 127
+    assert season["corners_percent"] == 100
+    assert season["cards_percent"] == 100
+    assert season["odds_percent"] == 100
+    assert m["free_plan"]["history_window_months"] == 3
+    assert m["community_access"]["history_window_months"] == 12
+    assert m["community_access"]["user_eligibility_assumed"] is False
+    assert m["fixture_schema"]["free_plan_finished_fixture_stats_verified"] is False
+    assert m["research_decision"] == "HOLD_CONFLICTING_FREE_ENTITLEMENT_AND_QUOTE_TIMESTAMP"
+
+
+def test_free_per_fixture_opening_time_is_not_a_current_quote_time():
+    q = manifest()["quote_timing"]
+    assert q["free_per_fixture_odds_endpoint_documented"] is True
+    assert q["one_x_two_opening_opened_at_documented"] is True
+    assert q["odds_history_minimum_plan"] == "Ultra"
+    assert q["odds_history_available_on_free"] is False
+    assert q["current_pre_match_price_timestamp_documented"] is False
+    assert q["current_quote_freshness_semantics_verified"] is False
+
+
+def test_latest_official_report_preserves_the_unresolved_plan_and_timing_limits():
+    report = REPORT_PATH.read_text(encoding="utf-8")
+    assert "**Review date:** 2026-12-01" in report
+    assert "127 finished" in report
+    assert "Pro and Ultra" in report
+    assert "requires **Ultra**" in report
+    assert "source_response_received_at < quote_response_received_at < kickoff" in report
+    assert "No authenticated Free response was reviewed" in report
