@@ -211,22 +211,96 @@ def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
     )
 
 
-def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[pd.DataFrame, int, int]:
-    """Return completed prior-day rows without inspecting same-day/future outcomes.
+def _csv_prefix_fields(line: str, *, field_count: int) -> list[str]:
+    """Parse only the first CSV fields, stopping immediately after the requested prefix.
 
-    Football-Data is date-only. The parser reads the fixture date first and
-    skips every same-day or future row before accessing its score, result, or
-    statistics fields. Only completed rows strictly before capture day become
-    lagged V2 inputs. This prevents a future-dated result from being opened
-    merely to decide whether it should be excluded.
+    This deliberately does not pass a same-day/future row's remaining columns to
+    csv.reader. The Football-Data Date field is early in the schema; only the
+    fields through Date are scanned before deciding whether the row is eligible.
+    """
+    if field_count < 1:
+        raise ValueError("CSV prefix field count must be positive")
+    fields: list[str] = []
+    value: list[str] = []
+    in_quotes = False
+    after_quote = False
+    field_started = False
+    index = 0
+    while index < len(line):
+        char = line[index]
+        if in_quotes:
+            if char == '"':
+                if index + 1 < len(line) and line[index + 1] == '"':
+                    value.append('"')
+                    index += 2
+                    continue
+                in_quotes = False
+                after_quote = True
+                index += 1
+                continue
+            value.append(char)
+            index += 1
+            continue
+        if after_quote:
+            if char == ",":
+                fields.append("".join(value))
+                value = []
+                after_quote = False
+                field_started = False
+                index += 1
+                if len(fields) == field_count:
+                    return fields
+                continue
+            if char in "\r\n":
+                break
+            raise ValueError("malformed CSV field after closing quote in date prefix")
+        if char == ",":
+            fields.append("".join(value))
+            value = []
+            field_started = False
+            index += 1
+            if len(fields) == field_count:
+                return fields
+            continue
+        if char == '"':
+            if field_started or value:
+                raise ValueError("malformed CSV quote in date prefix")
+            in_quotes = True
+            field_started = True
+            index += 1
+            continue
+        if char in "\r\n":
+            break
+        value.append(char)
+        field_started = True
+        index += 1
+    if in_quotes:
+        raise ValueError("unterminated quoted CSV field in date prefix")
+    fields.append("".join(value))
+    if len(fields) < field_count:
+        raise ValueError("current-season source row lacks fixture date prefix")
+    return fields
+
+
+def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[pd.DataFrame, int, int]:
+    """Return completed prior-day rows without tokenizing same-day/future result fields.
+
+    Football-Data is date-only. The parser reads only the CSV prefix through
+    Date for each row. Same-day/future row tails are not passed to csv.reader,
+    validated, converted, or admitted to the feature frame. Only completed
+    prior-day rows are fully parsed as lagged V2 inputs. Raw source bytes remain
+    unchanged for the separate SHA/provenance archive.
     """
     if captured_at.tzinfo is None:
         raise ValueError("current-season source capture clock must be timezone-aware")
     if not raw or len(raw) > MAX_CURRENT_CSV_BYTES:
         raise ValueError("current-season CSV is empty or exceeds size limit")
     try:
-        reader = csv.reader(StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
-        header = next(reader)
+        text_stream = StringIO(raw.decode("utf-8-sig"), newline="")
+        header_line = text_stream.readline()
+        if not header_line:
+            raise StopIteration
+        header = next(csv.reader([header_line], strict=True))
     except (UnicodeDecodeError, csv.Error, StopIteration) as exc:
         raise ValueError("current-season source CSV header is malformed") from exc
     if len(header) != len(set(header)):
@@ -240,47 +314,49 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
     positions = {field: header.index(field) for field in REQUIRED_COLUMNS}
     date_index = positions["Date"]
     last_required_index = max(positions.values())
+    if date_index >= len(header) - 1:
+        raise ValueError("current-season Date column must precede result/stat fields")
     cutoff = captured_at.astimezone(timezone.utc).date()
     completed_rows: list[dict[str, Any]] = []
     total_source_rows = 0
     dated_source_rows = 0
-    try:
-        for row in reader:
-            if not row:
-                continue
-            total_source_rows += 1
-            if len(row) <= date_index:
-                raise ValueError("current-season source row lacks fixture date")
-            date_text = row[date_index].strip()
-            if not date_text:
-                continue
-            dated_source_rows += 1
-            parsed_date = pd.to_datetime(
-                date_text, dayfirst=True, format="mixed", errors="coerce"
-            )
-            if pd.isna(parsed_date):
-                raise ValueError("current-season source contains an unparseable fixture date")
-            fixture_day = parsed_date.date()
-            # csv.reader tokenizes the row, but for same-day/future rows this
-            # code indexes only Date: no score/result/stat cell is validated,
-            # converted, or admitted to the feature frame. Raw source bytes are
-            # retained unchanged only for the source SHA/provenance archive.
-            if fixture_day >= cutoff:
-                continue
-            if len(row) <= last_required_index:
-                raise ValueError("completed current-season source row lacks required V2 fields")
-            result_code = row[positions["FTR"]].strip().upper()
-            if result_code not in ("H", "D", "A"):
-                continue
-            record = {
-                field: row[index].strip()
-                for field, index in positions.items()
-            }
-            record["FTR"] = result_code
-            record["_parsed_date"] = fixture_day
-            completed_rows.append(record)
-    except csv.Error as exc:
-        raise ValueError("current-season source CSV is malformed") from exc
+    for line in text_stream:
+        if not line.strip():
+            continue
+        total_source_rows += 1
+        prefix = _csv_prefix_fields(line, field_count=date_index + 1)
+        date_text = prefix[date_index].strip()
+        if not date_text:
+            continue
+        dated_source_rows += 1
+        parsed_date = pd.to_datetime(
+            date_text, dayfirst=True, format="mixed", errors="coerce"
+        )
+        if pd.isna(parsed_date):
+            raise ValueError("current-season source contains an unparseable fixture date")
+        fixture_day = parsed_date.date()
+        # Crucially, the unparsed row tail is discarded for same-day/future
+        # fixtures. No result/stat cell is sent to csv.reader or accessed.
+        if fixture_day >= cutoff:
+            continue
+        try:
+            row = next(csv.reader([line], strict=True))
+        except (csv.Error, StopIteration) as exc:
+            raise ValueError("current-season source CSV is malformed") from exc
+        if len(row) <= last_required_index:
+            raise ValueError("completed current-season source row lacks required V2 fields")
+        if row[date_index].strip() != date_text:
+            raise ValueError("completed current-season source date prefix is inconsistent")
+        result_code = row[positions["FTR"]].strip().upper()
+        if result_code not in ("H", "D", "A"):
+            continue
+        record = {
+            field: row[index].strip()
+            for field, index in positions.items()
+        }
+        record["FTR"] = result_code
+        record["_parsed_date"] = fixture_day
+        completed_rows.append(record)
     if not completed_rows:
         raise ValueError("current-season source has no completed prior-day matches")
     completed = pd.DataFrame(completed_rows)
@@ -307,7 +383,6 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
     result = completed.loc[:, list(REQUIRED_COLUMNS)].copy()
     excluded_rows = dated_source_rows - len(result)
     return result, excluded_rows, total_source_rows
-
 
 def _capture_source_archive(
     *,
