@@ -1858,3 +1858,38 @@ def test_original_forward_cli_rights_gate_blocks_before_private_metadata_or_arch
     assert calls == ["rights"]
     assert not output.parent.exists()
     assert not sources.exists()
+
+
+
+def test_original_forward_unchecked_feature_helper_rejects_direct_call_before_side_effects(tmp_path):
+    calls = []
+    sources = tmp_path / "sources"
+
+    with pytest.raises(PermissionError, match="unchecked original-forward helper is internal"):
+        forward_capture._prepare_forward_capture_unchecked(
+            [quote()], [], as_of_utc=NOW,
+            load_archive=lambda *_args: calls.append("archive") or b"",
+            verify_parent_run=lambda *_args: calls.append("parent"),
+            write_archives_to=sources,
+        )
+
+    assert calls == []
+    assert not sources.exists()
+
+
+def test_original_forward_unchecked_pipeline_rejects_direct_call_before_callbacks(tmp_path):
+    calls = []
+    sources = tmp_path / "sources"
+
+    with pytest.raises(PermissionError, match="unchecked original-forward helper is internal"):
+        forward_capture._capture_forward_with_source_preflight_unchecked(
+            [], as_of_utc=NOW,
+            fetch_quotes=lambda: calls.append("quotes") or [],
+            load_archive=lambda *_args: calls.append("archive") or b"",
+            verify_parent_run=lambda *_args: calls.append("parent"),
+            quote_capture_runs=[],
+            write_archives_to=sources,
+        )
+
+    assert calls == []
+    assert not sources.exists()
