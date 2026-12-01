@@ -70,6 +70,7 @@ on:
   pull_request:
     branches:
       - research/v2-reject-reversed-primary-fixtures-on-1052-20261201-run11
+      - research/v2-strict-date-only-gate-on-1053-20261201-run11
       - main
       - research/v2-require-date-before-outcome-fields-on-1051-20261201-run11
       - research/v2-ignore-future-dated-outcome-fields-on-1049-20261201-run11
