@@ -75,6 +75,11 @@ def require_v2_inference_access() -> dict:
     require_v2_live_access()
     return v2_access.require_v2_inference_access()
 
+def _require_original_forward_source_first_authority(authorization: object | None) -> None:
+    """Allow report construction only inside the verified original-forward pipeline."""
+    from serie_a_v2_forward_capture import _require_original_forward_internal_authority
+    _require_original_forward_internal_authority(authorization)
+
 
 def _source_codes() -> list[str]:
     historical = list(SERIE_A_RUNTIME_CONFIG.historical_source.season_codes)
@@ -169,8 +174,9 @@ def _assert_original_v2_source_embargo(history: pd.DataFrame, audit: list[dict],
 
 
 def make_report(quotes: list[dict], history: pd.DataFrame, source_audit: list[dict], *,
-                as_of_utc: datetime) -> dict:
+                as_of_utc: datetime, _authorization: object | None = None) -> dict:
     require_v2_inference_access()
+    _require_original_forward_source_first_authority(_authorization)
     if not source_audit:
         raise ValueError("history provenance required")
     if as_of_utc.tzinfo is None:
