@@ -35,7 +35,7 @@ from serie_a_v2_prequote_source_archive_gate import (
 REPOSITORY = "MaksimBlud/football-ai"
 ARTIFACT_NAME = "serie-a-v2-free-real-quote-diagnostic"
 SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
-EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1 = "02d332800b89b4506f61b09e4f556cb23f27185c"
+EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1 = "42b60e5f6948b4260c9c8903aa03898d891fc506"
 SOURCE_CAPTURE_WORKFLOW_NAME = "Serie A V2 Free Real-Quote Diagnostic"
 SOURCE_CAPTURE_JOB_NAME = "free-diagnostic"
 QUOTE_CAPTURE_WORKFLOW_FILE = "serie-a-odds-snapshots.yml"
