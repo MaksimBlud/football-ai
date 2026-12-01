@@ -377,7 +377,7 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["preregistered_outcome_read_gate"]["required_completed_primary_events"] == 30
     assert report["preregistered_outcome_read_gate"]["observed_completed_primary_events"] == 30
     assert report["current_season_completed_match_results_read_for_lagged_features"] is True
-    assert report["future_dated_current_season_result_fields_read"] is False
+    assert report["future_dated_current_season_result_fields_accessed"] is False
     assert report["future_dated_current_season_rows_used_as_features"] == 0
     assert report["source_files"][-1]["future_dated_rows_excluded_by_date_only"] is True
     assert report["target_outcomes_read_for_evaluation"] is False
