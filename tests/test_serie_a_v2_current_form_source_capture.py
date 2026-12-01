@@ -1148,3 +1148,22 @@ def test_current_csv_rejects_reversed_duplicate_fixtures_after_v2_alias_normaliz
         validate_current_season_csv(
             raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
         )
+
+def test_current_csv_preserves_large_integer_count_when_another_row_uses_decimal_notation():
+    lines = current_csv(n=30).decode().splitlines()
+    large = lines[1].split(",")
+    decimal = lines[2].split(",")
+    large[REQUIRED_COLUMNS.index("HC")] = "9007199254740993"
+    decimal[REQUIRED_COLUMNS.index("HC")] = "1.0"
+    lines[1] = ",".join(large)
+    lines[2] = ",".join(decimal)
+    raw = ("\n".join(lines) + "\n").encode()
+
+    frame, _excluded, _total = validate_current_season_csv(
+        raw,
+        captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+    )
+
+    assert int(frame.iloc[0]["HC"]) == 9007199254740993
+    assert int(frame.iloc[1]["HC"]) == 1
+    assert pd.api.types.is_integer_dtype(frame["HC"].dtype)
