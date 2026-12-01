@@ -211,7 +211,7 @@ def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
     )
 
 
-def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[pd.DataFrame, int]:
+def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[pd.DataFrame, int, int]:
     """Return completed prior-day rows without inspecting same-day/future outcomes.
 
     Football-Data is date-only. The parser reads the fixture date first and
@@ -243,6 +243,7 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
     cutoff = captured_at.astimezone(timezone.utc).date()
     completed_rows: list[dict[str, Any]] = []
     total_source_rows = 0
+    dated_source_rows = 0
     try:
         for row in reader:
             if not row:
@@ -253,6 +254,7 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
             date_text = row[date_index].strip()
             if not date_text:
                 continue
+            dated_source_rows += 1
             parsed_date = pd.to_datetime(
                 date_text, dayfirst=True, format="mixed", errors="coerce"
             )
@@ -301,8 +303,8 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
         lambda value: value.strftime("%d/%m/%Y")
     )
     result = completed.loc[:, list(REQUIRED_COLUMNS)].copy()
-    excluded_rows = total_source_rows - len(result)
-    return result, excluded_rows
+    excluded_rows = dated_source_rows - len(result)
+    return result, excluded_rows, total_source_rows
 
 
 def _capture_source_archive(
@@ -426,7 +428,9 @@ def _capture_source_archive_contents_unchecked(
         raise ValueError("current-season source response URL differs from configured URL")
     raw = response.content
     observed_at = _clock_utc(clock, field="current-season source observation clock")
-    current_rows, excluded_rows = validate_current_season_csv(raw, captured_at=observed_at)
+    current_rows, excluded_rows, total_source_rows = validate_current_season_csv(
+        raw, captured_at=observed_at
+    )
     if len(current_rows) < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:
         raise RuntimeError(
             "public current-season source has fewer completed prior-day matches than the feature-source gate"
@@ -441,7 +445,7 @@ def _capture_source_archive_contents_unchecked(
         "csv_sha256": hashlib.sha256(raw).hexdigest(),
         "source_observed_at_utc": observed_at.isoformat(),
         "completed_source_rows": len(current_rows),
-        "total_source_rows": len(current_rows) + excluded_rows,
+        "total_source_rows": total_source_rows,
         "excluded_incomplete_or_same_day_rows": excluded_rows,
         "future_dated_rows_excluded_by_date_only": True,
     }]
