@@ -151,9 +151,15 @@ def count_unique_completed_primary_events(
             parsed_date = match_date
         elif isinstance(match_date, str):
             try:
-                parsed_date = date.fromisoformat(match_date[:10])
+                parsed_date = date.fromisoformat(match_date)
             except ValueError as exc:
-                raise ValueError("invalid primary event date in gate metadata") from exc
+                raise ValueError(
+                    "primary event date metadata must be canonical ISO date-only"
+                ) from exc
+            if parsed_date.isoformat() != match_date:
+                raise ValueError(
+                    "primary event date metadata must be canonical ISO date-only"
+                )
         else:
             raise ValueError("missing primary event date in gate metadata")
         if parsed_date >= before_date:
