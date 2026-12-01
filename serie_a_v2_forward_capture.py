@@ -531,6 +531,7 @@ def prepare_forward_capture(
     write_archives_to: Path | None = None,
     token: str | None = None,
     repository_get=requests.get,
+    _access_preverified: bool = False,
 ) -> dict:
     """Only score quotes with a GitHub source ZIP strictly older than the quote.
 
@@ -538,10 +539,11 @@ def prepare_forward_capture(
     admission: frozen incumbent, current-season form and outcome gate still
     missing. All resulting original-V2 probabilities are diagnostic only.
     """
-    require_v2_live_access()
-    require_original_forward_rights()
-    access_token = token if token is not None else os.environ.get("GITHUB_TOKEN", "")
-    require_private_repository(token=access_token, get=repository_get)
+    if not _access_preverified:
+        require_v2_live_access()
+        require_original_forward_rights()
+        access_token = token if token is not None else os.environ.get("GITHUB_TOKEN", "")
+        require_private_repository(token=access_token, get=repository_get)
     if as_of_utc.tzinfo is None or as_of_utc.utcoffset() is None:
         raise ValueError("as_of_utc must have a real UTC offset")
     now = as_of_utc.astimezone(timezone.utc)
@@ -686,6 +688,7 @@ def capture_forward_with_source_preflight(
     write_archives_to: Path | None = None,
     token: str | None = None,
     repository_get=requests.get,
+    _access_preverified: bool = False,
 ) -> dict:
     """Verify the latest source parent and complete ZIP before the first quote read.
 
@@ -693,10 +696,11 @@ def capture_forward_with_source_preflight(
     the newest source artifact is used: if it is missing or invalid, fail closed
     rather than silently falling back to older source bytes.
     """
-    require_v2_live_access()
-    access_token = token if token is not None else os.environ.get("GITHUB_TOKEN", "")
-    require_original_forward_rights()
-    require_private_repository(token=access_token, get=repository_get)
+    if not _access_preverified:
+        require_v2_live_access()
+        access_token = token if token is not None else os.environ.get("GITHUB_TOKEN", "")
+        require_original_forward_rights()
+        require_private_repository(token=access_token, get=repository_get)
     if (
         not isinstance(as_of_utc, datetime)
         or as_of_utc.tzinfo is None
@@ -897,6 +901,7 @@ def capture_forward_with_source_preflight(
         load_archive=load_verified_archive,
         verify_parent_run=verify_parent_for_quote,
         write_archives_to=write_archives_to,
+        _access_preverified=True,
     )
     report["source_preflight"] = {
         "verified": True,
@@ -970,6 +975,7 @@ def main() -> None:
         load_archive=load_cached_archive,
         verify_parent_run=verify_parent,
         write_archives_to=args.sources_output_dir,
+        _access_preverified=True,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True)+"\n", encoding="utf-8")
