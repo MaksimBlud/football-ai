@@ -6,11 +6,9 @@ not independent evidence for admission to frozen prospective V2.
 """
 from __future__ import annotations
 
-import argparse
 from collections import defaultdict, deque
 from datetime import datetime, timezone
 import hashlib
-import json
 from pathlib import Path
 
 import pandas as pd
@@ -21,6 +19,7 @@ from serie_a_v2_frozen_shadow_preview import load_verified_original, parse_utc
 
 STATS = ("HC", "AC", "HY", "AY", "HR", "AR")
 REQUIRED = frozenset(("Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "FTR", *STATS))
+PROTECTED_SEASON_START = pd.Timestamp("2026-07-01")
 FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA = "401b3a0893371bfa4a488ec92a4a54af2678c8f7"
 
 # Only the restored original Serie A V2 feature source. Bookmaker fixture
@@ -65,6 +64,8 @@ def _validate_history(history: pd.DataFrame) -> pd.DataFrame:
         raise ValueError("unparseable historical match date")
     if frame["_match_date"].dt.tz is not None:
         raise ValueError("expected date-only historical source")
+    if (frame["_match_date"] >= PROTECTED_SEASON_START).any():
+        raise ValueError("protected Serie A 2026/27 results cannot enter original V2 feature manifest")
     if frame["FTR"].isna().any() or not frame["FTR"].isin(("H", "D", "A")).all():
         raise ValueError("invalid/missing historical result")
     for field in ("FTHG", "FTAG", *STATS):
@@ -197,27 +198,11 @@ def build_manifest(history: pd.DataFrame, quotes: list[dict]) -> dict:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--existing-history-csv", required=True, type=Path)
-    p.add_argument("--saved-quotes-json", required=True, type=Path)
-    p.add_argument("--manifest-json", required=True, type=Path)
-    p.add_argument("--audit-json", required=True, type=Path)
-    args = p.parse_args()
-    if args.manifest_json == args.audit_json:
-        raise ValueError("audit and manifest paths must differ")
-    historical_bytes = args.existing_history_csv.read_bytes()
-    history = pd.read_csv(args.existing_history_csv)
-    quotes = json.loads(args.saved_quotes_json.read_text(encoding="utf-8"))
-    if not isinstance(quotes, list):
-        raise ValueError("saved quotes must be a JSON array")
-    result = build_manifest(history, quotes)
-    args.manifest_json.write_text(json.dumps(result["feature_manifests"], indent=2), encoding="utf-8")
-    audit = {k: v for k, v in result.items() if k != "feature_manifests"}
-    audit["existing_history_sha256"] = hashlib.sha256(historical_bytes).hexdigest()
-    audit["saved_quotes_sha256"] = hashlib.sha256(args.saved_quotes_json.read_bytes()).hexdigest()
-    args.audit_json.write_text(json.dumps(audit, indent=2), encoding="utf-8")
-    print(json.dumps(audit, indent=2))
-
+    """Retired file CLI: original V2 inputs must enter through source-first orchestration."""
+    raise RuntimeError(
+        "standalone as-of feature-manifest CLI is retired; use the authenticated "
+        "original-forward source-first pipeline"
+    )
 
 if __name__ == "__main__":
     main()
