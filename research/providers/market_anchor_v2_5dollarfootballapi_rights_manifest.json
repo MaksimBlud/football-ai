@@ -1,7 +1,7 @@
 {
   "schema_version": "MARKET_ANCHOR_1X2_V2_PROVIDER_AUDIT_V1",
   "provider": "5DollarFootballAPI",
-  "reviewed_at_utc": "2026-11-30T11:55:33Z",
+  "reviewed_at_utc": "2026-12-01T07:56:48Z",
   "candidate": {
     "name": "MARKET_ANCHOR_1X2_V2",
     "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
@@ -45,7 +45,9 @@
     "data_quality": "https://5dollarfootballapi.com/docs/data-quality",
     "serie_a": "https://5dollarfootballapi.com/serie-a-api",
     "community_access": "https://5dollarfootballapi.com/community",
-    "trust_center": "https://5dollarfootballapi.com/trust"
+    "trust_center": "https://5dollarfootballapi.com/trust",
+    "odds_history_docs": "https://5dollarfootballapi.com/docs/odds-history",
+    "changelog": "https://5dollarfootballapi.com/docs/changelog"
   },
   "rights": {
     "terms_last_updated": "2026-10",
@@ -64,7 +66,8 @@
     "history_window_months": 3,
     "top_five_leagues_claimed": true,
     "batch_fixture_odds_available": false,
-    "serie_a_entitlement": "CONFLICTING_OFFICIAL_DOCUMENTATION"
+    "serie_a_entitlement": "CONFLICTING_OFFICIAL_DOCUMENTATION",
+    "per_fixture_odds_available": true
   },
   "community_access": {
     "price_usd_per_month": 0,
@@ -82,13 +85,24 @@
     "dedicated_page_history_since": 2014,
     "dedicated_page_finished_matches_last_12_months": 381,
     "dedicated_page_corner_line_coverage_percent": 100,
-    "data_quality_page_minimum_plan": "Pro",
+    "data_quality_page_minimum_plan": "Pro and Ultra",
     "data_quality_page_finished_matches_last_12_months": 384,
     "data_quality_page_corners_percent": 100,
     "data_quality_page_cards_percent": 100,
     "data_quality_page_odds_percent": 100,
     "data_quality_page_corner_line_percent": 100,
-    "plan_and_count_conflict": "Unresolved entitlement conflict: the dedicated Serie A page says Free; the data-quality table labels Italy Serie A Pro. The pages also report 381 vs 384 finished matches over 12 months."
+    "plan_and_count_conflict": "Unresolved: dedicated Serie A page says Free and reports 381 finished matches; the data-quality page labels Italy Serie A Pro and Ultra and reports 384 finished matches. Its current 2026/27 row shows 127/127 finished with 100% coverage across corners, HT corners, corner line, odds, events, live stats and cards, but the same page is restricted to Pro and Ultra. No authenticated Free entitlement or per-fixture completeness has been established.",
+    "data_quality_page_2026_27_fixtures": 127,
+    "data_quality_page_2026_27_finished": 127,
+    "data_quality_page_2026_27_corners_percent": 100,
+    "data_quality_page_2026_27_cards_percent": 100,
+    "data_quality_page_2026_27_odds_percent": 100,
+    "data_quality_page_2026_27_corner_line_percent": 100,
+    "data_quality_page_2026_27_events_percent": 100,
+    "data_quality_page_2026_27_live_stats_percent": 100,
+    "data_quality_page_2026_27_half_time_corners_percent": 100,
+    "data_quality_page_2026_27_plan_label": "Pro and Ultra",
+    "data_quality_page_recounted_at_exact_utc": null
   },
   "fixture_schema": {
     "full_time_goals_available_in_documented_fixture_response": true,
@@ -138,7 +152,9 @@
     "odds_history_available_on_free": false,
     "odds_history_available_on_pro": false,
     "current_pre_match_price_timestamp_documented": false,
-    "current_quote_freshness_semantics_verified": false
+    "current_quote_freshness_semantics_verified": false,
+    "free_per_fixture_odds_endpoint_documented": true,
+    "free_batch_fixture_odds_available": false
   },
   "source_observation": {
     "provider_first_observed_timestamp_documented": false,
@@ -165,16 +181,80 @@
   "production_pkl_changes": 0,
   "schedule_changes": 0,
   "next_required_evidence": [
-    "Resolve the Free Serie A entitlement conflict with a no-cost authenticated account-status/league-metadata response; do not upgrade or make paid calls.",
-    "Obtain a documented pre-kickoff quote response contract: identify which returned 1X2 field is the current pre-match price and how its observation time is represented.",
-    "Verify the free-plan finished-fixture schema and per-fixture completeness without reading protected target outcomes.",
-    "Confirm whether client receipt time plus immutable raw-response SHA is acceptable as the source-before-quote observation record.",
-    "Keep all raw provider responses private; add visible attribution if provider data is displayed in a public-facing product."
+    "Resolve the Free-versus-Pro/Ultra Serie A entitlement with a provider-issued written clarification or an owner-authorized no-cost authenticated account-status/league-metadata response; do not upgrade.",
+    "Demonstrate the exact current/latest pre-match 1X2 price field and a timestamp/freshness semantic available without the Ultra-only odds-history endpoint.",
+    "If Free entitlement is confirmed, verify per-fixture 2026/27 finished-match completeness and exact numeric parity for all unchanged 19 original V2 features without reading protected target outcomes.",
+    "Confirm that sequential client response-received UTC timestamps plus immutable raw-body SHA-256 are accepted as the source-before-quote observation record; do not claim provider first-observed time.",
+    "Keep raw responses private; add visible linked attribution if provider data is ever displayed in a public-facing product."
   ],
   "plan_history_conflict": {
     "generic_docs_free_months": 3,
-    "community_page_months": 12,
     "generic_docs_pro_months": 12,
-    "note": "Community Access is separately documented as 12 months; the generic history paragraph names Free/Pro/Ultra and does not spell out Community."
+    "community_page_months": 12,
+    "ultra_history": "all supported history",
+    "note": "The current docs explicitly state Free=3 months, Pro=12 months and Ultra=all history; Community Access is separately documented as $0/12 months/300 requests per hour and requires self-attested eligibility. No Community eligibility is assumed."
+  },
+  "latest_official_recheck": {
+    "reviewed_at_utc": "2026-12-01T07:56:48Z",
+    "terms_last_updated": "2026-10",
+    "docs_history_window": {
+      "free_months": 3,
+      "pro_months": 12,
+      "ultra": "all history"
+    },
+    "free_rate_limit": {
+      "requests_per_hour": 60,
+      "requests_per_minute": 20
+    },
+    "community_access": {
+      "price_usd_per_month": 0,
+      "requests_per_hour": 300,
+      "requests_per_minute": 20,
+      "history_months": 12,
+      "eligibility": "self-attested; not assumed"
+    },
+    "serie_a_dedicated_page": {
+      "claims_free_tier": true,
+      "fixtures_on_record": 4813,
+      "history_since": 2014,
+      "finished_matches_last_12_months": 381,
+      "corner_line_coverage_percent": 100
+    },
+    "serie_a_data_quality_page": {
+      "minimum_plan_label": "Pro and Ultra",
+      "finished_matches_last_12_months": 384,
+      "season_2026_27": {
+        "played_range": "2026-08-23 to 2026-11-30",
+        "fixtures": 127,
+        "finished": 127,
+        "corners_percent": 100,
+        "half_time_corners_percent": 100,
+        "corner_line_percent": 100,
+        "odds_percent": 100,
+        "events_percent": 100,
+        "live_stats_percent": 100,
+        "cards_percent": 100
+      },
+      "recount_note": "page reported recounted 2 hours ago; exact publication timestamp is not exposed"
+    },
+    "quote_history_access": {
+      "endpoint": "/v1/fixtures/{id}/odds/history",
+      "minimum_plan": "Ultra",
+      "free_access": false,
+      "pro_access": false,
+      "recorded_at_field_documented": true
+    },
+    "free_per_fixture_odds": {
+      "endpoint": "/v1/fixtures/{id}/odds",
+      "documented_on_free": true,
+      "opening_1x2_opened_at_documented": true,
+      "current_latest_pre_match_quote_timestamp_documented": false,
+      "freshness_semantics_documented": false
+    },
+    "unresolved_conflicts": [
+      "Dedicated Serie A page says the league is included in Free, while the data-quality page labels Italy Serie A Pro and Ultra.",
+      "Dedicated page and data-quality page report 381 versus 384 finished matches over the last 12 months.",
+      "The public data-quality page shows 127/127 2026/27 fixtures complete with 100% statistic coverage, but its plan label is Pro and Ultra; Free entitlement is not authenticated."
+    ]
   }
 }
