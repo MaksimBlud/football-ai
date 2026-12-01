@@ -1008,3 +1008,46 @@ def test_unchecked_current_form_source_helpers_require_internal_capability_befor
         )
     assert not (tmp_path / "archive").exists()
     assert not (tmp_path / "staging").exists()
+
+
+def test_current_csv_rejects_reordered_headers_that_put_match_fields_before_date(monkeypatch):
+    lines = current_csv(n=30, future_completed=True).decode().splitlines()
+    original_header = lines[0].split(",")
+    # Case A: move Date after FTR, so the date-prefix scan would otherwise
+    # tokenize protected outcome fields before learning that the row is future-dated.
+    date_after_result = [field for field in original_header if field != "Date"]
+    date_after_result.insert(date_after_result.index("FTR") + 1, "Date")
+    # Case B: keep Date second but put FTR in the optional-prefix position.
+    # Position alone is insufficient; only the harmless Div code may precede Date.
+    result_before_date = ["FTR", "Date"] + [
+        field for field in original_header if field not in {"FTR", "Date"}
+    ]
+    original_reader = source_capture.csv.reader
+    parsed_csv_inputs = []
+
+    def recording_reader(values, *args, **kwargs):
+        materialized = list(values)
+        parsed_csv_inputs.extend(materialized)
+        return original_reader(materialized, *args, **kwargs)
+
+    monkeypatch.setattr(source_capture.csv, "reader", recording_reader)
+    for reordered_header in (date_after_result, result_before_date):
+        order = [original_header.index(field) for field in reordered_header]
+        reordered_lines = [",".join(reordered_header)]
+        for line in lines[1:]:
+            fields = line.split(",")
+            reordered_lines.append(",".join(fields[index] for index in order))
+        raw = ("\n".join(reordered_lines) + "\n").encode()
+        parsed_csv_inputs.clear()
+        with pytest.raises(
+            ValueError,
+            match="Date column must follow only the optional Div field",
+        ):
+            validate_current_season_csv(
+                raw,
+                captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            )
+        # Header is the sole CSV-reader input; no match row is parsed after
+        # the schema is found to put a match field before Date.
+        assert len(parsed_csv_inputs) == 1
+        assert parsed_csv_inputs[0].startswith(",".join(reordered_header))
