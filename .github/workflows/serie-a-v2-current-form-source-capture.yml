@@ -110,7 +110,7 @@ jobs:
         run: python serie_a_v2_public_source_download_budget.py --workflow-path ".github/workflows/serie-a-v2-current-form-source-capture.yml" --output artifacts/public_source_download_budget/attempt.json
       - name: Upload shared public-source download attempt marker
         id: upload_public_source_budget
-        if: ${{ steps.public_source_budget.outputs.allowed == 'true' }}
+        if: ${{ success() && steps.public_source_budget.outputs.allowed == 'true' && steps.rights_preflight.outputs.allowed == 'true' && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'push' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: serie-a-v2-public-source-download-attempt
