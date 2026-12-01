@@ -180,11 +180,11 @@ def test_other_workflow_marker_does_not_block_requested_workflow():
     def get(url, **kwargs):
         calls.append(url)
         if url == marker_url:
-            return FakeResponse(url, {"artifacts": [marker]})
+            return FakeResponse(url, {"total_count": 1, "artifacts": [marker]})
         if url == source_run_url:
             return FakeResponse(url, source_run)
         if url == diagnostic_url:
-            return FakeResponse(url, {"artifacts": []})
+            return FakeResponse(url, {"total_count": 0, "artifacts": []})
         raise AssertionError(f"unexpected GitHub API URL: {url}")
 
     assert budget.discover_latest_download_attempt(
@@ -256,6 +256,110 @@ def test_bad_main_marker_parent_fails_closed(mutation):
 
     with pytest.raises(ValueError):
         budget.discover_latest_download_attempt(token="test-token", workflow_path=SOURCE_PATH, get=get)
+
+
+def test_truncated_marker_catalog_fails_closed_before_budget_admission():
+    marker_url = (
+        f"{budget.GITHUB_API}/actions/artifacts?name={budget.MARKER_ARTIFACT_NAME}"
+        "&per_page=100&page=1"
+    )
+    partial = {
+        "id": 99,
+        "name": budget.MARKER_ARTIFACT_NAME,
+        "expired": False,
+        "created_at": "2026-11-01T00:00:00Z",
+        "workflow_run": {"id": 123, "head_branch": "main", "head_sha": SHA},
+    }
+
+    def get(url, **kwargs):
+        assert url == marker_url
+        # A short response page must not be mistaken for a complete catalog
+        # when GitHub says additional pages exist.
+        return FakeResponse(url, {"total_count": 150, "artifacts": [partial] * 50})
+
+    with pytest.raises(ValueError, match="pagination is incomplete"):
+        budget.discover_latest_download_attempt(
+            token="test-token", workflow_path=SOURCE_PATH, get=get
+        )
+
+
+def test_truncated_legacy_catalog_fails_closed_before_budget_admission():
+    marker_url = (
+        f"{budget.GITHUB_API}/actions/artifacts?name={budget.MARKER_ARTIFACT_NAME}"
+        "&per_page=100&page=1"
+    )
+    legacy_url = (
+        f"{budget.GITHUB_API}/actions/artifacts?name=serie-a-v2-current-form-source-capture"
+        "&per_page=100&page=1"
+    )
+    legacy = {
+        "id": 100,
+        "name": "serie-a-v2-current-form-source-capture",
+        "expired": False,
+        "created_at": "2026-11-01T00:00:00Z",
+        "workflow_run": {"id": 123, "head_branch": "main", "head_sha": SHA},
+    }
+
+    def get(url, **kwargs):
+        if url == marker_url:
+            return FakeResponse(url, {"total_count": 0, "artifacts": []})
+        if url == legacy_url:
+            return FakeResponse(url, {"total_count": 150, "artifacts": [legacy] * 50})
+        raise AssertionError(f"unexpected GitHub API URL: {url}")
+
+    with pytest.raises(ValueError, match="pagination is incomplete"):
+        budget.discover_latest_download_attempt(
+            token="test-token", workflow_path=SOURCE_PATH, get=get
+        )
+
+
+def test_artifact_catalog_total_count_must_remain_stable_across_pages():
+    first_url = (
+        f"{budget.GITHUB_API}/actions/artifacts?name={budget.MARKER_ARTIFACT_NAME}"
+        "&per_page=100&page=1"
+    )
+    second_url = (
+        f"{budget.GITHUB_API}/actions/artifacts?name={budget.MARKER_ARTIFACT_NAME}"
+        "&per_page=100&page=2"
+    )
+    unrelated = {
+        "id": 99,
+        "name": budget.MARKER_ARTIFACT_NAME,
+        "expired": False,
+        "created_at": "2026-11-01T00:00:00Z",
+        "workflow_run": {"id": 123, "head_branch": "feature", "head_sha": SHA},
+    }
+    calls = []
+
+    def get(url, **kwargs):
+        calls.append(url)
+        if url == first_url:
+            return FakeResponse(url, {"total_count": 101, "artifacts": [unrelated] * 100})
+        if url == second_url:
+            return FakeResponse(url, {"total_count": 102, "artifacts": [unrelated] * 2})
+        raise AssertionError(f"unexpected GitHub API URL: {url}")
+
+    with pytest.raises(ValueError, match="total_count changed"):
+        budget.discover_latest_download_attempt(
+            token="test-token", workflow_path=SOURCE_PATH, get=get
+        )
+    assert calls == [first_url, second_url]
+
+
+def test_artifact_catalog_requires_total_count():
+    marker_url = (
+        f"{budget.GITHUB_API}/actions/artifacts?name={budget.MARKER_ARTIFACT_NAME}"
+        "&per_page=100&page=1"
+    )
+
+    def get(url, **kwargs):
+        assert url == marker_url
+        return FakeResponse(url, {"artifacts": []})
+
+    with pytest.raises(ValueError, match="invalid total_count"):
+        budget.discover_latest_download_attempt(
+            token="test-token", workflow_path=SOURCE_PATH, get=get
+        )
 
 
 def test_api_redirect_or_error_fails_closed():
