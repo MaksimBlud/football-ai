@@ -1118,7 +1118,7 @@ def test_current_csv_rejects_nonfinite_fractional_or_unrepresentable_count_field
     row = lines[1].split(",")
     row[REQUIRED_COLUMNS.index(field)] = bad_value
     lines[1] = ",".join(row)
-    raw = ("\\n".join(lines) + "\\n").encode()
+    raw = ("\n".join(lines) + "\n").encode()
 
     with pytest.raises(ValueError, match=f"missing/invalid {field}"):
         validate_current_season_csv(
