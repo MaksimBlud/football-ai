@@ -319,6 +319,50 @@ def test_current_csv_does_not_use_full_frame_reader_for_future_rows(monkeypatch)
     assert total_rows == 31
 
 
+
+def test_future_row_tails_are_not_tokenized_by_csv_reader(monkeypatch):
+    raw = current_csv(n=30, future_completed=True)
+    parsed_inputs = []
+    real_reader = source_capture.csv.reader
+
+    def guarded_reader(lines, *args, **kwargs):
+        materialized = list(lines)
+        assert not any("PROTECTED_NOT_OPENED" in line for line in materialized)
+        parsed_inputs.extend(materialized)
+        return real_reader(materialized, *args, **kwargs)
+
+    monkeypatch.setattr(source_capture.csv, "reader", guarded_reader)
+    frame, excluded, total_rows = validate_current_season_csv(
+        raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+    )
+    assert len(frame) == 30
+    assert (excluded, total_rows) == (1, 31)
+    assert not any("20/10/2026" in line for line in parsed_inputs)
+    assert all("PROTECTED_NOT_OPENED" not in line for line in parsed_inputs)
+
+
+def test_future_row_tails_are_not_tokenized_when_date_is_second_column(monkeypatch):
+    lines = current_csv(n=30, future_completed=True).decode().splitlines()
+    raw = ("\n".join(["Div," + lines[0]] + ["I1," + line for line in lines[1:]]) + "\n").encode()
+    parsed_inputs = []
+    real_reader = source_capture.csv.reader
+
+    def guarded_reader(lines, *args, **kwargs):
+        materialized = list(lines)
+        assert not any("PROTECTED_NOT_OPENED" in line for line in materialized)
+        parsed_inputs.extend(materialized)
+        return real_reader(materialized, *args, **kwargs)
+
+    monkeypatch.setattr(source_capture.csv, "reader", guarded_reader)
+    frame, excluded, total_rows = validate_current_season_csv(
+        raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+    )
+    assert len(frame) == 30
+    assert (excluded, total_rows) == (1, 31)
+    assert not any("20/10/2026" in line for line in parsed_inputs)
+    assert all("PROTECTED_NOT_OPENED" not in line for line in parsed_inputs)
+
+
 def test_closed_feature_source_gate_stops_before_any_public_download(tmp_path):
     calls = []
     def forbidden_history(**_kwargs):
