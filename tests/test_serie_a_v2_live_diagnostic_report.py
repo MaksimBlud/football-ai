@@ -352,15 +352,32 @@ def test_original_v2_live_diagnostic_main_is_retired_before_database_or_io(monke
         diagnostic.main()
 
 
-def test_original_v2_live_diagnostic_workflow_scopes_github_token_to_gated_step():
+def test_original_v2_source_archive_workflow_scopes_github_token_to_gated_steps():
     from pathlib import Path
     workflow = (Path(__file__).resolve().parents[1] /
                 ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml").read_text(encoding="utf-8")
-    live_step = workflow.split(
-        "      - name: Fetch and SHA-archive public source, preview original frozen V2 diagnostics", 1
+    rights_step = workflow.split(
+        "      - name: Preflight original V2 source rights before shared download budget", 1
+    )[1].split("      - name: Check shared public-source download budget", 1)[0]
+    budget_step = workflow.split(
+        "      - name: Check shared public-source download budget", 1
+    )[1].split("      - name: Upload shared public-source download attempt marker", 1)[0]
+    source_step = workflow.split(
+        "      - name: Capture original V2 historical source archive only", 1
     )[1].split("      - name: Archive diagnostic and exact public CSV bytes for provenance", 1)[0]
     job_header = workflow.split("    steps:", 1)[0]
-    assert "GITHUB_TOKEN: ${{ github.token }}" in live_step
-    assert "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true'" in live_step
-    assert "steps.private-storage.outputs.is_private == 'true'" in live_step
+    for step in (rights_step, budget_step, source_step):
+        assert "GITHUB_TOKEN: ${{ github.token }}" in step
+        assert "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true'" in step
+        assert "steps.private-storage.outputs.is_private == 'true'" in step
+        assert "github.ref == 'refs/heads/main'" in step
+        assert "github.event_name != 'push'" in step
+    assert "steps.rights_preflight.outputs.allowed == 'true'" in budget_step
+    assert "steps.public_source_budget.outputs.allowed == 'true'" in source_step
+    assert "steps.upload_public_source_budget.outcome == 'success'" in source_step
+    assert workflow.count("GITHUB_TOKEN:") == 3
+    assert "SUPABASE_URL" not in workflow
+    assert "SUPABASE_KEY" not in workflow
+    assert "serie_a_v2_original_source_capture.py" in source_step
+    assert "serie_a_v2_live_diagnostic_report.py" not in source_step
     assert "GITHUB_TOKEN" not in job_header
