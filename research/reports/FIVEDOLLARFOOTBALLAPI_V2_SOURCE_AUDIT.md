@@ -82,6 +82,18 @@ Official endpoint documentation:
 - https://5dollarfootballapi.com/docs/odds
 - https://5dollarfootballapi.com/docs/odds-history
 
+### Compatibility with the frozen V2 market anchor
+
+A read-only audit of the existing main-branch quote collector narrows the timestamp issue but exposes a more important compatibility constraint:
+
+- `save_serie_a_odds_snapshot.py` obtains the Odds API response first, then sets `snapshot_time_utc` from the local UTC clock after the response returns. This is project receipt-time, not the bookmaker's first-observed time.
+- `the_odds_service.aggregate_event_h2h()` averages home/draw/away prices across all available bookmakers with a complete H2H market and persists `bookmakers_count`. This is the existing market baseline used by the frozen V2 path.
+- 5Dollar Free exposes Bet365 only; other bookmakers require Ultra. Therefore a Free Bet365 quote is **not interchangeable** with the existing multi-book average. Replacing it would change the market anchor and invalidate the frozen comparison contract.
+
+A 5Dollar response could be assigned a local response-received timestamp and raw-body SHA after a source archive has completed, which can prove this project's source-before-quote observation order. It still would not prove the provider's last price-update time or quote freshness. More importantly, it cannot replace the existing multi-book market quote under the frozen V2 contract.
+
+If authenticated Free responses later verify all required finished-match statistics and rolling-window coverage, 5Dollar may be considered only as a **feature-source candidate**. The market anchor must remain the existing multi-book quote source. No future admissible multi-book quotes are currently present in Supabase, so this does not enable a forecast today.
+
 ## 6. Safe source-before-quote design (not activated)
 
 If the Free field contract and quote semantics are resolved, the safe no-cron design would be a manually authorized, sequential, one-fixture capture:
