@@ -18,11 +18,11 @@ def allow_synthetic_rights(monkeypatch):
     """Keep these fixtures offline; production manifests remain default-deny."""
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     monkeypatch.setattr(
-        diagnostic.v2_access, "require_v2_source_capture_access",
+        diagnostic, "require_v2_source_capture_access",
         lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
     )
     monkeypatch.setattr(
-        diagnostic.v2_access, "require_v2_inference_access",
+        diagnostic, "require_v2_inference_access",
         lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
     )
 
@@ -166,7 +166,7 @@ def test_public_history_requires_provider_source_rights_before_http_or_filesyste
     def deny_source_rights():
         raise PermissionError("provider source-capture rights unresolved")
 
-    monkeypatch.setattr(diagnostic.v2_access, "require_v2_source_capture_access", deny_source_rights)
+    monkeypatch.setattr(diagnostic, "require_v2_source_capture_access", deny_source_rights)
     output = tmp_path / "must-not-be-created"
     with pytest.raises(PermissionError, match="provider source-capture rights unresolved"):
         fetch_public_history(
@@ -181,7 +181,7 @@ def test_make_report_requires_provider_inference_rights_before_feature_build(mon
     def deny_inference_rights():
         raise PermissionError("provider frozen-inference rights unresolved")
 
-    monkeypatch.setattr(diagnostic.v2_access, "require_v2_inference_access", deny_inference_rights)
+    monkeypatch.setattr(diagnostic, "require_v2_inference_access", deny_inference_rights)
     monkeypatch.setattr(
         diagnostic, "build_manifest",
         lambda *_args, **_kwargs: pytest.fail("feature construction ran without inference rights"),

@@ -7,7 +7,6 @@ EXPECTED_LIVE_ENTRYPOINTS = {
     "serie_a_v2_forward_capture.py",
     "serie_a_v2_current_form_forward_capture.py",
     "serie_a_v2_current_form_source_capture.py",
-    "serie_a_v2_live_diagnostic_report.py",
 }
 EXTERNAL_MODULES = {"database", "supabase"}
 EXTERNAL_CALLS = {
@@ -276,3 +275,25 @@ def test_current_form_composite_guards_bind_owner_provider_rights_and_private_st
             if isinstance(node, ast.Call)
         }
         assert required_calls <= calls
+
+
+
+def test_retired_live_diagnostic_cli_and_helpers_are_rights_gated():
+    tree = ast.parse(
+        (ROOT / "serie_a_v2_live_diagnostic_report.py").read_text(encoding="utf-8")
+    )
+    functions = {
+        node.name: node for node in tree.body
+        if isinstance(node, ast.FunctionDef)
+    }
+
+    def first_direct_call(function):
+        assert function.body and isinstance(function.body[0], ast.Expr)
+        assert isinstance(function.body[0].value, ast.Call)
+        return _call_name(function.body[0].value.func)
+
+    assert first_direct_call(functions["fetch_public_history"]) == "require_v2_source_capture_access"
+    assert first_direct_call(functions["make_report"]) == "require_v2_inference_access"
+    assert first_direct_call(functions["main"]) == "require_v2_live_access"
+    assert not _live_imports(functions["main"])
+    assert not _live_calls(functions["main"])
