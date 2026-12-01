@@ -827,6 +827,7 @@ def _unlisted_live_capable_steps(path: str, text: str, spec: dict) -> list[str]:
     private_guard = spec.get("private_guard")
     allowed_offline_python = OFFLINE_PYTHON_STEPS.get(path, set())
     upload_name = spec["upload"]
+    marker_upload_name = spec.get("marker_upload")
     unlisted = []
 
     for name, block in _workflow_step_blocks(text):
@@ -847,12 +848,16 @@ def _unlisted_live_capable_steps(path: str, text: str, spec: dict) -> list[str]:
                 unlisted.append(f"{name} (private preflight must be read-only)")
             continue
         if name in allowed_live:
-            if LIVE_GATE not in block:
+            if f"if: {_expected_live_gate(path, name)}" not in block:
                 unlisted.append(f"{name} (missing live gate)")
             continue
+        if name == marker_upload_name:
+            if f"if: {_expected_upload_gate(path, name)}" not in block:
+                unlisted.append(f"{name} (missing shared-budget marker upload gate)")
+            continue
         if name == upload_name:
-            if UPLOAD_GATE not in block:
-                unlisted.append(f"{name} (missing upload gate)")
+            if f"if: {_expected_upload_gate(path, name)}" not in block:
+                unlisted.append(f"{name} (missing source artifact upload gate)")
             continue
         if name in allowed_offline_python:
             if has_credentials or has_external_io or has_unapproved_action:
