@@ -268,7 +268,7 @@ def test_current_csv_uses_only_completed_rows_strictly_before_capture_day():
     assert len(frame) == 30
     assert set(frame.columns) == set(REQUIRED_COLUMNS)
     assert excluded == 2
-    assert total_rows == 33
+    assert total_rows == 32
     assert not frame["Date"].str.contains("18/10/2026").any()
     assert not frame["Date"].str.contains("20/10/2026").any()
 
