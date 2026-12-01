@@ -140,8 +140,13 @@ def count_unique_completed_primary_events(
 ) -> int:
     """Count fixture identities only; never request or inspect goal/result fields."""
     unique: set[tuple[str, str, str]] = set()
+    orientation_by_pair: dict[tuple[str, str, str], tuple[str, str]] = {}
     for row in rows:
         match_date = row.get("match_date")
+        # A SQL DATE must remain date-only. Accepting datetimes would allow two
+        # timestamps on the same calendar day to masquerade as separate fixtures.
+        if isinstance(match_date, datetime):
+            raise ValueError("primary event date metadata must be date-only")
         if isinstance(match_date, date):
             parsed_date = match_date
         elif isinstance(match_date, str):
@@ -157,7 +162,13 @@ def count_unique_completed_primary_events(
         away = _canonical_team(row.get("away_team"))
         if home == away:
             raise ValueError("invalid primary event identity in gate metadata")
-        unique.add((parsed_date.isoformat(), home, away))
+        identity = (parsed_date.isoformat(), home, away)
+        unordered_pair = (parsed_date.isoformat(), *sorted((home, away)))
+        previous_orientation = orientation_by_pair.get(unordered_pair)
+        if previous_orientation is not None and previous_orientation != (home, away):
+            raise ValueError("reversed duplicate primary event identity in gate metadata")
+        orientation_by_pair[unordered_pair] = (home, away)
+        unique.add(identity)
     return len(unique)
 
 
