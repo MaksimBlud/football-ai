@@ -287,3 +287,43 @@ Official references reviewed:
 - Acceptable use policy (updated 2026-10-29): https://sportstatsapi.com/legal/acceptable-use/
 - Pricing: https://sportstatsapi.com/pricing/
 
+
+
+### 7. 11footy dataset — HOLD: non-commercial licence, undisclosed upstream sources and no season-sliced release (2026-12-01)
+
+A new candidate was screened using repository documentation and GitHub release metadata only. **No release asset, match row, 2026/27 result, API, or Supabase data was downloaded or read.**
+
+#### What appears useful
+
+The public README documents a per-match team-statistics table with shots, shots on target, corners, fouls, yellow cards and red cards. It distinguishes official-report (report) and live-feed (feed) layers and says unknown values are NULL, not zero. These fields overlap with the original V2 feature family, including its corner-derived inputs.
+
+This is only a schema-level possibility. No raw match records were inspected, and exact coverage/parity for all 19 frozen V2 features is **not established**.
+
+#### Rights and source-lineage blockers
+
+- The repository's LICENSE is **CC BY-NC 4.0**: attribution is required and commercial use is prohibited. The licence does not expressly settle the intended AI/ML use, and it cannot by itself clear rights in underlying third-party feeds.
+- The Vesta data-format documentation explicitly says the dataset records **no provider names**. The reviewed public material does not identify upstream data suppliers or provide their licences. Upstream rights therefore remain unresolved.
+- The schema exposes a release-level format_version.built_at and applied_corrections.applied_at, but no per-match first-observed timestamp or per-field correction timestamp. These fields do not independently establish when each statistic first became available.
+- The README advertises SHA256SUMS and an OpenSSH signature asset. A signature asset is listed in the release, but the reviewed root documentation does not identify a public verification key or allowed_signers location. No signature was downloaded or verified. The publisher-declared checksum is not an independently verified source-data hash.
+
+#### Freshness and protected-season limitation
+
+The only public GitHub release returned by the Releases API was 11footy-2026-11-10, published **2026-11-11 00:13:37 UTC**. It contains one all-season Italy Serie A CSV/SQLite asset, not a separately downloadable pre-2026/27 slice. The release is 20 days old as of this review.
+
+The tables include final-score columns, so inspecting the complete Serie A asset could expose protected current-season outcomes if present. To preserve the preregistered gate, the asset was not downloaded and current-season rows were not inspected. No claim is made that the release's 2026/27 rows are complete or even independently verified.
+
+#### Decision
+
+**HOLD_UNATTRIBUTED_UPSTREAMS_NONCOMMERCIAL_LICENSE_AND_NO_SEASON_SLICE.** No account, key, API call, asset download, source capture, feature calculation, inference, training, or integration is authorized by this audit. Do not substitute or impute any of the original 19 features.
+
+Reconsider only if the maintainer supplies (1) upstream provider identities and rights, (2) written clarity on internal AI/ML research and private raw/derived retention, (3) a season-sliced archive that can be inspected without opening protected outcomes, (4) per-match/per-field observation and correction provenance, and (5) evidence of complete original 19-feature coverage. The non-commercial restriction must also be compatible with the intended use.
+
+Official repository evidence reviewed:
+- README and schema description: https://github.com/fm-devlab/11footy-dataset/blob/main/README.md (Git blob 25bd2f50a0ebe9ad370c299ce90634e613f0e1f0).
+- Dataset licence: https://github.com/fm-devlab/11footy-dataset/blob/main/LICENSE (Git blob aa6e256e9aa538925ad2dc33709370f3d7fd2ae5).
+- Vesta format and provenance statement: https://github.com/fm-devlab/11footy-dataset/blob/main/docs/VESTA_DATA_FORMAT.md (Git blob 9e91c517774f8e9ceb45ea803bd50e8e057db31a).
+- Security/checksum policy: https://github.com/fm-devlab/11footy-dataset/blob/main/SECURITY.md (Git blob 93dfd5ba040e3263a21594553291883357d583bb).
+- Declared checksum list: https://github.com/fm-devlab/11footy-dataset/blob/main/SHA256SUMS (Git blob 52cfcbe376b2c571622b6a990b72fe0ffe218535).
+- Latest release metadata: https://github.com/fm-devlab/11footy-dataset/releases/tag/11footy-2026-11-10.
+
+No changes to the frozen candidate, 19-feature order, weights, scaler/imputer, lambdas, evaluation gates, production artifacts, schedules, Supabase, or main branch. HUMAN-MERGE only.
