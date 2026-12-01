@@ -92,6 +92,27 @@ def _expected_upload_gate(path: str, name: str) -> str:
         return SOURCE_BUDGET_UPLOAD_GATE
     return UPLOAD_GATE
 
+def test_live_access_is_main_only_and_push_offline_for_every_live_capable_v2_workflow():
+    """Only main schedule/dispatch/workflow_run events may access live V2 data or upload artifacts."""
+    for path, spec in WORKFLOWS.items():
+        text = _workflow(path)
+        for name in spec["live"]:
+            block = _step_block(text, name)
+            assert "github.ref == 'refs/heads/main'" in block
+            assert "github.event_name != 'push'" in block, (
+                f"{path}: push event must not execute live-capable step {name}"
+            )
+        upload = _step_block(text, spec["upload"])
+        assert "github.ref == 'refs/heads/main'" in upload
+        assert "github.event_name != 'push'" in upload, (
+            f"{path}: push event must not publish live artifacts"
+        )
+        if spec.get("marker_upload"):
+            marker = _step_block(text, spec["marker_upload"])
+            assert "github.ref == 'refs/heads/main'" in marker
+            assert "github.event_name != 'push'" in marker
+
+
 def _workflow(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
