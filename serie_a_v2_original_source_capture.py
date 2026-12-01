@@ -193,7 +193,7 @@ def capture_original_source_archive(
             raise ValueError("original V2 source archive failed its independent old-season-only verification")
         os.replace(staged, output_dir)
         report_path.write_text(
-            json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True) + "\\n",
+            json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
             encoding="utf-8",
         )
     return report
