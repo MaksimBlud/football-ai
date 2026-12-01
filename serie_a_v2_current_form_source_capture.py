@@ -11,7 +11,7 @@ import argparse
 import csv
 from datetime import date, datetime, timezone
 import hashlib
-import math
+from decimal import Decimal, InvalidOperation
 from io import StringIO
 import json
 import os
@@ -57,17 +57,17 @@ NUMERIC_COLUMNS = ("FTHG", "FTAG", "HC", "AC", "HY", "AY", "HR", "AR")
 V2_ONLY_ALIASES = {"Atalanta BC": "Atalanta"}
 
 
-def _is_valid_nonnegative_count(value: Any) -> bool:
-    """Accept only finite, integral counts representable by the feature frame."""
+def _parse_nonnegative_count(value: Any) -> int | None:
+    """Parse a count exactly, without float coercion or int64 precision loss."""
     try:
-        integer = int(value)
-        return (
-            math.isfinite(float(value))
-            and value == integer
-            and 0 <= integer <= (2**63 - 1)
-        )
-    except (OverflowError, TypeError, ValueError):
-        return False
+        number = Decimal(str(value).strip())
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    if not number.is_finite() or number != number.to_integral_value():
+        return None
+    if number < 0 or number > Decimal(2**63 - 1):
+        return None
+    return int(number)
 
 _SOURCE_CAPTURE_INTERNAL_AUTHORITY = object()
 
@@ -397,14 +397,14 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
         raise ValueError("current-season source has no completed prior-day matches")
     completed = pd.DataFrame(completed_rows)
     for field in NUMERIC_COLUMNS:
-        numeric = pd.to_numeric(completed[field], errors="coerce")
-        if numeric.isna().any() or not numeric.map(_is_valid_nonnegative_count).all():
+        parsed = completed[field].map(_parse_nonnegative_count)
+        if parsed.isna().any():
             raise ValueError(
                 "completed current-season match has missing/invalid "
                 + field
                 + "; expected a finite nonnegative integer count"
             )
-        completed[field] = numeric.astype("int64")
+        completed[field] = parsed.astype("int64")
     if ((completed["FTHG"] > completed["FTAG"]) != (completed["FTR"] == "H")).any() or (
         (completed["FTHG"] < completed["FTAG"]) != (completed["FTR"] == "A")
     ).any():
