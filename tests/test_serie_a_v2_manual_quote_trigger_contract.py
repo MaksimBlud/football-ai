@@ -120,3 +120,14 @@ def test_current_form_forward_rejects_source_capture_push_completion():
         "&& github.event.workflow_run.event == 'workflow_dispatch'"
     )
     assert odds_condition in job_condition
+
+def test_original_v2_workflow_run_requires_exact_paid_workflow_file():
+    """A matching display name is insufficient; require the exact trusted workflow path."""
+    free = FREE.read_text(encoding="utf-8")
+    job_condition = next(
+        line.strip()
+        for line in free.splitlines()
+        if line.strip().startswith("if:") and "github.event_name != 'workflow_run'" in line
+    )
+    assert "github.event.workflow.path == '.github/workflows/serie-a-odds-snapshots.yml'" in job_condition
+
