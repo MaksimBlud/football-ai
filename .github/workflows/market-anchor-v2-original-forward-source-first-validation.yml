@@ -26,6 +26,8 @@ on:
       - "market_anchor_v2_source_capture_rights.py"
       - "market_anchor_v2_source_rights.py"
       - "market_anchor_v2_artifact_privacy.py"
+      - "serie_a_v2_live_diagnostic_report.py"
+      - "tests/test_serie_a_v2_live_diagnostic_report.py"
       - "research/source_rights/football_data_co_uk.json"
       - "tests/test_market_anchor_v2_source_capture_rights.py"
       - "tests/test_market_anchor_v2_source_rights.py"
@@ -48,6 +50,8 @@ on:
       - "market_anchor_v2_source_capture_rights.py"
       - "market_anchor_v2_source_rights.py"
       - "market_anchor_v2_artifact_privacy.py"
+      - "serie_a_v2_live_diagnostic_report.py"
+      - "tests/test_serie_a_v2_live_diagnostic_report.py"
       - "research/source_rights/football_data_co_uk.json"
       - "tests/test_market_anchor_v2_source_capture_rights.py"
       - "tests/test_market_anchor_v2_source_rights.py"
@@ -120,6 +124,7 @@ jobs:
             tests/test_serie_a_v2_current_form_forward_capture.py \
             tests/test_serie_a_v2_current_form_source_capture.py \
             tests/test_market_anchor_v2_source_capture_rights.py \
-            tests/test_market_anchor_v2_source_rights.py
+            tests/test_market_anchor_v2_source_rights.py \
+            tests/test_serie_a_v2_live_diagnostic_report.py
       - name: Guard production model binaries
         run: git diff --exit-code origin/main...HEAD -- '*.pkl'
