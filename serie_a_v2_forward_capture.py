@@ -1008,7 +1008,9 @@ def main() -> None:
     def fetch_quotes():
         # Import/initialize Supabase only after parent-run and ZIP SHA preflight.
         from database import supabase
-        return fetch_saved_upcoming_serie_a_quotes(supabase, now=now)
+        return fetch_saved_upcoming_serie_a_quotes(
+            supabase, now=now, _authorization=_ORIGINAL_FORWARD_INTERNAL_AUTHORITY
+        )
 
     report = _capture_forward_with_source_preflight_unchecked(
         archives,
