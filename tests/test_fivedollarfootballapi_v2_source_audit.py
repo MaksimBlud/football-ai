@@ -100,13 +100,16 @@ def test_free_and_community_limits_are_recorded_without_assuming_eligibility():
     assert community["activated"] is False
 
 
-def test_serie_a_free_claim_conflicts_with_data_quality_plan_label():
+def test_serie_a_free_access_is_documented_but_field_level_access_is_unverified():
     s = manifest()["serie_a_public_evidence"]
     assert s["dedicated_page_claims_free_tier"] is True
+    assert s["dedicated_page_full_stats_and_odds_claimed_free"] is True
+    assert s["pricing_page_top5_includes_serie_a"] is True
+    assert s["pricing_page_free_results_history_months"] == 3
     assert s["data_quality_page_minimum_plan"] == "Pro and Ultra"
     assert s["dedicated_page_finished_matches_last_12_months"] == 381
     assert s["data_quality_page_finished_matches_last_12_months"] == 384
-    assert "conflict" in s["plan_and_count_conflict"].lower()
+    assert "not proof" in s["plan_scope_note"].lower()
 
 
 def test_documented_fixture_fields_are_only_schema_level_not_proven_free_coverage():
@@ -161,7 +164,7 @@ def test_client_receipt_and_sha_are_a_future_design_not_an_activated_capture():
 
 def test_no_live_access_or_model_changes_are_authorized():
     m = manifest()
-    assert m["research_decision"] == "HOLD_CONFLICTING_FREE_ENTITLEMENT_AND_QUOTE_TIMESTAMP"
+    assert m["research_decision"] == "HOLD_UNVERIFIED_FREE_STATISTICS_AND_CURRENT_QUOTE_TIMESTAMP"
     assert m["automated_capture_authorized"] is False
     assert m["frozen_inference_authorized"] is False
     assert m["integration_allowed"] is False
@@ -200,7 +203,10 @@ def test_2026_12_01_official_recheck_keeps_free_serie_a_entitlement_on_hold():
     m = manifest()
     review = m["latest_official_recheck"]
     assert m["reviewed_at_utc"] == "2026-12-01T07:56:48Z"
+    assert review["pricing_page"]["top_five_leagues"] == ["EPL", "La Liga", "Serie A", "Bundesliga", "Ligue 1"]
+    assert review["pricing_page"]["free_results_history_months"] == 3
     assert review["serie_a_dedicated_page"]["claims_free_tier"] is True
+    assert review["serie_a_dedicated_page"]["claims_statistics_and_full_odds_free"] is True
     assert review["serie_a_data_quality_page"]["minimum_plan_label"] == "Pro and Ultra"
     season = review["serie_a_data_quality_page"]["season_2026_27"]
     assert season["fixtures"] == 127
@@ -212,7 +218,7 @@ def test_2026_12_01_official_recheck_keeps_free_serie_a_entitlement_on_hold():
     assert m["community_access"]["history_window_months"] == 12
     assert m["community_access"]["user_eligibility_assumed"] is False
     assert m["fixture_schema"]["free_plan_finished_fixture_stats_verified"] is False
-    assert m["research_decision"] == "HOLD_CONFLICTING_FREE_ENTITLEMENT_AND_QUOTE_TIMESTAMP"
+    assert m["research_decision"] == "HOLD_UNVERIFIED_FREE_STATISTICS_AND_CURRENT_QUOTE_TIMESTAMP"
 
 
 def test_free_per_fixture_opening_time_is_not_a_current_quote_time():
@@ -229,6 +235,7 @@ def test_latest_official_report_preserves_the_unresolved_plan_and_timing_limits(
     report = REPORT_PATH.read_text(encoding="utf-8")
     assert "**Review date:** 2026-12-01" in report
     assert "127 finished" in report
+    assert "Free top-five league set" in report
     assert "Pro and Ultra" in report
     assert "requires **Ultra**" in report
     assert "source_response_received_at < quote_response_received_at < kickoff" in report
