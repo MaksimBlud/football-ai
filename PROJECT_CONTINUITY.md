@@ -1,3 +1,28 @@
+## 2026-12-01 14:02 UTC — source-artifact catalog completeness and exact workflow-run identity
+
+### Fresh main, forward runtime, and pre-match-only database evidence
+- Main is still `40887ebb215730190d7a6c7a1693373ec4afcdfc`; repository metadata still reports `private=false`. This checkpoint is documentation-only on PR #985; no main update or merge occurred.
+- The latest directly re-read main Original V2 forward run is [#46514239107](https://github.com/MaksimBlud/football-ai/actions/runs/46514239107), completed 2026-11-30 21:13 UTC on the exact main SHA. Its runtime log says `source_archive_sha256_verified=true`, `quotes_seen=0`, `future_quotes_checked=0`, `forecasts_created=0`, `v2_diagnostic_previews_captured=0`, `paid_provider_calls=0`, and `supabase_writes=0`. The output mode is `SOURCE_ARCHIVE_ONLY_NO_PREDICTION_NO_BET`.
+- The latest directly re-read main Current-Form Forward run is [#46516814815](https://github.com/MaksimBlud/football-ai/actions/runs/46516814815), completed 2026-11-30 21:27 UTC on the same main SHA. Its log verifies source artifact #15403099369 and SHA `de642cbca690bdfbfe9f245c3593702fc66e782c255d948e0b5d01619f645f7a`; records 3,928 historical rows, 128 current-season history rows, and feature-input gate count 120; but `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, and `production_or_supabase_writes=0`.
+- The corresponding public GitHub artifact metadata was read only (archive bytes were not downloaded): artifact #15403099369, 441,617 bytes, created 2026-11-30 17:29:32 UTC, digest `sha256:de642cbca690bdfbfe9f245c3593702fc66e782c255d948e0b5d01619f645f7a`. The free diagnostic artifact #15410519280 metadata also remains read-only; its digest is `sha256:26a0d4943b492d140868f29e50376914d60331934be42042ac552cd4c57b4309`.
+- Fresh read-only Supabase aggregate against `public.odds_snapshots`, filtered to `league='SERIE_A'` and using only quote identity/timestamps: 625 rows, 620 satisfying `snapshot_time_utc < created_at < commence_time_utc`, 63 distinct strictly pre-match events, and **0 future events** with such a quote. Latest strict snapshot: 2026-10-13 14:48:53.042620 UTC. No scores, results, settlements, or target outcomes were selected.
+- Main frozen candidate blob is `ac1303f6b096664983fbf52443bd0a381b23ba21`; its artifact SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`. It still has 19 features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_residual_lambda=1`, `stability_gate_passed=false`, `automatic_promotion=false`, and `opened_2026_27_outcomes_used=false`. The prospective independent evaluation gate remains 0/30; no Brier/LogLoss superiority claim is justified.
+
+### New child PRs and exact-head CI
+- PR #1048 is OPEN Draft, child of #1047, exact head `ba5fedbb20c517b9379d0b3219ac81c35892fe94`. It replaces short-page termination in both original and current-form `discover_archives()` with the already-existing fail-closed `_validated_artifact_page` helper from the #1045/#1046 chain. The callers now require valid `total_count`, exact expected page cardinality, stable `total_count` across pages, the three-page bound, and unique artifact IDs; truncated catalogs fail before parent-run lookup or archive download.
+- Exact-head CI for #1048: [#46662268543](https://github.com/MaksimBlud/football-ai/actions/runs/46662268543) and [#46662256403](https://github.com/MaksimBlud/football-ai/actions/runs/46662256403) both SUCCESS for Python 3.11 and 3.12; [#46662256593](https://github.com/MaksimBlud/football-ai/actions/runs/46662256593) Frozen V2 Shadow Tests SUCCESS for both Python versions.
+- PR #1049 is OPEN Draft, child of #1048, exact head `3e5769f512f6a58604ee07db50051e0124f3b051`. It pins the current-form forward `workflow_run` trigger to exact source-capture and odds-snapshot workflow paths, not only their display names. Existing success, main-branch, and event-type conditions remain.
+- Exact-head CI for #1049: [#46662647966](https://github.com/MaksimBlud/football-ai/actions/runs/46662647966) Original V2 Source-First Validation SUCCESS on Python 3.11 and 3.12; [#46662597323](https://github.com/MaksimBlud/football-ai/actions/runs/46662597323) Frozen V2 Shadow Tests SUCCESS on both Python versions. One duplicate source-first run on the same SHA was still in progress at this checkpoint; the completed runs above are the successful exact-head evidence.
+- Both PRs are research-only and HUMAN-MERGE. #1049 must not be merged separately from #1048, #1047, and the earlier source-first ancestors. No production model, weights, feature contract, lambda, schedule, or live-access setting was changed.
+
+### Current blockers and safety state
+- Root PR #781 remains the required human merge for main's live-workflow default-deny/privacy hardening. It is still OPEN and not merged; therefore its protection is not yet active on main.
+- Main still has no future strictly pre-match Serie A odds row, so no genuine future-quote V2 forward calculation can be produced from current Supabase data.
+- The 120-event source feature-input gate is not the independent 30-primary-completed-event prospective evaluation gate. Protected 2026/27 outcomes remain closed.
+- This iteration performed no paid provider calls, no Supabase writes/DDL, no archive downloads, no protected outcome reads, no production `.pkl` changes, no main merge, and no schedule or other-agent setting changes.
+
+---
+
 ## 2026-12-01 03:38 UTC — direct current-form helper guards, exact CI, and latest public-main runtime
 
 ### Fresh refs and HUMAN-MERGE
