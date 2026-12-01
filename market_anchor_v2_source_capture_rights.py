@@ -167,9 +167,9 @@ def require_personal_research_source_capture_scope(
     if (
         policy_parts.scheme != "https"
         or policy_parts.hostname != "football-data.co.uk"
-        or policy_parts.path != "/data"
+        or policy_parts.path not in {"/data", "/contact.php"}
     ):
-        raise PermissionError("source-capture policy reference is not the official provider data page")
+        raise PermissionError("source-capture policy reference is not an official provider data/fair-use page")
     checked = _parse_utc(manifest.get("policy_checked_at_utc"), "policy_checked_at_utc")
     page_updated_raw = manifest.get("policy_page_updated_date")
     if not isinstance(page_updated_raw, str) or not page_updated_raw.strip():
