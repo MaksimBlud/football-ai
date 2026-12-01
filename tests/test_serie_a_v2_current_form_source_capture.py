@@ -129,6 +129,31 @@ def test_gate_counts_unique_primary_fixture_metadata_only_and_normalizes_aliases
     ) == 2
 
 
+def test_gate_rejects_reversed_duplicate_primary_fixture_metadata_after_alias_normalization():
+    rows = [
+        {"match_date": "2026-10-01", "home_team": "Atalanta BC", "away_team": "Juventus"},
+        {"match_date": "2026-10-01", "home_team": "Juventus", "away_team": "Atalanta"},
+    ]
+    with pytest.raises(ValueError, match="reversed duplicate primary event identity"):
+        count_unique_completed_primary_events(
+            rows, before_date=date(2026, 10, 18)
+        )
+
+
+def test_gate_rejects_datetime_metadata_instead_of_counting_time_variants():
+    rows = [
+        {
+            "match_date": datetime(2026, 10, 1, 10, tzinfo=timezone.utc),
+            "home_team": "Atalanta",
+            "away_team": "Juventus",
+        }
+    ]
+    with pytest.raises(ValueError, match="date metadata must be date-only"):
+        count_unique_completed_primary_events(
+            rows, before_date=date(2026, 10, 18)
+        )
+
+
 def test_live_feature_gate_query_selects_only_fixture_metadata_not_scores():
     client = FakeQuery(event_rows(30))
     count = read_completed_primary_event_count(

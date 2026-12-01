@@ -28,6 +28,7 @@ on:
       - research/v2-ignore-future-dated-outcome-fields-on-1049-20261201-run11
       - research/v2-date-prefix-only-future-rows-on-1050-20261201-run11
       - research/v2-require-date-before-outcome-fields-on-1051-20261201-run11
+      - research/v2-reject-reversed-primary-fixtures-on-1052-20261201-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
@@ -67,6 +68,7 @@ on:
   pull_request:
     branches:
       - main
+      - research/v2-require-date-before-outcome-fields-on-1051-20261201-run11
       - research/v2-ignore-future-dated-outcome-fields-on-1049-20261201-run11
       - research/v2-original-forward-private-redirect-restacked-on-981-20261127-run11
       - agent/v2-current-form-cli-guards-20261129-run11
