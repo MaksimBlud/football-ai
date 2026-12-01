@@ -314,6 +314,11 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
     positions = {field: header.index(field) for field in REQUIRED_COLUMNS}
     date_index = positions["Date"]
     last_required_index = max(positions.values())
+    # Football-Data's only permitted pre-Date field is the optional division code.
+    # Reject any reordered schema that would force the prefix scanner to inspect
+    # team, score, result, or statistic cells before it can establish the date.
+    if date_index > 1 or any(column != "Div" for column in header[:date_index]):
+        raise ValueError("current-season Date column must follow only the optional Div field")
     if date_index >= len(header) - 1:
         raise ValueError("current-season Date column must precede result/stat fields")
     cutoff = captured_at.astimezone(timezone.utc).date()
