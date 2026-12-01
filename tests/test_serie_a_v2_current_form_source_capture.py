@@ -51,6 +51,7 @@ def _synthetic_source_capture_access():
 @pytest.fixture(autouse=True)
 def _allow_synthetic_source_capture_rights(monkeypatch):
     """Only offline tests receive a synthetic grant; repository manifest remains HOLD."""
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     monkeypatch.setattr(
         source_capture,
         "require_v2_source_capture_access",
@@ -780,3 +781,93 @@ def test_source_capture_workflow_checkout_does_not_persist_github_credentials():
         "- uses: actions/setup-python", 1
     )[0]
     assert "persist-credentials: false" in checkout
+
+
+def test_current_form_source_private_helpers_require_rights_before_metadata_http_or_filesystem(monkeypatch, tmp_path):
+    calls = []
+
+    def denied():
+        calls.append("provider_rights")
+        raise PermissionError("source-capture scope unresolved")
+
+    class ForbiddenClient:
+        def table(self, *_args, **_kwargs):
+            pytest.fail("Supabase metadata was accessed before source-capture rights")
+
+    def forbidden_io(*_args, **_kwargs):
+        pytest.fail("source bytes or filesystem staging were accessed before source-capture rights")
+
+    monkeypatch.setattr(source_capture, "require_v2_source_capture_access", denied)
+    now = datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+
+    with pytest.raises(PermissionError, match="source-capture scope unresolved"):
+        source_capture._read_completed_primary_event_count(ForbiddenClient(), now=now)
+    with pytest.raises(PermissionError, match="source-capture scope unresolved"):
+        source_capture._capture_source_archive(
+            output_dir=tmp_path / "archive",
+            client=ForbiddenClient(),
+            now=now,
+            access=_synthetic_source_capture_access(),
+            get=forbidden_io,
+            history_fetch=forbidden_io,
+        )
+    with pytest.raises(PermissionError, match="source-capture scope unresolved"):
+        source_capture._capture_source_archive_contents(
+            output_dir=tmp_path / "staging",
+            at=now,
+            preregistered_gate={"passed": True},
+            gate_count=30,
+            access=_synthetic_source_capture_access(),
+            get=forbidden_io,
+            history_fetch=forbidden_io,
+        )
+
+    assert calls == ["provider_rights", "provider_rights", "provider_rights"]
+    assert not (tmp_path / "archive").exists()
+    assert not (tmp_path / "staging").exists()
+
+
+def test_current_form_source_direct_helpers_respect_owner_hold_before_provider_rights(monkeypatch):
+    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+    monkeypatch.setattr(
+        source_capture,
+        "require_v2_source_capture_access",
+        lambda: pytest.fail("provider rights must not be read while the owner live-access hold is active"),
+    )
+    with pytest.raises(PermissionError, match="MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"):
+        source_capture._read_completed_primary_event_count(
+            object(),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+        )
+
+
+def test_current_form_source_archive_wrapper_recomputes_gate_and_ignores_forged_access(monkeypatch, tmp_path):
+    output_dir = tmp_path / "must-not-publish"
+    client = FakeQuery([])
+    now = datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+
+    def forbidden_io(*_args, **_kwargs):
+        pytest.fail("source download must not occur while the recomputed feature gate is closed")
+
+    with pytest.raises(RuntimeError, match="feature-source gate closed"):
+        source_capture._capture_source_archive(
+            output_dir=output_dir,
+            client=client,
+            now=now,
+            access={"access_scope": "FORGED", "rights": {}, "artifact_privacy": {}},
+            get=forbidden_io,
+            history_fetch=forbidden_io,
+        )
+    assert not output_dir.exists()
+
+
+def test_current_form_source_staging_helper_cannot_accept_a_caller_forged_30_event_gate(tmp_path):
+    with pytest.raises(PermissionError, match="staging helper is internal"):
+        source_capture._capture_source_archive_contents(
+            output_dir=tmp_path / "must-not-exist",
+            at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            preregistered_gate={"passed": True},
+            gate_count=30,
+            access=_synthetic_source_capture_access(),
+        )
+    assert not (tmp_path / "must-not-exist").exists()
