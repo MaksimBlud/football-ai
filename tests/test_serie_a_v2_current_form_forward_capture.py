@@ -6,6 +6,8 @@ import json
 import zipfile
 
 import pytest
+import market_anchor_v2_direct_access as direct_access
+import serie_a_v2_current_form_forward_capture as forward_module
 
 from serie_a_v2_current_form_forward_capture import (
     ARTIFACT_NAME,
@@ -29,6 +31,20 @@ from serie_a_v2_forward_capture import (
     QUOTE_CAPTURE_WORKFLOW_PATH,
 )
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes
+
+
+@pytest.fixture(autouse=True)
+def _allow_synthetic_current_form_forward_rights(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-read-only-token")
+    monkeypatch.setattr(
+        direct_access, "require_v2_source_capture_rights",
+        lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
+    )
 
 
 SOURCE_OBSERVED = "2026-10-18T06:25:00+00:00"
@@ -636,7 +652,6 @@ def test_current_form_forward_cli_skips_supabase_when_no_pinned_collector_run_fo
         ["serie_a_v2_current_form_forward_capture.py", "--output", str(output),
          "--sources-output-dir", str(sources)],
     )
-    monkeypatch.setattr(forward_module, "require_private_repository", lambda **_kwargs: None)
     monkeypatch.setattr(forward_module, "discover_archives", lambda **_kwargs: archives)
     monkeypatch.setattr(
         forward_module, "verify_latest_source_archive",
@@ -773,13 +788,162 @@ def test_current_form_forward_cli_holds_before_archive_or_supabase_access(monkey
     events = []
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
 
-    def reject_public_repository(*, token):
-        events.append(("private_repository_check", token))
+    def reject_public_repository():
+        events.append("inference_private_preflight")
         raise PermissionError("exact repository is public")
 
-    monkeypatch.setattr(forward_module, "require_private_repository", reject_public_repository)
+    monkeypatch.setattr(direct_access, "require_v2_inference_access", reject_public_repository)
     with pytest.raises(PermissionError, match="exact repository is public"):
         forward_module.main()
-    assert events == [("private_repository_check", "synthetic-read-only-token")]
+    assert events == ["inference_private_preflight"]
     assert not output.exists()
     assert not sources.exists()
+
+
+class _UntouchableForwardInput:
+    def __iter__(self):
+        raise AssertionError("caller input was inspected before provider-rights preflight")
+
+    def __bool__(self):
+        raise AssertionError("caller input truthiness was inspected before provider-rights preflight")
+
+    def __len__(self):
+        raise AssertionError("caller input length was inspected before provider-rights preflight")
+
+    def get(self, *_args, **_kwargs):
+        raise AssertionError("caller mapping was inspected before provider-rights preflight")
+
+
+def test_current_form_forward_direct_helpers_require_owner_hold_before_rights_or_inputs(monkeypatch):
+    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+    monkeypatch.setattr(
+        direct_access, "require_v2_source_capture_rights",
+        lambda: pytest.fail("provider source rights must not be read while owner live-access is held"),
+    )
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: pytest.fail("provider inference rights must not be read while owner live-access is held"),
+    )
+    untouched = _UntouchableForwardInput()
+    with pytest.raises(PermissionError, match="MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"):
+        forward_module.prepare_forward_capture(
+            untouched, untouched,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda *_args, **_kwargs: pytest.fail("archive callback ran while live access was held"),
+            verify_parent_run=lambda *_args, **_kwargs: pytest.fail("parent callback ran while live access was held"),
+        )
+
+
+@pytest.mark.parametrize(
+    ("blocked_scope", "expected_calls"),
+    [
+        ("source_capture", ["source_capture"]),
+        ("inference", ["source_capture", "inference"]),
+    ],
+)
+def test_current_form_prepare_requires_both_provider_scopes_before_quotes_or_callbacks(
+    monkeypatch, tmp_path, blocked_scope, expected_calls
+):
+    calls = []
+
+    def source_rights():
+        calls.append("source_capture")
+        if blocked_scope == "source_capture":
+            raise PermissionError("source capture rights unresolved")
+        return {"scope_status": "SYNTHETIC_TEST_ONLY"}
+
+    def inference_rights():
+        calls.append("inference")
+        if blocked_scope == "inference":
+            raise PermissionError("frozen inference rights unresolved")
+        return {"scope_status": "SYNTHETIC_TEST_ONLY"}
+
+    monkeypatch.setattr(direct_access, "require_v2_source_capture_rights", source_rights)
+    monkeypatch.setattr(direct_access, "require_v2_inference_access", inference_rights)
+    output_dir = tmp_path / "must-not-be-created"
+
+    with pytest.raises(PermissionError, match="rights unresolved"):
+        forward_module.prepare_forward_capture(
+            _UntouchableForwardInput(),
+            _UntouchableForwardInput(),
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda *_args, **_kwargs: pytest.fail("archive callback ran before rights"),
+            verify_parent_run=lambda *_args, **_kwargs: pytest.fail("parent callback ran before rights"),
+            write_sources_to=output_dir,
+        )
+
+    assert calls == expected_calls
+    assert not output_dir.exists()
+
+
+def test_current_form_artifact_discovery_and_download_require_provider_rights_before_network(monkeypatch):
+    calls = []
+    network_calls = []
+
+    def denied_source_rights():
+        calls.append("source_capture")
+        raise PermissionError("source capture rights unresolved")
+
+    monkeypatch.setattr(direct_access, "require_v2_source_capture_rights", denied_source_rights)
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: pytest.fail("inference rights checked after source rights were denied"),
+    )
+
+    with pytest.raises(PermissionError, match="source capture rights unresolved"):
+        forward_module.discover_archives(
+            token="synthetic-token",
+            get=lambda *args, **kwargs: network_calls.append((args, kwargs)),
+        )
+    with pytest.raises(PermissionError, match="source capture rights unresolved"):
+        forward_module.get_archive(
+            123,
+            token="synthetic-token",
+            get=lambda *args, **kwargs: network_calls.append((args, kwargs)),
+        )
+
+    assert calls == ["source_capture", "source_capture"]
+    assert network_calls == []
+
+
+def test_current_form_archive_parsing_and_parent_verification_require_rights_before_inputs(monkeypatch):
+    def denied_source_rights():
+        raise PermissionError("source capture rights unresolved")
+
+    monkeypatch.setattr(direct_access, "require_v2_source_capture_rights", denied_source_rights)
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: pytest.fail("inference rights checked after source rights were denied"),
+    )
+    untouched = _UntouchableForwardInput()
+
+    with pytest.raises(PermissionError, match="source capture rights unresolved"):
+        forward_module.verify_and_load_archive(untouched, untouched, untouched)
+    with pytest.raises(PermissionError, match="source capture rights unresolved"):
+        forward_module.verify_source_run(
+            untouched,
+            quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            token="synthetic-token",
+            get=lambda *_args, **_kwargs: pytest.fail("GitHub API was called before rights"),
+        )
+    with pytest.raises(PermissionError, match="source capture rights unresolved"):
+        forward_module.verify_latest_source_archive(
+            untouched,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda *_args, **_kwargs: pytest.fail("archive callback ran before rights"),
+            verify_parent_run=lambda *_args, **_kwargs: pytest.fail("parent callback ran before rights"),
+        )
+
+
+def test_current_form_forward_cli_requires_provider_rights_before_argument_or_credential_access(monkeypatch):
+    def denied_source_rights():
+        raise PermissionError("source capture rights unresolved")
+
+    monkeypatch.setattr(direct_access, "require_v2_source_capture_rights", denied_source_rights)
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: pytest.fail("inference rights checked after source rights were denied"),
+    )
+
+    with pytest.raises(PermissionError, match="source capture rights unresolved"):
+        forward_module.main()
