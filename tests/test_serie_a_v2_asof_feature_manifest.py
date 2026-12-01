@@ -103,7 +103,7 @@ def test_v2_history_coverage_explicitly_reports_frozen_median_imputation():
     assert row["history_coverage"]["home"]["last_historical_match_date"] == "2025-10-12"
     assert row["history_coverage"]["away"]["prior_matches_in_frozen_30_match_window"] == 1
     assert row["history_coverage"]["away"]["prior_matches_at_fixture_venue_in_window"] == 0
-    assert row["history_coverage"]["away"]["last_historical_match_date"] == "2026-10-11"
+    assert row["history_coverage"]["away"]["last_historical_match_date"] == "2025-10-11"
 
 
 def test_never_invent_observed_history_for_unseen_clubs():
