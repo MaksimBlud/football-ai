@@ -71,6 +71,42 @@ def _api_json(url: str, *, token: str, get: Callable[..., Any]) -> Mapping[str, 
     return data
 
 
+def _validated_artifact_page(
+    payload: Mapping[str, Any],
+    *,
+    page: int,
+    page_size: int,
+    max_pages: int,
+    expected_total: int | None,
+    label: str,
+) -> tuple[list[Any], int, bool]:
+    """Reject partial or internally inconsistent GitHub artifact catalogs.
+
+    The budget is fail-closed: a short page is not evidence that pagination is
+    complete unless it matches GitHub's total_count for that exact page. A
+    changing total_count during pagination is also rejected rather than
+    silently overlooking a newer reservation marker.
+    """
+    total_count = payload.get("total_count")
+    artifacts = payload.get("artifacts")
+    if type(total_count) is not int or total_count < 0:
+        raise ValueError(f"{label} listing has an invalid total_count")
+    if total_count > page_size * max_pages:
+        raise ValueError(f"{label} pagination exceeds its safety bound")
+    if expected_total is not None and total_count != expected_total:
+        raise ValueError(f"{label} total_count changed during pagination")
+    if not isinstance(artifacts, list):
+        raise ValueError(f"{label} listing lacks an artifacts array")
+
+    expected_page_count = min(
+        page_size,
+        max(total_count - ((page - 1) * page_size), 0),
+    )
+    if len(artifacts) != expected_page_count:
+        raise ValueError(f"{label} pagination is incomplete or inconsistent")
+    return artifacts, total_count, page * page_size < total_count
+
+
 def discover_latest_download_attempt(
     *,
     token: str,
@@ -91,15 +127,22 @@ def discover_latest_download_attempt(
     candidates: list[tuple[datetime, Mapping[str, Any]]] = []
     page_size = 100
     max_pages = 3
+    expected_total: int | None = None
     for page in range(1, max_pages + 1):
         url = (
             f"{GITHUB_API}/actions/artifacts?name={MARKER_ARTIFACT_NAME}"
             f"&per_page={page_size}&page={page}"
         )
         payload = _api_json(url, token=token, get=get)
-        artifacts = payload.get("artifacts")
-        if not isinstance(artifacts, list):
-            raise ValueError("download-attempt marker listing lacks an artifacts array")
+        artifacts, total_count, has_more = _validated_artifact_page(
+            payload,
+            page=page,
+            page_size=page_size,
+            max_pages=max_pages,
+            expected_total=expected_total,
+            label="download-attempt marker",
+        )
+        expected_total = total_count
         for artifact in artifacts:
             if not isinstance(artifact, Mapping):
                 raise ValueError("download-attempt marker listing contains a malformed item")
@@ -118,7 +161,7 @@ def discover_latest_download_attempt(
                 raise ValueError("download-attempt marker has an invalid parent SHA")
             created = parse_utc(artifact.get("created_at"), field="marker artifact created_at")
             candidates.append((created, {"run_id": run_id, "head_sha": head_sha}))
-        if len(artifacts) < page_size:
+        if not has_more:
             break
         if page == max_pages:
             raise ValueError("download-attempt marker pagination exceeded its safety bound")
@@ -157,15 +200,22 @@ def discover_latest_download_attempt(
     if legacy_name is None:
         raise ValueError("workflow path has no approved legacy source artifact")
     legacy_candidates: list[tuple[datetime, int, str]] = []
+    expected_total = None
     for page in range(1, max_pages + 1):
         url = (
             f"{GITHUB_API}/actions/artifacts?name={legacy_name}"
             f"&per_page={page_size}&page={page}"
         )
         payload = _api_json(url, token=token, get=get)
-        artifacts = payload.get("artifacts")
-        if not isinstance(artifacts, list):
-            raise ValueError("legacy source artifact listing lacks an artifacts array")
+        artifacts, total_count, has_more = _validated_artifact_page(
+            payload,
+            page=page,
+            page_size=page_size,
+            max_pages=max_pages,
+            expected_total=expected_total,
+            label="legacy source artifact",
+        )
+        expected_total = total_count
         for artifact in artifacts:
             if not isinstance(artifact, Mapping):
                 raise ValueError("legacy source artifact listing contains a malformed item")
@@ -184,7 +234,7 @@ def discover_latest_download_attempt(
                 raise ValueError("legacy source artifact has an invalid parent SHA")
             created = parse_utc(artifact.get("created_at"), field="legacy source artifact created_at")
             legacy_candidates.append((created, run_id, head_sha))
-        if len(artifacts) < page_size:
+        if not has_more:
             break
         if page == max_pages:
             raise ValueError("legacy source artifact pagination exceeded its safety bound")
