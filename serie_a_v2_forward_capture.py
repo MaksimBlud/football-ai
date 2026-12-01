@@ -46,6 +46,15 @@ QUOTE_CAPTURE_JOB_NAME = "snapshot"
 GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
 SCHEMA_VERSION = "SERIE_A_ORIGINAL_V2_FORWARD_SOURCE_BEFORE_QUOTE_V1"
 
+_ORIGINAL_FORWARD_INTERNAL_AUTHORITY = object()
+
+
+def _require_original_forward_internal_authority(authorization: object | None) -> None:
+    if authorization is not _ORIGINAL_FORWARD_INTERNAL_AUTHORITY:
+        raise PermissionError(
+            "unchecked original-forward helper is internal; use guarded public entrypoint"
+        )
+
 
 def _quote_row_sha256(row: dict) -> str:
     """Hash the exact persisted quote row returned by the read-only ledger query.
@@ -543,6 +552,7 @@ def prepare_forward_capture(
         quotes, archive_metadata, as_of_utc=as_of_utc,
         load_archive=load_archive, verify_parent_run=verify_parent_run,
         write_archives_to=write_archives_to,
+        _authorization=_ORIGINAL_FORWARD_INTERNAL_AUTHORITY,
     )
 
 
@@ -550,6 +560,7 @@ def _prepare_forward_capture_unchecked(
     quotes: list[dict], archive_metadata: list[dict], *,
     as_of_utc: datetime, load_archive, verify_parent_run,
     write_archives_to: Path | None = None,
+    _authorization: object | None = None,
 ) -> dict:
     """Only score quotes with a GitHub source ZIP strictly older than the quote.
 
@@ -557,6 +568,7 @@ def _prepare_forward_capture_unchecked(
     admission: frozen incumbent, current-season form and outcome gate still
     missing. All resulting original-V2 probabilities are diagnostic only.
     """
+    _require_original_forward_internal_authority(_authorization)
     if as_of_utc.tzinfo is None or as_of_utc.utcoffset() is None:
         raise ValueError("as_of_utc must have a real UTC offset")
     now = as_of_utc.astimezone(timezone.utc)
@@ -711,6 +723,7 @@ def capture_forward_with_source_preflight(
         archive_metadata, as_of_utc=as_of_utc, fetch_quotes=fetch_quotes,
         load_archive=load_archive, verify_parent_run=verify_parent_run,
         quote_capture_runs=quote_capture_runs, write_archives_to=write_archives_to,
+        _authorization=_ORIGINAL_FORWARD_INTERNAL_AUTHORITY,
     )
 
 
@@ -723,12 +736,14 @@ def _capture_forward_with_source_preflight_unchecked(
     verify_parent_run,
     quote_capture_runs: list[dict] | None = None,
     write_archives_to: Path | None = None,
+    _authorization: object | None = None,
 ) -> dict:
     """Internal pipeline; callers must complete rights and private preflight first.
 
     Only the newest source artifact is used: if it is missing or invalid, fail
     closed rather than silently falling back to older source bytes.
     """
+    _require_original_forward_internal_authority(_authorization)
     if (
         not isinstance(as_of_utc, datetime)
         or as_of_utc.tzinfo is None
@@ -929,6 +944,7 @@ def _capture_forward_with_source_preflight_unchecked(
         load_archive=load_verified_archive,
         verify_parent_run=verify_parent_for_quote,
         write_archives_to=write_archives_to,
+        _authorization=_ORIGINAL_FORWARD_INTERNAL_AUTHORITY,
     )
     report["source_preflight"] = {
         "verified": True,
@@ -1002,6 +1018,7 @@ def main() -> None:
         load_archive=load_cached_archive,
         verify_parent_run=verify_parent,
         write_archives_to=args.sources_output_dir,
+        _authorization=_ORIGINAL_FORWARD_INTERNAL_AUTHORITY,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True)+"\n", encoding="utf-8")
