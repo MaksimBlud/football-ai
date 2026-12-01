@@ -666,7 +666,7 @@ def _prepare_forward_capture_unchecked(
                 )), low_memory=False)
                 for a in audits
             ], ignore_index=True)
-        scored = make_report([q], history, audits, as_of_utc=now)
+        scored = make_report([q], history, audits, as_of_utc=now, _authorization=_authorization)
         if scored["diagnostic_scored"] != 1:
             record["status"] = "STALE_QUOTE_OR_MISSING_FEATURES"
         else:
