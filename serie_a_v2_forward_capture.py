@@ -22,6 +22,8 @@ import zipfile
 import pandas as pd
 import requests
 
+import market_anchor_v2_direct_access as v2_access
+
 from serie_a_v2_frozen_shadow_preview import (
     FROZEN_SHA, fetch_saved_upcoming_serie_a_quotes, parse_utc,
 )
@@ -98,6 +100,24 @@ def require_private_repository(*, token: str, get=requests.get) -> dict:
         )
     return {"repository": REPOSITORY, "private": True}
 
+def require_original_forward_rights() -> dict:
+    """Require separate provider source-capture and frozen-inference grants.
+
+    Source-before-quote hashes establish integrity and chronology, not data-use
+    permission. This gate runs before original-forward metadata, archive, quote,
+    or feature access and deliberately keeps source and inference scopes separate.
+    """
+    require_v2_live_access()
+    source = v2_access.require_v2_source_capture_rights()
+    from market_anchor_v2_source_rights import require_personal_research_inference_scope
+    inference = require_personal_research_inference_scope()
+    return {
+        "access_scope": "ORIGINAL_V2_FORWARD",
+        "source_capture_rights": source,
+        "frozen_inference_rights": inference,
+    }
+
+
 def _validated_artifact_download_location(location: Any) -> str:
     """Accept only GitHub Actions' HTTPS Azure artifact-download redirect.
 
@@ -133,6 +153,8 @@ def _github_json(url: str, *, token: str, get=requests.get) -> dict:
         raise ValueError("GitHub Actions read token missing")
     if not url.startswith(GITHUB_API + "/"):
         raise ValueError("external GitHub repository URL forbidden")
+    require_original_forward_rights()
+    require_private_repository(token=token, get=get)
     r = get(url, headers={
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
@@ -419,8 +441,8 @@ def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
         raise ValueError("invalid GitHub artifact id")
     if not token:
         raise ValueError("GitHub token required")
-    # Defense in depth: imported callers must not bypass the CLI's private-repo
-    # gate and download source bytes directly from a public repository.
+    # Direct callers must pass both provider-rights scopes and private storage.
+    require_original_forward_rights()
     require_private_repository(token=token, get=get)
     url = f"{GITHUB_API}/actions/artifacts/{artifact_id}/zip"
 
@@ -507,6 +529,8 @@ def prepare_forward_capture(
     quotes: list[dict], archive_metadata: list[dict], *,
     as_of_utc: datetime, load_archive, verify_parent_run,
     write_archives_to: Path | None = None,
+    token: str | None = None,
+    repository_get=requests.get,
 ) -> dict:
     """Only score quotes with a GitHub source ZIP strictly older than the quote.
 
@@ -514,6 +538,10 @@ def prepare_forward_capture(
     admission: frozen incumbent, current-season form and outcome gate still
     missing. All resulting original-V2 probabilities are diagnostic only.
     """
+    require_v2_live_access()
+    require_original_forward_rights()
+    access_token = token if token is not None else os.environ.get("GITHUB_TOKEN", "")
+    require_private_repository(token=access_token, get=repository_get)
     if as_of_utc.tzinfo is None or as_of_utc.utcoffset() is None:
         raise ValueError("as_of_utc must have a real UTC offset")
     now = as_of_utc.astimezone(timezone.utc)
@@ -656,6 +684,8 @@ def capture_forward_with_source_preflight(
     verify_parent_run,
     quote_capture_runs: list[dict] | None = None,
     write_archives_to: Path | None = None,
+    token: str | None = None,
+    repository_get=requests.get,
 ) -> dict:
     """Verify the latest source parent and complete ZIP before the first quote read.
 
@@ -664,6 +694,9 @@ def capture_forward_with_source_preflight(
     rather than silently falling back to older source bytes.
     """
     require_v2_live_access()
+    access_token = token if token is not None else os.environ.get("GITHUB_TOKEN", "")
+    require_original_forward_rights()
+    require_private_repository(token=access_token, get=repository_get)
     if (
         not isinstance(as_of_utc, datetime)
         or as_of_utc.tzinfo is None
@@ -902,7 +935,8 @@ def main() -> None:
     token = os.environ.get("GITHUB_TOKEN", "")
     if not token:
         raise RuntimeError("GitHub Actions read token is required after the V2 live-access gate")
-    # Defense in depth: direct CLI invocation must independently verify private storage.
+    # Provider source-capture and inference rights are independent of archive SHA.
+    require_original_forward_rights()
     require_private_repository(token=token)
     now = datetime.now(timezone.utc)
     archives = discover_archives(token=token)
