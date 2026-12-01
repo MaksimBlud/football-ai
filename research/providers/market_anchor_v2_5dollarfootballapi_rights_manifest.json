@@ -171,6 +171,21 @@
     "trust_center_event_delay_probe_is_independent_clock": false,
     "trust_center_reports_live_stat_age_not_historical_per_field_correction_time": true
   },
+  "frozen_market_quote_compatibility": {
+    "original_collector_file": "save_serie_a_odds_snapshot.py",
+    "original_quote_provider": "The Odds API",
+    "original_snapshot_time_semantics": "local UTC time recorded after the provider response returns",
+    "original_market_aggregation": "arithmetic mean of home/draw/away prices across all available bookmakers with a complete H2H market",
+    "original_bookmakers_count_persisted": true,
+    "free_5dollar_bookmakers": ["bet365"],
+    "other_5dollar_bookmakers_minimum_plan": "Ultra",
+    "free_bet365_quote_can_replace_frozen_market_anchor": false,
+    "client_receipt_time_can_prove_project_source_before_quote_order": true,
+    "provider_first_observed_or_last_update_time_verified": false,
+    "provider_quote_freshness_verified": false,
+    "permitted_role_if_free_statistics_are_authenticated": "feature-source candidate only; never substitute for the original multi-book market quote",
+    "no_market_contract_or_weight_change": true
+  },
   "research_decision": "HOLD_UNVERIFIED_FREE_STATISTICS_AND_CURRENT_QUOTE_TIMESTAMP",
   "automated_capture_authorized": false,
   "frozen_inference_authorized": false,
