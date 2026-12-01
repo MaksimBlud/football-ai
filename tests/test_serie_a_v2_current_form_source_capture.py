@@ -1133,3 +1133,18 @@ def test_current_csv_materializes_all_original_stat_counts_as_integers():
     )
     count_fields = ("FTHG", "FTAG", "HC", "AC", "HY", "AY", "HR", "AR")
     assert all(pd.api.types.is_integer_dtype(frame[field].dtype) for field in count_fields)
+
+
+
+def test_current_csv_rejects_reversed_duplicate_fixtures_after_v2_alias_normalization():
+    lines = current_csv(n=30).decode().splitlines()
+    lines[1] = "01/08/2026,Atalanta BC,Juventus,1,0,H,5,3,2,1,0,0"
+    lines.append("01/08/2026,Juventus,Atalanta,0,1,A,3,5,1,2,0,0")
+    raw = ("\\n".join(lines) + "\\n").encode()
+
+    with pytest.raises(
+        ValueError, match="reversed duplicate fixture identities"
+    ):
+        validate_current_season_csv(
+            raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
