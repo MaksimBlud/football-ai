@@ -154,6 +154,31 @@ def test_gate_rejects_datetime_metadata_instead_of_counting_time_variants():
         )
 
 
+@pytest.mark.parametrize(
+    "match_date",
+    [
+        "2026-10-01T00:00:00Z",
+        "2026-10-01 trailing",
+        "20261001",
+        " 2026-10-01",
+    ],
+)
+def test_gate_rejects_noncanonical_date_strings_instead_of_truncating_or_coercing(
+    match_date,
+):
+    rows = [
+        {
+            "match_date": match_date,
+            "home_team": "Atalanta",
+            "away_team": "Juventus",
+        }
+    ]
+    with pytest.raises(ValueError, match="canonical ISO date-only"):
+        count_unique_completed_primary_events(
+            rows, before_date=date(2026, 10, 18)
+        )
+
+
 def test_live_feature_gate_query_selects_only_fixture_metadata_not_scores():
     client = FakeQuery(event_rows(30))
     count = read_completed_primary_event_count(
