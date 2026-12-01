@@ -113,7 +113,7 @@ def current_csv(n=30, *, same_day=False, future_unplayed=False, future_completed
     if future_unplayed:
         rows.append("20/10/2026,Future Home,Future Away,,,,,,,,,")
     if future_completed:
-        rows.append("20/10/2026,Future Home,Future Away,1,0,H,4,2,1,0,0,0")
+        rows.append("20/10/2026,Future Home,Future Away,PROTECTED_NOT_OPENED,PROTECTED_NOT_OPENED,H,PROTECTED_NOT_OPENED,PROTECTED_NOT_OPENED,PROTECTED_NOT_OPENED,PROTECTED_NOT_OPENED,PROTECTED_NOT_OPENED,PROTECTED_NOT_OPENED")
     return (header + "\n" + "\n".join(rows) + "\n").encode()
 
 
@@ -262,22 +262,36 @@ def test_repository_source_capture_rights_remain_held_before_private_storage_loo
 
 def test_current_csv_uses_only_completed_rows_strictly_before_capture_day():
     raw = current_csv(n=30, same_day=True, future_unplayed=True)
-    frame, excluded = validate_current_season_csv(
+    frame, excluded, total_rows = validate_current_season_csv(
         raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
     )
     assert len(frame) == 30
     assert set(frame.columns) == set(REQUIRED_COLUMNS)
     assert excluded == 2
+    assert total_rows == 32
     assert not frame["Date"].str.contains("18/10/2026").any()
     assert not frame["Date"].str.contains("20/10/2026").any()
 
 
-def test_current_csv_rejects_completed_future_result_and_missing_stats():
-    with pytest.raises(ValueError, match="completed result after capture date"):
-        validate_current_season_csv(
-            current_csv(n=30, future_completed=True),
-            captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
-        )
+def test_current_csv_ignores_future_result_fields_and_rejects_missing_past_stats():
+    raw = current_csv(n=30, future_completed=True)
+    changed_future_payload = (
+        raw.replace(b"PROTECTED_NOT_OPENED", b"999999")
+        .replace(b",H,999999", b",INVALID_RESULT,999999")
+    )
+    captured_at = datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+    frame, excluded, total_rows = validate_current_season_csv(
+        raw, captured_at=captured_at
+    )
+    changed_frame, changed_excluded, changed_total = validate_current_season_csv(
+        changed_future_payload, captured_at=captured_at
+    )
+    assert frame.to_dict(orient="records") == changed_frame.to_dict(orient="records")
+    assert (excluded, total_rows) == (1, 31)
+    assert (changed_excluded, changed_total) == (1, 31)
+    assert len(frame) == 30
+    assert not frame["Date"].str.contains("20/10/2026").any()
+
     broken = current_csv(n=30).decode().replace(
         "01/08/2026,Home 0,Away 0,1,0,H,5,3,2,1,0,0",
         "01/08/2026,Home 0,Away 0,1,0,H,,,,,,",
@@ -286,6 +300,23 @@ def test_current_csv_rejects_completed_future_result_and_missing_stats():
         validate_current_season_csv(
             broken, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
         )
+
+
+def test_current_csv_does_not_use_full_frame_reader_for_future_rows(monkeypatch):
+    monkeypatch.setattr(
+        source_capture.pd,
+        "read_csv",
+        lambda *_args, **_kwargs: pytest.fail(
+            "future result/stat columns must not be materialized by pandas"
+        ),
+    )
+    frame, excluded, total_rows = validate_current_season_csv(
+        current_csv(n=30, future_completed=True),
+        captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+    )
+    assert len(frame) == 30
+    assert excluded == 1
+    assert total_rows == 31
 
 
 def test_closed_feature_source_gate_stops_before_any_public_download(tmp_path):
@@ -355,6 +386,9 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["preregistered_outcome_read_gate"]["required_completed_primary_events"] == 30
     assert report["preregistered_outcome_read_gate"]["observed_completed_primary_events"] == 30
     assert report["current_season_completed_match_results_read_for_lagged_features"] is True
+    assert report["future_dated_current_season_result_fields_used_as_features"] is False
+    assert report["future_dated_current_season_rows_used_as_features"] == 0
+    assert report["source_files"][-1]["future_dated_rows_excluded_by_date_only"] is True
     assert report["target_outcomes_read_for_evaluation"] is False
     assert "after the preregistered 30-primary-event gate" in report["target_outcomes_read_scope"]
     assert report["source_capture_access"]["provider_rights_status"] == "GRANTED"

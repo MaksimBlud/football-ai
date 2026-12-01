@@ -52,7 +52,7 @@ ARTIFACT_NAME = "serie-a-v2-current-form-source-capture"
 SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-current-form-source-capture.yml"
 SOURCE_CAPTURE_SCRIPT_PATH = "serie_a_v2_current_form_source_capture.py"
 EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1 = "c6be1ed6186692b087e0d4b35789a7fece34f273"
-EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "bf9f5a484bb47a5924ce9f7d0b423521e0c254b2"
+EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "179b3b9595c5474761e507b0360de810a7c9bdb7"
 SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V1"
 MAX_QUOTE_AGE = timedelta(hours=24)
 MAX_SOURCE_AGE = timedelta(hours=24)
@@ -401,7 +401,7 @@ def verify_and_load_archive(
         current_observed = parse_utc(current_item["source_observed_at_utc"])
         if current_observed > archive["created_at"]:
             raise ValueError("current-season source observed after artifact upload")
-        current_frame, _excluded = validate_current_season_csv(
+        current_frame, _excluded, _total_source_rows = validate_current_season_csv(
             current_raw, captured_at=current_observed
         )
         if (len(current_frame) != manifest.get("current_season_completed_prior_day_rows")

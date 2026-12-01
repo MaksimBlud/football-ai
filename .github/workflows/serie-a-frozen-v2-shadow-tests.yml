@@ -19,11 +19,13 @@ on:
       - research/v2-strict-persisted-quote-time-on-1022-20261130-run11
       - research/v2-quote-capture-run-provenance-on-1025-20261130-run11-r2
       - research/v2-frozen-shadow-source-first-capability-on-1041-20261201-run11
+      - research/v2-current-form-workflow-path-guard-on-1048-20261201-run11
       - research/v2-no-push-live-access-on-1042-20261201-run11
       - research/v2-original-source-only-and-budget-on-1043-20261201-run11
       - research/v2-budget-pagination-completeness-on-1045-20261201-run11
       - research/v2-source-artifact-catalog-completeness-on-1047-20261201-run11
       - research/v2-current-form-workflow-path-guard-on-1048-20261201-run11
+      - research/v2-ignore-future-dated-outcome-fields-on-1049-20261201-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
