@@ -399,6 +399,9 @@ OFFLINE_ACTIONS = {
     "actions/setup-python@v5",
     "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
     "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+    # The current-form source workflow uses separately verified official immutable commits.
+    "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+    "actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
 }
 
 
@@ -995,24 +998,39 @@ def test_external_io_inventory_recognizes_compiled_runtimes_shells_and_container
     )
 
 
-PINNED_LIVE_ACTIONS = {
+ROOT_PINNED_ACTIONS = (
     "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
     "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
     "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+)
+PINNED_ACTIONS_BY_WORKFLOW = {
+    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": ROOT_PINNED_ACTIONS,
+    ".github/workflows/serie-a-v2-forward-preview.yml": ROOT_PINNED_ACTIONS,
+    ".github/workflows/serie-a-v2-current-form-source-capture.yml": (
+        "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+        "actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
+        "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
+    ),
+    ".github/workflows/serie-a-v2-current-form-forward-preview.yml": ROOT_PINNED_ACTIONS,
+    ".github/workflows/recover-market-anchor-v2-candidate.yml": ROOT_PINNED_ACTIONS,
 }
 
 
 def test_live_v2_workflows_pin_actions_and_disable_checkout_credentials():
-    """Live-capable V2 workflows must not persist checkout tokens into later steps."""
+    """Each live-capable workflow uses its reviewed immutable action pins."""
     for path in WORKFLOWS:
         text = _workflow(path)
-        for action in PINNED_LIVE_ACTIONS:
+        expected_actions = PINNED_ACTIONS_BY_WORKFLOW[path]
+        for action in expected_actions:
             assert f"uses: {action}" in text, f"{path}: missing immutable action pin {action}"
 
+        checkout_action = next(
+            action for action in expected_actions if action.startswith("actions/checkout@")
+        )
         checkout_lines = text.splitlines()
         checkout_index = next(
             (i for i, line in enumerate(checkout_lines)
-             if line == "      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683"),
+             if line == f"      - uses: {checkout_action}"),
             None,
         )
         assert checkout_index is not None, f"{path}: pinned checkout action missing"
@@ -1032,6 +1050,9 @@ def test_live_v2_workflows_pin_actions_and_disable_checkout_credentials():
             for line in checkout_lines
             if line.strip().startswith("uses:")
         ]
+        assert set(action_refs) == set(expected_actions), (
+            f"{path}: unexpected or missing GitHub Action references: {action_refs}"
+        )
         for action_ref in action_refs:
             if action_ref.startswith("actions/"):
                 assert re.fullmatch(r"actions/[^@]+@[0-9a-f]{40}", action_ref), (
@@ -1039,13 +1060,20 @@ def test_live_v2_workflows_pin_actions_and_disable_checkout_credentials():
                 )
 
 
-
 def test_pinned_checkout_and_setup_python_are_offline_allowlisted():
-    assert not _has_unapproved_action(
-        "      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683"
+    approved = (
+        "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+        "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+        "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+        "actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
     )
-    assert not _has_unapproved_action(
-        "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065"
+    for action in approved:
+        assert not _has_unapproved_action(f"      - uses: {action}")
+
+
+def test_unknown_action_commit_is_not_offline_allowlisted():
+    assert _has_unapproved_action(
+        "      - uses: actions/checkout@" + "0" * 40
     )
 
 
