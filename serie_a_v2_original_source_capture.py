@@ -34,7 +34,7 @@ from serie_a_v2_prequote_source_archive_gate import (
 )
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
 
-SHA256_RE = re.compile(r"[0-9a-f]{64}\\Z")
+SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
 SCHEMA_VERSION = "SERIE_A_ORIGINAL_V2_SOURCE_ARCHIVE_V1"
 
 
@@ -172,7 +172,7 @@ def capture_original_source_archive(
         }
         staged_report = Path(tmp) / ARCHIVE_REPORT
         staged_report.write_text(
-            json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True) + "\\n",
+            json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
             encoding="utf-8",
         )
         # Exercise the exact archive contract offline before exposing either output.
