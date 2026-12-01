@@ -22,6 +22,8 @@ import zipfile
 import pandas as pd
 import requests
 
+from serie_a_v2_public_source_download_budget import _validated_artifact_page
+
 import market_anchor_v2_direct_access as v2_access
 
 from serie_a_v2_frozen_shadow_preview import (
@@ -179,18 +181,31 @@ def _github_json(url: str, *, token: str, get=requests.get) -> dict:
 
 
 def discover_archives(*, token: str, get=requests.get) -> list[dict]:
-    """Bound pagination and accept only main-branch, correct-name artifacts."""
+    """Accept only a complete, bounded GitHub catalog of main-branch source archives."""
     out = []
-    seen_ids = set()
-    for page in range(1, 4):
-        url = f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page={page}"
+    catalog_ids = set()
+    page_size = 100
+    max_pages = 3
+    expected_total = None
+    for page in range(1, max_pages + 1):
+        url = f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page={page_size}&page={page}"
         data = _github_json(url, token=token, get=get)
-        items = data.get("artifacts")
-        if not isinstance(items, list):
-            raise ValueError("GitHub response lacks artifact array")
+        items, total_count, has_more = _validated_artifact_page(
+            data,
+            page=page,
+            page_size=page_size,
+            max_pages=max_pages,
+            expected_total=expected_total,
+            label="original V2 source artifact",
+        )
+        expected_total = total_count
         for item in items:
             if not isinstance(item, dict):
                 raise ValueError("malformed GitHub artifact item")
+            artifact_id = item.get("id")
+            if type(artifact_id) is not int or artifact_id <= 0 or artifact_id in catalog_ids:
+                raise ValueError("malformed or duplicate GitHub artifact catalog id")
+            catalog_ids.add(artifact_id)
             if item.get("name") != ARTIFACT_NAME or item.get("expired") is True:
                 continue
             flow = item.get("workflow_run")
@@ -202,10 +217,6 @@ def discover_archives(*, token: str, get=requests.get) -> list[dict]:
                     or not isinstance(head_sha, str)
                     or not re.fullmatch(r"[0-9a-f]{40}", head_sha)):
                 raise ValueError("source artifact missing GitHub parent run identity")
-            artifact_id = item.get("id")
-            if not isinstance(artifact_id, int) or artifact_id <= 0 or artifact_id in seen_ids:
-                raise ValueError("invalid or duplicate GitHub artifact id")
-            seen_ids.add(artifact_id)
             digest = item.get("digest")
             if not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
                 raise ValueError("missing GitHub source archive SHA256 digest")
@@ -217,8 +228,10 @@ def discover_archives(*, token: str, get=requests.get) -> list[dict]:
                 "created_at": created,
                 "sha256": digest.removeprefix("sha256:"),
             })
-        if len(items) < 100:
+        if not has_more:
             break
+        if page == max_pages:
+            raise ValueError("GitHub source artifact pagination exceeded its safety bound")
     return sorted(out, key=lambda x: (x["created_at"], x["artifact_id"]), reverse=True)
 
 
