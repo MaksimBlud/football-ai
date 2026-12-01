@@ -7,6 +7,8 @@ import zipfile
 import sys
 
 import serie_a_v2_forward_capture as forward_capture
+import market_anchor_v2_direct_access as v2_access
+import market_anchor_v2_source_rights as inference_rights
 import pytest
 
 from serie_a_v2_frozen_shadow_preview import parse_utc
@@ -25,6 +27,29 @@ from serie_a_v2_forward_capture import (
 
 NOW = datetime(2026, 10, 14, 7, 0, tzinfo=timezone.utc)
 AFTER_CAPTURE = datetime(2026, 10, 14, 6, 0, tzinfo=timezone.utc)
+
+_REAL_SOURCE_CAPTURE_RIGHTS = v2_access.require_v2_source_capture_rights
+_REAL_INFERENCE_RIGHTS = inference_rights.require_personal_research_inference_scope
+
+
+@pytest.fixture(autouse=True)
+def _synthetic_original_forward_rights(monkeypatch):
+    """Keep legacy numerical tests offline; dedicated tests exercise real deny gates."""
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-token")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setattr(
+        v2_access, "require_v2_source_capture_rights",
+        lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        inference_rights, "require_personal_research_inference_scope",
+        lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        forward_capture, "require_private_repository",
+        lambda *, token, get=None: {"repository": "MaksimBlud/football-ai", "private": True},
+    )
 
 
 def quote(ts="2026-10-14T06:00:00Z"):
@@ -918,6 +943,7 @@ def test_get_archive_requires_private_repository_before_source_zip_download(monk
             return _FakeRepositoryResponse(url, private=False)
         raise AssertionError("source ZIP must not be requested for a public repository")
 
+    monkeypatch.setattr(forward_capture, "require_private_repository", require_private_repository)
     with pytest.raises(PermissionError, match="requires the exact GitHub repository to be private"):
         get_archive(123, token="synthetic-token", get=public_repository_get)
 
@@ -1452,7 +1478,7 @@ def test_original_forward_cli_discovers_quote_capture_runs_before_source_preflig
     source = (Path(__file__).resolve().parents[1] / "serie_a_v2_forward_capture.py").read_text(encoding="utf-8")
     main = source.split("def main()", 1)[1]
     assert main.index("discover_archives(token=token)") < main.index("discover_quote_capture_runs(token=token)")
-    assert main.index("discover_quote_capture_runs(token=token)") < main.index("capture_forward_with_source_preflight(")
+    assert main.index("discover_quote_capture_runs(token=token)") < main.index("_capture_forward_with_source_preflight_unchecked(")
     assert "quote_capture_runs=quote_capture_runs" in main
 
 
@@ -1727,3 +1753,108 @@ def test_quote_capture_workflow_blob_pin_matches_exact_repository_bytes():
     data = path.read_bytes()
     actual = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
     assert EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1 == actual
+
+
+def test_original_forward_metadata_helper_blocks_on_real_provider_hold_before_private_or_http(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    calls = []
+    def forbidden_private(*, token, get=None):
+        calls.append("private")
+        raise AssertionError("private metadata must not be queried before provider rights")
+    def forbidden_http(*args, **kwargs):
+        calls.append("http")
+        raise AssertionError("GitHub metadata HTTP must not run while provider rights are held")
+    monkeypatch.setattr(forward_capture, "require_private_repository", forbidden_private)
+    monkeypatch.setattr(v2_access, "require_v2_source_capture_rights", _REAL_SOURCE_CAPTURE_RIGHTS)
+    monkeypatch.setattr(inference_rights, "require_personal_research_inference_scope", _REAL_INFERENCE_RIGHTS)
+    with pytest.raises(PermissionError, match="automated source capture is not permitted"):
+        forward_capture._github_json(
+            "https://api.github.com/repos/MaksimBlud/football-ai/actions/artifacts",
+            token="synthetic-token", get=forbidden_http,
+        )
+    assert calls == []
+
+
+def test_original_forward_rights_gate_requires_separate_inference_scope_after_source_capture(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    calls = []
+    monkeypatch.setattr(v2_access, "require_v2_source_capture_rights", lambda: calls.append("source") or {"scope_status": "SYNTHETIC"})
+    def deny_inference():
+        calls.append("inference")
+        raise PermissionError("frozen inference scope unresolved")
+    monkeypatch.setattr(inference_rights, "require_personal_research_inference_scope", deny_inference)
+    with pytest.raises(PermissionError, match="frozen inference scope unresolved"):
+        forward_capture.require_original_forward_rights()
+    assert calls == ["source", "inference"]
+
+
+def test_original_forward_callback_entrypoint_blocks_before_any_callback_when_rights_are_denied(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    calls = []
+    private_calls = []
+    monkeypatch.setattr(forward_capture, "require_original_forward_rights", lambda: (_ for _ in ()).throw(PermissionError("provider rights denied")))
+    monkeypatch.setattr(forward_capture, "require_private_repository", lambda **kwargs: private_calls.append("private"))
+    with pytest.raises(PermissionError, match="provider rights denied"):
+        capture_forward_with_source_preflight(
+            [], as_of_utc=NOW,
+            fetch_quotes=lambda: calls.append("quotes"),
+            load_archive=lambda _id: calls.append("archive"),
+            verify_parent_run=lambda *_args: calls.append("parent"),
+        )
+    assert calls == []
+    assert private_calls == []
+
+
+def test_original_forward_feature_helper_blocks_before_archive_callback_or_output_creation(monkeypatch, tmp_path):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    calls = []
+    private_calls = []
+    output = tmp_path / "source-bytes"
+    monkeypatch.setattr(forward_capture, "require_original_forward_rights", lambda: (_ for _ in ()).throw(PermissionError("provider rights denied")))
+    monkeypatch.setattr(forward_capture, "require_private_repository", lambda **kwargs: private_calls.append("private"))
+    with pytest.raises(PermissionError, match="provider rights denied"):
+        prepare_forward_capture(
+            [], [], as_of_utc=NOW,
+            load_archive=lambda _id: calls.append("archive"),
+            verify_parent_run=lambda *_args: calls.append("parent"),
+            write_archives_to=output,
+        )
+    assert calls == []
+    assert private_calls == []
+    assert not output.exists()
+
+
+def test_original_forward_archive_helper_blocks_before_private_metadata_or_download_when_rights_are_denied(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    calls = []
+    monkeypatch.setattr(forward_capture, "require_original_forward_rights", lambda: calls.append("rights") or (_ for _ in ()).throw(PermissionError("provider rights denied")))
+    monkeypatch.setattr(forward_capture, "require_private_repository", lambda **kwargs: calls.append("private"))
+    def forbidden_http(*args, **kwargs):
+        calls.append("http")
+        raise AssertionError("source archive HTTP must not run")
+    with pytest.raises(PermissionError, match="provider rights denied"):
+        get_archive(123, token="synthetic-token", get=forbidden_http)
+    assert calls == ["rights"]
+
+
+def test_original_forward_cli_rights_gate_blocks_before_private_metadata_or_archive_discovery(monkeypatch, tmp_path):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    output = tmp_path / "output" / "forward.json"
+    sources = tmp_path / "sources"
+    monkeypatch.setattr(sys, "argv", [
+        "serie_a_v2_forward_capture.py",
+        "--output", str(output),
+        "--sources-output-dir", str(sources),
+    ])
+    calls = []
+    def deny_rights():
+        calls.append("rights")
+        raise PermissionError("provider rights denied")
+    monkeypatch.setattr(forward_capture, "require_original_forward_rights", deny_rights)
+    monkeypatch.setattr(forward_capture, "require_private_repository", lambda **kwargs: calls.append("private"))
+    monkeypatch.setattr(forward_capture, "discover_archives", lambda **kwargs: calls.append("archives"))
+    with pytest.raises(PermissionError, match="provider rights denied"):
+        forward_capture.main()
+    assert calls == ["rights"]
+    assert not output.parent.exists()
+    assert not sources.exists()
