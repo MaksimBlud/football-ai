@@ -47,6 +47,15 @@ REQUIRED_COLUMNS = (
 NUMERIC_COLUMNS = ("FTHG", "FTAG", "HC", "AC", "HY", "AY", "HR", "AR")
 V2_ONLY_ALIASES = {"Atalanta BC": "Atalanta"}
 
+_SOURCE_CAPTURE_INTERNAL_AUTHORITY = object()
+
+
+def _require_source_capture_internal_authority(authorization: object | None) -> None:
+    if authorization is not _SOURCE_CAPTURE_INTERNAL_AUTHORITY:
+        raise PermissionError(
+            "unchecked current-form source helper is internal; use guarded capture_source_archive"
+        )
+
 
 def _require_current_form_source_capture_access() -> dict:
     """Require the owner live-access hold and the provider's separate capture grant."""
@@ -144,8 +153,11 @@ def count_unique_completed_primary_events(
     return len(unique)
 
 
-def _read_completed_primary_event_count_unchecked(client: Any, *, now: datetime) -> int:
-    """Internal metadata query; callers must already have passed source-capture rights."""
+def _read_completed_primary_event_count_unchecked(
+    client: Any, *, now: datetime, _authorization: object | None = None
+) -> int:
+    """Internal metadata query; requires the capture orchestrator capability."""
+    _require_source_capture_internal_authority(_authorization)
     if now.tzinfo is None:
         raise ValueError("feature-source gate clock must be timezone-aware")
     cutoff = now.astimezone(timezone.utc).date().isoformat()
@@ -178,13 +190,17 @@ def _read_completed_primary_event_count_unchecked(client: Any, *, now: datetime)
 def _read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
     """Guard direct metadata reads before touching the supplied client."""
     _require_current_form_source_capture_access()
-    return _read_completed_primary_event_count_unchecked(client, now=now)
+    return _read_completed_primary_event_count_unchecked(
+        client, now=now, _authorization=_SOURCE_CAPTURE_INTERNAL_AUTHORITY
+    )
 
 
 def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
     """Read only fixture metadata after owner hold and provider source-capture clearance."""
     _require_current_form_source_capture_access()
-    return _read_completed_primary_event_count_unchecked(client, now=now)
+    return _read_completed_primary_event_count_unchecked(
+        client, now=now, _authorization=_SOURCE_CAPTURE_INTERNAL_AUTHORITY
+    )
 
 
 def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[pd.DataFrame, int]:
@@ -274,8 +290,10 @@ def _capture_source_archive_unchecked(
     get=requests.get,
     history_fetch=fetch_public_history,
     clock=lambda: datetime.now(timezone.utc),
+    _authorization: object | None = None,
 ) -> dict:
-    """Publish only a complete rights-gated archive, using a same-filesystem atomic rename."""
+    """Publish only after the guarded public orchestrator grants an internal capability."""
+    _require_source_capture_internal_authority(_authorization)
     at = _clock_utc(lambda: now, field="source capture clock")
     preregistered_gate = validate_preregistered_outcome_read_gate()
     output_dir = Path(output_dir)
@@ -286,7 +304,9 @@ def _capture_source_archive_unchecked(
     ):
         raise FileExistsError("source archive output directory must be absent or empty")
 
-    gate_count = _read_completed_primary_event_count_unchecked(client, now=at)
+    gate_count = _read_completed_primary_event_count_unchecked(
+        client, now=at, _authorization=_SOURCE_CAPTURE_INTERNAL_AUTHORITY
+    )
     if not outcome_read_permitted(gate_count):
         raise RuntimeError(
             "current-form feature-source gate closed by preregistered V2 outcome-read gate: "
@@ -311,6 +331,7 @@ def _capture_source_archive_unchecked(
             get=get,
             history_fetch=history_fetch,
             clock=clock,
+            _authorization=_SOURCE_CAPTURE_INTERNAL_AUTHORITY,
         )
         os.replace(staged_dir, output_dir)
         return report
@@ -344,8 +365,10 @@ def _capture_source_archive_contents_unchecked(
     get=requests.get,
     history_fetch=fetch_public_history,
     clock=lambda: datetime.now(timezone.utc),
+    _authorization: object | None = None,
 ) -> dict:
-    """Build every source byte and manifest inside an unpublished staging directory."""
+    """Build source bytes only when called with the orchestrator capability."""
+    _require_source_capture_internal_authority(_authorization)
     output_dir.mkdir(parents=True, exist_ok=True)
     old_history, old_audit = history_fetch(get=get, capture_dir=output_dir)
     if old_history.empty or len(old_audit) != len(_source_codes()):
@@ -494,13 +517,14 @@ def capture_source_archive(
         get=get,
         history_fetch=history_fetch,
         clock=clock,
+        _authorization=_SOURCE_CAPTURE_INTERNAL_AUTHORITY,
     )
 
 
 def main() -> None:
     if os.environ.get("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "false").strip().lower() != "true":
         raise PermissionError("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED must be true before current-form source capture")
-    access = _require_current_form_source_capture_access()
+    _require_current_form_source_capture_access()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
@@ -512,11 +536,10 @@ def main() -> None:
     if not url or not key:
         raise RuntimeError("Supabase read-only source gate credentials are missing")
     client = create_client(url, key)
-    report = _capture_source_archive_unchecked(
+    report = capture_source_archive(
         output_dir=args.output_dir,
         client=client,
         now=datetime.now(timezone.utc),
-        access=access,
     )
     print(json.dumps({
         "mode": report["mode"],

@@ -992,3 +992,37 @@ def test_current_form_github_json_and_component_blob_helpers_require_rights_befo
     assert calls == ["source_capture", "source_capture"]
     assert network_calls == []
     assert cache_calls == []
+
+
+def test_unchecked_current_form_forward_helpers_require_internal_capability_before_http_or_cache():
+    network_calls = []
+    cache_calls = []
+
+    def forbidden_get(*_args, **_kwargs):
+        network_calls.append(True)
+        raise AssertionError("GitHub metadata HTTP ran without the forward orchestrator capability")
+
+    class ForbiddenCache:
+        def __contains__(self, _key):
+            cache_calls.append(True)
+            raise AssertionError("source-component cache was inspected without the forward capability")
+
+    with pytest.raises(PermissionError, match="unchecked current-form forward helper is internal"):
+        forward_module._github_json_unchecked(
+            "https://api.github.com/repos/MaksimBlud/football-ai/actions/artifacts",
+            token="synthetic-token",
+            get=forbidden_get,
+        )
+    with pytest.raises(PermissionError, match="unchecked current-form forward helper is internal"):
+        forward_module._verify_source_component_blob_unchecked(
+            "workflow.yml",
+            "a" * 40,
+            head_sha=HEAD,
+            token="synthetic-token",
+            get=forbidden_get,
+            blob_cache=ForbiddenCache(),
+            component="test component",
+        )
+
+    assert network_calls == []
+    assert cache_calls == []

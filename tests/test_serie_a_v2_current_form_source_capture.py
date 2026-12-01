@@ -871,3 +871,38 @@ def test_current_form_source_staging_helper_cannot_accept_a_caller_forged_30_eve
             access=_synthetic_source_capture_access(),
         )
     assert not (tmp_path / "must-not-exist").exists()
+
+
+def test_unchecked_current_form_source_helpers_require_internal_capability_before_metadata_or_io(tmp_path):
+    now = datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+
+    class ForbiddenClient:
+        def table(self, *_args, **_kwargs):
+            pytest.fail("Supabase metadata was queried without the source orchestrator capability")
+
+    def forbidden_io(*_args, **_kwargs):
+        pytest.fail("source HTTP or staging ran without the source orchestrator capability")
+
+    with pytest.raises(PermissionError, match="unchecked current-form source helper is internal"):
+        source_capture._read_completed_primary_event_count_unchecked(ForbiddenClient(), now=now)
+    with pytest.raises(PermissionError, match="unchecked current-form source helper is internal"):
+        source_capture._capture_source_archive_unchecked(
+            output_dir=tmp_path / "archive",
+            client=ForbiddenClient(),
+            now=now,
+            access=_synthetic_source_capture_access(),
+            get=forbidden_io,
+            history_fetch=forbidden_io,
+        )
+    with pytest.raises(PermissionError, match="unchecked current-form source helper is internal"):
+        source_capture._capture_source_archive_contents_unchecked(
+            output_dir=tmp_path / "staging",
+            at=now,
+            preregistered_gate={"passed": True},
+            gate_count=30,
+            access=_synthetic_source_capture_access(),
+            get=forbidden_io,
+            history_fetch=forbidden_io,
+        )
+    assert not (tmp_path / "archive").exists()
+    assert not (tmp_path / "staging").exists()
