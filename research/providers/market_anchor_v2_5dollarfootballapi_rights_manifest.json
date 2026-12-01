@@ -91,7 +91,7 @@
     "data_quality_page_cards_percent": 100,
     "data_quality_page_odds_percent": 100,
     "data_quality_page_corner_line_percent": 100,
-    "plan_and_count_conflict": "Unresolved: dedicated Serie A page says Free and reports 381 finished matches; the data-quality page labels Italy Serie A Pro and Ultra and reports 384 finished matches. Its current 2026/27 row shows 127/127 finished with 100% coverage across corners, HT corners, corner line, odds, events, live stats and cards, but the same page is restricted to Pro and Ultra. No authenticated Free entitlement or per-fixture completeness has been established.",
+    "plan_and_count_conflict": "Conflict unresolved: dedicated Serie A page says Free and reports 381 finished matches; the data-quality page labels Italy Serie A Pro and Ultra and reports 384 finished matches. Its current 2026/27 row shows 127/127 finished with 100% coverage across corners, HT corners, corner line, odds, events, live stats and cards, but the same page is restricted to Pro and Ultra. No authenticated Free entitlement or per-fixture completeness has been established.",
     "data_quality_page_2026_27_fixtures": 127,
     "data_quality_page_2026_27_finished": 127,
     "data_quality_page_2026_27_corners_percent": 100,
