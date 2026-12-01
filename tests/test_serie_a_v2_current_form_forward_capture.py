@@ -1026,3 +1026,28 @@ def test_unchecked_current_form_forward_helpers_require_internal_capability_befo
 
     assert network_calls == []
     assert cache_calls == []
+
+
+def test_current_form_source_artifact_catalog_rejects_truncated_page_before_parent_lookup(monkeypatch):
+    class Response:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"total_count": 150, "artifacts": [{} for _ in range(50)]}
+
+    url = (
+        f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}"
+        "&per_page=100&page=1"
+    )
+    calls = []
+
+    def get(requested_url, **kwargs):
+        calls.append(requested_url)
+        assert requested_url == url
+        return Response()
+
+    with pytest.raises(ValueError, match="pagination is incomplete"):
+        forward_module.discover_archives(token="synthetic-read-only-token", get=get)
+
+    assert calls == [url]
