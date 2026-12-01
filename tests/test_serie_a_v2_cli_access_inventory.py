@@ -7,7 +7,6 @@ EXPECTED_LIVE_ENTRYPOINTS = {
     "serie_a_v2_forward_capture.py",
     "serie_a_v2_current_form_forward_capture.py",
     "serie_a_v2_current_form_source_capture.py",
-    "serie_a_v2_frozen_shadow_preview.py",
     "serie_a_v2_live_diagnostic_report.py",
 }
 EXTERNAL_MODULES = {"database", "supabase"}
