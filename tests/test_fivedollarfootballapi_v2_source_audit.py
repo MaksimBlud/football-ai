@@ -231,6 +231,37 @@ def test_free_per_fixture_opening_time_is_not_a_current_quote_time():
     assert q["current_quote_freshness_semantics_verified"] is False
 
 
+def test_free_bet365_quote_cannot_replace_original_multi_book_market_anchor():
+    m = manifest()
+    compat = m["frozen_market_quote_compatibility"]
+    assert compat["original_quote_provider"] == "The Odds API"
+    assert compat["original_snapshot_time_semantics"] == "local UTC time recorded after the provider response returns"
+    assert compat["original_market_aggregation"].startswith("arithmetic mean")
+    assert compat["original_bookmakers_count_persisted"] is True
+    assert compat["free_5dollar_bookmakers"] == ["bet365"]
+    assert compat["other_5dollar_bookmakers_minimum_plan"] == "Ultra"
+    assert compat["free_bet365_quote_can_replace_frozen_market_anchor"] is False
+    assert compat["client_receipt_time_can_prove_project_source_before_quote_order"] is True
+    assert compat["provider_quote_freshness_verified"] is False
+    assert compat["no_market_contract_or_weight_change"] is True
+
+    collector = (ROOT / "save_serie_a_odds_snapshot.py").read_text(encoding="utf-8")
+    service = (ROOT / "the_odds_service.py").read_text(encoding="utf-8")
+    assert collector.index('result = get_h2h_odds(SPORT_KEY, regions=REGION)') < collector.index(
+        'snapshot_time = datetime.now(timezone.utc).isoformat()'
+    )
+    assert "avg_home = sum(home_prices) / len(" in service
+    assert "avg_draw = sum(draw_prices) / len(" in service
+    assert "avg_away = sum(away_prices) / len(" in service
+    assert '"bookmakers_count": len(' in service
+    assert '"last_update": market.get(' in service
+
+    report = REPORT_PATH.read_text(encoding="utf-8")
+    assert "not interchangeable" in report
+    assert "existing multi-book market quote" in report
+    assert "feature-source candidate" in report
+
+
 def test_latest_official_report_preserves_the_unresolved_plan_and_timing_limits():
     report = REPORT_PATH.read_text(encoding="utf-8")
     assert "**Review date:** 2026-12-01" in report
