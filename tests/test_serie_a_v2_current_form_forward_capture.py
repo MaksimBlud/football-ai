@@ -708,7 +708,6 @@ def test_current_form_forward_cli_skips_collector_discovery_and_supabase_when_so
         ["serie_a_v2_current_form_forward_capture.py", "--output", str(output),
          "--sources-output-dir", str(sources)],
     )
-    monkeypatch.setattr(forward_module, "require_private_repository", lambda **_kwargs: None)
     monkeypatch.setattr(forward_module, "discover_archives", lambda **_kwargs: archives)
     monkeypatch.setattr(
         forward_module, "verify_latest_source_archive",
