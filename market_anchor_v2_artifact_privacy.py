@@ -11,6 +11,8 @@ import re
 
 import requests
 
+EXPECTED_REPOSITORY = "MaksimBlud/football-ai"
+
 
 def require_private_repository_for_source_artifacts(
     repository: str | None = None,
@@ -26,6 +28,8 @@ def require_private_repository_for_source_artifacts(
     credential = token if token is not None else os.environ.get("GITHUB_TOKEN", "")
     if not isinstance(repo, str) or re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) is None:
         raise PermissionError("source archive repository identity is missing or malformed")
+    if repo.casefold() != EXPECTED_REPOSITORY.casefold():
+        raise PermissionError("source archives are restricted to the exact original V2 repository")
     if not isinstance(credential, str) or not credential.strip():
         raise PermissionError("GitHub token is required to verify private source-archive storage")
 
