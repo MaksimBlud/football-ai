@@ -24,6 +24,7 @@ on:
       - research/v2-original-forward-internal-capability-on-1040-20261201-run11
       - research/v2-frozen-shadow-source-first-capability-on-1041-20261201-run11
       - research/v2-no-push-live-access-on-1042-20261201-run11
+      - research/v2-current-form-workflow-run-push-guard-on-1043-20261201-run11
     paths:
       - "serie_a_v2_forward_capture.py"
       - "serie_a_v2_frozen_shadow_preview.py"
@@ -39,6 +40,8 @@ on:
       - "tests/test_market_anchor_v2_source_capture_rights.py"
       - "tests/test_market_anchor_v2_source_rights.py"
       - "tests/test_serie_a_v2_current_form_forward_capture.py"
+      - "tests/test_serie_a_v2_manual_quote_trigger_contract.py"
+      - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
       - "tests/test_serie_a_v2_current_form_source_capture.py"
       - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
       - "tests/test_serie_a_v2_frozen_shadow_preview.py"
@@ -63,6 +66,8 @@ on:
       - "tests/test_market_anchor_v2_source_capture_rights.py"
       - "tests/test_market_anchor_v2_source_rights.py"
       - "tests/test_serie_a_v2_current_form_forward_capture.py"
+      - "tests/test_serie_a_v2_manual_quote_trigger_contract.py"
+      - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
       - "tests/test_serie_a_v2_current_form_source_capture.py"
       - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
       - "tests/test_serie_a_v2_frozen_shadow_preview.py"
