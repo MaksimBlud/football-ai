@@ -10,7 +10,7 @@
 
 This improves the previous assessment: **Serie A itself is documented as part of Free**, so the old blanket "Free-vs-Pro Serie A entitlement conflict" is too broad. However, the public 13-season data-quality page is labelled Pro and Ultra, and no authenticated Free response has demonstrated the required finished-match goals/corners/cards fields and per-team rolling-window completeness. The Free quote endpoint also lacks a documented timestamp/freshness semantic for the current/latest pre-match 1X2 price. The tick-history endpoint with `recorded_at` is Ultra-only.
 
-Decision remains HOLD. No account/key was created, no provider API was called, and no data was downloaded.
+Decision remains HOLD. No authenticated Free response was reviewed. No account/key was created, no provider API was called, and no data was downloaded.
 
 ## 1. Rights — positive for internal models and caching
 
