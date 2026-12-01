@@ -1,3 +1,53 @@
+## 2026-12-01 01:27 UTC — current-form source rights restack, exact CI, and free-source audit
+
+### Fresh refs and HUMAN-MERGE
+- Fresh `main` remains `40887ebb215730190d7a6c7a1693373ec4afcdfc`. `PROJECT_CONTINUITY.md` on main is still the older 2026-10-18 checkpoint (blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`). This update is on documentation PR #985 only; no main write.
+- PR #657, #659 and #660 are confirmed merged.
+- Root PR #781 remains OPEN, Ready for review, mergeable, not merged: exact HEAD `7c7d444de452ab2d0765001283d3a16ff60a1620`, base main `40887ebb...`. Its eight PR validation workflow runs succeeded; exact push frozen-suite run #46281254823 succeeded. HUMAN-MERGE remains mandatory.
+- The source-first descendants remain unmerged. Do not merge a child before its exact parent.
+
+### Exact main runtime and public-artifact exposure (2026-11-30)
+- Current-Form Source Capture run #46473777377 completed SUCCESS on main. Metadata-only feature-input gate: 120 completed primary events; source report: 128 current-season prior-day rows + 3,928 historical rows; 10 frozen old-season CSVs + one current-season CSV = 11 files. `paid_provider_calls=0`, `supabase_writes=0`, `target_outcomes_scored=false`.
+- Its Actions artifact #15403099369 is still present (441,617 bytes), ZIP SHA-256 `de642cbca690bdfbfe9f245c3593702fc66e782c255d948e0b5d01619f645f7a`.
+- Current-Form Forward run #46516814815 completed SUCCESS and verified that exact source artifact and parent run. Source age at verification: 14,269 seconds. `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, `paid_provider_calls=0`, `production_or_supabase_writes=0`.
+- Its Actions artifact #15425747425 is still present (442,786 bytes), ZIP SHA-256 `97ce7d9e2c65e6c2db1e04a5c7c5376a07faeaee51881fc46ea2e17de0b18eba`.
+- Fresh main source workflow blob is `9722416862b42d55ff7181003353c39620f23cf2`; it still exposes `SUPABASE_URL`/`SUPABASE_KEY` at job scope and has an `upload-artifact` step with `if: always()`. Because the repo is public and #781 is unmerged, these source-containing artifacts are public. The root hold is not active on main yet. Do not dispatch or enable more live source capture.
+- Original Forward and free diagnostic main runs also produced zero admissible quotes/forecasts. These runtime artifacts are not model-quality evidence.
+
+### Read-only Supabase quote checkpoint
+- Read only pre-match fields from `public.odds_snapshots`; no scores, results, settlements, target outcomes or protected 2026/27 outcome columns were selected.
+- 3,915 rows satisfy strict `snapshot_time_utc < created_at < commence_time_utc`; 327 distinct events; zero future events have an admissible pre-match quote.
+- Latest strict Serie A quote remains 2026-10-13 14:48:53 UTC. No new prospective quote exists for V2 capture. No Supabase writes/DDL.
+
+### New source-first rights/atomic restack — PR #1037
+- PR #1037 is OPEN Draft, mergeable, HUMAN-MERGE only; exact HEAD `dbfe6c4afd94709c6180f73e81a24a54ab0e772b`, based exactly on PR #1036 HEAD `aa72702be62ba88d6acc6dddf430b46f6381fe2b`.
+- Exact PR workflow run #46553315109 succeeded 2/2: Python 3.11 = 232 passed; Python 3.12 = 232 passed; source-first module compilation passed; production `.pkl` diff guard passed.
+- This restacks the existing #954/#955 helper-level work onto the current #1036 chain rather than duplicating it: public `capture_source_archive()` and metadata-query helpers now require a provider source-capture grant plus private artifact storage before Supabase metadata, public CSV bytes or archive publication; redirects/unexpected URLs are rejected; archive publication is staged and atomic; source/archive clocks are timezone-aware and monotonic.
+- The checked-in Football-Data rights manifest deliberately remains HOLD (`research_source_capture_permitted=false`, no provider-issued source-capture licence). The direct helper therefore fails closed. CLI also requires `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=true`; source workflow default remains false.
+- Source workflow checkout now uses `persist-credentials: false`; its schedule is unchanged, credentials remain step-scoped, and artifact upload remains gated by live-access and private-storage checks. Forward provenance pins exact new source workflow blob `522fe1ec96f983e450f1ce4bf127e082ae42d1a9` and source script blob `93c0021e17a7eb61750fdf8314ed4ee5649297de`.
+- PR #1037 does not change the frozen candidate, 19-feature order, weights, scaler/imputer, training fingerprint, active/shadow lambda, market fallback, evaluation gate, production model binaries, schedules or Supabase schema/data.
+- Prior exact-head CI remains green: #1035 run #46539559878 = 188 passed on each Python; #1036 run #46539946357 = 189 passed on each Python. #1037 must not be merged before #1036 and all its ancestors.
+
+### Free-source audit — no accounts, keys or API calls
+- Football-Data.co.uk's official page, updated 2026-11-30, limits its free CSV/Excel use to private personal betting or academic research, manual or light automated download (at most twice weekly), and explicitly excludes commercial or AI data-training projects. Keep the existing automated source-capture manifest HOLD: https://football-data.co.uk/contact.php
+- `open-matchday` publishes 2026/27 CSVs, but its own README says the compilation is informational/non-commercial, upstream provider rights remain with the providers, and detailed shots/fouls/cards/corners cover only about 19% of result rows. It is not a full-coverage or cleared replacement: https://github.com/oladeeayo/open-matchday
+- Soccer Data is a possible *current-season-only* candidate for later review: its Free plan is $0, 50 requests/day, all stats endpoints, current season only, five-minute live cache, and no odds. Its terms permit caching/storing while the account is active and displaying data in one's own apps, but prohibit raw-feed redistribution; they do not expressly resolve this frozen model's inference use. Docs describe team match stats/xG and per-competition coverage, but do not prove all frozen 19 input fields (notably corners/fouls) are present. Coverage page says Serie A data goes back to 2020/21 overall, but Free plan is current-season only. No account, key, API request, paid plan or integration was used. Written ML-inference permission, per-field 19-feature coverage, and user approval are still required: https://soccer-data.co/pricing · https://soccer-data.co/terms · https://soccer-data.co/docs/concepts/coverage
+- No alternative source is currently cleared for the complete frozen 19-feature history. Do not weaken the feature contract or fill missing fields with invented values.
+
+### Frozen V2 and scientific gate
+- Original candidate remains unchanged: SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features; 20×2 weights; 3,799 training rows; fingerprint `f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098`.
+- `active_lambda=0` remains de-vigged market; `shadow_lambda=1` remains research-only. Historical stability gate remains FAILED. Prospective outcome-evaluation gate remains CLOSED at 0/30 eligible completed forecasts.
+- No protected 2026/27 outcomes were opened; no Brier/LogLoss on a new independent prospective sample exists; no superiority claim is justified.
+
+### Next safe order
+1. Owner manually integrates #781; do not merge it automatically.
+2. Continue exact parent order through #980–#1036 and child #1037, verifying each exact HEAD and CI.
+3. Keep source capture disabled until provider rights and private artifact storage are both independently cleared.
+4. Evaluate the Soccer Data candidate only from its published terms/docs; no account or API request until user approval and written inference/field-coverage confirmation.
+5. Resume free pre-match source capture only after those gates; then compute the frozen 19 features without changing the model.
+6. Keep target outcomes embargoed until the preregistered 30-primary-completed-forecast gate; then compare Brier and LogLoss against de-vigged market and frozen incumbent. No refit, threshold tuning or promotion.
+
+
 ## 2026-11-29 21:10 UTC — final V2 live-CLI inventory and exact child PR
 
 ### New direct-entrypoint finding and PR #1018
