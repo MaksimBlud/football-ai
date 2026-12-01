@@ -20,8 +20,8 @@ ARCHIVED = datetime(2026, 12, 1, 10, 1, tzinfo=UTC)
 def _csv_history(code):
     season_year = 2000 + int(code[:2])
     return (
-        "Date,HomeTeam,AwayTeam,FTHG,FTAG,FTR,HC,AC,HY,AY,HR,AR\\n"
-        f"01/10/{season_year},Juventus,Napoli,1,0,H,4,3,2,1,0,0\\n"
+        "Date,HomeTeam,AwayTeam,FTHG,FTAG,FTR,HC,AC,HY,AY,HR,AR\n"
+        f"01/10/{season_year},Juventus,Napoli,1,0,H,4,3,2,1,0,0\n"
     ).encode()
 
 
