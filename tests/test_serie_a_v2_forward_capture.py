@@ -1478,7 +1478,7 @@ def test_original_forward_cli_discovers_quote_capture_runs_before_source_preflig
     source = (Path(__file__).resolve().parents[1] / "serie_a_v2_forward_capture.py").read_text(encoding="utf-8")
     main = source.split("def main()", 1)[1]
     assert main.index("discover_archives(token=token)") < main.index("discover_quote_capture_runs(token=token)")
-    assert main.index("discover_quote_capture_runs(token=token)") < main.index("capture_forward_with_source_preflight(")
+    assert main.index("discover_quote_capture_runs(token=token)") < main.index("_capture_forward_with_source_preflight_unchecked(")
     assert "quote_capture_runs=quote_capture_runs" in main
 
 

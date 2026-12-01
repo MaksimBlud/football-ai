@@ -109,7 +109,9 @@ def require_original_forward_rights() -> dict:
     """
     require_v2_live_access()
     source = v2_access.require_v2_source_capture_rights()
-    from market_anchor_v2_source_rights import require_personal_research_inference_scope
+    from market_anchor_v2_source_rights import (
+        require_personal_research_inference_scope,
+    )
     inference = require_personal_research_inference_scope()
     return {
         "access_scope": "ORIGINAL_V2_FORWARD",
@@ -531,7 +533,23 @@ def prepare_forward_capture(
     write_archives_to: Path | None = None,
     token: str | None = None,
     repository_get=requests.get,
-    _access_preverified: bool = False,
+) -> dict:
+    """Gate direct feature/source callbacks before any archive access."""
+    require_v2_live_access()
+    access_token = token if token is not None else os.environ.get("GITHUB_TOKEN", "")
+    require_original_forward_rights()
+    require_private_repository(token=access_token, get=repository_get)
+    return _prepare_forward_capture_unchecked(
+        quotes, archive_metadata, as_of_utc=as_of_utc,
+        load_archive=load_archive, verify_parent_run=verify_parent_run,
+        write_archives_to=write_archives_to,
+    )
+
+
+def _prepare_forward_capture_unchecked(
+    quotes: list[dict], archive_metadata: list[dict], *,
+    as_of_utc: datetime, load_archive, verify_parent_run,
+    write_archives_to: Path | None = None,
 ) -> dict:
     """Only score quotes with a GitHub source ZIP strictly older than the quote.
 
@@ -539,11 +557,6 @@ def prepare_forward_capture(
     admission: frozen incumbent, current-season form and outcome gate still
     missing. All resulting original-V2 probabilities are diagnostic only.
     """
-    if not _access_preverified:
-        require_v2_live_access()
-        require_original_forward_rights()
-        access_token = token if token is not None else os.environ.get("GITHUB_TOKEN", "")
-        require_private_repository(token=access_token, get=repository_get)
     if as_of_utc.tzinfo is None or as_of_utc.utcoffset() is None:
         raise ValueError("as_of_utc must have a real UTC offset")
     now = as_of_utc.astimezone(timezone.utc)
@@ -688,19 +701,34 @@ def capture_forward_with_source_preflight(
     write_archives_to: Path | None = None,
     token: str | None = None,
     repository_get=requests.get,
-    _access_preverified: bool = False,
 ) -> dict:
-    """Verify the latest source parent and complete ZIP before the first quote read.
+    """Gate direct source/quote callbacks before invoking the internal pipeline."""
+    require_v2_live_access()
+    access_token = token if token is not None else os.environ.get("GITHUB_TOKEN", "")
+    require_original_forward_rights()
+    require_private_repository(token=access_token, get=repository_get)
+    return _capture_forward_with_source_preflight_unchecked(
+        archive_metadata, as_of_utc=as_of_utc, fetch_quotes=fetch_quotes,
+        load_archive=load_archive, verify_parent_run=verify_parent_run,
+        quote_capture_runs=quote_capture_runs, write_archives_to=write_archives_to,
+    )
 
-    The owner-controlled live-access flag is checked before any callback. Only
-    the newest source artifact is used: if it is missing or invalid, fail closed
-    rather than silently falling back to older source bytes.
+
+def _capture_forward_with_source_preflight_unchecked(
+    archive_metadata: list[dict],
+    *,
+    as_of_utc: datetime,
+    fetch_quotes,
+    load_archive,
+    verify_parent_run,
+    quote_capture_runs: list[dict] | None = None,
+    write_archives_to: Path | None = None,
+) -> dict:
+    """Internal pipeline; callers must complete rights and private preflight first.
+
+    Only the newest source artifact is used: if it is missing or invalid, fail
+    closed rather than silently falling back to older source bytes.
     """
-    if not _access_preverified:
-        require_v2_live_access()
-        access_token = token if token is not None else os.environ.get("GITHUB_TOKEN", "")
-        require_original_forward_rights()
-        require_private_repository(token=access_token, get=repository_get)
     if (
         not isinstance(as_of_utc, datetime)
         or as_of_utc.tzinfo is None
@@ -894,14 +922,13 @@ def capture_forward_with_source_preflight(
             raise ValueError("source workflow finished after quote")
         return parent
 
-    report = prepare_forward_capture(
+    report = _prepare_forward_capture_unchecked(
         admitted_quotes,
         [verified_archive],
         as_of_utc=now,
         load_archive=load_verified_archive,
         verify_parent_run=verify_parent_for_quote,
         write_archives_to=write_archives_to,
-        _access_preverified=True,
     )
     report["source_preflight"] = {
         "verified": True,
@@ -967,7 +994,7 @@ def main() -> None:
         from database import supabase
         return fetch_saved_upcoming_serie_a_quotes(supabase, now=now)
 
-    report = capture_forward_with_source_preflight(
+    report = _capture_forward_with_source_preflight_unchecked(
         archives,
         as_of_utc=now,
         fetch_quotes=fetch_quotes,
@@ -975,7 +1002,6 @@ def main() -> None:
         load_archive=load_cached_archive,
         verify_parent_run=verify_parent,
         write_archives_to=args.sources_output_dir,
-        _access_preverified=True,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True)+"\n", encoding="utf-8")
