@@ -109,14 +109,16 @@ def test_current_form_forward_rejects_source_capture_push_completion():
         if line.strip().startswith("if:") and "github.event_name != 'workflow_run'" in line
     )
     source_condition = (
-        "github.event.workflow_run.name == 'Serie A V2 Current-Form Source Capture' "
+        "github.event.workflow.path == '.github/workflows/serie-a-v2-current-form-source-capture.yml' "
+        "&& github.event.workflow_run.name == 'Serie A V2 Current-Form Source Capture' "
         "&& (github.event.workflow_run.event == 'schedule' || "
         "github.event.workflow_run.event == 'workflow_dispatch')"
     )
     assert source_condition in job_condition
     assert "github.event.workflow_run.event != 'pull_request'" not in job_condition
     odds_condition = (
-        "github.event.workflow_run.name == 'Serie A Odds Snapshots' "
+        "github.event.workflow.path == '.github/workflows/serie-a-odds-snapshots.yml' "
+        "&& github.event.workflow_run.name == 'Serie A Odds Snapshots' "
         "&& github.event.workflow_run.event == 'workflow_dispatch'"
     )
     assert odds_condition in job_condition
