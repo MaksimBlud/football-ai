@@ -8,9 +8,10 @@ until 30 eligible forecasts from this new forward-only cohort have completed.
 from __future__ import annotations
 
 import argparse
+import csv
 from datetime import date, datetime, timezone
 import hashlib
-from io import BytesIO
+from io import StringIO
 import json
 import os
 import tempfile
@@ -211,38 +212,74 @@ def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
 
 
 def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[pd.DataFrame, int]:
-    """Return only completed, fully observed rows strictly before capture day.
+    """Return completed prior-day rows without inspecting same-day/future outcomes.
 
-    Football-Data is date-only. Same-day results are excluded because no reliable
-    kickoff clock is available. Unplayed future rows may exist in the CSV but
-    are never converted to features. The returned frame contains no incomplete
-    fixtures and exactly the original V2 builder's required columns.
+    Football-Data is date-only. The parser reads the fixture date first and
+    skips every same-day or future row before accessing its score, result, or
+    statistics fields. Only completed rows strictly before capture day become
+    lagged V2 inputs. This prevents a future-dated result from being opened
+    merely to decide whether it should be excluded.
     """
     if captured_at.tzinfo is None:
         raise ValueError("current-season source capture clock must be timezone-aware")
     if not raw or len(raw) > MAX_CURRENT_CSV_BYTES:
         raise ValueError("current-season CSV is empty or exceeds size limit")
-    frame = pd.read_csv(BytesIO(raw), low_memory=False)
-    missing = set(REQUIRED_COLUMNS) - set(frame.columns)
+    try:
+        reader = csv.reader(StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
+        header = next(reader)
+    except (UnicodeDecodeError, csv.Error, StopIteration) as exc:
+        raise ValueError("current-season source CSV header is malformed") from exc
+    if len(header) != len(set(header)):
+        raise ValueError("current-season source contains duplicate column names")
+    missing = set(REQUIRED_COLUMNS) - set(header)
     if missing:
-        raise ValueError("current-season source lacks required original V2 statistics: "
-                         + ", ".join(sorted(missing)))
-    nonblank_dates = frame["Date"].notna()
-    parsed_dates = pd.to_datetime(frame["Date"], dayfirst=True, format="mixed", errors="coerce")
-    if parsed_dates.loc[nonblank_dates].isna().any():
-        raise ValueError("current-season source contains an unparseable fixture date")
-    frame = frame.loc[nonblank_dates].copy()
-    frame["_parsed_date"] = parsed_dates.loc[nonblank_dates].dt.date
+        raise ValueError(
+            "current-season source lacks required original V2 statistics: "
+            + ", ".join(sorted(missing))
+        )
+    positions = {field: header.index(field) for field in REQUIRED_COLUMNS}
+    date_index = positions["Date"]
+    last_required_index = max(positions.values())
     cutoff = captured_at.astimezone(timezone.utc).date()
-    ftr = frame["FTR"].fillna("").astype(str).str.strip().str.upper()
-    valid_result = ftr.isin(("H", "D", "A"))
-    future_completed = frame["_parsed_date"].gt(cutoff) & valid_result
-    if future_completed.any():
-        raise ValueError("current-season source contains a completed result after capture date")
-    completed = frame.loc[frame["_parsed_date"].lt(cutoff) & valid_result].copy()
-    completed["FTR"] = ftr.loc[completed.index]
-    if completed.empty:
+    completed_rows: list[dict[str, Any]] = []
+    total_source_rows = 0
+    try:
+        for row in reader:
+            if not row:
+                continue
+            total_source_rows += 1
+            if len(row) <= date_index:
+                raise ValueError("current-season source row lacks fixture date")
+            date_text = row[date_index].strip()
+            if not date_text:
+                continue
+            parsed_date = pd.to_datetime(
+                date_text, dayfirst=True, format="mixed", errors="coerce"
+            )
+            if pd.isna(parsed_date):
+                raise ValueError("current-season source contains an unparseable fixture date")
+            fixture_day = parsed_date.date()
+            # Do not index FTHG/FTAG/FTR or any statistic column for same-day
+            # or future rows. Date alone is sufficient to exclude them.
+            if fixture_day >= cutoff:
+                continue
+            if len(row) <= last_required_index:
+                raise ValueError("completed current-season source row lacks required V2 fields")
+            result_code = row[positions["FTR"]].strip().upper()
+            if result_code not in ("H", "D", "A"):
+                continue
+            record = {
+                field: row[index].strip()
+                for field, index in positions.items()
+            }
+            record["FTR"] = result_code
+            record["_parsed_date"] = fixture_day
+            completed_rows.append(record)
+    except csv.Error as exc:
+        raise ValueError("current-season source CSV is malformed") from exc
+    if not completed_rows:
         raise ValueError("current-season source has no completed prior-day matches")
+    completed = pd.DataFrame(completed_rows)
     for field in NUMERIC_COLUMNS:
         completed[field] = pd.to_numeric(completed[field], errors="coerce")
         if completed[field].isna().any() or (completed[field] < 0).any():
@@ -264,7 +301,8 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
         lambda value: value.strftime("%d/%m/%Y")
     )
     result = completed.loc[:, list(REQUIRED_COLUMNS)].copy()
-    return result, len(frame) - len(completed)
+    excluded_rows = total_source_rows - len(result)
+    return result, excluded_rows
 
 
 def _capture_source_archive(
@@ -403,8 +441,9 @@ def _capture_source_archive_contents_unchecked(
         "csv_sha256": hashlib.sha256(raw).hexdigest(),
         "source_observed_at_utc": observed_at.isoformat(),
         "completed_source_rows": len(current_rows),
-        "total_source_rows": int(pd.read_csv(BytesIO(raw), low_memory=False).shape[0]),
+        "total_source_rows": len(current_rows) + excluded_rows,
         "excluded_incomplete_or_same_day_rows": excluded_rows,
+        "future_dated_rows_excluded_by_date_only": True,
     }]
     if any(item["season_code"] == CURRENT_CODE for item in old_audit):
         raise ValueError("current season unexpectedly appeared in frozen old-season source list")
@@ -487,6 +526,8 @@ def _capture_source_archive_contents_unchecked(
         "supabase_reads": 1,
         "supabase_writes": 0,
         "current_season_completed_match_results_read_for_lagged_features": True,
+        "future_dated_current_season_result_fields_read": False,
+        "future_dated_current_season_rows_used_as_features": 0,
         "target_outcomes_read_for_evaluation": False,
         "target_outcomes_read_scope": (
             "legacy target_outcomes_read means evaluation targets only; completed prior "
