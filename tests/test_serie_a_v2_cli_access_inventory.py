@@ -80,11 +80,15 @@ def _contains_external_boundary(node, dynamic_names):
 
 
 def _guard_is_unconditional_and_precedes_boundaries(main, tree):
+    accepted_guard_calls = {
+        "require_private_repository",
+        "_require_current_form_forward_rights",
+    }
     direct_guards = [
         index for index, statement in enumerate(main.body)
         if isinstance(statement, ast.Expr)
         and isinstance(statement.value, ast.Call)
-        and _call_name(statement.value.func) == "require_private_repository"
+        and _call_name(statement.value.func) in accepted_guard_calls
     ]
     if len(direct_guards) != 1:
         return False
@@ -93,7 +97,7 @@ def _guard_is_unconditional_and_precedes_boundaries(main, tree):
     all_guard_calls = [
         node for node in ast.walk(main)
         if isinstance(node, ast.Call)
-        and _call_name(node.func) == "require_private_repository"
+        and _call_name(node.func) in accepted_guard_calls
     ]
     if len(all_guard_calls) != 1:
         return False
@@ -157,6 +161,15 @@ def test_private_guard_contract_rejects_conditional_nested_late_and_duplicate_gu
     require_private_repository(token="")
     from database import supabase
 """,
+        "current_form_composite": """def main():
+    _require_current_form_forward_rights()
+    from database import supabase
+""",
+        "current_form_composite_conditional": """def main():
+    if live:
+        _require_current_form_forward_rights()
+    from database import supabase
+""",
         "conditional": """def main():
     if live:
         require_private_repository(token="")
@@ -188,4 +201,39 @@ def test_private_guard_contract_rejects_conditional_nested_late_and_duplicate_gu
     for name, source in samples.items():
         tree = ast.parse(source, filename=f"{name}.py")
         main = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "main")
-        assert _guard_is_unconditional_and_precedes_boundaries(main, tree) is (name == "unconditional"), name
+        assert _guard_is_unconditional_and_precedes_boundaries(main, tree) is (
+            name in {"unconditional", "current_form_composite"}
+        ), name
+
+
+
+def test_current_form_forward_composite_guard_binds_owner_rights_and_private_storage():
+    forward_tree = ast.parse(
+        (ROOT / "serie_a_v2_current_form_forward_capture.py").read_text(encoding="utf-8")
+    )
+    forward_guard = next(
+        node for node in forward_tree.body
+        if isinstance(node, ast.FunctionDef)
+        and node.name == "_require_current_form_forward_rights"
+    )
+    forward_calls = {
+        _call_name(node.func) for node in ast.walk(forward_guard)
+        if isinstance(node, ast.Call)
+    }
+    assert "require_v2_live_access" in forward_calls
+    assert "require_v2_inference_access" in forward_calls
+
+    access_tree = ast.parse(
+        (ROOT / "market_anchor_v2_direct_access.py").read_text(encoding="utf-8")
+    )
+    inference_guard = next(
+        node for node in access_tree.body
+        if isinstance(node, ast.FunctionDef)
+        and node.name == "require_v2_inference_access"
+    )
+    inference_calls = {
+        _call_name(node.func) for node in ast.walk(inference_guard)
+        if isinstance(node, ast.Call)
+    }
+    assert "require_personal_research_inference_scope" in inference_calls
+    assert "require_private_repository_for_source_artifacts" in inference_calls
