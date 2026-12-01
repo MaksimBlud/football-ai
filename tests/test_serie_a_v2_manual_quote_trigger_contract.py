@@ -96,3 +96,27 @@ def test_current_form_source_capture_and_forward_preview_never_trigger_paid_odds
     assert 'workflow_dispatch:' in forward
     assert 'push:' in forward
     assert '"serie_a_v2_current_form_forward_capture.py"' in forward
+
+
+def test_current_form_forward_rejects_source_capture_push_completion():
+    """A source-capture push must not awaken a live forward quote reader via workflow_run."""
+    forward = Path(".github/workflows/serie-a-v2-current-form-forward-preview.yml").read_text(
+        encoding="utf-8"
+    )
+    job_condition = next(
+        line.strip()
+        for line in forward.splitlines()
+        if line.strip().startswith("if:") and "github.event_name != 'workflow_run'" in line
+    )
+    source_condition = (
+        "github.event.workflow_run.name == 'Serie A V2 Current-Form Source Capture' "
+        "&& (github.event.workflow_run.event == 'schedule' || "
+        "github.event.workflow_run.event == 'workflow_dispatch')"
+    )
+    assert source_condition in job_condition
+    assert "github.event.workflow_run.event != 'pull_request'" not in job_condition
+    odds_condition = (
+        "github.event.workflow_run.name == 'Serie A Odds Snapshots' "
+        "&& github.event.workflow_run.event == 'workflow_dispatch'"
+    )
+    assert odds_condition in job_condition
