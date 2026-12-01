@@ -946,3 +946,49 @@ def test_current_form_forward_cli_requires_provider_rights_before_argument_or_cr
 
     with pytest.raises(PermissionError, match="source capture rights unresolved"):
         forward_module.main()
+
+
+def test_current_form_github_json_and_component_blob_helpers_require_rights_before_network_or_cache(monkeypatch):
+    calls = []
+    network_calls = []
+    cache_calls = []
+
+    def denied_source_rights():
+        calls.append("source_capture")
+        raise PermissionError("source capture rights unresolved")
+
+    def forbidden_get(*_args, **_kwargs):
+        network_calls.append(True)
+        raise AssertionError("GitHub metadata HTTP ran before provider-rights preflight")
+
+    class ForbiddenCache:
+        def __contains__(self, _key):
+            cache_calls.append(True)
+            raise AssertionError("source-component cache was inspected before provider-rights preflight")
+
+    monkeypatch.setattr(direct_access, "require_v2_source_capture_rights", denied_source_rights)
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: pytest.fail("inference rights must not be checked after source rights are denied"),
+    )
+
+    with pytest.raises(PermissionError, match="source capture rights unresolved"):
+        forward_module._github_json(
+            "https://api.github.com/repos/MaksimBlud/football-ai/actions/artifacts",
+            token="synthetic-token",
+            get=forbidden_get,
+        )
+    with pytest.raises(PermissionError, match="source capture rights unresolved"):
+        forward_module._verify_source_component_blob(
+            "workflow.yml",
+            "a" * 40,
+            head_sha=HEAD,
+            token="synthetic-token",
+            get=forbidden_get,
+            blob_cache=ForbiddenCache(),
+            component="test component",
+        )
+
+    assert calls == ["source_capture", "source_capture"]
+    assert network_calls == []
+    assert cache_calls == []

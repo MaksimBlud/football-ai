@@ -51,7 +51,7 @@ ARTIFACT_NAME = "serie-a-v2-current-form-source-capture"
 SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-current-form-source-capture.yml"
 SOURCE_CAPTURE_SCRIPT_PATH = "serie_a_v2_current_form_source_capture.py"
 EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1 = "522fe1ec96f983e450f1ce4bf127e082ae42d1a9"
-EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "93c0021e17a7eb61750fdf8314ed4ee5649297de"
+EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "f5f9c8aeaabb50eddfb3d26104b940cdcc663500"
 SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V1"
 MAX_QUOTE_AGE = timedelta(hours=24)
 MAX_SOURCE_AGE = timedelta(hours=24)
@@ -67,7 +67,7 @@ def _require_current_form_forward_rights() -> dict:
     return {"source_capture": source_capture, "inference": inference}
 
 
-def _github_json(url: str, *, token: str, get=requests.get) -> dict:
+def _github_json_unchecked(url: str, *, token: str, get=requests.get) -> dict:
     if not token:
         raise ValueError("GitHub Actions actions:read token missing")
     if not url.startswith(GITHUB_API + "/"):
@@ -84,7 +84,13 @@ def _github_json(url: str, *, token: str, get=requests.get) -> dict:
     return data
 
 
-def _verify_source_component_blob(
+
+def _github_json(url: str, *, token: str, get=requests.get) -> dict:
+    """Guard direct GitHub metadata access before inspecting credentials or making HTTP."""
+    _require_current_form_forward_rights()
+    return _github_json_unchecked(url, token=token, get=get)
+
+def _verify_source_component_blob_unchecked(
     path: str,
     expected_sha1: str,
     *,
@@ -103,7 +109,7 @@ def _verify_source_component_blob(
         if cached != expected_sha1:
             raise ValueError(f"{component} blob cache conflicts with frozen source provenance")
         return cached
-    metadata = _github_json(
+    metadata = _github_json_unchecked(
         f"{GITHUB_API}/contents/{path}?ref={head_sha}",
         token=token,
         get=get,
@@ -119,11 +125,34 @@ def _verify_source_component_blob(
     return expected_sha1
 
 
+
+def _verify_source_component_blob(
+    path: str,
+    expected_sha1: str,
+    *,
+    head_sha: str,
+    token: str,
+    get=requests.get,
+    blob_cache: dict[tuple[str, str], str] | None = None,
+    component: str,
+) -> str:
+    """Guard direct source-component/cache access before inspecting caller inputs."""
+    _require_current_form_forward_rights()
+    return _verify_source_component_blob_unchecked(
+        path,
+        expected_sha1,
+        head_sha=head_sha,
+        token=token,
+        get=get,
+        blob_cache=blob_cache,
+        component=component,
+    )
+
 def discover_archives(*, token: str, get=requests.get) -> list[dict]:
     _require_current_form_forward_rights()
     out, seen_ids = [], set()
     for page in range(1, 4):
-        data = _github_json(
+        data = _github_json_unchecked(
             f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page={page}",
             token=token, get=get,
         )
@@ -171,7 +200,7 @@ def verify_source_run(
         raise ValueError("source artifact lacks parent workflow run")
     if not isinstance(head_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", head_sha):
         raise ValueError("source artifact has an invalid parent commit SHA")
-    run = _github_json(f"{GITHUB_API}/actions/runs/{run_id}", token=token, get=get)
+    run = _github_json_unchecked(f"{GITHUB_API}/actions/runs/{run_id}", token=token, get=get)
     if (run.get("id") != run_id
             or run.get("path") != SOURCE_WORKFLOW_PATH
             or run.get("head_branch") != "main"
@@ -185,7 +214,7 @@ def verify_source_run(
     if not (created <= archive["created_at"] <= completed < quote_time):
         raise ValueError("source workflow/artifact did not finish strictly before quote")
 
-    workflow_blob_sha1 = _verify_source_component_blob(
+    workflow_blob_sha1 = _verify_source_component_blob_unchecked(
         SOURCE_WORKFLOW_PATH,
         EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1,
         head_sha=head_sha,
@@ -194,7 +223,7 @@ def verify_source_run(
         blob_cache=blob_cache,
         component="current-form source workflow",
     )
-    capture_script_blob_sha1 = _verify_source_component_blob(
+    capture_script_blob_sha1 = _verify_source_component_blob_unchecked(
         SOURCE_CAPTURE_SCRIPT_PATH,
         EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1,
         head_sha=head_sha,
