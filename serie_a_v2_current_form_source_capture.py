@@ -261,8 +261,10 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
             if pd.isna(parsed_date):
                 raise ValueError("current-season source contains an unparseable fixture date")
             fixture_day = parsed_date.date()
-            # Do not index FTHG/FTAG/FTR or any statistic column for same-day
-            # or future rows. Date alone is sufficient to exclude them.
+            # csv.reader tokenizes the row, but for same-day/future rows this
+            # code indexes only Date: no score/result/stat cell is validated,
+            # converted, or admitted to the feature frame. Raw source bytes are
+            # retained unchanged only for the source SHA/provenance archive.
             if fixture_day >= cutoff:
                 continue
             if len(row) <= last_required_index:
@@ -530,7 +532,7 @@ def _capture_source_archive_contents_unchecked(
         "supabase_reads": 1,
         "supabase_writes": 0,
         "current_season_completed_match_results_read_for_lagged_features": True,
-        "future_dated_current_season_result_fields_accessed": False,
+        "future_dated_current_season_result_fields_used_as_features": False,
         "future_dated_current_season_rows_used_as_features": 0,
         "target_outcomes_read_for_evaluation": False,
         "target_outcomes_read_scope": (

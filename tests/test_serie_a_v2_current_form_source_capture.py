@@ -274,13 +274,22 @@ def test_current_csv_uses_only_completed_rows_strictly_before_capture_day():
 
 
 def test_current_csv_ignores_future_result_fields_and_rejects_missing_past_stats():
-    frame, excluded, total_rows = validate_current_season_csv(
-        current_csv(n=30, future_completed=True),
-        captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+    raw = current_csv(n=30, future_completed=True)
+    changed_future_payload = (
+        raw.replace(b"PROTECTED_NOT_OPENED", b"999999")
+        .replace(b",H,999999", b",INVALID_RESULT,999999")
     )
+    captured_at = datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+    frame, excluded, total_rows = validate_current_season_csv(
+        raw, captured_at=captured_at
+    )
+    changed_frame, changed_excluded, changed_total = validate_current_season_csv(
+        changed_future_payload, captured_at=captured_at
+    )
+    assert frame.to_dict(orient="records") == changed_frame.to_dict(orient="records")
+    assert (excluded, total_rows) == (1, 31)
+    assert (changed_excluded, changed_total) == (1, 31)
     assert len(frame) == 30
-    assert excluded == 1
-    assert total_rows == 31
     assert not frame["Date"].str.contains("20/10/2026").any()
 
     broken = current_csv(n=30).decode().replace(
@@ -377,7 +386,7 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["preregistered_outcome_read_gate"]["required_completed_primary_events"] == 30
     assert report["preregistered_outcome_read_gate"]["observed_completed_primary_events"] == 30
     assert report["current_season_completed_match_results_read_for_lagged_features"] is True
-    assert report["future_dated_current_season_result_fields_accessed"] is False
+    assert report["future_dated_current_season_result_fields_used_as_features"] is False
     assert report["future_dated_current_season_rows_used_as_features"] == 0
     assert report["source_files"][-1]["future_dated_rows_excluded_by_date_only"] is True
     assert report["target_outcomes_read_for_evaluation"] is False
