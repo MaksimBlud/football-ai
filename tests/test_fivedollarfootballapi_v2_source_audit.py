@@ -237,6 +237,6 @@ def test_latest_official_report_preserves_the_unresolved_plan_and_timing_limits(
     assert "127 finished" in report
     assert "Free top-five league set" in report
     assert "Pro and Ultra" in report
-    assert "requires **Ultra**" in report
+    assert "require **Ultra**" in report
     assert "source_response_received_at < quote_response_received_at < kickoff" in report
     assert "No authenticated Free response was reviewed" in report
