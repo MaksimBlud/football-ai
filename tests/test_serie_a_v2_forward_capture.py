@@ -9,6 +9,7 @@ import sys
 import serie_a_v2_forward_capture as forward_capture
 import market_anchor_v2_direct_access as v2_access
 import market_anchor_v2_source_rights as inference_rights
+import serie_a_v2_live_diagnostic_report as diagnostic
 import pytest
 
 from serie_a_v2_frozen_shadow_preview import parse_utc
@@ -49,6 +50,10 @@ def _synthetic_original_forward_rights(monkeypatch):
     monkeypatch.setattr(
         forward_capture, "require_private_repository",
         lambda *, token, get=None: {"repository": "MaksimBlud/football-ai", "private": True},
+    )
+    monkeypatch.setattr(
+        diagnostic, "require_v2_inference_access",
+        lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
     )
 
 
