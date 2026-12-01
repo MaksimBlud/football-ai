@@ -530,7 +530,7 @@ def _capture_source_archive_contents_unchecked(
         "supabase_reads": 1,
         "supabase_writes": 0,
         "current_season_completed_match_results_read_for_lagged_features": True,
-        "future_dated_current_season_result_fields_read": False,
+        "future_dated_current_season_result_fields_accessed": False,
         "future_dated_current_season_rows_used_as_features": 0,
         "target_outcomes_read_for_evaluation": False,
         "target_outcomes_read_scope": (
