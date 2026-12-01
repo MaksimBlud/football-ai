@@ -106,7 +106,7 @@ def test_tampered_capture_permission_evidence_fails_sha_check(tmp_path):
 
 
 def test_policy_page_updated_after_review_fails_closed(tmp_path):
-    path, _ = _synthetic_capture_grant(tmp_path, page_updated="2026-11-22")
+    path, _ = _synthetic_capture_grant(tmp_path, page_updated="2026-12-02")
     with pytest.raises(PermissionError, match="later than policy review"):
         capture_rights.require_personal_research_source_capture_scope(
             path, repo_root=tmp_path, now=NOW
