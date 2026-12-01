@@ -10,16 +10,16 @@ from market_anchor_v2_source_rights import (
     require_personal_research_inference_scope,
 )
 
-NOW = datetime(2026, 11, 21, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 1, 1, 31, 53, tzinfo=timezone.utc)
 
 
 def _write_synthetic_grant(
     tmp_path,
     *,
-    policy_page_updated_date="2026-11-20",
-    evidence_url="https://football-data.co.uk/data",
+    policy_page_updated_date="2026-11-30",
+    evidence_url="https://football-data.co.uk/contact.php",
     valid_from="2026-11-10T00:00:00Z",
-    valid_until="2026-12-01T00:00:00Z",
+    valid_until="2026-12-31T00:00:00Z",
     scope=None,
 ):
     evidence = tmp_path / "provider-permission.txt"
@@ -28,8 +28,8 @@ def _write_synthetic_grant(
     manifest = {
         "schema_version": "FOOTBALL_AI_SOURCE_RIGHTS_V1",
         "provider": "Football-Data.co.uk",
-        "policy_url": "https://football-data.co.uk/data",
-        "policy_checked_at_utc": "2026-11-21T11:52:37Z",
+        "policy_url": "https://football-data.co.uk/contact.php",
+        "policy_checked_at_utc": "2026-12-01T01:31:53Z",
         "policy_page_updated_date": policy_page_updated_date,
         "rights_status": "GRANTED",
         "research_use_permitted": True,
@@ -65,8 +65,9 @@ def _write_synthetic_grant(
 
 def test_current_repository_manifest_keeps_frozen_inference_closed():
     manifest = json.loads(DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
-    assert manifest["policy_page_updated_date"] == "2026-11-20"
-    assert manifest["policy_checked_at_utc"] == "2026-11-21T11:52:37Z"
+    assert manifest["policy_page_updated_date"] == "2026-11-30"
+    assert manifest["policy_checked_at_utc"] == "2026-12-01T01:31:53Z"
+    assert manifest["policy_url"] == "https://football-data.co.uk/contact.php"
     assert manifest["research_source_capture_permitted"] is False
     assert manifest["research_inference_permitted"] is False
     assert manifest["ai_model_training_permitted"] is False
