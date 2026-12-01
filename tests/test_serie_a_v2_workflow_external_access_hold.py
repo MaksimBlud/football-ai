@@ -10,8 +10,8 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
-LIVE_GATE = "${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' && github.event_name != 'push' }}"
-UPLOAD_GATE = "${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' && github.event_name != 'push' }}"
+LIVE_GATE = "${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'push' }}"
+UPLOAD_GATE = "${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'push' }}"
 
 WORKFLOWS = {
     ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": {
@@ -59,16 +59,18 @@ WORKFLOWS = {
 }
 
 
-def test_push_events_are_offline_only_for_every_live_capable_v2_workflow():
-    """A main-branch push may run offline validation, never source/quote access or uploads."""
+def test_live_access_is_main_only_and_push_offline_for_every_live_capable_v2_workflow():
+    """Only main schedule/dispatch/workflow_run events may access live V2 data or upload artifacts."""
     for path, spec in WORKFLOWS.items():
         text = _workflow(path)
         for name in spec["live"]:
             block = _step_block(text, name)
+            assert "github.ref == 'refs/heads/main'" in block
             assert "github.event_name != 'push'" in block, (
                 f"{path}: push event must not execute live-capable step {name}"
             )
         upload = _step_block(text, spec["upload"])
+        assert "github.ref == 'refs/heads/main'" in upload
         assert "github.event_name != 'push'" in upload, (
             f"{path}: push event must not publish live artifacts"
         )

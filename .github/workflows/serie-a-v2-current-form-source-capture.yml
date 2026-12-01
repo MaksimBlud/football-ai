@@ -73,7 +73,7 @@ jobs:
             echo "::warning::V2 live access is held because this repository is public; no source or quote data will be accessed or uploaded"
           fi
       - name: Capture frozen historical seasons plus gated current-form source
-        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' && github.event_name != 'push' }}
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'push' }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
@@ -84,7 +84,7 @@ jobs:
           python serie_a_v2_current_form_source_capture.py \
             --output-dir artifacts/serie_a_v2_current_form_source_capture
       - name: Archive source bytes and gate manifest for future quotes only
-        if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' && github.event_name != 'push' }}
+        if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'push' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: serie-a-v2-current-form-source-capture
