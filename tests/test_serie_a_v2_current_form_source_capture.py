@@ -1101,3 +1101,35 @@ def test_current_csv_rejects_reordered_headers_that_put_match_fields_before_date
         # the schema is found to put a match field before Date.
         assert len(parsed_csv_inputs) == 1
         assert parsed_csv_inputs[0].startswith(",".join(reordered_header))
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["FTHG", "FTAG", "HC", "AC", "HY", "AY", "HR", "AR"],
+)
+@pytest.mark.parametrize(
+    "bad_value",
+    ["1.5", "inf", "-inf", "nan", "9223372036854775808"],
+)
+def test_current_csv_rejects_nonfinite_fractional_or_unrepresentable_count_fields(
+    field, bad_value
+):
+    lines = current_csv(n=30).decode().splitlines()
+    row = lines[1].split(",")
+    row[REQUIRED_COLUMNS.index(field)] = bad_value
+    lines[1] = ",".join(row)
+    raw = ("\\n".join(lines) + "\\n").encode()
+
+    with pytest.raises(ValueError, match=f"missing/invalid {field}"):
+        validate_current_season_csv(
+            raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
+
+def test_current_csv_materializes_all_original_stat_counts_as_integers():
+    frame, _excluded, _total = validate_current_season_csv(
+        current_csv(n=30),
+        captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+    )
+    count_fields = ("FTHG", "FTAG", "HC", "AC", "HY", "AY", "HR", "AR")
+    assert all(pd.api.types.is_integer_dtype(frame[field].dtype) for field in count_fields)
