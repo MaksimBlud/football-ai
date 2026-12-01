@@ -1037,7 +1037,7 @@ def test_current_csv_rejects_reordered_headers_that_put_match_fields_before_date
         for line in lines[1:]:
             fields = line.split(",")
             reordered_lines.append(",".join(fields[index] for index in order))
-        raw = ("\\n".join(reordered_lines) + "\\n").encode()
+        raw = ("\n".join(reordered_lines) + "\n").encode()
         parsed_csv_inputs.clear()
         with pytest.raises(
             ValueError,
