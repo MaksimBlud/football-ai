@@ -11,6 +11,7 @@ import argparse
 import csv
 from datetime import date, datetime, timezone
 import hashlib
+import math
 from io import StringIO
 import json
 import os
@@ -54,6 +55,19 @@ REQUIRED_COLUMNS = (
 )
 NUMERIC_COLUMNS = ("FTHG", "FTAG", "HC", "AC", "HY", "AY", "HR", "AR")
 V2_ONLY_ALIASES = {"Atalanta BC": "Atalanta"}
+
+
+def _is_valid_nonnegative_count(value: Any) -> bool:
+    """Accept only finite, integral counts representable by the feature frame."""
+    try:
+        integer = int(value)
+        return (
+            math.isfinite(float(value))
+            and value == integer
+            and 0 <= integer <= (2**63 - 1)
+        )
+    except (OverflowError, TypeError, ValueError):
+        return False
 
 _SOURCE_CAPTURE_INTERNAL_AUTHORITY = object()
 
@@ -383,9 +397,14 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
         raise ValueError("current-season source has no completed prior-day matches")
     completed = pd.DataFrame(completed_rows)
     for field in NUMERIC_COLUMNS:
-        completed[field] = pd.to_numeric(completed[field], errors="coerce")
-        if completed[field].isna().any() or (completed[field] < 0).any():
-            raise ValueError("completed current-season match has missing/invalid " + field)
+        numeric = pd.to_numeric(completed[field], errors="coerce")
+        if numeric.isna().any() or not numeric.map(_is_valid_nonnegative_count).all():
+            raise ValueError(
+                "completed current-season match has missing/invalid "
+                + field
+                + "; expected a finite nonnegative integer count"
+            )
+        completed[field] = numeric.astype("int64")
     if ((completed["FTHG"] > completed["FTAG"]) != (completed["FTR"] == "H")).any() or (
         (completed["FTHG"] < completed["FTAG"]) != (completed["FTR"] == "A")
     ).any():
