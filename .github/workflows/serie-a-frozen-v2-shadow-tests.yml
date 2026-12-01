@@ -20,10 +20,15 @@ on:
       - research/v2-quote-capture-run-provenance-on-1025-20261130-run11-r2
       - research/v2-frozen-shadow-source-first-capability-on-1041-20261201-run11
       - research/v2-no-push-live-access-on-1042-20261201-run11
+      - research/v2-original-source-only-and-budget-on-1043-20261201-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
       - "serie_a_v2_live_diagnostic_report.py"
+      - "serie_a_v2_original_source_capture.py"
+      - "tests/test_serie_a_v2_original_source_capture.py"
+      - "serie_a_v2_public_source_download_budget.py"
+      - "tests/test_serie_a_v2_public_source_download_budget.py"
       - "serie_a_v2_prequote_source_archive_gate.py"
       - "tests/test_serie_a_v2_prequote_source_archive_gate.py"
       - "serie_a_v2_forward_capture.py"
@@ -47,6 +52,7 @@ on:
       - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
       - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
       - ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
+      - ".github/workflows/market-anchor-v2-original-forward-source-first-validation.yml"
       - ".github/workflows/serie-a-v2-forward-preview.yml"
       - ".github/workflows/recover-market-anchor-v2-candidate.yml"
       - "research/models/market_anchor_v2_serie_a_frozen_candidate.json"
@@ -68,6 +74,10 @@ on:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
       - "serie_a_v2_live_diagnostic_report.py"
+      - "serie_a_v2_original_source_capture.py"
+      - "tests/test_serie_a_v2_original_source_capture.py"
+      - "serie_a_v2_public_source_download_budget.py"
+      - "tests/test_serie_a_v2_public_source_download_budget.py"
       - "serie_a_v2_prequote_source_archive_gate.py"
       - "tests/test_serie_a_v2_prequote_source_archive_gate.py"
       - "serie_a_v2_forward_capture.py"
@@ -91,6 +101,7 @@ on:
       - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
       - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
       - ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
+      - ".github/workflows/market-anchor-v2-original-forward-source-first-validation.yml"
       - ".github/workflows/serie-a-v2-forward-preview.yml"
       - ".github/workflows/recover-market-anchor-v2-candidate.yml"
       - "research/models/market_anchor_v2_serie_a_frozen_candidate.json"
@@ -125,8 +136,8 @@ jobs:
           python -m pip install pytest numpy pandas scipy scikit-learn requests supabase
       - name: Run actual restored V2 weights against strict synthetic fixture inputs
         run: |
-          python -m py_compile serie_a_v2_frozen_shadow_preview.py serie_a_v2_asof_feature_manifest.py serie_a_v2_live_diagnostic_report.py serie_a_v2_prequote_source_archive_gate.py serie_a_v2_forward_capture.py serie_a_v2_attest_real_source.py serie_a_v2_current_form_source_capture.py serie_a_v2_current_form_forward_capture.py
-          python -m pytest -q tests/test_serie_a_v2_frozen_shadow_preview.py tests/test_serie_a_v2_asof_feature_manifest.py tests/test_serie_a_v2_atalanta_alias.py tests/test_serie_a_v2_live_diagnostic_report.py tests/test_serie_a_v2_prequote_source_archive_gate.py tests/test_serie_a_v2_forward_capture.py tests/test_serie_a_v2_manual_quote_trigger_contract.py tests/test_serie_a_v2_attest_real_source.py tests/test_serie_a_v2_current_form_source_capture.py tests/test_serie_a_v2_current_form_forward_capture.py tests/test_serie_a_v2_workflow_external_access_hold.py tests/test_serie_a_v2_cli_access_inventory.py
+          python -m py_compile serie_a_v2_frozen_shadow_preview.py serie_a_v2_asof_feature_manifest.py serie_a_v2_live_diagnostic_report.py serie_a_v2_prequote_source_archive_gate.py serie_a_v2_forward_capture.py serie_a_v2_attest_real_source.py serie_a_v2_current_form_source_capture.py serie_a_v2_current_form_forward_capture.py serie_a_v2_original_source_capture.py serie_a_v2_public_source_download_budget.py
+          python -m pytest -q tests/test_serie_a_v2_frozen_shadow_preview.py tests/test_serie_a_v2_asof_feature_manifest.py tests/test_serie_a_v2_atalanta_alias.py tests/test_serie_a_v2_live_diagnostic_report.py tests/test_serie_a_v2_prequote_source_archive_gate.py tests/test_serie_a_v2_forward_capture.py tests/test_serie_a_v2_manual_quote_trigger_contract.py tests/test_serie_a_v2_attest_real_source.py tests/test_serie_a_v2_current_form_source_capture.py tests/test_serie_a_v2_current_form_forward_capture.py tests/test_serie_a_v2_workflow_external_access_hold.py tests/test_serie_a_v2_cli_access_inventory.py tests/test_serie_a_v2_original_source_capture.py tests/test_serie_a_v2_public_source_download_budget.py
       - name: Verify no production model hashes changed
         run: |
           test -f research/models/market_anchor_v2_serie_a_frozen_candidate.json
