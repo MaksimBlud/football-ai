@@ -1140,7 +1140,7 @@ def test_current_csv_rejects_reversed_duplicate_fixtures_after_v2_alias_normaliz
     lines = current_csv(n=30).decode().splitlines()
     lines[1] = "01/08/2026,Atalanta BC,Juventus,1,0,H,5,3,2,1,0,0"
     lines.append("01/08/2026,Juventus,Atalanta,0,1,A,3,5,1,2,0,0")
-    raw = ("\\n".join(lines) + "\\n").encode()
+    raw = ("\n".join(lines) + "\n").encode()
 
     with pytest.raises(
         ValueError, match="reversed duplicate fixture identities"
