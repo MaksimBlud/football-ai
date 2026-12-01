@@ -7106,3 +7106,51 @@ This section supersedes the older "Remaining next task" list above. It records e
 ### Safety record
 
 No main update, merge, schedule change, other-agent setting change, provider/API request, source download, paid call, Supabase write/DDL, protected-outcome read, inference, training/refit, threshold change, production .pkl edit, bet, or promotion occurred in this checkpoint. The only Supabase access was the read-only pre-match quote/timestamp aggregate described above.
+
+## 2026-12-01 06:57 UTC — current source runtime, #1042 CI correction, and root-hold dependency
+
+This checkpoint is appended only to the existing documentation branch for PR #985. It does not modify main.
+
+### Fresh main identity and live workflow state
+
+- Default branch remains main at 40887ebb215730190d7a6c7a1693373ec4afcdfc.
+- Main PROJECT_CONTINUITY.md remains blob 2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b, 6,152 lines, latest main entry 2026-10-18.
+- Main V2 live workflow blobs remain unheld: current-form source 9722416862b42d55ff7181003353c39620f23cf2, current-form forward 6ebbcaff290a78e9ccffa4ac9a09bc0982eaff35, original forward 48ce3b0d8e31c4cf293b94500e9c320047311467, free diagnostic 60bd304153e5c731ff6246c76fe2f3ace1bc0dcb, recovery b809d1e72b3472ab33b335fb864205317cad9864. Main uses tag-pinned actions and still has live source/quote and artifact-upload steps. Root #781 is not integrated.
+- Root PR #781 remains OPEN / Ready for review / mergeable / unmerged, exact HEAD 7c7d444de452ab2d0765001283d3a16ff60a1620; exact commit endpoint reports 9/9 SUCCESS. HUMAN-MERGE only.
+
+### Latest main runtime — actual source capture, no quote forecast
+
+- Current-Form Source Capture run #46473777377, main SHA above, SUCCESS at 2026-11-30 17:29:36 UTC. Artifact #15403099369, 441,617 bytes; workflow report and following forward verifier agree on SHA-256 de642cbca690bdfbfe9f245c3593702fc66e782c255d948e0b5d01619f645f7a. Manifest: 11 files, 10 old-season CSVs / 3,928 historical rows, 128 current-season history rows, feature-input gate count 120. Target outcomes were not scored; paid calls 0; Supabase writes 0. Artifact bytes were not downloaded in this checkpoint.
+- Current-Form Forward run #46516814815, SUCCESS at 2026-11-30 21:27 UTC. It verified the same source artifact and SHA; parent source run #46473777377 completed before forward verification; source age 14,269 seconds. quotes_seen=0, v2_current_form_shadow_captured=0, target outcomes read/scored false, paid calls 0, writes 0.
+- Original Forward run #46514239107, SUCCESS at 21:12 UTC: source SHA verified, 0 quotes, 0 forecasts, paid calls 0, writes 0.
+- These are provenance/runtime facts only. No prospective V2 forecast or Brier/LogLoss result exists. The 120 feature-input gate is distinct from the 30-prospective-forecast target-outcome evaluation gate, which remains CLOSED. No protected target outcome was opened for evaluation.
+
+### Read-only pre-match Supabase inventory
+
+Only public.odds_snapshots league, event identity, quote and fixture timestamp fields were queried:
+
+- 3,966 total rows;
+- 3,915 rows satisfy snapshot_time_utc < created_at < commence_time_utc;
+- 327 distinct events;
+- 0 future events with a strict saved pre-match quote;
+- latest strict Serie A snapshot: 2026-10-13 14:48:53.042620 UTC.
+
+This is database persistence chronology, not independent upstream first-observed time. No Supabase write or DDL occurred.
+
+### Current source-first PR chain and exact CI
+
+- #1039: exact HEAD eee932de641d0a24b951afe4eaecb14377a7d84b; 250 tests per Python version in its final exact-head push and PR runs.
+- #1040: exact HEAD 501a2563e24cd09777640004f240db8af75afc5d; 252 tests per Python version in the exact-head runs.
+- #1041: exact HEAD f71945c064547e4d9265aa58b3fa2af55d9389f6; exact-head push and PR offline-regression jobs passed on Python 3.11/3.12.
+- #1042: current exact HEAD 57cbac5c125336d8a3f9e8eac983eab6661ccae1, exact parent #1041 HEAD, 18 ahead / 0 behind. A deterministic test-fixture typo was corrected: the away team's fixture history ends 2025-10-11, not 2026-10-11. Isolated source-first validation #46594283945 passed on Python 3.11 and 3.12. Frozen shadow validation #46594283769 still fails on both versions only at the two root-hold assertions; 272 tests pass in each job. The remaining failures are unmodified main current-form workflow unnamed live-capable steps and missing immutable action pins. Do not weaken these assertions; #781 is the required integration dependency.
+- #1042 remains Draft / OPEN / HUMAN-MERGE. No PR was merged and no main branch was changed.
+
+### Provider and frozen-model limits
+
+- Football-Data automated source capture and frozen inference remain HOLD; no provider grant has been established.
+- Candidate SHA-256 remains a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6, 19 ordered features, 20×2 weights, 3,799 training rows, active_lambda=0, shadow_lambda=1, historical stability gate FAILED.
+- No original feature, weight, scaler/imputer, formula, training fingerprint, threshold, or production .pkl changed. No target outcomes read, no model inference/refit, no betting, no promotion, no paid API call, no Supabase write/DDL, no schedule or other-agent setting change.
+
+### Separate Supabase security advisory
+
+The current Supabase table inspection still reports RLS disabled on five public tables: teams, predictions, match_statistics, league_prediction_ledger, and epl_ai_market_pair_ledger. No RLS DDL was applied. Do not enable RLS without first designing policies that preserve intended application access.
