@@ -53,7 +53,7 @@ SOURCE_CAPTURE_SCRIPT_PATH = "serie_a_v2_current_form_source_capture.py"
 SOURCE_CAPTURE_WORKFLOW_NAME = "Serie A V2 Current-Form Source Capture"
 SOURCE_CAPTURE_JOB_NAME = "capture-current-form"
 EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1 = "522fe1ec96f983e450f1ce4bf127e082ae42d1a9"
-EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "5691b342f3068e6ff3ed27fea6ce2e9947db7f32"
+EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "bdc1b0e3fdeba2e2331297859cd027cefbdd78af"
 SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V1"
 MAX_QUOTE_AGE = timedelta(hours=24)
 MAX_SOURCE_AGE = timedelta(hours=24)
@@ -333,7 +333,16 @@ def verify_source_run(
         "run_completed_at_utc": job_completed.isoformat(),
     }
 
+def require_current_form_forward_main_context() -> None:
+    """Reject direct current-form source ZIP access outside canonical main."""
+    if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
+        raise RuntimeError("current-form source archive access must run in the original GitHub repository")
+    if os.environ.get("GITHUB_REF") != "refs/heads/main":
+        raise RuntimeError("current-form source archive access must run from refs/heads/main")
+
+
 def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
+    require_current_form_forward_main_context()
     _require_current_form_forward_rights()
     if type(artifact_id) is not int or artifact_id <= 0:
         raise ValueError("invalid source artifact id")
