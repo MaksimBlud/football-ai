@@ -140,6 +140,49 @@ def test_gate_rejects_reversed_duplicate_primary_fixture_metadata_after_alias_no
         )
 
 
+@pytest.mark.parametrize(
+    ("first_home", "first_away", "second_home", "second_away"),
+    [
+        ("Atalanta BC", "Juventus", "Atalanta", "Milan"),
+        ("Juventus", "Atalanta BC", "Milan", "Atalanta"),
+        ("Roma", "Inter", "Inter", "Napoli"),
+    ],
+)
+def test_gate_rejects_distinct_same_day_fixtures_reusing_a_canonical_team(
+    first_home, first_away, second_home, second_away
+):
+    rows = [
+        {
+            "match_date": "2026-10-01",
+            "home_team": first_home,
+            "away_team": first_away,
+        },
+        {
+            "match_date": "2026-10-01",
+            "home_team": second_home,
+            "away_team": second_away,
+        },
+    ]
+    with pytest.raises(
+        ValueError,
+        match="multiple fixtures for a team on the same date in gate metadata",
+    ):
+        count_unique_completed_primary_events(
+            rows, before_date=date(2026, 10, 18)
+        )
+
+
+def test_gate_deduplicates_identical_rows_and_allows_distinct_same_day_teams():
+    rows = [
+        {"match_date": "2026-10-01", "home_team": "Roma", "away_team": "Inter"},
+        {"match_date": "2026-10-01", "home_team": "Milan", "away_team": "Napoli"},
+        {"match_date": "2026-10-01", "home_team": "Roma", "away_team": "Inter"},
+    ]
+    assert count_unique_completed_primary_events(
+        rows, before_date=date(2026, 10, 18)
+    ) == 2
+
+
 def test_gate_rejects_datetime_metadata_instead_of_counting_time_variants():
     rows = [
         {
