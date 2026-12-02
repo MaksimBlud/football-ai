@@ -7,6 +7,9 @@ import zipfile
 
 import pytest
 
+import serie_a_v2_forward_capture as forward_module
+from serie_a_v2_artifact_catalog import validate_artifact_catalog_page
+
 from serie_a_v2_frozen_shadow_preview import parse_utc
 
 from serie_a_v2_live_diagnostic_report import _source_codes, PUBLIC_BASE
@@ -160,7 +163,7 @@ def test_github_source_catalog_requires_main_sha_and_does_not_trust_missing_dige
     calls=[]
     def get(url,headers,timeout):
         calls.append(url)
-        return Response({"artifacts": [
+        return Response({"total_count": 2, "artifacts": [
             {"id": 123, "name": ARTIFACT_NAME,"expired":False,
              "workflow_run":{"head_branch":"main", "id":456,"head_sha":"a"*40},
              "digest":"sha256:"+"a"*64,
@@ -175,7 +178,7 @@ def test_github_source_catalog_requires_main_sha_and_does_not_trust_missing_dige
     assert len(calls) == 1
 
     def invalid(url,headers,timeout):
-        return Response({"artifacts": [
+        return Response({"total_count": 1, "artifacts": [
             {"id": 125, "name": ARTIFACT_NAME,"expired":False,
              "workflow_run":{"head_branch":"main", "id":456,"head_sha":"a"*40},
              "digest":None, "created_at":"2026-10-13T15:00:00Z"},
@@ -247,7 +250,7 @@ def test_catalog_rejects_missing_parent_run_identity_even_with_valid_digest():
     class Response:
         def raise_for_status(self): pass
         def json(self):
-            return {"artifacts":[
+            return {"total_count": 1, "artifacts":[
                 {"id": 234,"name":ARTIFACT_NAME,"expired":False,
                  "workflow_run":{"head_branch":"main"},
                  "digest":"sha256:"+"a"*64,
@@ -256,3 +259,79 @@ def test_catalog_rejects_missing_parent_run_identity_even_with_valid_digest():
     with pytest.raises(ValueError,match="missing GitHub parent run identity"):
         discover_archives(token="test-token",
                           get=lambda url,headers,timeout:Response())
+
+
+def test_artifact_catalog_validator_rejects_truncation_and_total_count_drift():
+    first = [{"id": i} for i in range(100)]
+    page, total, more = validate_artifact_catalog_page(
+        {"total_count": 101, "artifacts": first},
+        page=1, page_size=100, max_pages=3, expected_total=None,
+        label="original V2 source artifact",
+    )
+    assert page == first and total == 101 and more is True
+    with pytest.raises(ValueError, match="pagination is incomplete"):
+        validate_artifact_catalog_page(
+            {"total_count": 101, "artifacts": first[:99]},
+            page=1, page_size=100, max_pages=3, expected_total=None,
+            label="original V2 source artifact",
+        )
+    with pytest.raises(ValueError, match="total_count changed"):
+        validate_artifact_catalog_page(
+            {"total_count": 102, "artifacts": [{"id": 100}, {"id": 101}]},
+            page=2, page_size=100, max_pages=3, expected_total=101,
+            label="original V2 source artifact",
+        )
+    with pytest.raises(ValueError, match="safety bound"):
+        validate_artifact_catalog_page(
+            {"total_count": 301, "artifacts": []},
+            page=1, page_size=100, max_pages=3, expected_total=None,
+            label="original V2 source artifact",
+        )
+
+
+def test_original_source_artifact_catalog_rejects_truncated_page_before_parent_lookup():
+    class Response:
+        def raise_for_status(self): pass
+        def json(self): return {"total_count": 150, "artifacts": [{} for _ in range(50)]}
+
+    url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    calls = []
+
+    def get(requested_url, headers, timeout):
+        calls.append(requested_url)
+        assert requested_url == url
+        return Response()
+
+    with pytest.raises(ValueError, match="pagination is incomplete"):
+        discover_archives(token="test-token", get=get)
+    assert calls == [url]
+
+
+def test_original_source_artifact_catalog_rejects_duplicate_ids_across_pages():
+    class Response:
+        def __init__(self, data): self.data = data
+        def raise_for_status(self): pass
+        def json(self): return self.data
+
+    first_url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    second_url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=2"
+    pages = {
+        first_url: {"total_count": 101, "artifacts": [
+            {"id": i, "name": ARTIFACT_NAME, "expired": True} for i in range(1, 101)
+        ]},
+        second_url: {"total_count": 101, "artifacts": [
+            {"id": 100, "name": ARTIFACT_NAME, "expired": False,
+             "workflow_run": {"head_branch": "main", "id": 456, "head_sha": "a" * 40},
+             "digest": "sha256:" + "a" * 64, "created_at": "2026-10-13T15:00:00Z"}
+        ]},
+    }
+    calls = []
+
+    def get(url, headers, timeout):
+        calls.append(url)
+        return Response(pages[url])
+
+    with pytest.raises(ValueError, match="duplicate GitHub artifact catalog id"):
+        discover_archives(token="test-token", get=get)
+    assert calls == [first_url, second_url]
+
