@@ -25,10 +25,13 @@ on:
       - research/v2-frozen-shadow-source-first-capability-on-1041-20261201-run11
       - research/v2-current-form-date-prefix-guard-on-1042-20261202-run11
       - research/v2-current-form-source-job-boundary-on-1063-20261202-run11
+      - research/v2-artifact-catalog-completeness-on-1064-20261202-r11
     paths:
       - "serie_a_v2_forward_capture.py"
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_current_form_forward_capture.py"
+      - "serie_a_v2_artifact_catalog.py"
+      - "tests/test_serie_a_v2_artifact_catalog.py"
       - "serie_a_v2_current_form_source_capture.py"
       - "market_anchor_v2_direct_access.py"
       - "market_anchor_v2_source_capture_rights.py"
@@ -115,6 +118,7 @@ jobs:
             serie_a_v2_frozen_shadow_preview.py \
             serie_a_v2_current_form_forward_capture.py \
             serie_a_v2_current_form_source_capture.py \
+            serie_a_v2_artifact_catalog.py \
             market_anchor_v2_direct_access.py \
             market_anchor_v2_source_capture_rights.py \
             market_anchor_v2_source_rights.py \
@@ -132,6 +136,7 @@ jobs:
             tests/test_serie_a_v2_frozen_shadow_preview.py \
             tests/test_serie_a_v2_current_form_forward_capture.py \
             tests/test_serie_a_v2_current_form_source_capture.py \
+            tests/test_serie_a_v2_artifact_catalog.py \
             tests/test_market_anchor_v2_source_capture_rights.py \
             tests/test_market_anchor_v2_source_rights.py \
             tests/test_serie_a_v2_live_diagnostic_report.py
