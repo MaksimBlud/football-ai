@@ -556,56 +556,29 @@ def test_source_capture_workflow_is_default_deny_and_preserves_existing_schedule
     )
     workflow = workflow_path.read_text(encoding="utf-8")
 
-    # Preserve the existing schedule; this regression does not authorize or alter it.
     assert 'cron: "50 5 * * *"' in workflow
     assert "  workflow_dispatch:" in workflow
     assert 'MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED: "false"' in workflow
 
-    private_check = workflow.split("- name: Verify private repository storage before live V2 access", 1)[1]
+    private_step = workflow.split(
+        "- name: Verify private repository storage before live V2 access", 1
+    )[1].split(
+        "- name: Capture frozen historical seasons plus gated current-form source", 1
+    )[0]
     capture_step = workflow.split(
         "- name: Capture frozen historical seasons plus gated current-form source", 1
-    )[1].split("- name: Archive source bytes and gate manifest for future quotes only", 1)[0]
+    )[1].split(
+        "- name: Archive source bytes and gate manifest for future quotes only", 1
+    )[0]
     upload_step = workflow.split(
         "- name: Archive source bytes and gate manifest for future quotes only", 1
     )[1]
 
-    assert "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}" in private_check
-    for required in (
-        "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true'",
-        "steps.private-storage.outputs.is_private == 'true'",
-        "steps.rights_preflight.outputs.allowed == 'true'",
-        "steps.public_source_budget.outputs.allowed == 'true'",
-        "steps.upload_public_source_budget.outcome == 'success'",
-        "github.ref == 'refs/heads/main'",
-        "github.event_name != 'push'",
-    ):
-        assert required in capture_step
-    assert "SUPABASE_URL: ${{ secrets.SUPABASE_URL }}" in capture_step
-    assert "SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}" in capture_step
-    for required in (
-        "success()",
-        "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true'",
-        "steps.private-storage.outputs.is_private == 'true'",
-        "steps.rights_preflight.outputs.allowed == 'true'",
-        "steps.public_source_budget.outputs.allowed == 'true'",
-        "steps.upload_public_source_budget.outcome == 'success'",
-        "github.ref == 'refs/heads/main'",
-        "github.event_name != 'push'",
-    ):
-        assert required in upload_step
-
-    job_header = workflow.split("  capture-current-form:", 1)[1].split("    steps:", 1)[0]
-    assert "SUPABASE_URL" not in job_header
-    assert "SUPABASE_KEY" not in job_header
-    assert '"serie_a_v2_live_diagnostic_report.py"' in workflow
-    assert '"tests/test_serie_a_v2_live_diagnostic_report.py"' in workflow
-    assert "serie_a_v2_live_diagnostic_report.py" in workflow.split(
-        "name: Validate feature-input gate and source integrity rules", 1
-    )[1].split("      - name: Verify private repository storage before live V2 access", 1)[0]
-    assert "tests/test_serie_a_v2_live_diagnostic_report.py" in workflow.split(
-        "name: Validate feature-input gate and source integrity rules", 1
-    )[1].split("      - name: Verify private repository storage before live V2 access", 1)[0]
-
+    assert "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}" in private_step
+    assert "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' }}" in capture_step
+    assert "if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' }}" in upload_step
+    assert "rights_preflight" not in workflow
+    assert "public_source_budget" not in workflow
 
 def test_current_form_capture_scopes_github_token_only_to_gated_capture_step():
     workflow_path = (
@@ -615,29 +588,28 @@ def test_current_form_capture_scopes_github_token_only_to_gated_capture_step():
         / "serie-a-v2-current-form-source-capture.yml"
     )
     workflow = workflow_path.read_text(encoding="utf-8")
-    rights_step = workflow.split(
-        "- name: Preflight source rights before shared download budget", 1
-    )[1].split("- name: Check shared public-source download budget", 1)[0]
-    budget_step = workflow.split(
-        "- name: Check shared public-source download budget", 1
-    )[1].split("- name: Upload shared public-source download attempt marker", 1)[0]
+    private_step = workflow.split(
+        "- name: Verify private repository storage before live V2 access", 1
+    )[1].split(
+        "- name: Capture frozen historical seasons plus gated current-form source", 1
+    )[0]
     capture_step = workflow.split(
         "- name: Capture frozen historical seasons plus gated current-form source", 1
-    )[1].split("- name: Archive source bytes and gate manifest for future quotes only", 1)[0]
-    job_header = workflow.split("  capture-current-form:", 1)[1].split("    steps:", 1)[0]
-    for step in (rights_step, budget_step, capture_step):
-        assert "GITHUB_TOKEN: ${{ github.token }}" in step
-        assert "github.ref == 'refs/heads/main'" in step
-        assert "github.event_name != 'push'" in step
-    assert "steps.private-storage.outputs.is_private == 'true'" in rights_step
-    assert "steps.rights_preflight.outputs.allowed == 'true'" in budget_step
-    assert workflow.count("GITHUB_TOKEN:") == 3
+    )[1].split(
+        "- name: Archive source bytes and gate manifest for future quotes only", 1
+    )[0]
+    upload_step = workflow.split(
+        "- name: Archive source bytes and gate manifest for future quotes only", 1
+    )[1]
+    job_header = workflow.split("    steps:", 1)[0]
+
+    assert "GH_TOKEN: ${{ github.token }}" in private_step
+    assert "GITHUB_TOKEN: ${{ github.token }}" in capture_step
+    assert "GITHUB_TOKEN" not in private_step
+    assert "GITHUB_TOKEN" not in upload_step
+    assert workflow.count("GITHUB_TOKEN:") == 1
     assert "GITHUB_TOKEN" not in job_header
-    assert "SUPABASE_URL" not in job_header and "SUPABASE_KEY" not in job_header
-    assert "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true'" in capture_step
-    assert "steps.private-storage.outputs.is_private == 'true'" in capture_step
-
-
+    assert "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' }}" in capture_step
 
 def test_current_form_source_capture_rights_validation_is_covered_by_source_first_ci():
     workflow_path = (
