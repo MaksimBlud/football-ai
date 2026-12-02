@@ -1,3 +1,30 @@
+## 2026-12-02 15:02 UTC — future-row outcome embargo parser restacked on latest source-first head
+
+### New safe code result: PR #1063
+- Fresh main remains `40887ebb215730190d7a6c7a1693373ec4afcdfc`; main `PROJECT_CONTINUITY.md` is still the 2026-10-18 checkpoint. No main change was made.
+- The older #1050–#1060 parser stack was materially divergent from the latest #1042 capability head: compare #1042 HEAD `be42021739142cecf6a8b0ba983998ce8ba25db7` with #1060 HEAD `c65a7516621d278a8f3c7c3c5c1ee1dfe46e9727` reports **112 ahead / 2 behind / 21 files**. Do not merge that large stale stack as a unit.
+- Restacked only the current-form source parser and its dependent forward verifier onto the exact #1042 HEAD in [PR #1063](https://github.com/MaksimBlud/football-ai/pull/1063). Final HEAD: `3a30799108d69a459b58c65b1ea5bf683ee27944`; base is #1042's exact `be42021739142cecf6a8b0ba983998ce8ba25db7`; Draft / OPEN / mergeable. It changes four files and does not touch the frozen candidate, model weights, feature builder, or production artifacts.
+- The main current-form parser previously used pandas to materialize the entire current-season CSV before date filtering. The restacked parser now scans only the CSV prefix through the date for same-day/future rows; those row tails are not sent to `csv.reader` or pandas. Only completed prior-day rows are fully parsed as lagged inputs.
+- Additional checks require canonical date-only values, exact nonnegative integer parsing (no float precision loss), unique/reversed-fixture rejection, and no same-day team collisions after the V2-local Atalanta alias. The preregistered 30-primary-event gate and separate 30-eligible-prospective-forecast evaluation gate remain unchanged.
+- The forward archive verifier now pins the new source-script blob `5691b342f3068e6ff3ed27fea6ce2e9947db7f32` and consumes the expanded validation tuple.
+- Exact final-head CI: PR run [#46909188988](https://github.com/MaksimBlud/football-ai/actions/runs/46909188988) and push run [#46909179693](https://github.com/MaksimBlud/football-ai/actions/runs/46909179693) both SUCCESS; Python 3.11 and 3.12 each report **328 passed** in each run (4/4 exact-head checks). Production `.pkl` diff guard passed. An earlier intermediate SHA failed 6 tests because the downstream tuple caller and workflow assertions still reflected the older source-only-budget stack; both were fixed before the final SHA, and the failed intermediate run is not counted as success.
+- This PR remains stacked on #1042 and must not be merged before its ancestors. HUMAN-MERGE only.
+
+### Fresh read-only pre-match Supabase metadata
+- `public.league_finished_results`, `SERIE_A`, season `2026-2027`, match_date before the current date: **133 rows**, 133 raw ordered fixture keys, **133/133 NULL `source_updated_at_utc`**, 0 missing `persisted_at_utc`; latest match date `2026-11-30`; latest persistence `2026-12-02 10:41:35.033944+00`. Persistence time is not the provider's source-first observation time. No goals/results were selected.
+- `public.odds_snapshots`, `SERIE_A`: **625 rows / 63 event IDs**; 620 satisfy `snapshot_time_utc < created_at < commence_time_utc`; 5 chronology exceptions; **0 future strict pre-kickoff rows**. Latest strict snapshot remains `2026-10-13 14:48:53.042620+00`. No odds values or outcomes were selected.
+- The existing local V2 alias/duplicate audit previously counted 130 normalized identities from those 133 raw metadata rows. The strict current-form gate must apply the canonical duplicate/team-collision checks in #1063; the SQL count alone is not a gate pass.
+
+### Rights and model invariants
+- Football-Data source-capture and inference permissions remain HOLD; no provider request, archive download, or live inference was made. #781 remains OPEN / Ready for review / mergeable / unmerged at `7c7d444de452ab2d0765001283d3a16ff60a1620`; #1061, #1042, #1062 and #1063 remain unmerged.
+- 5DollarFootballAPI remains a feature-source candidate only, not an admissible replacement for the frozen multi-book market anchor: no authenticated Free statistics response, no documented current/latest pre-match quote timestamp, and the timestamped tick-history endpoint is Ultra-only. No account/key or API request was made.
+- Frozen candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features, 20×2 weights, 3,799 training rows; original feature-builder Git blob SHA remains `401b3a0893371bfa4a488ec92a4a54af2678c8f7`; `active_lambda=0`, `shadow_lambda=1`, historical stability gate FAILED.
+- Prospective outcome-evaluation gate remains **0/30** eligible completed forecasts. No new Brier/LogLoss comparison or market-superiority claim is admissible.
+
+No merge, main write, Supabase write/DDL, provider request, paid API call, protected target-outcome read, production `.pkl` change, model refit, threshold tuning, auto-promotion, bet, schedule change, or other-agent setting change occurred.
+
+---
+
 ## 2026-12-02 12:03 UTC — original-forward main-ref guard and exact-head regression proof
 
 ### New original V2 CLI boundary finding and fix
