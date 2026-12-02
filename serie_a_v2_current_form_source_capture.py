@@ -415,6 +415,7 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
         raise ValueError("current-season result does not match full-time goals")
     identities: set[tuple[str, str, str]] = set()
     orientation_by_pair: dict[tuple[str, str, str], tuple[str, str]] = {}
+    teams_by_date: dict[str, set[str]] = {}
     for _, row in completed.iterrows():
         home = _canonical_team(row["HomeTeam"])
         away = _canonical_team(row["AwayTeam"])
@@ -430,6 +431,12 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
             )
         if identity in identities:
             raise ValueError("current-season source has duplicate fixture identities")
+        teams_for_date = teams_by_date.setdefault(match_date, set())
+        if home in teams_for_date or away in teams_for_date:
+            raise ValueError(
+                "current-season source has multiple fixtures for a team on the same date"
+            )
+        teams_for_date.update((home, away))
         orientation_by_pair[unordered_pair] = (home, away)
         identities.add(identity)
     completed["Date"] = completed["_parsed_date"].map(
