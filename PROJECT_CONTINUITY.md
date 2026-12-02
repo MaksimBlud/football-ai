@@ -1,3 +1,33 @@
+## 2026-12-02 12:03 UTC — original-forward main-ref guard and exact-head regression proof
+
+### New original V2 CLI boundary finding and fix
+- Fresh main remains `40887ebb215730190d7a6c7a1693373ec4afcdfc`; main continuity file remains the 2026-10-18 checkpoint.
+- Main original forward workflow exposes `workflow_dispatch` without a branch filter. The original CLI checked repository identity and live-access/provider/private gates, but did not require `GITHUB_REF == refs/heads/main`. The current-form forward CLI already enforces this exact ref.
+- Added the missing fail-closed main-ref check to the existing source-first review stack [PR #1042](https://github.com/MaksimBlud/football-ai/pull/1042), immediately after repository identity and before the live-access gate, rights checks, metadata discovery, or quote callbacks.
+- Added a dynamic negative CLI regression: a non-main ref is rejected before the live-access gate, any archive/quote metadata, output-directory creation, or database import. The shared synthetic test fixture now sets the expected main ref for legacy CLI tests.
+- Updated exact HEAD: `be42021739142cecf6a8b0ba983998ce8ba25db7`. PR #1042 remains Draft / OPEN / HUMAN-MERGE; no merge or main change.
+- Exact-head CI on this SHA: 8/8 check-runs SUCCESS. Source-first isolated validation (push and PR) passed **262 tests on Python 3.11 and 3.12** in both runs. Frozen V2 shadow tests (push and PR) passed **277 tests on Python 3.11 and 3.12** in both runs. All four matrices compiled the changed modules; the production `.pkl` diff guard passed.
+- GitHub compare confirms #1042's ancestry includes #1028's quote-capture-run provenance head `0756058c3b848b1cb09c1fa1e0f30901b86e9b03` (0 behind, 113 commits ahead). Thus the source-first helper capability stack carries the strict quote-run provenance, exact quote-collector workflow blob pin, source workflow/ZIP verification, and direct-helper guard; do not create a parallel duplicate.
+- The new ref check is an execution-boundary guard only. It does not alter the frozen 19 features, 20×2 weights, scaler/imputer, candidate SHA, active/shadow lambda, data, schedule, provider permissions, or production artifacts.
+
+### Rechecked live-main runtime and provider boundary
+- Current-form source capture run #46779243558: 19 tests PASS; 128 completed primary-event metadata identities; 130 current-season history rows; 10 historical CSVs; 0 paid calls; 0 Supabase writes. Public Actions artifact #15556153222 is 441,849 bytes, digest `4cfe1984491926523508dfe118681467309d7f95133f7bcb834b895ee8306b35`.
+- Current-form forward run #46819739097: 53 tests PASS; source artifact #15556153222 and its digest verified; 0 saved quotes; 0 shadow forecasts; 0 target-outcome reads/scoring; 0 writes. It nevertheless published public artifact #15574469863 (443,012 bytes), digest `cd8ccb8ca26067e25e219709c3445fd1dffbc77ee1f1ccf445c484c7e1fa2355`.
+- Original forward run #46818821431: 71 tests PASS; source attestation verified artifact #15560569545 / source run #46792799658; 3,800 historical results; 0 quotes; 0 forecasts; 0 paid calls; 0 Supabase writes. Its output artifact #15574273863 is only 1,460 bytes.
+- Raw provider archives were not downloaded or opened. Football-Data rights remain HOLD for automated capture and inference. Public artifact publication is still a material blocker on main until root hold #781 and the private-storage guard chain are manually integrated. Do not start another source capture or inference from this provider before written clearance.
+- Metadata-only Supabase recheck: Serie A 2026-2027 has 133 fixture metadata rows through 2026-11-30; all 133 lack `source_updated_at_utc`. After the local identity normalization audit, 130 identities were counted; the workflow's stricter feature-input gate reported 128. This is not the 30-event outcome-read gate.
+- Aggregate odds metadata: 3,966 snapshots / 327 event IDs across nine leagues; strict future pre-kickoff quote rows/events remain 0/0. Latest strict Serie A snapshot remains 2026-10-13 14:48:53 UTC.
+
+### Integration and evaluation state
+- Root [PR #781](https://github.com/MaksimBlud/football-ai/pull/781) remains OPEN / Ready for review / mergeable at `7c7d444de452ab2d0765001283d3a16ff60a1620`; eight exact-head PR runs plus shadow push run #46281254823 succeeded (9/9). HUMAN-MERGE only.
+- [PR #1061](https://github.com/MaksimBlud/football-ai/pull/1061) remains Draft / OPEN on #781 at `401738c3b11907f0996b80da67a09411b6e49557`; its private-repository guard passed 8 tests on each Python version (2/2 matrix jobs). It is an additional child guard, not integrated.
+- The candidate remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 ordered features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`, stability gate FAILED.
+- Prospective outcome-read/evaluation gate remains CLOSED at 0/30 eligible completed primary forecasts. No Brier/LogLoss comparison is admissible and no superiority claim versus the de-vigged market is justified.
+
+No merge, main write, Supabase write/DDL, paid API call, production `.pkl` change, target-outcome read, schedule change, or other-agent setting change occurred.
+
+---
+
 ## 2026-12-02 10:54 UTC — fresh metadata-only gate audit and source-first implementation review
 
 ### Fresh refs and HUMAN-MERGE boundary
