@@ -1065,8 +1065,8 @@ def test_unchecked_current_form_forward_helpers_require_internal_capability_befo
 
 def test_verify_source_run_uses_exact_source_job_completion_not_workflow_updated_at():
     archive = {"run_id": 123, "head_sha": HEAD, "created_at": ARTIFACT_CREATED}
-    quote_time = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
-    run = _source_run_payload(updated_at="2026-10-19T05:41:00+00:00")
+    quote_time = datetime(2026, 10, 18, 6, 32, 0, 500000, tzinfo=timezone.utc)
+    run = _source_run_payload(updated_at="2026-10-18T06:32:01+00:00")
     responses = {
         f"https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/123": run,
         f"https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/123/jobs?per_page=100": _source_jobs_payload(),
