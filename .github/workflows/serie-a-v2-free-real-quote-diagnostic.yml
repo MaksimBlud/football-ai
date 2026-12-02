@@ -58,6 +58,13 @@ jobs:
           assert PAID_PROVIDER_REQUESTS == 0
           print("PASS: public-only source; no paid provider key in workflow")
           PY
+      - name: Verify repository is private before V2 source access
+        id: private-repo
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python verify_private_repo_before_v2_capture.py
       - name: Fetch and SHA-archive public source, preview original frozen V2 diagnostics
         if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
         env:
