@@ -14,7 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from serie_a_v2_forward_capture import (
-    REPOSITORY, discover_archives, get_archive, verify_source_run,
+    REPOSITORY, discover_archives, get_archive, require_v2_live_access, verify_source_run,
 )
 from serie_a_v2_prequote_source_archive_gate import verify_archive
 from market_anchor_v2_direct_access import require_v2_source_capture_access
@@ -31,6 +31,7 @@ def _require_source_attestation_context() -> dict:
         raise RuntimeError("source proof must run in original GitHub repository")
     if os.environ.get("GITHUB_REF") != "refs/heads/main":
         raise RuntimeError("source proof must run from refs/heads/main")
+    require_v2_live_access()
     return require_v2_source_capture_access()
 
 
