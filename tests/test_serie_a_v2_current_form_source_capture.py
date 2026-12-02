@@ -52,6 +52,8 @@ def _synthetic_source_capture_access():
 def _allow_synthetic_source_capture_rights(monkeypatch):
     """Only offline tests receive a synthetic grant; repository manifest remains HOLD."""
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
     monkeypatch.setattr(
         source_capture,
         "require_v2_source_capture_access",
@@ -1250,3 +1252,74 @@ def test_current_csv_allows_different_teams_to_play_on_the_same_date():
 
     assert len(frame) == 30
 
+
+
+@pytest.mark.parametrize(
+    ("repository", "ref", "message"),
+    [
+        (
+            "attacker/football-ai",
+            "refs/heads/main",
+            "original GitHub repository",
+        ),
+        (
+            "MaksimBlud/football-ai",
+            "refs/heads/research/untrusted",
+            "refs/heads/main",
+        ),
+    ],
+)
+def test_current_form_source_capture_rejects_noncanonical_context_before_rights_or_io(
+    monkeypatch, tmp_path, repository, ref, message
+):
+    monkeypatch.setenv("GITHUB_REPOSITORY", repository)
+    monkeypatch.setenv("GITHUB_REF", ref)
+    calls = []
+
+    monkeypatch.setattr(
+        source_capture,
+        "_require_current_form_source_capture_access",
+        lambda: calls.append("rights"),
+    )
+
+    class ForbiddenClient:
+        def table(self, *_args, **_kwargs):
+            calls.append("supabase_metadata")
+            raise AssertionError("metadata must not be read outside canonical main")
+
+    def forbidden_io(*_args, **_kwargs):
+        calls.append("source_http_or_filesystem")
+        raise AssertionError("source I/O must not run outside canonical main")
+
+    with pytest.raises(RuntimeError, match=message):
+        capture_source_archive(
+            output_dir=tmp_path / "must-not-exist",
+            client=ForbiddenClient(),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=forbidden_io,
+            history_fetch=forbidden_io,
+        )
+
+    assert calls == []
+    assert not (tmp_path / "must-not-exist").exists()
+
+
+def test_current_form_source_cli_rejects_nonmain_before_owner_rights_or_supabase(
+    monkeypatch,
+):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/research/untrusted")
+    monkeypatch.setattr(
+        source_capture,
+        "_require_current_form_source_capture_access",
+        lambda: pytest.fail("owner/provider rights must not be inspected outside canonical main"),
+    )
+    monkeypatch.setattr(
+        source_capture,
+        "create_client",
+        lambda *_args, **_kwargs: pytest.fail("Supabase client must not be created outside canonical main"),
+    )
+
+    with pytest.raises(RuntimeError, match="refs/heads/main"):
+        source_capture.main()
