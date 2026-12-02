@@ -1201,3 +1201,24 @@ def test_verify_source_run_rejects_missing_or_naive_artifact_timestamp():
                 archive, quote_time=quote_time,
                 token="synthetic-github-token", get=get,
             )
+
+
+def test_current_form_source_artifact_catalog_rejects_truncated_page_before_parent_lookup(monkeypatch):
+    class Response:
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {"total_count": 150, "artifacts": [{} for _ in range(50)]}
+
+    url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    calls = []
+
+    def get(requested_url, headers, timeout):
+        calls.append(requested_url)
+        assert requested_url == url
+        return Response()
+
+    with pytest.raises(ValueError, match="pagination is incomplete"):
+        forward_module.discover_archives(token="synthetic-read-only-token", get=get)
+    assert calls == [url]
+
