@@ -306,3 +306,32 @@ def test_original_source_artifact_catalog_rejects_truncated_page_before_parent_l
         discover_archives(token="test-token", get=get)
     assert calls == [url]
 
+
+def test_original_source_artifact_catalog_rejects_duplicate_ids_across_pages():
+    class Response:
+        def __init__(self, data): self.data = data
+        def raise_for_status(self): pass
+        def json(self): return self.data
+
+    first_url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    second_url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=2"
+    pages = {
+        first_url: {"total_count": 101, "artifacts": [
+            {"id": i, "name": ARTIFACT_NAME, "expired": True} for i in range(1, 101)
+        ]},
+        second_url: {"total_count": 101, "artifacts": [
+            {"id": 100, "name": ARTIFACT_NAME, "expired": False,
+             "workflow_run": {"head_branch": "main", "id": 456, "head_sha": "a" * 40},
+             "digest": "sha256:" + "a" * 64, "created_at": "2026-10-13T15:00:00Z"}
+        ]},
+    }
+    calls = []
+
+    def get(url, headers, timeout):
+        calls.append(url)
+        return Response(pages[url])
+
+    with pytest.raises(ValueError, match="duplicate GitHub artifact catalog id"):
+        discover_archives(token="test-token", get=get)
+    assert calls == [first_url, second_url]
+
