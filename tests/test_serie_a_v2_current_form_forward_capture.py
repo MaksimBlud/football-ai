@@ -911,6 +911,8 @@ def test_current_form_prepare_requires_both_provider_scopes_before_quotes_or_cal
 
 
 def test_current_form_artifact_discovery_and_download_require_provider_rights_before_network(monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
     calls = []
     network_calls = []
 
