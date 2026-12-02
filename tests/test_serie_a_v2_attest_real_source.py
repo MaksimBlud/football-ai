@@ -1,5 +1,6 @@
 """Free actual-source attestation behavior with synthetic pre-2026 history only."""
 from datetime import datetime, timezone
+import sys
 import hashlib
 from io import BytesIO
 import json
@@ -7,6 +8,7 @@ import zipfile
 
 import pytest
 
+import serie_a_v2_attest_real_source as attest_module
 from serie_a_v2_attest_real_source import attest_latest_source
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_forward_capture import SOURCE_WORKFLOW_PATH
@@ -15,6 +17,19 @@ from serie_a_v2_prequote_source_archive_gate import ARCHIVE_REPORT, SOURCE_DIR
 
 
 NOW = datetime(2026, 10, 14, 16, tzinfo=timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def allow_synthetic_source_attestation(monkeypatch):
+    """Keep archive-integrity fixtures offline while production rights stay denied."""
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setattr(attest_module, "require_v2_live_access", lambda: None)
+    monkeypatch.setattr(
+        attest_module,
+        "require_v2_source_capture_access",
+        lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
+    )
 
 
 def source_fixture():
@@ -134,3 +149,81 @@ def test_invalid_datetime_is_not_silently_assumed_utc():
             discover=lambda **kwargs:meta,
             load=lambda *a,**kw:raw,verify_run=valid_parent,
         )
+
+
+def test_attestation_rejects_non_main_ref_before_artifact_discovery(monkeypatch):
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/research/untrusted")
+    calls = []
+
+    with pytest.raises(RuntimeError, match="must run from refs/heads/main"):
+        attest_latest_source(
+            token="test-token",
+            now=NOW,
+            discover=lambda **_kwargs: calls.append("discover") or [],
+            load=lambda *_args, **_kwargs: calls.append("load"),
+            verify_run=lambda *_args, **_kwargs: calls.append("verify"),
+        )
+
+    assert calls == []
+
+
+def test_attestation_requires_source_capture_rights_before_artifact_discovery(monkeypatch):
+    calls = []
+
+    def deny_source_access():
+        calls.append("rights")
+        raise PermissionError("provider source-capture rights unresolved")
+
+    monkeypatch.setattr(attest_module, "require_v2_source_capture_access", deny_source_access)
+    with pytest.raises(PermissionError, match="provider source-capture rights unresolved"):
+        attest_latest_source(
+            token="test-token",
+            now=NOW,
+            discover=lambda **_kwargs: calls.append("discover") or [],
+            load=lambda *_args, **_kwargs: calls.append("load"),
+            verify_run=lambda *_args, **_kwargs: calls.append("verify"),
+        )
+
+    assert calls == ["rights"]
+
+
+def test_source_attestation_cli_rejects_non_main_ref_before_output_creation(monkeypatch, tmp_path):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/research/untrusted")
+    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+    output = tmp_path / "nested" / "attestation.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["serie_a_v2_attest_real_source.py", "--output", str(output)],
+    )
+
+    with pytest.raises(RuntimeError, match="must run from refs/heads/main"):
+        attest_module.main()
+
+    assert not output.parent.exists()
+
+
+def test_attestation_requires_owner_live_hold_before_provider_rights_or_artifact_discovery(monkeypatch):
+    calls = []
+
+    def deny_owner_live_hold():
+        calls.append("owner-live-hold")
+        raise PermissionError("original V2 source/quote access is held")
+
+    monkeypatch.setattr(attest_module, "require_v2_live_access", deny_owner_live_hold)
+    monkeypatch.setattr(
+        attest_module,
+        "require_v2_source_capture_access",
+        lambda: calls.append("provider-rights"),
+    )
+    with pytest.raises(PermissionError, match="source/quote access is held"):
+        attest_latest_source(
+            token="test-token",
+            now=NOW,
+            discover=lambda **_kwargs: calls.append("discover") or [],
+            load=lambda *_args, **_kwargs: calls.append("load"),
+            verify_run=lambda *_args, **_kwargs: calls.append("verify"),
+        )
+
+    assert calls == ["owner-live-hold"]
