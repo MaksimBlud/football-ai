@@ -178,16 +178,28 @@ def test_all_source_workflows_check_private_repository_before_live_io_and_upload
             assert "always()" not in live_block
             live_indices.append(_step_index(text, live_name))
 
+        upload_recheck_name = "Recheck repository is private before V2 source artifact upload"
+        upload_recheck = _step_block(text, upload_recheck_name)
+        assert "id: private-repo-before-upload" in upload_recheck
+        assert f"if: {FLAG_GATE}" in upload_recheck
+        assert "python verify_private_repo_before_v2_capture.py" in upload_recheck
+        assert "GITHUB_TOKEN: ${{ github.token }}" in upload_recheck
+        assert "SUPABASE_URL" not in upload_recheck
+        assert "SUPABASE_KEY" not in upload_recheck
+        assert "continue-on-error" not in upload_recheck
+        assert "always()" not in upload_recheck
+
         upload = _step_block(text, spec["upload"])
         assert f"if: {UPLOAD_GATE}" in upload
         assert "always()" not in upload
         upload_index = _step_index(text, spec["upload"])
+        upload_recheck_index = _step_index(text, upload_recheck_name)
 
         assert preflight_index < min(live_indices), (
             f"{path}: private-repository check must precede every live step"
         )
-        assert max(live_indices) < upload_index, (
-            f"{path}: source artifact upload must follow the guarded live steps"
+        assert max(live_indices) < upload_recheck_index < upload_index, (
+            f"{path}: privacy must be rechecked after live IO and before artifact upload"
         )
 
 
