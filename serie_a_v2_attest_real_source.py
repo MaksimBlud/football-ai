@@ -17,6 +17,21 @@ from serie_a_v2_forward_capture import (
     REPOSITORY, discover_archives, get_archive, verify_source_run,
 )
 from serie_a_v2_prequote_source_archive_gate import verify_archive
+from market_anchor_v2_direct_access import require_v2_source_capture_access
+
+
+def _require_source_attestation_context() -> dict:
+    """Require the canonical main repository and separately cleared source rights.
+
+    This guard belongs inside the helper as well as the CLI: importing and calling
+    attest_latest_source directly must not bypass owner/provider/private-storage
+    authorization before GitHub artifact discovery or download.
+    """
+    if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
+        raise RuntimeError("source proof must run in original GitHub repository")
+    if os.environ.get("GITHUB_REF") != "refs/heads/main":
+        raise RuntimeError("source proof must run from refs/heads/main")
+    return require_v2_source_capture_access()
 
 
 def attest_latest_source(*, token: str, now: datetime, discover=discover_archives,
@@ -24,6 +39,7 @@ def attest_latest_source(*, token: str, now: datetime, discover=discover_archive
     if now.tzinfo is None:
         raise ValueError("source attestation needs an aware UTC clock")
     at = now.astimezone(timezone.utc)
+    _require_source_attestation_context()
     archives = discover(token=token)
     eligible = [x for x in archives if x["created_at"] < at]
     if not eligible:
@@ -82,6 +98,8 @@ def main() -> None:
     args = parser.parse_args()
     if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
         raise RuntimeError("source proof must run in original GitHub repository")
+    if os.environ.get("GITHUB_REF") != "refs/heads/main":
+        raise RuntimeError("source proof must run from refs/heads/main")
     token = os.environ.get("GITHUB_TOKEN", "")
     if not token:
         raise RuntimeError("GITHUB_TOKEN actions:read missing")
