@@ -401,13 +401,13 @@ def test_source_capture_workflow_is_default_deny_and_preserves_existing_schedule
     assert "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}" in private_check
     assert (
         "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' "
-        "&& steps.private-storage.outputs.is_private == 'true' }}"
+        "&& steps.private-storage.outputs.is_private == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'push' }}"
     ) in capture_step
     assert "SUPABASE_URL: ${{ secrets.SUPABASE_URL }}" in capture_step
     assert "SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}" in capture_step
     assert (
         "if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' "
-        "&& steps.private-storage.outputs.is_private == 'true' }}"
+        "&& steps.private-storage.outputs.is_private == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'push' }}"
     ) in upload_step
 
     job_header = workflow.split("  capture-current-form:", 1)[1].split("    steps:", 1)[0]

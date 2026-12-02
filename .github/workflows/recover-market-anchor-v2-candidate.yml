@@ -68,14 +68,14 @@ jobs:
             echo "::warning::V2 live access is held because this repository is public; no source or quote data will be accessed or uploaded"
           fi
       - name: Rebuild September candidate from fixed 2016-2026 training input only
-        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' }}
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'push' }}
         run: |
           python market_anchor_v2_saved_cohort_replay.py \
             --frozen-source-dir /tmp/frozen-market-anchor-v2 \
             --restore-candidate-only \
             --save-research-candidate
       - name: Prove frozen checksum, immutable recipe and research-only status
-        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' }}
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'push' }}
         run: |
           python - <<'PY'
           import json
@@ -114,7 +114,7 @@ jobs:
           sha256sum ./*.pkl 2>/dev/null | sort > /tmp/recovery-pkl-after || true
           diff -u /tmp/recovery-pkl-before /tmp/recovery-pkl-after
       - name: Archive recovered frozen V2 research candidate
-        if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' }}
+        if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'push' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: frozen-market-anchor-v2-serie-a-candidate
