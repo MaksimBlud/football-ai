@@ -6,6 +6,8 @@ import zipfile
 
 import pytest
 
+import serie_a_v2_current_form_forward_capture as forward_module
+
 from serie_a_v2_current_form_forward_capture import (
     ARTIFACT_NAME,
     MANIFEST_FILENAME,
@@ -317,3 +319,22 @@ def test_unverified_parent_cannot_admit_quote():
     assert report["v2_current_form_shadow_captured"] == 0
     assert report["blocked"]["SOURCE_PARENT_UNVERIFIED"] == 1
     assert report["rows"][0]["status"] == "SOURCE_PARENT_UNVERIFIED"
+
+
+def test_current_form_source_artifact_catalog_rejects_truncated_page_before_parent_lookup():
+    class Response:
+        def raise_for_status(self): pass
+        def json(self): return {"total_count": 150, "artifacts": [{} for _ in range(50)]}
+
+    url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    calls = []
+
+    def get(requested_url, headers, timeout):
+        calls.append(requested_url)
+        assert requested_url == url
+        return Response()
+
+    with pytest.raises(ValueError, match="pagination is incomplete"):
+        forward_module.discover_archives(token="test-token", get=get)
+    assert calls == [url]
+
