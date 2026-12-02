@@ -365,12 +365,16 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
         if not date_text:
             continue
         dated_source_rows += 1
-        parsed_date = pd.to_datetime(
-            date_text, dayfirst=True, format="mixed", errors="coerce"
-        )
-        if pd.isna(parsed_date):
-            raise ValueError("current-season source contains an unparseable fixture date")
-        fixture_day = parsed_date.date()
+        try:
+            fixture_day = datetime.strptime(date_text, "%d/%m/%Y").date()
+        except ValueError as exc:
+            raise ValueError(
+                "current-season source fixture date must be canonical DD/MM/YYYY date-only"
+            ) from exc
+        if fixture_day.strftime("%d/%m/%Y") != date_text:
+            raise ValueError(
+                "current-season source fixture date must be canonical DD/MM/YYYY date-only"
+            )
         # Crucially, the unparsed row tail is discarded for same-day/future
         # fixtures. No result/stat cell is sent to csv.reader or accessed.
         if fixture_day >= cutoff:

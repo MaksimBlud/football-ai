@@ -1167,3 +1167,23 @@ def test_current_csv_preserves_large_integer_count_when_another_row_uses_decimal
     assert int(frame.iloc[0]["HC"]) == 9007199254740993
     assert int(frame.iloc[1]["HC"]) == 1
     assert pd.api.types.is_integer_dtype(frame["HC"].dtype)
+
+@pytest.mark.parametrize(
+    "date_text",
+    [
+        "01/08/2026 23:30",
+        "01/08/2026 23:30-02:00",
+        "1/8/2026",
+        "2026-08-01",
+        "01/08/26",
+    ],
+)
+def test_current_csv_rejects_noncanonical_date_only_fields(date_text):
+    raw = current_csv(n=30).replace(
+        b"01/08/2026", date_text.encode("utf-8"), 1
+    )
+    with pytest.raises(ValueError, match="canonical DD/MM/YYYY date-only"):
+        validate_current_season_csv(
+            raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
