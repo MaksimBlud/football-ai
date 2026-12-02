@@ -24,6 +24,7 @@ def allow_synthetic_source_attestation(monkeypatch):
     """Keep archive-integrity fixtures offline while production rights stay denied."""
     monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
     monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setattr(attest_module, "require_v2_live_access", lambda: None)
     monkeypatch.setattr(
         attest_module,
         "require_v2_source_capture_access",
@@ -201,3 +202,28 @@ def test_source_attestation_cli_rejects_non_main_ref_before_output_creation(monk
         attest_module.main()
 
     assert not output.parent.exists()
+
+
+def test_attestation_requires_owner_live_hold_before_provider_rights_or_artifact_discovery(monkeypatch):
+    calls = []
+
+    def deny_owner_live_hold():
+        calls.append("owner-live-hold")
+        raise PermissionError("original V2 source/quote access is held")
+
+    monkeypatch.setattr(attest_module, "require_v2_live_access", deny_owner_live_hold)
+    monkeypatch.setattr(
+        attest_module,
+        "require_v2_source_capture_access",
+        lambda: calls.append("provider-rights"),
+    )
+    with pytest.raises(PermissionError, match="source/quote access is held"):
+        attest_latest_source(
+            token="test-token",
+            now=NOW,
+            discover=lambda **_kwargs: calls.append("discover") or [],
+            load=lambda *_args, **_kwargs: calls.append("load"),
+            verify_run=lambda *_args, **_kwargs: calls.append("verify"),
+        )
+
+    assert calls == ["owner-live-hold"]
