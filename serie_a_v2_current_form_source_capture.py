@@ -38,6 +38,14 @@ def create_client(url: str, key: str) -> Any:
 
 
 REPOSITORY = "MaksimBlud/football-ai"
+
+
+def require_current_form_source_main_context() -> None:
+    """Reject current-form source capture outside the canonical repository main ref."""
+    if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
+        raise RuntimeError("current-form source capture must run in the original GitHub repository")
+    if os.environ.get("GITHUB_REF") != "refs/heads/main":
+        raise RuntimeError("current-form source capture must run from refs/heads/main")
 WORKFLOW_PATH = ".github/workflows/serie-a-v2-current-form-source-capture.yml"
 SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V1"
 CURRENT_CODE = SERIE_A_RUNTIME_CONFIG.finished_results_source.season_code
@@ -709,7 +717,8 @@ def capture_source_archive(
     history_fetch=fetch_public_history,
     clock=lambda: datetime.now(timezone.utc),
 ) -> dict:
-    """Capture only after provider source rights and private artifact storage are verified."""
+    """Capture only from canonical main after owner and provider source-rights preflight."""
+    require_current_form_source_main_context()
     access = _require_current_form_source_capture_access()
     return _capture_source_archive_unchecked(
         output_dir=output_dir,
@@ -724,6 +733,7 @@ def capture_source_archive(
 
 
 def main() -> None:
+    require_current_form_source_main_context()
     if os.environ.get("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "false").strip().lower() != "true":
         raise PermissionError("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED must be true before current-form source capture")
     _require_current_form_source_capture_access()
