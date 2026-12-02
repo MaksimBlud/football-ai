@@ -255,7 +255,7 @@ def test_github_source_catalog_requires_main_sha_and_does_not_trust_missing_dige
     calls=[]
     def get(url,headers,timeout):
         calls.append(url)
-        return Response({"artifacts": [
+        return Response({"total_count": 2, "artifacts": [
             {"id": 123, "name": ARTIFACT_NAME,"expired":False,
              "workflow_run":{"head_branch":"main", "id":456,"head_sha":"a"*40},
              "digest":"sha256:"+"a"*64,
@@ -270,7 +270,7 @@ def test_github_source_catalog_requires_main_sha_and_does_not_trust_missing_dige
     assert len(calls) == 1
 
     def invalid(url,headers,timeout):
-        return Response({"artifacts": [
+        return Response({"total_count": 1, "artifacts": [
             {"id": 125, "name": ARTIFACT_NAME,"expired":False,
              "workflow_run":{"head_branch":"main", "id":456,"head_sha":"a"*40},
              "digest":None, "created_at":"2026-10-13T15:00:00Z"},
@@ -468,7 +468,7 @@ def test_catalog_rejects_missing_parent_run_identity_even_with_valid_digest(monk
     class Response:
         def raise_for_status(self): pass
         def json(self):
-            return {"artifacts":[
+            return {"total_count": 1, "artifacts":[
                 {"id": 234,"name":ARTIFACT_NAME,"expired":False,
                  "workflow_run":{"head_branch":"main"},
                  "digest":"sha256:"+"a"*64,
@@ -478,6 +478,27 @@ def test_catalog_rejects_missing_parent_run_identity_even_with_valid_digest(monk
         discover_archives(token="test-token",
                           get=lambda url,headers,timeout:Response())
 
+
+
+
+def test_original_source_artifact_catalog_rejects_truncated_page_before_parent_lookup(monkeypatch):
+    class Response:
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {"total_count": 150, "artifacts": [{} for _ in range(50)]}
+
+    url = f"{forward_capture.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    calls = []
+
+    def get(requested_url, headers, timeout):
+        calls.append(requested_url)
+        assert requested_url == url
+        return Response()
+
+    with pytest.raises(ValueError, match="pagination is incomplete"):
+        discover_archives(token="test-token", get=get)
+    assert calls == [url]
 
 def _fully_verified_parent(archive, quote_time, completed="2026-10-13T15:01:00Z"):
     return {
