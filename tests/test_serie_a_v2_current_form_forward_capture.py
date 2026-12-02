@@ -1201,3 +1201,44 @@ def test_verify_source_run_rejects_missing_or_naive_artifact_timestamp():
                 archive, quote_time=quote_time,
                 token="synthetic-github-token", get=get,
             )
+
+
+@pytest.mark.parametrize(
+    ("repository", "ref", "message"),
+    [
+        (
+            "attacker/football-ai",
+            "refs/heads/main",
+            "original GitHub repository",
+        ),
+        (
+            "MaksimBlud/football-ai",
+            "refs/heads/research/untrusted",
+            "refs/heads/main",
+        ),
+    ],
+)
+def test_current_form_get_archive_rejects_noncanonical_context_before_rights_or_http(
+    monkeypatch, repository, ref, message
+):
+    monkeypatch.setenv("GITHUB_REPOSITORY", repository)
+    monkeypatch.setenv("GITHUB_REF", ref)
+    calls = []
+    monkeypatch.setattr(
+        forward_module,
+        "_require_current_form_forward_rights",
+        lambda: calls.append("rights"),
+    )
+
+    def forbidden_http(*_args, **_kwargs):
+        calls.append("http")
+        raise AssertionError("source ZIP HTTP must not run outside canonical main context")
+
+    with pytest.raises(RuntimeError, match=message):
+        forward_module.get_archive(
+            123,
+            token="synthetic-github-token",
+            get=forbidden_http,
+        )
+
+    assert calls == []
