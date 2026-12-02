@@ -113,7 +113,7 @@ def current_csv(n=30, *, same_day=False, future_unplayed=False, future_completed
     if future_unplayed:
         rows.append("20/10/2026,Future Home,Future Away,,,,,,,,,")
     if future_completed:
-        rows.append("20/10/2026,Future Home,Future Away,1,0,H,4,2,1,0,0,0")
+        rows.append("20/10/2026,Future Home,Future Away,PROTECTED_NOT_OPENED,PROTECTED_NOT_OPENED,H,PROTECTED_NOT_OPENED,PROTECTED_NOT_OPENED,PROTECTED_NOT_OPENED,PROTECTED_NOT_OPENED,PROTECTED_NOT_OPENED,PROTECTED_NOT_OPENED")
     return (header + "\n" + "\n".join(rows) + "\n").encode()
 
 
@@ -127,6 +127,99 @@ def test_gate_counts_unique_primary_fixture_metadata_only_and_normalizes_aliases
     assert count_unique_completed_primary_events(
         rows, before_date=date(2026, 10, 18)
     ) == 2
+
+
+def test_gate_rejects_reversed_duplicate_primary_fixture_metadata_after_alias_normalization():
+    rows = [
+        {"match_date": "2026-10-01", "home_team": "Atalanta BC", "away_team": "Juventus"},
+        {"match_date": "2026-10-01", "home_team": "Juventus", "away_team": "Atalanta"},
+    ]
+    with pytest.raises(ValueError, match="reversed duplicate primary event identity"):
+        count_unique_completed_primary_events(
+            rows, before_date=date(2026, 10, 18)
+        )
+
+
+@pytest.mark.parametrize(
+    ("first_home", "first_away", "second_home", "second_away"),
+    [
+        ("Atalanta BC", "Juventus", "Atalanta", "Milan"),
+        ("Juventus", "Atalanta BC", "Milan", "Atalanta"),
+        ("Roma", "Inter", "Inter", "Napoli"),
+    ],
+)
+def test_gate_rejects_distinct_same_day_fixtures_reusing_a_canonical_team(
+    first_home, first_away, second_home, second_away
+):
+    rows = [
+        {
+            "match_date": "2026-10-01",
+            "home_team": first_home,
+            "away_team": first_away,
+        },
+        {
+            "match_date": "2026-10-01",
+            "home_team": second_home,
+            "away_team": second_away,
+        },
+    ]
+    with pytest.raises(
+        ValueError,
+        match="multiple fixtures for a team on the same date in gate metadata",
+    ):
+        count_unique_completed_primary_events(
+            rows, before_date=date(2026, 10, 18)
+        )
+
+
+def test_gate_deduplicates_identical_rows_and_allows_distinct_same_day_teams():
+    rows = [
+        {"match_date": "2026-10-01", "home_team": "Roma", "away_team": "Inter"},
+        {"match_date": "2026-10-01", "home_team": "Milan", "away_team": "Napoli"},
+        {"match_date": "2026-10-01", "home_team": "Roma", "away_team": "Inter"},
+    ]
+    assert count_unique_completed_primary_events(
+        rows, before_date=date(2026, 10, 18)
+    ) == 2
+
+
+def test_gate_rejects_datetime_metadata_instead_of_counting_time_variants():
+    rows = [
+        {
+            "match_date": datetime(2026, 10, 1, 10, tzinfo=timezone.utc),
+            "home_team": "Atalanta",
+            "away_team": "Juventus",
+        }
+    ]
+    with pytest.raises(ValueError, match="date metadata must be date-only"):
+        count_unique_completed_primary_events(
+            rows, before_date=date(2026, 10, 18)
+        )
+
+
+@pytest.mark.parametrize(
+    "match_date",
+    [
+        "2026-10-01T00:00:00Z",
+        "2026-10-01 trailing",
+        "20261001",
+        " 2026-10-01",
+    ],
+)
+def test_gate_rejects_noncanonical_date_strings_instead_of_truncating_or_coercing(
+    match_date,
+):
+    rows = [
+        {
+            "match_date": match_date,
+            "home_team": "Atalanta",
+            "away_team": "Juventus",
+        }
+    ]
+    with pytest.raises(ValueError, match="canonical ISO date-only"):
+        count_unique_completed_primary_events(
+            rows, before_date=date(2026, 10, 18)
+        )
 
 
 def test_live_feature_gate_query_selects_only_fixture_metadata_not_scores():
@@ -262,22 +355,36 @@ def test_repository_source_capture_rights_remain_held_before_private_storage_loo
 
 def test_current_csv_uses_only_completed_rows_strictly_before_capture_day():
     raw = current_csv(n=30, same_day=True, future_unplayed=True)
-    frame, excluded = validate_current_season_csv(
+    frame, excluded, total_rows = validate_current_season_csv(
         raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
     )
     assert len(frame) == 30
     assert set(frame.columns) == set(REQUIRED_COLUMNS)
     assert excluded == 2
+    assert total_rows == 32
     assert not frame["Date"].str.contains("18/10/2026").any()
     assert not frame["Date"].str.contains("20/10/2026").any()
 
 
-def test_current_csv_rejects_completed_future_result_and_missing_stats():
-    with pytest.raises(ValueError, match="completed result after capture date"):
-        validate_current_season_csv(
-            current_csv(n=30, future_completed=True),
-            captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
-        )
+def test_current_csv_ignores_future_result_fields_and_rejects_missing_past_stats():
+    raw = current_csv(n=30, future_completed=True)
+    changed_future_payload = (
+        raw.replace(b"PROTECTED_NOT_OPENED", b"999999")
+        .replace(b",H,999999", b",INVALID_RESULT,999999")
+    )
+    captured_at = datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+    frame, excluded, total_rows = validate_current_season_csv(
+        raw, captured_at=captured_at
+    )
+    changed_frame, changed_excluded, changed_total = validate_current_season_csv(
+        changed_future_payload, captured_at=captured_at
+    )
+    assert frame.to_dict(orient="records") == changed_frame.to_dict(orient="records")
+    assert (excluded, total_rows) == (1, 31)
+    assert (changed_excluded, changed_total) == (1, 31)
+    assert len(frame) == 30
+    assert not frame["Date"].str.contains("20/10/2026").any()
+
     broken = current_csv(n=30).decode().replace(
         "01/08/2026,Home 0,Away 0,1,0,H,5,3,2,1,0,0",
         "01/08/2026,Home 0,Away 0,1,0,H,,,,,,",
@@ -286,6 +393,67 @@ def test_current_csv_rejects_completed_future_result_and_missing_stats():
         validate_current_season_csv(
             broken, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
         )
+
+
+def test_current_csv_does_not_use_full_frame_reader_for_future_rows(monkeypatch):
+    monkeypatch.setattr(
+        source_capture.pd,
+        "read_csv",
+        lambda *_args, **_kwargs: pytest.fail(
+            "future result/stat columns must not be materialized by pandas"
+        ),
+    )
+    frame, excluded, total_rows = validate_current_season_csv(
+        current_csv(n=30, future_completed=True),
+        captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+    )
+    assert len(frame) == 30
+    assert excluded == 1
+    assert total_rows == 31
+
+
+
+def test_future_row_tails_are_not_tokenized_by_csv_reader(monkeypatch):
+    raw = current_csv(n=30, future_completed=True)
+    parsed_inputs = []
+    real_reader = source_capture.csv.reader
+
+    def guarded_reader(lines, *args, **kwargs):
+        materialized = list(lines)
+        assert not any("PROTECTED_NOT_OPENED" in line for line in materialized)
+        parsed_inputs.extend(materialized)
+        return real_reader(materialized, *args, **kwargs)
+
+    monkeypatch.setattr(source_capture.csv, "reader", guarded_reader)
+    frame, excluded, total_rows = validate_current_season_csv(
+        raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+    )
+    assert len(frame) == 30
+    assert (excluded, total_rows) == (1, 31)
+    assert not any("20/10/2026" in line for line in parsed_inputs)
+    assert all("PROTECTED_NOT_OPENED" not in line for line in parsed_inputs)
+
+
+def test_future_row_tails_are_not_tokenized_when_date_is_second_column(monkeypatch):
+    lines = current_csv(n=30, future_completed=True).decode().splitlines()
+    raw = ("\n".join(["Div," + lines[0]] + ["I1," + line for line in lines[1:]]) + "\n").encode()
+    parsed_inputs = []
+    real_reader = source_capture.csv.reader
+
+    def guarded_reader(lines, *args, **kwargs):
+        materialized = list(lines)
+        assert not any("PROTECTED_NOT_OPENED" in line for line in materialized)
+        parsed_inputs.extend(materialized)
+        return real_reader(materialized, *args, **kwargs)
+
+    monkeypatch.setattr(source_capture.csv, "reader", guarded_reader)
+    frame, excluded, total_rows = validate_current_season_csv(
+        raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+    )
+    assert len(frame) == 30
+    assert (excluded, total_rows) == (1, 31)
+    assert not any("20/10/2026" in line for line in parsed_inputs)
+    assert all("PROTECTED_NOT_OPENED" not in line for line in parsed_inputs)
 
 
 def test_closed_feature_source_gate_stops_before_any_public_download(tmp_path):
@@ -355,6 +523,9 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["preregistered_outcome_read_gate"]["required_completed_primary_events"] == 30
     assert report["preregistered_outcome_read_gate"]["observed_completed_primary_events"] == 30
     assert report["current_season_completed_match_results_read_for_lagged_features"] is True
+    assert report["future_dated_current_season_result_fields_used_as_features"] is False
+    assert report["future_dated_current_season_rows_used_as_features"] == 0
+    assert report["source_files"][-1]["future_dated_rows_excluded_by_date_only"] is True
     assert report["target_outcomes_read_for_evaluation"] is False
     assert "after the preregistered 30-primary-event gate" in report["target_outcomes_read_scope"]
     assert report["source_capture_access"]["provider_rights_status"] == "GRANTED"
@@ -399,16 +570,29 @@ def test_source_capture_workflow_is_default_deny_and_preserves_existing_schedule
     )[1]
 
     assert "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}" in private_check
-    assert (
-        "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' "
-        "&& steps.private-storage.outputs.is_private == 'true' }}"
-    ) in capture_step
+    for required in (
+        "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true'",
+        "steps.private-storage.outputs.is_private == 'true'",
+        "steps.rights_preflight.outputs.allowed == 'true'",
+        "steps.public_source_budget.outputs.allowed == 'true'",
+        "steps.upload_public_source_budget.outcome == 'success'",
+        "github.ref == 'refs/heads/main'",
+        "github.event_name != 'push'",
+    ):
+        assert required in capture_step
     assert "SUPABASE_URL: ${{ secrets.SUPABASE_URL }}" in capture_step
     assert "SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}" in capture_step
-    assert (
-        "if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' "
-        "&& steps.private-storage.outputs.is_private == 'true' }}"
-    ) in upload_step
+    for required in (
+        "success()",
+        "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true'",
+        "steps.private-storage.outputs.is_private == 'true'",
+        "steps.rights_preflight.outputs.allowed == 'true'",
+        "steps.public_source_budget.outputs.allowed == 'true'",
+        "steps.upload_public_source_budget.outcome == 'success'",
+        "github.ref == 'refs/heads/main'",
+        "github.event_name != 'push'",
+    ):
+        assert required in upload_step
 
     job_header = workflow.split("  capture-current-form:", 1)[1].split("    steps:", 1)[0]
     assert "SUPABASE_URL" not in job_header
@@ -431,12 +615,23 @@ def test_current_form_capture_scopes_github_token_only_to_gated_capture_step():
         / "serie-a-v2-current-form-source-capture.yml"
     )
     workflow = workflow_path.read_text(encoding="utf-8")
+    rights_step = workflow.split(
+        "- name: Preflight source rights before shared download budget", 1
+    )[1].split("- name: Check shared public-source download budget", 1)[0]
+    budget_step = workflow.split(
+        "- name: Check shared public-source download budget", 1
+    )[1].split("- name: Upload shared public-source download attempt marker", 1)[0]
     capture_step = workflow.split(
         "- name: Capture frozen historical seasons plus gated current-form source", 1
     )[1].split("- name: Archive source bytes and gate manifest for future quotes only", 1)[0]
     job_header = workflow.split("  capture-current-form:", 1)[1].split("    steps:", 1)[0]
-    assert "GITHUB_TOKEN: ${{ github.token }}" in capture_step
-    assert workflow.count("GITHUB_TOKEN:") == 1
+    for step in (rights_step, budget_step, capture_step):
+        assert "GITHUB_TOKEN: ${{ github.token }}" in step
+        assert "github.ref == 'refs/heads/main'" in step
+        assert "github.event_name != 'push'" in step
+    assert "steps.private-storage.outputs.is_private == 'true'" in rights_step
+    assert "steps.rights_preflight.outputs.allowed == 'true'" in budget_step
+    assert workflow.count("GITHUB_TOKEN:") == 3
     assert "GITHUB_TOKEN" not in job_header
     assert "SUPABASE_URL" not in job_header and "SUPABASE_KEY" not in job_header
     assert "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true'" in capture_step
@@ -906,3 +1101,180 @@ def test_unchecked_current_form_source_helpers_require_internal_capability_befor
         )
     assert not (tmp_path / "archive").exists()
     assert not (tmp_path / "staging").exists()
+
+
+def test_current_csv_rejects_reordered_headers_that_put_match_fields_before_date(monkeypatch):
+    lines = current_csv(n=30, future_completed=True).decode().splitlines()
+    original_header = lines[0].split(",")
+    # Case A: move Date after FTR, so the date-prefix scan would otherwise
+    # tokenize protected outcome fields before learning that the row is future-dated.
+    date_after_result = [field for field in original_header if field != "Date"]
+    date_after_result.insert(date_after_result.index("FTR") + 1, "Date")
+    # Case B: keep Date second but put FTR in the optional-prefix position.
+    # Position alone is insufficient; only the harmless Div code may precede Date.
+    result_before_date = ["FTR", "Date"] + [
+        field for field in original_header if field not in {"FTR", "Date"}
+    ]
+    original_reader = source_capture.csv.reader
+    parsed_csv_inputs = []
+
+    def recording_reader(values, *args, **kwargs):
+        materialized = list(values)
+        parsed_csv_inputs.extend(materialized)
+        return original_reader(materialized, *args, **kwargs)
+
+    monkeypatch.setattr(source_capture.csv, "reader", recording_reader)
+    for reordered_header in (date_after_result, result_before_date):
+        order = [original_header.index(field) for field in reordered_header]
+        reordered_lines = [",".join(reordered_header)]
+        for line in lines[1:]:
+            fields = line.split(",")
+            reordered_lines.append(",".join(fields[index] for index in order))
+        raw = ("\n".join(reordered_lines) + "\n").encode()
+        parsed_csv_inputs.clear()
+        with pytest.raises(
+            ValueError,
+            match="Date column must follow only the optional Div field",
+        ):
+            validate_current_season_csv(
+                raw,
+                captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            )
+        # Header is the sole CSV-reader input; no match row is parsed after
+        # the schema is found to put a match field before Date.
+        assert len(parsed_csv_inputs) == 1
+        assert parsed_csv_inputs[0].startswith(",".join(reordered_header))
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["FTHG", "FTAG", "HC", "AC", "HY", "AY", "HR", "AR"],
+)
+@pytest.mark.parametrize(
+    "bad_value",
+    ["1.5", "inf", "-inf", "nan", "9223372036854775808"],
+)
+def test_current_csv_rejects_nonfinite_fractional_or_unrepresentable_count_fields(
+    field, bad_value
+):
+    lines = current_csv(n=30).decode().splitlines()
+    row = lines[1].split(",")
+    row[REQUIRED_COLUMNS.index(field)] = bad_value
+    lines[1] = ",".join(row)
+    raw = ("\n".join(lines) + "\n").encode()
+
+    with pytest.raises(ValueError, match=f"missing/invalid {field}"):
+        validate_current_season_csv(
+            raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
+
+def test_current_csv_materializes_all_original_stat_counts_as_integers():
+    frame, _excluded, _total = validate_current_season_csv(
+        current_csv(n=30),
+        captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+    )
+    count_fields = ("FTHG", "FTAG", "HC", "AC", "HY", "AY", "HR", "AR")
+    assert all(pd.api.types.is_integer_dtype(frame[field].dtype) for field in count_fields)
+
+
+
+def test_current_csv_rejects_reversed_duplicate_fixtures_after_v2_alias_normalization():
+    lines = current_csv(n=30).decode().splitlines()
+    lines[1] = "01/08/2026,Atalanta BC,Juventus,1,0,H,5,3,2,1,0,0"
+    lines.append("01/08/2026,Juventus,Atalanta,0,1,A,3,5,1,2,0,0")
+    raw = ("\n".join(lines) + "\n").encode()
+
+    with pytest.raises(
+        ValueError, match="reversed duplicate fixture identities"
+    ):
+        validate_current_season_csv(
+            raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
+def test_current_csv_preserves_large_integer_count_when_another_row_uses_decimal_notation():
+    lines = current_csv(n=30).decode().splitlines()
+    large = lines[1].split(",")
+    decimal = lines[2].split(",")
+    large[REQUIRED_COLUMNS.index("HC")] = "9007199254740993"
+    decimal[REQUIRED_COLUMNS.index("HC")] = "1.0"
+    lines[1] = ",".join(large)
+    lines[2] = ",".join(decimal)
+    raw = ("\n".join(lines) + "\n").encode()
+
+    frame, _excluded, _total = validate_current_season_csv(
+        raw,
+        captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+    )
+
+    assert int(frame.iloc[0]["HC"]) == 9007199254740993
+    assert int(frame.iloc[1]["HC"]) == 1
+    assert pd.api.types.is_integer_dtype(frame["HC"].dtype)
+
+@pytest.mark.parametrize(
+    "date_text",
+    [
+        "01/08/2026 23:30",
+        "01/08/2026 23:30-02:00",
+        "1/8/2026",
+        "2026-08-01",
+        "01/08/26",
+    ],
+)
+def test_current_csv_rejects_noncanonical_date_only_fields(date_text):
+    raw = current_csv(n=30).replace(
+        b"01/08/2026", date_text.encode("utf-8"), 1
+    )
+    with pytest.raises(ValueError, match="canonical DD/MM/YYYY date-only"):
+        validate_current_season_csv(
+            raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
+
+@pytest.mark.parametrize(
+    ("first_home", "first_away", "second_home", "second_away"),
+    [
+        ("Home 0", "Away 0", "Home 0", "Different Away"),
+        ("Home 0", "Away 0", "Different Home", "Away 0"),
+        ("Atalanta BC", "Away 0", "Atalanta", "Different Away"),
+    ],
+)
+def test_current_csv_rejects_a_team_with_two_fixtures_on_the_same_date_after_alias_normalization(
+    first_home, first_away, second_home, second_away
+):
+    lines = current_csv(n=30).decode().splitlines()
+    first = lines[1].split(",")
+    second = lines[2].split(",")
+    second[0] = first[0]
+    first[1], first[2] = first_home, first_away
+    second[1], second[2] = second_home, second_away
+    lines[1] = ",".join(first)
+    lines[2] = ",".join(second)
+    raw = ("\n".join(lines) + "\n").encode()
+
+    with pytest.raises(
+        ValueError,
+        match="multiple fixtures for a team on the same date",
+    ):
+        validate_current_season_csv(
+            raw,
+            captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+        )
+
+
+def test_current_csv_allows_different_teams_to_play_on_the_same_date():
+    lines = current_csv(n=30).decode().splitlines()
+    first = lines[1].split(",")
+    second = lines[2].split(",")
+    second[0] = first[0]
+    second[1], second[2] = "Other Home", "Other Away"
+    lines[2] = ",".join(second)
+    raw = ("\n".join(lines) + "\n").encode()
+
+    frame, _excluded, _total = validate_current_season_csv(
+        raw,
+        captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+    )
+
+    assert len(frame) == 30
+
