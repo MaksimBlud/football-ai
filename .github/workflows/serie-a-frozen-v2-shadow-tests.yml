@@ -35,6 +35,7 @@ on:
       - research/v2-require-date-before-outcome-fields-on-1051-20261201-run11
       - research/v2-reject-reversed-primary-fixtures-on-1052-20261201-run11
       - research/v2-canonical-current-season-date-on-1057-20261202-run11
+      - research/v2-reject-same-day-team-double-booking-on-1058-20261202-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
@@ -90,6 +91,7 @@ on:
       - research/v2-strict-persisted-quote-time-on-1022-20261130-run11
       - research/v2-original-forward-internal-capability-on-1040-20261201-run11
       - research/v2-frozen-shadow-source-first-capability-on-1041-20261201-run11
+      - research/v2-canonical-current-season-date-on-1057-20261202-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"

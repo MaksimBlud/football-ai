@@ -37,6 +37,7 @@ on:
       - research/v2-require-date-before-outcome-fields-on-1051-20261201-run11
       - research/v2-reject-reversed-primary-fixtures-on-1052-20261201-run11
       - research/v2-canonical-current-season-date-on-1057-20261202-run11
+      - research/v2-reject-same-day-team-double-booking-on-1058-20261202-run11
     paths:
       - "serie_a_v2_forward_capture.py"
       - "tests/test_serie_a_v2_forward_capture.py"

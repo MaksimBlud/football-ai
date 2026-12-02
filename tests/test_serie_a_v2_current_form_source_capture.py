@@ -1187,3 +1187,51 @@ def test_current_csv_rejects_noncanonical_date_only_fields(date_text):
             raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
         )
 
+
+@pytest.mark.parametrize(
+    ("first_home", "first_away", "second_home", "second_away"),
+    [
+        ("Home 0", "Away 0", "Home 0", "Different Away"),
+        ("Home 0", "Away 0", "Different Home", "Away 0"),
+        ("Atalanta BC", "Away 0", "Atalanta", "Different Away"),
+    ],
+)
+def test_current_csv_rejects_a_team_with_two_fixtures_on_the_same_date_after_alias_normalization(
+    first_home, first_away, second_home, second_away
+):
+    lines = current_csv(n=30).decode().splitlines()
+    first = lines[1].split(",")
+    second = lines[2].split(",")
+    second[0] = first[0]
+    first[1], first[2] = first_home, first_away
+    second[1], second[2] = second_home, second_away
+    lines[1] = ",".join(first)
+    lines[2] = ",".join(second)
+    raw = ("\n".join(lines) + "\n").encode()
+
+    with pytest.raises(
+        ValueError,
+        match="multiple fixtures for a team on the same date",
+    ):
+        validate_current_season_csv(
+            raw,
+            captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+        )
+
+
+def test_current_csv_allows_different_teams_to_play_on_the_same_date():
+    lines = current_csv(n=30).decode().splitlines()
+    first = lines[1].split(",")
+    second = lines[2].split(",")
+    second[0] = first[0]
+    second[1], second[2] = "Other Home", "Other Away"
+    lines[2] = ",".join(second)
+    raw = ("\n".join(lines) + "\n").encode()
+
+    frame, _excluded, _total = validate_current_season_csv(
+        raw,
+        captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+    )
+
+    assert len(frame) == 30
+
