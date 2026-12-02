@@ -7,8 +7,6 @@ EXPECTED_LIVE_ENTRYPOINTS = {
     "serie_a_v2_forward_capture.py",
     "serie_a_v2_current_form_forward_capture.py",
     "serie_a_v2_current_form_source_capture.py",
-    "serie_a_v2_frozen_shadow_preview.py",
-    "serie_a_v2_live_diagnostic_report.py",
 }
 EXTERNAL_MODULES = {"database", "supabase"}
 EXTERNAL_CALLS = {
@@ -81,11 +79,16 @@ def _contains_external_boundary(node, dynamic_names):
 
 
 def _guard_is_unconditional_and_precedes_boundaries(main, tree):
+    accepted_guard_calls = {
+        "require_private_repository",
+        "_require_current_form_forward_rights",
+        "_require_current_form_source_capture_access",
+    }
     direct_guards = [
         index for index, statement in enumerate(main.body)
         if isinstance(statement, ast.Expr)
         and isinstance(statement.value, ast.Call)
-        and _call_name(statement.value.func) == "require_private_repository"
+        and _call_name(statement.value.func) in accepted_guard_calls
     ]
     if len(direct_guards) != 1:
         return False
@@ -94,7 +97,7 @@ def _guard_is_unconditional_and_precedes_boundaries(main, tree):
     all_guard_calls = [
         node for node in ast.walk(main)
         if isinstance(node, ast.Call)
-        and _call_name(node.func) == "require_private_repository"
+        and _call_name(node.func) in accepted_guard_calls
     ]
     if len(all_guard_calls) != 1:
         return False
@@ -158,6 +161,26 @@ def test_private_guard_contract_rejects_conditional_nested_late_and_duplicate_gu
     require_private_repository(token="")
     from database import supabase
 """,
+        "current_form_composite": """def main():
+    _require_current_form_forward_rights()
+    from database import supabase
+""",
+        "current_form_composite_conditional": """def main():
+    if live:
+        _require_current_form_forward_rights()
+    from database import supabase
+""",
+        "current_form_source_composite": """def main():
+    if live:
+        raise PermissionError()
+    _require_current_form_source_capture_access()
+    from database import supabase
+""",
+        "current_form_source_composite_conditional": """def main():
+    if live:
+        _require_current_form_source_capture_access()
+    from database import supabase
+""",
         "conditional": """def main():
     if live:
         require_private_repository(token="")
@@ -189,4 +212,96 @@ def test_private_guard_contract_rejects_conditional_nested_late_and_duplicate_gu
     for name, source in samples.items():
         tree = ast.parse(source, filename=f"{name}.py")
         main = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "main")
-        assert _guard_is_unconditional_and_precedes_boundaries(main, tree) is (name == "unconditional"), name
+        assert _guard_is_unconditional_and_precedes_boundaries(main, tree) is (
+            name in {
+                "unconditional",
+                "current_form_composite",
+                "current_form_source_composite",
+            }
+        ), name
+
+
+
+def test_current_form_composite_guards_bind_owner_provider_rights_and_private_storage():
+    forward_tree = ast.parse(
+        (ROOT / "serie_a_v2_current_form_forward_capture.py").read_text(encoding="utf-8")
+    )
+    forward_guard = next(
+        node for node in forward_tree.body
+        if isinstance(node, ast.FunctionDef)
+        and node.name == "_require_current_form_forward_rights"
+    )
+    forward_calls = {
+        _call_name(node.func) for node in ast.walk(forward_guard)
+        if isinstance(node, ast.Call)
+    }
+    assert "require_v2_live_access" in forward_calls
+    assert "require_v2_inference_access" in forward_calls
+
+    source_tree = ast.parse(
+        (ROOT / "serie_a_v2_current_form_source_capture.py").read_text(encoding="utf-8")
+    )
+    source_guard = next(
+        node for node in source_tree.body
+        if isinstance(node, ast.FunctionDef)
+        and node.name == "_require_current_form_source_capture_access"
+    )
+    source_calls = {
+        _call_name(node.func) for node in ast.walk(source_guard)
+        if isinstance(node, ast.Call)
+    }
+    assert "require_v2_live_access" in source_calls
+    assert "require_v2_source_capture_access" in source_calls
+
+    access_tree = ast.parse(
+        (ROOT / "market_anchor_v2_direct_access.py").read_text(encoding="utf-8")
+    )
+    for function_name, required_calls in (
+        ("require_v2_inference_access", {
+            "require_personal_research_inference_scope",
+            "require_private_repository_for_source_artifacts",
+        }),
+        ("require_v2_source_capture_access", {
+            "require_personal_research_source_capture_scope",
+            "require_private_repository_for_source_artifacts",
+        }),
+    ):
+        guard = next(
+            node for node in access_tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == function_name
+        )
+        calls = {
+            _call_name(node.func) for node in ast.walk(guard)
+            if isinstance(node, ast.Call)
+        }
+        assert required_calls <= calls
+
+
+
+def test_retired_live_diagnostic_cli_and_helpers_are_rights_gated():
+    tree = ast.parse(
+        (ROOT / "serie_a_v2_live_diagnostic_report.py").read_text(encoding="utf-8")
+    )
+    functions = {
+        node.name: node for node in tree.body
+        if isinstance(node, ast.FunctionDef)
+    }
+
+    def first_direct_call(function):
+        statements = list(function.body)
+        if (
+            statements
+            and isinstance(statements[0], ast.Expr)
+            and isinstance(statements[0].value, ast.Constant)
+            and isinstance(statements[0].value.value, str)
+        ):
+            statements = statements[1:]
+        assert statements and isinstance(statements[0], ast.Expr)
+        assert isinstance(statements[0].value, ast.Call)
+        return _call_name(statements[0].value.func)
+
+    assert first_direct_call(functions["fetch_public_history"]) == "require_v2_source_capture_access"
+    assert first_direct_call(functions["make_report"]) == "require_v2_inference_access"
+    assert first_direct_call(functions["main"]) == "require_v2_live_access"
+    assert not _live_imports(functions["main"])
+    assert not _live_calls(functions["main"])

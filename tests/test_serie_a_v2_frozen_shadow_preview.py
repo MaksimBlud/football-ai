@@ -204,6 +204,10 @@ def test_read_only_saved_supabase_query_does_not_call_provider(monkeypatch):
     timeline = []
     monkeypatch.setenv("GITHUB_TOKEN", "synthetic-token")
     monkeypatch.setattr(
+        forward_capture, "require_original_forward_rights",
+        lambda: timeline.append(("provider-rights-gate",)),
+    )
+    monkeypatch.setattr(
         forward_capture, "require_private_repository",
         lambda *, token: timeline.append(("private-repository-gate", token)),
     )
@@ -229,9 +233,14 @@ def test_read_only_saved_supabase_query_does_not_call_provider(monkeypatch):
             assert name=="odds_snapshots"
             return self.query
     db=DB()
-    assert v2_preview.fetch_saved_upcoming_serie_a_quotes(db,now=NOW)==[market()]
-    assert timeline[0] == ("private-repository-gate", "synthetic-token")
-    assert timeline[1] == ("table", "odds_snapshots")
+    assert v2_preview.fetch_saved_upcoming_serie_a_quotes(
+        db, now=NOW, _authorization=forward_capture._ORIGINAL_FORWARD_INTERNAL_AUTHORITY
+    ) == [market()]
+    assert timeline[:3] == [
+        ("provider-rights-gate",),
+        ("private-repository-gate", "synthetic-token"),
+        ("table", "odds_snapshots"),
+    ]
     assert [call[0] if isinstance(call, tuple) else call for call in db.query.calls] == [
         "select", "eq", "gt", "order", "limit", "execute"
     ]
@@ -241,6 +250,7 @@ def test_saved_quote_reader_rejects_created_at_equal_to_snapshot(monkeypatch):
     import serie_a_v2_forward_capture as forward_capture
 
     monkeypatch.setenv("GITHUB_TOKEN", "synthetic-token")
+    monkeypatch.setattr(forward_capture, "require_original_forward_rights", lambda: None)
     monkeypatch.setattr(forward_capture, "require_private_repository", lambda *, token: None)
 
     class Result:
@@ -258,20 +268,45 @@ def test_saved_quote_reader_rejects_created_at_equal_to_snapshot(monkeypatch):
         def table(self, _name): return Query()
 
     with pytest.raises(ValueError, match="persisted at or before snapshot time"):
-        v2_preview.fetch_saved_upcoming_serie_a_quotes(DB(), now=NOW)
+        v2_preview.fetch_saved_upcoming_serie_a_quotes(
+            DB(), now=NOW, _authorization=forward_capture._ORIGINAL_FORWARD_INTERNAL_AUTHORITY
+        )
 
 
-def test_saved_quote_reader_fails_closed_before_database_access(monkeypatch):
-    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+def test_saved_quote_reader_requires_internal_source_first_capability_before_database_access():
     calls = []
 
     class DB:
         def table(self, name):
             calls.append(name)
-            raise AssertionError("database must not be accessed while V2 live access is held")
+            raise AssertionError("database must not be accessed without source-first authority")
 
-    with pytest.raises(PermissionError, match="MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=true"):
+    with pytest.raises(PermissionError, match="unchecked original-forward helper is internal"):
         v2_preview.fetch_saved_upcoming_serie_a_quotes(DB(), now=NOW)
+    assert calls == []
+
+
+def test_saved_quote_reader_requires_provider_rights_before_database_access(monkeypatch):
+    import serie_a_v2_forward_capture as forward_capture
+
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-token")
+    calls = []
+
+    def deny_provider_rights():
+        raise PermissionError("provider rights denied")
+
+    monkeypatch.setattr(forward_capture, "require_original_forward_rights", deny_provider_rights)
+    monkeypatch.setattr(forward_capture, "require_private_repository", lambda **_kwargs: None)
+
+    class DB:
+        def table(self, name):
+            calls.append(name)
+            raise AssertionError("database must not be accessed without provider rights")
+
+    with pytest.raises(PermissionError, match="provider rights denied"):
+        v2_preview.fetch_saved_upcoming_serie_a_quotes(
+            DB(), now=NOW, _authorization=forward_capture._ORIGINAL_FORWARD_INTERNAL_AUTHORITY
+        )
     assert calls == []
 
 
@@ -385,6 +420,7 @@ def test_cli_rejects_public_repository_before_database_import(monkeypatch, tmp_p
         events.append(("private_repository_check", token))
         raise PermissionError("exact repository is public")
 
+    monkeypatch.setattr(forward, "require_original_forward_rights", lambda: None)
     monkeypatch.setattr(forward, "require_private_repository", reject_public_repository)
     original_import = builtins.__import__
 
@@ -397,3 +433,28 @@ def test_cli_rejects_public_repository_before_database_import(monkeypatch, tmp_p
     with pytest.raises(PermissionError, match="exact repository is public"):
         preview.main()
     assert events == [("private_repository_check", "synthetic-read-only-token")]
+
+
+def test_standalone_frozen_shadow_cli_refuses_non_source_first_quote_reads(monkeypatch):
+    import builtins
+    import serie_a_v2_forward_capture as forward
+    import serie_a_v2_frozen_shadow_preview as preview
+
+    events = []
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-read-only-token")
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setattr(forward, "require_original_forward_rights",
+                        lambda: events.append("provider-rights"))
+    monkeypatch.setattr(forward, "require_private_repository",
+                        lambda *, token: events.append(("private-repository", token)))
+    original_import = builtins.__import__
+
+    def guarded_import(name, *args, **kwargs):
+        if name == "database":
+            raise AssertionError("retired standalone CLI must never import database")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    with pytest.raises(RuntimeError, match="standalone frozen-shadow CLI is retired"):
+        preview.main()
+    assert events == ["provider-rights", ("private-repository", "synthetic-read-only-token")]

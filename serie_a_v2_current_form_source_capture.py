@@ -19,7 +19,6 @@ from typing import Any, Mapping
 
 import pandas as pd
 import requests
-from supabase import create_client
 
 from historical_football_signal_lab import FEATURE_SETS
 from market_anchor_1x2_v2_shadow import FIRST_OUTCOME_READ_GATE, outcome_read_permitted
@@ -27,6 +26,14 @@ from market_anchor_v2_direct_access import require_v2_source_capture_access
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes, fetch_public_history
+
+
+def create_client(url: str, key: str) -> Any:
+    """Import Supabase only after the CLI has passed its live/provider-rights preflight."""
+    from supabase import create_client as create_supabase_client
+
+    return create_supabase_client(url, key)
+
 
 REPOSITORY = "MaksimBlud/football-ai"
 WORKFLOW_PATH = ".github/workflows/serie-a-v2-current-form-source-capture.yml"

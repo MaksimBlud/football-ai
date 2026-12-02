@@ -4,11 +4,33 @@ from datetime import datetime, timezone
 import pandas as pd
 import pytest
 
+import serie_a_v2_live_diagnostic_report as diagnostic
+
+_REAL_SOURCE_FIRST_AUTHORITY = diagnostic._require_original_forward_source_first_authority
+
 from serie_a_v2_live_diagnostic_report import (
     PUBLIC_BASE, _source_codes, fetch_public_history, make_report,
 )
 
 NOW = datetime(2026,10,13,15,1,tzinfo=timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def allow_synthetic_rights(monkeypatch):
+    """Keep these fixtures offline; production manifests remain default-deny."""
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setattr(
+        diagnostic, "require_v2_source_capture_access",
+        lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        diagnostic, "require_v2_inference_access",
+        lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        diagnostic, "_require_original_forward_source_first_authority",
+        lambda _authorization=None: None,
+    )
 
 
 def history_fixture():
@@ -144,6 +166,67 @@ def test_upstream_status_failure_is_not_filled_with_guessed_data():
         fetch_public_history(get=lambda url,timeout: BadResponse())
 
 
+def test_public_history_requires_provider_source_rights_before_http_or_filesystem(monkeypatch, tmp_path):
+    calls = []
+
+    def deny_source_rights():
+        raise PermissionError("provider source-capture rights unresolved")
+
+    monkeypatch.setattr(diagnostic, "require_v2_source_capture_access", deny_source_rights)
+    output = tmp_path / "must-not-be-created"
+    with pytest.raises(PermissionError, match="provider source-capture rights unresolved"):
+        fetch_public_history(
+            get=lambda url, timeout: calls.append((url, timeout)),
+            capture_dir=output,
+        )
+    assert calls == []
+    assert not output.exists()
+
+
+def test_make_report_requires_provider_inference_rights_before_feature_build(monkeypatch):
+    def deny_inference_rights():
+        raise PermissionError("provider frozen-inference rights unresolved")
+
+    monkeypatch.setattr(diagnostic, "require_v2_inference_access", deny_inference_rights)
+    monkeypatch.setattr(
+        diagnostic, "build_manifest",
+        lambda *_args, **_kwargs: pytest.fail("feature construction ran without inference rights"),
+    )
+    with pytest.raises(PermissionError, match="provider frozen-inference rights unresolved"):
+        make_report([quote()], history_fixture(), source_audit(), as_of_utc=NOW)
+
+
+def test_make_report_requires_source_first_internal_authority_before_feature_build(monkeypatch):
+    monkeypatch.setattr(
+        diagnostic, "_require_original_forward_source_first_authority",
+        _REAL_SOURCE_FIRST_AUTHORITY,
+    )
+    monkeypatch.setattr(
+        diagnostic, "build_manifest",
+        lambda *_args, **_kwargs: pytest.fail(
+            "feature construction ran without original source-first authority"
+        ),
+    )
+    for authorization in (None, object()):
+        with pytest.raises(
+            PermissionError, match="unchecked original-forward helper is internal"
+        ):
+            make_report(
+                [quote()], history_fixture(), source_audit(),
+                as_of_utc=NOW, _authorization=authorization,
+            )
+
+
+def test_current_football_data_manifest_denies_automated_capture_and_frozen_inference():
+    import market_anchor_v2_source_capture_rights as capture_rights
+    import market_anchor_v2_source_rights as inference_rights
+
+    with pytest.raises(PermissionError, match="automated source capture is not permitted"):
+        capture_rights.require_personal_research_source_capture_scope()
+    with pytest.raises(PermissionError, match="frozen-inference scope remains unresolved"):
+        inference_rights.require_personal_research_inference_scope()
+
+
 
 def test_real_quote_diagnostic_distinguishes_original_v2_partial_imputation():
     report = make_report([quote()], history_fixture(), source_audit(), as_of_utc=NOW)
@@ -234,37 +317,38 @@ def test_original_v2_live_diagnostic_main_denies_before_database_or_io(monkeypat
             raise AssertionError("database import occurred before live-access gate")
         return original_import(name, *args, **kwargs)
     monkeypatch.setattr(builtins, "__import__", guarded_import)
-    monkeypatch.setattr(diagnostic, "fetch_saved_upcoming_serie_a_quotes",
-                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("quote read")))
     monkeypatch.setattr(diagnostic, "fetch_public_history",
                         lambda *a, **k: (_ for _ in ()).throw(AssertionError("source download")))
     with pytest.raises(PermissionError, match="source/quote access is held"):
         diagnostic.main()
 
 
-def test_original_v2_live_diagnostic_main_rejects_public_repo_before_database(monkeypatch):
+def test_original_v2_live_diagnostic_main_is_retired_before_database_or_io(monkeypatch):
     import builtins
     import sys
-    import serie_a_v2_live_diagnostic_report as diagnostic
+
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
-    monkeypatch.setenv("GITHUB_TOKEN", "read-token")
     monkeypatch.setattr(sys, "argv", [
         "serie_a_v2_live_diagnostic_report.py",
         "--output", "unused.json", "--raw-source-dir", "unused-sources",
     ])
-    class Response:
-        url = diagnostic.GITHUB_API
-        status_code = 200
-        def json(self):
-            return {"full_name": diagnostic.REPOSITORY, "private": False}
-    monkeypatch.setattr(diagnostic.requests, "get", lambda *a, **k: Response())
     original_import = builtins.__import__
+
     def guarded_import(name, *args, **kwargs):
         if name == "database":
-            raise AssertionError("database import occurred before private-repository gate")
+            raise AssertionError("retired diagnostic CLI must never import database")
         return original_import(name, *args, **kwargs)
+
     monkeypatch.setattr(builtins, "__import__", guarded_import)
-    with pytest.raises(PermissionError, match="repository to be private"):
+    monkeypatch.setattr(
+        diagnostic, "fetch_public_history",
+        lambda *a, **k: pytest.fail("retired diagnostic CLI downloaded provider source"),
+    )
+    monkeypatch.setattr(
+        diagnostic.requests, "get",
+        lambda *a, **k: pytest.fail("retired diagnostic CLI made an HTTP request"),
+    )
+    with pytest.raises(RuntimeError, match="standalone free diagnostic CLI is retired"):
         diagnostic.main()
 
 

@@ -1,13 +1,11 @@
-"""Read-only, non-promotable Serie A shadow inference using frozen Sept V2 weights.
+"""Pure frozen V2 diagnostics with source-first-gated saved-quote access.
 
-Reads the *existing* Supabase odds_snapshots ledger (optionally), never Odds API
-or outcome/settlement tables. Requires externally supplied exact pre-kickoff
-features, whose authenticity this module cannot independently attest.
-Results are ephemeral diagnostics, NEVER prospective-admissible or production.
+Live saved-quote reads are internal to the original-forward source-first pipeline.
+The former standalone CLI is retired because it cannot prove source-before-quote
+archive provenance before reading the Supabase quote ledger.
 """
 from __future__ import annotations
 
-import argparse
 import os
 from datetime import datetime, timezone, timedelta
 import json
@@ -269,14 +267,23 @@ def shadow_preview(
     }
 
 
-def fetch_saved_upcoming_serie_a_quotes(client: Any, *, now: datetime) -> list[dict]:
-    """Read only strictly pre-kickoff persisted quotes after the private V2 access gate."""
+def fetch_saved_upcoming_serie_a_quotes(
+    client: Any, *, now: datetime, _authorization: object | None = None
+) -> list[dict]:
+    """Read saved quotes only inside the verified original source-first pipeline."""
+    # Import lazily to avoid the forward-capture module cycle. The capability is
+    # issued only by the guarded original-forward orchestrator after source-parent,
+    # exact workflow, archive SHA, provider-rights and private-repository checks.
+    from serie_a_v2_forward_capture import (
+        _require_original_forward_internal_authority,
+        require_original_forward_rights,
+        require_private_repository,
+    )
+    _require_original_forward_internal_authority(_authorization)
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("saved quote capture clock must have a real UTC offset")
+    require_original_forward_rights()
     token = os.environ.get("GITHUB_TOKEN", "")
-    # Import lazily to avoid the forward-capture module cycle. This guard runs
-    # before client.table(), including when this helper is called directly.
-    from serie_a_v2_forward_capture import require_private_repository
     require_private_repository(token=token)
 
     now_utc = now.astimezone(timezone.utc)
@@ -313,27 +320,18 @@ def fetch_saved_upcoming_serie_a_quotes(client: Any, *, now: datetime) -> list[d
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Pre-match Serie A frozen V2 shadow preview; read-only, no betting or promotion"
-    )
-    parser.add_argument("--features-json", type=Path, required=True,
-                        help="External pre-kickoff feature manifest; cannot grant prospective evidence")
-    parser.add_argument("--saved-supabase-quotes", action="store_true", required=True,
-                        help="Read existing odds_snapshots only; never calls Odds API")
-    args = parser.parse_args()
+    """Retired live CLI; use the original-forward source-first orchestrator."""
     token = os.environ.get("GITHUB_TOKEN", "")
-    from serie_a_v2_forward_capture import require_private_repository
-    require_private_repository(token=token)
-    from database import supabase
-    now = datetime.now(timezone.utc)
-    features = json.loads(args.features_json.read_text(encoding="utf-8"))
-    if not isinstance(features, list):
-        raise ValueError("features-json must contain a list")
-    report = shadow_preview(
-        fetch_saved_upcoming_serie_a_quotes(supabase, now=now),
-        features, as_of_utc=now,
+    from serie_a_v2_forward_capture import (
+        require_original_forward_rights,
+        require_private_repository,
     )
-    print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))
+    require_original_forward_rights()
+    require_private_repository(token=token)
+    raise RuntimeError(
+        "standalone frozen-shadow CLI is retired; use serie_a_v2_forward_capture.py "
+        "so source-parent and archive SHA are verified before any saved quote read"
+    )
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ import sys
 import serie_a_v2_forward_capture as forward_capture
 import market_anchor_v2_direct_access as v2_access
 import market_anchor_v2_source_rights as inference_rights
+import serie_a_v2_live_diagnostic_report as diagnostic
 import pytest
 
 from serie_a_v2_frozen_shadow_preview import parse_utc
@@ -38,6 +39,7 @@ def _synthetic_original_forward_rights(monkeypatch):
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     monkeypatch.setenv("GITHUB_TOKEN", "synthetic-token")
     monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
     monkeypatch.setattr(
         v2_access, "require_v2_source_capture_rights",
         lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
@@ -49,6 +51,10 @@ def _synthetic_original_forward_rights(monkeypatch):
     monkeypatch.setattr(
         forward_capture, "require_private_repository",
         lambda *, token, get=None: {"repository": "MaksimBlud/football-ai", "private": True},
+    )
+    monkeypatch.setattr(
+        diagnostic, "require_v2_inference_access",
+        lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
     )
 
 
@@ -737,10 +743,11 @@ def test_original_forward_cli_verifies_parent_and_zip_before_lazy_database_impor
         assert token == "synthetic-token"
         return raw
 
-    def read_quotes(client, *, now):
+    def read_quotes(client, *, now, _authorization=None):
         events.append("saved_quote_reader")
         assert client is fake_supabase
         assert now == FrozenNow(2026, 10, 14, 7, 0, tzinfo=timezone.utc)
+        assert _authorization is forward_module._ORIGINAL_FORWARD_INTERNAL_AUTHORITY
         return [quote()]
 
     monkeypatch.setattr(forward_module, "discover_archives", discover_archives)
@@ -1176,6 +1183,33 @@ def test_original_forward_cli_checks_private_repository_before_archive_discovery
     assert calls == [("privacy", "test-token")]
     assert not output.parent.exists()
     assert not sources.exists()
+
+def test_original_forward_cli_rejects_non_main_ref_before_any_live_access(monkeypatch, tmp_path):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/research/untrusted")
+    output = tmp_path / "output" / "forward.json"
+    sources = tmp_path / "sources"
+    monkeypatch.setattr(sys, "argv", [
+        "serie_a_v2_forward_capture.py",
+        "--output", str(output),
+        "--sources-output-dir", str(sources),
+    ])
+    calls = []
+
+    def forbidden_live_access(*_args, **_kwargs):
+        calls.append("live_access")
+        raise AssertionError("non-main ref must be rejected before any live-access gate")
+
+    monkeypatch.setattr(
+        forward_capture, "require_v2_live_access", forbidden_live_access
+    )
+    with pytest.raises(RuntimeError, match="must run from main"):
+        forward_capture.main()
+
+    assert calls == []
+    assert not output.parent.exists()
+    assert not sources.exists()
+
 
 def test_original_forward_cli_keeps_live_access_gate_before_private_metadata(monkeypatch, tmp_path):
     monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
