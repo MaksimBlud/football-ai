@@ -64,6 +64,13 @@ jobs:
           test -n "$SUPABASE_KEY"
           python serie_a_v2_current_form_source_capture.py \
             --output-dir artifacts/serie_a_v2_current_form_source_capture
+      - name: Recheck repository is private before V2 source artifact upload
+        id: private-repo-before-upload
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python verify_private_repo_before_v2_capture.py
       - name: Archive source bytes and gate manifest for future quotes only
         if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
