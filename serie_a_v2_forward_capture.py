@@ -979,6 +979,8 @@ def main() -> None:
     args = parser.parse_args()
     if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
         raise RuntimeError("wrong GitHub repository scope")
+    if os.environ.get("GITHUB_REF") != "refs/heads/main":
+        raise RuntimeError("original V2 forward capture must run from main")
     require_v2_live_access()
     token = os.environ.get("GITHUB_TOKEN", "")
     if not token:
