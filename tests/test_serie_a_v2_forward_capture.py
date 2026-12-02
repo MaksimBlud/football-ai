@@ -940,6 +940,41 @@ def _with_private_repository(fake_get, *, private=True, full_name="MaksimBlud/fo
         return fake_get(url, **kwargs)
     return get
 
+@pytest.mark.parametrize(
+    ("environment_key", "value", "message"),
+    [
+        ("GITHUB_REPOSITORY", "attacker/football-ai", "original GitHub repository"),
+        ("GITHUB_REF", "refs/heads/research/untrusted", "refs/heads/main"),
+    ],
+)
+def test_get_archive_rejects_noncanonical_context_before_rights_or_http(
+    monkeypatch, environment_key, value, message
+):
+    monkeypatch.setenv(environment_key, value)
+    calls = []
+    monkeypatch.setattr(
+        forward_capture, "require_v2_live_access",
+        lambda: calls.append("live-access"),
+    )
+    monkeypatch.setattr(
+        forward_capture, "require_original_forward_rights",
+        lambda: calls.append("provider-rights"),
+    )
+    monkeypatch.setattr(
+        forward_capture, "require_private_repository",
+        lambda **kwargs: calls.append("private-repository"),
+    )
+
+    def forbidden_http(*args, **kwargs):
+        calls.append("http")
+        raise AssertionError("source ZIP HTTP must not run outside canonical main context")
+
+    with pytest.raises(RuntimeError, match=message):
+        get_archive(123, token="synthetic-token", get=forbidden_http)
+
+    assert calls == []
+
+
 def test_get_archive_requires_private_repository_before_source_zip_download(monkeypatch):
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     calls = []
