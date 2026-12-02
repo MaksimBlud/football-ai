@@ -14,6 +14,8 @@ from serie_a_v2_current_form_forward_capture import (
     MANIFEST_FILENAME,
     SOURCE_WORKFLOW_PATH,
     SOURCE_CAPTURE_SCRIPT_PATH,
+    SOURCE_CAPTURE_WORKFLOW_NAME,
+    SOURCE_CAPTURE_JOB_NAME,
     EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1,
     EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1,
     prepare_forward_capture,
@@ -240,18 +242,44 @@ def _github_response(payload):
     return Response()
 
 
-def _source_run_payload():
+def _source_run_payload(**altered):
     return {
         "id": 123,
+        "name": SOURCE_CAPTURE_WORKFLOW_NAME,
         "path": SOURCE_WORKFLOW_PATH,
         "head_branch": "main",
         "head_sha": HEAD,
         "status": "completed",
         "conclusion": "success",
         "event": "schedule",
+        "run_attempt": 1,
         "created_at": PARENT_CREATED,
+        "run_started_at": "2026-10-18T06:00:02+00:00",
         "updated_at": PARENT_COMPLETED,
+        **altered,
     }
+
+
+def _source_job_payload(**altered):
+    return {
+        "id": 456,
+        "name": SOURCE_CAPTURE_JOB_NAME,
+        "workflow_name": SOURCE_CAPTURE_WORKFLOW_NAME,
+        "run_id": 123,
+        "run_attempt": 1,
+        "head_branch": "main",
+        "head_sha": HEAD,
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-10-18T06:00:05+00:00",
+        "started_at": "2026-10-18T06:00:10+00:00",
+        "completed_at": PARENT_COMPLETED,
+        **altered,
+    }
+
+
+def _source_jobs_payload(job=None, *, total_count=1):
+    return {"total_count": total_count, "jobs": [_source_job_payload() if job is None else job]}
 
 
 def _source_component_metadata(component_path, **altered):
@@ -268,6 +296,8 @@ def test_verify_source_run_pins_exact_workflow_and_capture_script_at_parent_comm
     responses = {
         f"https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/123":
             _source_run_payload(),
+        f"https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/123/jobs?per_page=100":
+            _source_jobs_payload(),
         f"https://api.github.com/repos/MaksimBlud/football-ai/contents/{SOURCE_WORKFLOW_PATH}?ref={HEAD}":
             _source_component_metadata(SOURCE_WORKFLOW_PATH),
         f"https://api.github.com/repos/MaksimBlud/football-ai/contents/{SOURCE_CAPTURE_SCRIPT_PATH}?ref={HEAD}":
@@ -288,6 +318,10 @@ def test_verify_source_run_pins_exact_workflow_and_capture_script_at_parent_comm
         get=get, blob_cache=cache,
     )
     assert proof["source_workflow_blob_sha1"] == EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1
+    assert proof["source_job_id"] == 456
+    assert proof["source_job_name"] == SOURCE_CAPTURE_JOB_NAME
+    assert proof["source_job_completed_at_utc"] == PARENT_COMPLETED
+    assert proof["run_completed_at_utc"] == PARENT_COMPLETED
     assert proof["source_capture_script_path"] == SOURCE_CAPTURE_SCRIPT_PATH
     assert proof["source_capture_script_blob_sha1"] == EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1
     assert calls == list(responses)
@@ -312,6 +346,7 @@ def test_verify_source_run_rejects_changed_source_workflow_or_capture_script(pat
     archive = {"run_id": 123, "head_sha": HEAD, "created_at": ARTIFACT_CREATED}
     responses = [
         _source_run_payload(),
+        _source_jobs_payload(),
         _source_component_metadata(SOURCE_WORKFLOW_PATH, **(
             altered if path == SOURCE_WORKFLOW_PATH else {}
         )),
@@ -1026,3 +1061,143 @@ def test_unchecked_current_form_forward_helpers_require_internal_capability_befo
 
     assert network_calls == []
     assert cache_calls == []
+
+
+def test_verify_source_run_uses_exact_source_job_completion_not_workflow_updated_at():
+    archive = {"run_id": 123, "head_sha": HEAD, "created_at": ARTIFACT_CREATED}
+    quote_time = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
+    run = _source_run_payload(updated_at="2026-10-19T05:41:00+00:00")
+    responses = {
+        f"https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/123": run,
+        f"https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/123/jobs?per_page=100": _source_jobs_payload(),
+        f"https://api.github.com/repos/MaksimBlud/football-ai/contents/{SOURCE_WORKFLOW_PATH}?ref={HEAD}": _source_component_metadata(SOURCE_WORKFLOW_PATH),
+        f"https://api.github.com/repos/MaksimBlud/football-ai/contents/{SOURCE_CAPTURE_SCRIPT_PATH}?ref={HEAD}": _source_component_metadata(SOURCE_CAPTURE_SCRIPT_PATH),
+    }
+
+    def get(url, headers, timeout):
+        return _github_response(responses[url])
+
+    proof = verify_source_run(
+        archive, quote_time=quote_time, token="synthetic-github-token", get=get
+    )
+    assert proof["run_completed_at_utc"] == PARENT_COMPLETED
+    assert datetime.fromisoformat(proof["run_completed_at_utc"]) < quote_time
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("name", "unexpected-job", "job identity mismatch"),
+        ("workflow_name", "unexpected-workflow", "job identity mismatch"),
+        ("run_id", 999, "job identity mismatch"),
+        ("run_attempt", 2, "job identity mismatch"),
+        ("head_branch", "feature", "job identity mismatch"),
+        ("head_sha", "0" * 40, "job identity mismatch"),
+        ("status", "in_progress", "not completed successfully"),
+        ("conclusion", "failure", "not completed successfully"),
+    ],
+)
+def test_verify_source_run_rejects_wrong_or_unsuccessful_source_job(field, value, message):
+    archive = {"run_id": 123, "head_sha": HEAD, "created_at": ARTIFACT_CREATED}
+    job = _source_job_payload(**{field: value})
+    responses = [
+        _source_run_payload(),
+        _source_jobs_payload(job),
+    ]
+
+    def get(_url, headers, timeout):
+        return _github_response(responses.pop(0))
+
+    with pytest.raises(ValueError, match=message):
+        verify_source_run(
+            archive,
+            quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            token="synthetic-github-token",
+            get=get,
+        )
+
+
+@pytest.mark.parametrize(
+    ("jobs_payload", "message"),
+    [
+        ({"total_count": 0, "jobs": []}, "exactly one capture job"),
+        ({"total_count": 2, "jobs": [_source_job_payload(), _source_job_payload()]}, "exactly one capture job"),
+        ({"total_count": 2, "jobs": [_source_job_payload()]}, "malformed or truncated"),
+    ],
+)
+def test_verify_source_run_fails_closed_on_ambiguous_or_truncated_job_catalog(jobs_payload, message):
+    archive = {"run_id": 123, "head_sha": HEAD, "created_at": ARTIFACT_CREATED}
+    responses = [
+        _source_run_payload(),
+        jobs_payload,
+    ]
+
+    def get(_url, headers, timeout):
+        return _github_response(responses.pop(0))
+
+    with pytest.raises(ValueError, match=message):
+        verify_source_run(
+            archive,
+            quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            token="synthetic-github-token",
+            get=get,
+        )
+
+
+@pytest.mark.parametrize(
+    ("artifact_created", "job_completed", "quote_time", "message"),
+    [
+        (
+            datetime(2026, 10, 18, 6, 0, 9, tzinfo=timezone.utc),
+            PARENT_COMPLETED,
+            datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            "not created inside its verified job",
+        ),
+        (
+            datetime(2026, 10, 18, 6, 32, 1, tzinfo=timezone.utc),
+            PARENT_COMPLETED,
+            datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            "not created inside its verified job",
+        ),
+        (
+            ARTIFACT_CREATED,
+            PARENT_COMPLETED,
+            datetime(2026, 10, 18, 6, 31, 30, tzinfo=timezone.utc),
+            "did not finish strictly before quote",
+        ),
+    ],
+)
+def test_verify_source_run_requires_artifact_inside_job_and_job_before_quote(
+    artifact_created, job_completed, quote_time, message
+):
+    archive = {"run_id": 123, "head_sha": HEAD, "created_at": artifact_created}
+    job = _source_job_payload(completed_at=job_completed)
+    responses = [
+        _source_run_payload(),
+        _source_jobs_payload(job),
+    ]
+
+    def get(_url, headers, timeout):
+        return _github_response(responses.pop(0))
+
+    with pytest.raises(ValueError, match=message):
+        verify_source_run(
+            archive, quote_time=quote_time,
+            token="synthetic-github-token", get=get,
+        )
+
+
+def test_verify_source_run_rejects_missing_or_naive_artifact_timestamp():
+    quote_time = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
+    for artifact_created in (None, datetime(2026, 10, 18, 6, 31)):
+        archive = {"run_id": 123, "head_sha": HEAD, "created_at": artifact_created}
+        responses = [_source_run_payload(), _source_jobs_payload()]
+
+        def get(_url, headers, timeout):
+            return _github_response(responses.pop(0))
+
+        with pytest.raises(ValueError, match="timezone-aware"):
+            verify_source_run(
+                archive, quote_time=quote_time,
+                token="synthetic-github-token", get=get,
+            )

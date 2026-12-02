@@ -50,6 +50,8 @@ GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
 ARTIFACT_NAME = "serie-a-v2-current-form-source-capture"
 SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-current-form-source-capture.yml"
 SOURCE_CAPTURE_SCRIPT_PATH = "serie_a_v2_current_form_source_capture.py"
+SOURCE_CAPTURE_WORKFLOW_NAME = "Serie A V2 Current-Form Source Capture"
+SOURCE_CAPTURE_JOB_NAME = "capture-current-form"
 EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1 = "522fe1ec96f983e450f1ce4bf127e082ae42d1a9"
 EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "5691b342f3068e6ff3ed27fea6ce2e9947db7f32"
 SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V1"
@@ -212,7 +214,10 @@ def verify_source_run(
     get=requests.get,
     blob_cache: dict[tuple[str, str], str] | None = None,
 ) -> dict:
+    """Authenticate the exact source-producing job and its true completion boundary."""
     _require_current_form_forward_rights()
+    if not isinstance(quote_time, datetime) or quote_time.tzinfo is None or quote_time.utcoffset() is None:
+        raise ValueError("source quote time must be timezone-aware")
     run_id = archive.get("run_id")
     head_sha = archive.get("head_sha")
     if type(run_id) is not int or run_id <= 0:
@@ -225,16 +230,67 @@ def verify_source_run(
     )
     if (run.get("id") != run_id
             or run.get("path") != SOURCE_WORKFLOW_PATH
+            or run.get("name") != SOURCE_CAPTURE_WORKFLOW_NAME
             or run.get("head_branch") != "main"
             or run.get("head_sha") != head_sha
             or run.get("status") != "completed"
             or run.get("conclusion") != "success"
             or run.get("event") not in ("push", "schedule", "workflow_dispatch")):
         raise ValueError("artifact parent is not a successful main current-form source run")
-    created = parse_utc(run["created_at"])
-    completed = parse_utc(run["updated_at"])
-    if not (created <= archive["created_at"] <= completed < quote_time):
-        raise ValueError("source workflow/artifact did not finish strictly before quote")
+    run_attempt = run.get("run_attempt")
+    if type(run_attempt) is not int or run_attempt <= 0:
+        raise ValueError("current-form source workflow has an invalid run attempt")
+    try:
+        run_created = parse_utc(run["created_at"])
+        run_started = parse_utc(run["run_started_at"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("current-form source workflow timestamps are missing or invalid") from exc
+    if run_created > run_started:
+        raise ValueError("current-form source workflow timestamps are not ordered")
+
+    jobs_url = f"{GITHUB_API}/actions/runs/{run_id}/jobs?per_page=100"
+    jobs_data = _github_json_unchecked(
+        jobs_url, token=token, get=get,
+        _authorization=_FORWARD_INTERNAL_AUTHORITY,
+    )
+    jobs = jobs_data.get("jobs")
+    total_count = jobs_data.get("total_count")
+    if (not isinstance(jobs, list) or type(total_count) is not int
+            or total_count != len(jobs)):
+        raise ValueError("current-form source job list is malformed or truncated")
+    if len(jobs) != 1 or not isinstance(jobs[0], dict):
+        raise ValueError("current-form source workflow must contain exactly one capture job")
+    job = jobs[0]
+    if (job.get("name") != SOURCE_CAPTURE_JOB_NAME
+            or job.get("workflow_name") != SOURCE_CAPTURE_WORKFLOW_NAME
+            or job.get("run_id") != run_id
+            or job.get("run_attempt") != run_attempt
+            or job.get("head_branch") != "main"
+            or job.get("head_sha") != head_sha):
+        raise ValueError("current-form source job identity mismatch")
+    if job.get("status") != "completed" or job.get("conclusion") != "success":
+        raise ValueError("current-form source job is not completed successfully")
+    job_id = job.get("id")
+    if type(job_id) is not int or job_id <= 0:
+        raise ValueError("current-form source job has an invalid id")
+    try:
+        job_created = parse_utc(job["created_at"])
+        job_started = parse_utc(job["started_at"])
+        job_completed = parse_utc(job["completed_at"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("current-form source job timestamps are missing or invalid") from exc
+    if not (run_created <= job_created <= job_started
+            and run_started <= job_started < job_completed):
+        raise ValueError("current-form source job timestamps are not strictly ordered")
+    artifact_created = archive.get("created_at")
+    if (not isinstance(artifact_created, datetime)
+            or artifact_created.tzinfo is None
+            or artifact_created.utcoffset() is None):
+        raise ValueError("current-form source artifact creation time must be timezone-aware")
+    if not job_started < artifact_created <= job_completed:
+        raise ValueError("current-form source artifact was not created inside its verified job")
+    if not job_completed < quote_time:
+        raise ValueError("current-form source job did not finish strictly before quote")
 
     workflow_blob_sha1 = _verify_source_component_blob_unchecked(
         SOURCE_WORKFLOW_PATH,
@@ -260,11 +316,21 @@ def verify_source_run(
         "run_id": run_id,
         "run_head_sha": head_sha,
         "workflow_path": SOURCE_WORKFLOW_PATH,
+        "workflow_name": SOURCE_CAPTURE_WORKFLOW_NAME,
         "source_workflow_blob_sha1": workflow_blob_sha1,
         "source_capture_script_path": SOURCE_CAPTURE_SCRIPT_PATH,
         "source_capture_script_blob_sha1": capture_script_blob_sha1,
-        "run_created_at_utc": created.isoformat(),
-        "run_completed_at_utc": completed.isoformat(),
+        "run_attempt": run_attempt,
+        "run_created_at_utc": run_created.isoformat(),
+        "run_started_at_utc": run_started.isoformat(),
+        "source_job_id": job_id,
+        "source_job_name": SOURCE_CAPTURE_JOB_NAME,
+        "source_job_run_attempt": run_attempt,
+        "source_job_head_sha": head_sha,
+        "source_job_started_at_utc": job_started.isoformat(),
+        "source_job_completed_at_utc": job_completed.isoformat(),
+        "source_artifact_created_at_utc": artifact_created.isoformat(),
+        "run_completed_at_utc": job_completed.isoformat(),
     }
 
 def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
