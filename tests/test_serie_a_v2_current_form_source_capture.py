@@ -1207,7 +1207,7 @@ def test_current_csv_rejects_a_team_with_two_fixtures_on_the_same_date_after_ali
     second[1], second[2] = second_home, second_away
     lines[1] = ",".join(first)
     lines[2] = ",".join(second)
-    raw = ("\\n".join(lines) + "\\n").encode()
+    raw = ("\n".join(lines) + "\n").encode()
 
     with pytest.raises(
         ValueError,
@@ -1226,7 +1226,7 @@ def test_current_csv_allows_different_teams_to_play_on_the_same_date():
     second[0] = first[0]
     second[1], second[2] = "Other Home", "Other Away"
     lines[2] = ",".join(second)
-    raw = ("\\n".join(lines) + "\\n").encode()
+    raw = ("\n".join(lines) + "\n").encode()
 
     frame, _excluded, _total = validate_current_season_csv(
         raw,
