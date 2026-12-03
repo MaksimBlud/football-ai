@@ -328,7 +328,7 @@ def _archive_with_historical_values(raw, archive, updates):
         for field, value in row_updates.items():
             fields[header.index(field)] = str(value)
         lines[row_index + 1] = ",".join(fields)
-    files[filename] = ("\\n".join(lines) + "\\n").encode("utf-8")
+    files[filename] = ("\n".join(lines) + "\n").encode("utf-8")
 
     manifest = json.loads(files[MANIFEST_FILENAME])
     source_item = next(
@@ -337,7 +337,7 @@ def _archive_with_historical_values(raw, archive, updates):
     )
     source_item["csv_sha256"] = hashlib.sha256(files[filename]).hexdigest()
     files[MANIFEST_FILENAME] = (
-        json.dumps(manifest, sort_keys=True) + "\\n"
+        json.dumps(manifest, sort_keys=True) + "\n"
     ).encode("utf-8")
 
     output = BytesIO()
