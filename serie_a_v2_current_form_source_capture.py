@@ -280,7 +280,7 @@ def _read_completed_primary_event_count_unchecked(
     )["canonical_unique_fixture_identities"]
 
 
-def _read_completed_primary_event_summary(client: Any, *, now: datetime) -> dict[str, Any]:
+def read_completed_primary_event_summary(client: Any, *, now: datetime) -> dict[str, Any]:
     """Guard direct metadata reads before touching the supplied client."""
     _require_current_form_source_capture_access()
     return _read_completed_primary_event_summary_unchecked(
@@ -290,7 +290,7 @@ def _read_completed_primary_event_summary(client: Any, *, now: datetime) -> dict
 
 def _read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
     """Compatibility wrapper; the canonical gate is the full identity summary."""
-    return _read_completed_primary_event_summary(
+    return read_completed_primary_event_summary(
         client, now=now
     )["canonical_unique_fixture_identities"]
 
