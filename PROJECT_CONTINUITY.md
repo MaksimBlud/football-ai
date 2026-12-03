@@ -7533,3 +7533,39 @@ The current Supabase table inspection still reports RLS disabled on five public 
 - Root [PR #781](https://github.com/MaksimBlud/football-ai/pull/781) remains OPEN / Ready for review / mergeable / unmerged at exact HEAD `7c7d444de452ab2d0765001283d3a16ff60a1620`, base main `40887ebb215730190d7a6c7a1693373ec4afcdfc`. Exact root checks re-read: eight PR validation workflows SUCCESS plus one exact-head push workflow SUCCESS.
 - Main remains public; root hold is not active until HUMAN-MERGE and a post-merge fresh-main audit. No source/provider access, Supabase write/DDL, paid request, protected outcome read, production `.pkl` change, main update, merge, or schedule/other-agent setting change occurred in this iteration.
 - #1082 remains Draft and must not merge before #1081 and the full source-integrity ancestry, with #781 integrated separately under HUMAN-MERGE.
+
+
+## 2026-12-03 08:52 UTC — all-league pre-match quote inventory and provider-rights hold
+
+### Read-only Supabase inventory
+
+At 2026-12-03 08:52 UTC, a SELECT-only aggregate of `public.odds_snapshots` used only league, event identity, snapshot/persistence timestamps and kickoff. No odds values, scores, settlement fields or target outcomes were selected. A row is counted as strictly pre-match only when both `snapshot_time_utc < commence_time_utc` and `created_at < commence_time_utc`.
+
+| League | Snapshot rows | Distinct events | Strict pre-match rows | Latest strict pre-match snapshot (UTC) |
+|---|---:|---:|---:|---|
+| BUNDESLIGA | 404 | 35 | 394 | 2026-09-11 15:49:52.864729 |
+| EPL | 1,151 | 70 | 1,135 | 2026-10-09 15:25:57.102061 |
+| EREDIVISIE | 412 | 39 | 410 | 2026-09-11 15:50:20.804995 |
+| LA_LIGA | 806 | 52 | 798 | 2026-09-11 15:45:28.192487 |
+| LIGUE_1 | 394 | 35 | 387 | 2026-09-11 15:49:24.632280 |
+| PRIMEIRA_LIGA | 9 | 9 | 9 | 2026-09-11 16:06:24.367764 |
+| RPL | 156 | 15 | 153 | 2026-09-05 15:07:55.574301 |
+| SERIE_A | 625 | 63 | 620 | 2026-10-13 14:48:53.042620 |
+| TURKEY_SUPER_LIG | 9 | 9 | 9 | 2026-09-11 16:06:26.034182 |
+| **TOTAL** | **3,966** | **327** | **3,915** | — |
+
+The same aggregate found **0 future events** with both snapshot and persistence timestamps strictly before kickoff. This is a market-data availability blocker across the inspected leagues, not evidence that the model failed or succeeded.
+
+### Provider-rights stop is binding
+
+- Open [PR #1008](https://github.com/MaksimBlud/football-ai/pull/1008), exact HEAD `8045daaf5b2420987e271569062945fb0d62b19f`, explicitly records automated source capture=false, frozen inference=false, AI training=false, commercial/public product use=false and provider authorization=null. Its exact PR Actions run #46162863674 passed on Python 3.11 and 3.12 (465 tests each).
+- Root [PR #781](https://github.com/MaksimBlud/football-ai/pull/781) remains OPEN / Ready for review / unmerged at `7c7d444de452ab2d0765001283d3a16ff60a1620`; main remains public and branch protection is disabled. Until provider authorization is separately cleared and the root hold is manually integrated, do not initiate further Football-Data source capture, frozen inference, or reuse public raw-source artifacts. “Free” does not itself grant automated-use rights.
+- This run made no provider request or source download.
+
+### Clarification of the open source-first branches
+
+- Main `serie_a_v2_forward_capture.py` remains quote-first: it imports the database, reads saved quotes, and only then discovers source archives. Main workflow `.github/workflows/serie-a-v2-forward-preview.yml` still exposes job-level Supabase credentials and an `if: always()` artifact upload. These are exact current-main files, not a branch-only observation.
+- Original-forward source-first capability work is in open PR #1042, current HEAD `be42021739142cecf6a8b0ba983998ce8ba25db7`; exact associated source-first and frozen-shadow runs #46876867864 and #46876867929 completed SUCCESS. It remains a Draft child of #1041 and is not on main. PR #1080 explicitly requires the #1042 source-first ancestry and descendants to be restacked on the exact historical-count parser changes before integration.
+- PR #1082 HEAD `6ff39c8310977e39bf6b8f42d403b85a49bf6379` changes only `tests/test_serie_a_v2_current_form_forward_capture.py`. Exact run #47061725023 passed 424 tests on each of Python 3.11 and 3.12. It is current-form CLI regression coverage on the #1081 branch; it does **not** change main or repair the original-forward quote-first main CLI.
+
+No merge, main update, source download, paid API call, Supabase write/DDL, target-outcome read, inference, production `.pkl` change, schedule change or other-agent setting change occurred while preparing this addendum.
