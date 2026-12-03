@@ -21,6 +21,7 @@ from serie_a_v2_current_form_source_capture import (
     CURRENT_URL,
     MANIFEST_FILENAME,
     MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
+    NUMERIC_COLUMNS,
     REQUIRED_COLUMNS,
     capture_source_archive,
     count_unique_completed_primary_events,
