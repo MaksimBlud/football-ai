@@ -1,7 +1,7 @@
 {
   "schema_version": "MARKET_ANCHOR_1X2_V2_PROVIDER_AUDIT_V1",
   "provider": "Big Balls Sports Data",
-  "reviewed_at_utc": "2026-11-27T08:21:55Z",
+  "reviewed_at_utc": "2026-12-03T18:56:40Z",
   "decision": "HOLD_NO_INTEGRATION",
   "official_evidence": {
     "terms_url": "https://bigballsdata.com/legal/terms",
@@ -27,7 +27,7 @@
     "terms_page_checked_at_utc": "2026-11-26T12:49:41Z",
     "serie_a_page_checked_at_utc": "2026-11-27T06:42:00Z",
     "licence_notices_url": "https://bigballsdata.com/attribution",
-    "licence_notices_checked_at_utc": "2026-11-26T12:49:41Z",
+    "licence_notices_checked_at_utc": "2026-12-03T18:56:40Z",
     "changelog_checked_at_utc": "2026-11-26T12:49:41Z",
     "current_serie_a_page_source_freshness_utc": "2026-11-19T05:54:00Z",
     "current_serie_a_standings_source_as_of_utc": "2026-11-19T05:12:00Z",
@@ -38,7 +38,14 @@
     "league_endpoint_registry_checked_at_utc": "2026-11-27T08:21:55Z",
     "coverage_page_url": "https://bigballsdata.com/coverage",
     "coverage_page_checked_at_utc": "2026-11-27T08:21:55Z",
-    "coverage_page_last_refreshed": "2026-11-06"
+    "coverage_page_last_refreshed": "2026-11-06",
+    "about_url": "https://bigballsdata.com/about",
+    "about_checked_at_utc": "2026-12-03T18:56:40Z",
+    "bigballs_changelog_checked_at_utc": "2026-12-03T18:56:40Z",
+    "football_data_org_terms_url": "https://www.football-data.org/client/register",
+    "football_data_org_pricing_url": "https://www.football-data.org/pricing",
+    "football_data_org_coverage_url": "https://www.football-data.org/coverage",
+    "football_data_org_api_policies_url": "https://docs.football-data.org/general/v4/policies.html"
   },
   "provider_terms": {
     "api_response_storage_permitted": true,
@@ -53,7 +60,9 @@
     "upstream_field_level_rights_independently_verified": false,
     "upstream_sublicensing_authority_independently_verified": false,
     "raw_data_redistribution_prohibited": true,
-    "source_correction_after_full_time_documented": true
+    "source_correction_after_full_time_documented": true,
+    "upstream_source_attribution_names_football_data_org": true,
+    "upstream_field_level_mapping_documented": false
   },
   "free_plan": {
     "monthly_price_usd": 0,
@@ -66,7 +75,7 @@
     "odds_available": false,
     "expected_goals_available_on_free": false,
     "match_statistics_endpoint": "GET /v1/matches/{id}/statistics",
-    "match_statistics_endpoint_free_status": "CONFLICTING_OFFICIAL_DOCUMENTATION",
+    "match_statistics_endpoint_free_status": "DOCUMENTED_FREE_IN_CURRENT_OPENAPI_AND_2026_11_11_CHANGELOG",
     "changelog_says_statistics_endpoint_free_from": "2026-11-11",
     "serie_a_page_matrix_still_labels_statistics_endpoint": true,
     "serie_a_faq_says_route_free_but_expected_goals_solo_plus": true,
@@ -78,7 +87,7 @@
     "pricing_page_summary_says_current_season": true,
     "pricing_page_plan_bullet_says_current_plus_most_recent_season": true,
     "pricing_page_internal_season_depth_conflict": true,
-    "endpoint_entitlement_status": "HOLD_REGISTRY_FREE_BUT_SERIE_A_MATRIX_EDGE_CONFLICT",
+    "endpoint_entitlement_status": "FREE_DOCUMENTED_IN_OPENAPI_AND_CHANGELOG; SOCCER_HUB_SOLO_LABEL_IS_STALE_OR_UNRECONCILED",
     "endpoint_plan_conflict": true,
     "soccer_hub_endpoint_min_plan": "free",
     "serie_a_page_matrix_endpoint_min_plan": "edge",
@@ -104,14 +113,21 @@
     "changelog_free_sport_scope_effective_date": "2026-10-26",
     "changelog_existing_free_key_scope_grace_end": "2026-11-24",
     "league_endpoint_registry_statistics_min_plan": "free",
-    "league_endpoint_registry_is_gateway_enforced": true
+    "league_endpoint_registry_is_gateway_enforced": true,
+    "latest_openapi_min_plan": "free",
+    "latest_changelog_free_effective_date": "2026-11-11",
+    "latest_expected_goals_min_plan": "solo",
+    "latest_serie_a_page_current_statistics_matrix": "NOT_PRESENT_ON_CURRENT_PAGE",
+    "latest_serie_a_page_faq_statistics_claim": "FREE",
+    "latest_soccer_hub_statistics_table_plan": "solo",
+    "latest_plan_interpretation": "OpenAPI x-bbs-min-plan=free plus the 2026-11-11 changelog are the strongest current entitlement evidence; expected_goals is Solo+. The older soccer-hub route table still says Solo and is stale/unreconciled. Do not treat the plan conflict as a reason to use a paid route; do not make a request until upstream rights and field completeness are cleared."
   },
   "coverage": {
     "all_seasons_finished_matches": 4591,
     "all_seasons_matches_with_team_stats": 4210,
     "all_seasons_team_stats_coverage": 0.917,
-    "current_2026_27_match_level_coverage": "UNKNOWN",
-    "field_level_corner_yellow_red_card_coverage": "UNKNOWN",
+    "current_2026_27_match_level_coverage": "UNKNOWN_AFTER_2026-11-29",
+    "field_level_corner_yellow_red_card_coverage": "LAST_PUBLISHED_SNAPSHOT_100_PERCENT_ON_110_MATCHES_AS_OF_2026-11-29; CURRENT_DENOMINATOR_UNKNOWN",
     "coverage_snapshot_last_refreshed": "2026-11-06",
     "no_authenticated_free_plan_response_reviewed": true,
     "serie_a_page_current_season": "2026-27",
@@ -119,7 +135,22 @@
     "serie_a_page_standings_source_as_of_utc": "2026-11-19T05:12:00Z",
     "aggregate_team_stats_coverage_not_current_season_proof": true,
     "coverage_page_team_stats_status": "PARTIAL",
-    "coverage_page_last_refreshed": "2026-11-06"
+    "coverage_page_last_refreshed": "2026-11-06",
+    "latest_public_data_quality_snapshot_date": "2026-11-29",
+    "latest_public_data_quality_snapshot_finished_matches": 110,
+    "latest_public_data_quality_snapshot_fields_pct": {
+      "corners": 100,
+      "half_time_corners": 100,
+      "corner_line": 100,
+      "odds": 100,
+      "events": 100,
+      "live_stats": 100,
+      "cards": 100
+    },
+    "latest_public_data_quality_snapshot_plan_label": [
+      "Pro",
+      "Ultra"
+    ]
   },
   "original_v2_feature_mapping": {
     "results_and_goals": "Potentially derivable from canonical match final scores.",
@@ -147,7 +178,13 @@
     "statistics_endpoint_mode": "STORED_ONLY_POST_MATCH",
     "statistics_endpoint_updates_hourly": true,
     "upstream_post_match_availability_delay_minutes_approx": 30,
-    "provider_page_says_latest_source_date_should_be_preserved": true
+    "provider_page_says_latest_source_date_should_be_preserved": true,
+    "per_team_last_written_timestamp_documented": true,
+    "per_team_last_written_timestamp_field": "FixtureTeamStatistics.stats_as_of",
+    "per_field_correction_timestamp_documented": false,
+    "first_observed_timestamp_semantics_documented": false,
+    "stats_as_of_is_last_written_not_first_observed": true,
+    "stats_as_of_is_per_team_not_per_field": true
   },
   "private_archive_protocol_if_later_authorized": {
     "preserve_exact_response_body_bytes": true,
@@ -200,7 +237,9 @@
     "Local receipt UTC and SHA-256 prove project possession of exact bytes before a later quote, not the provider's upstream first observation or correction history.",
     "Retention after account closure is not explicitly defined, private raw storage is not yet available in the public repository, and separate owner authorization has not been provided.",
     "The canonical rights manifest remains HOLD_NO_INTEGRATION; integration, automated capture and frozen inference remain false.",
-    "2026-11-27 live follow-up: the dedicated Serie A page's league-endpoints.json registry lists GET /v1/matches/{id}/statistics as Free and says the endpoint catalogue is generated from the same registry the gateway enforces; the same page's capability matrix still lists the route as Edge. This narrows but does not eliminate the first-party documentation conflict. No authenticated Free response or provider clarification was obtained."
+    "2026-11-27 live follow-up: the dedicated Serie A page's league-endpoints.json registry lists GET /v1/matches/{id}/statistics as Free and says the endpoint catalogue is generated from the same registry the gateway enforces; the same page's capability matrix still lists the route as Edge. This narrows but does not eliminate the first-party documentation conflict. No authenticated Free response or provider clarification was obtained.",
+    "The latest OpenAPI and 2026-11-11 changelog document the BigBalls match-statistics route as Free, with expected_goals Solo+. However, the provider's licence notices attribute football data to Football-Data.org, whose Free tier covers basic fixtures/results/tables while corners/cards are listed in a separate €15/month statistics add-on. BigBalls may have a separate licence or different upstream for those fields, but the public field-level mapping and sublicensing authority are not independently verified. Keep HOLD.",
+    "The per-team stats_as_of timestamp is a last-written time, not first observation or correction history. It can support source-before-quote when combined with local receipt time and exact-body SHA, but no real response has been inspected and current 2026/27 per-fixture completeness after the 2026-11-29 110-match snapshot is unknown."
   ],
   "integration_allowed": false,
   "automated_capture_authorized": false,
@@ -234,5 +273,152 @@
     "canonical_rights_manifest_pinned_by_git_blob_sha1": true,
     "caller_supplied_rights_mapping_accepted": false,
     "any_future_rights_change_requires_separately_reviewed_manifest_and_pin_update": true
+  },
+  "latest_official_recheck": {
+    "reviewed_at_utc": "2026-12-03T18:56:40Z",
+    "evidence_type": "PUBLIC_OFFICIAL_DOCUMENTATION_ONLY",
+    "bigballs_provider": {
+      "terms_url": "https://bigballsdata.com/legal/terms",
+      "terms_effective_date": "2026-08-10",
+      "terms_allow_private_response_storage": true,
+      "terms_allow_internal_model_training_evaluation_backtesting": true,
+      "terms_allow_derived_outputs": true,
+      "terms_prohibit_raw_feed_resale_and_redistribution": true,
+      "about_url": "https://bigballsdata.com/about",
+      "about_claims_free_tier_commercial_use": true,
+      "about_claims_industry_relationships_data_licensing_and_legal_support": true
+    },
+    "bigballs_licence_notice": {
+      "url": "https://bigballsdata.com/attribution",
+      "football_attribution_text": "Football data provided by the Football-Data.org API",
+      "source_is_field_level_mapped": false
+    },
+    "bigballs_statistics_endpoint": {
+      "openapi_url": "https://bigballsdata.com/openapi.json",
+      "path": "/v1/matches/{id}/statistics",
+      "minimum_plan": "free",
+      "changelog_free_plan_effective_date": "2026-11-11",
+      "expected_goals_minimum_plan": "solo",
+      "mode": "STORED_ONLY_POST_MATCH",
+      "upstream_post_match_availability_minutes_approx": 30,
+      "persistence_cadence": "hourly",
+      "fields": [
+        "corner_kicks",
+        "yellow_cards",
+        "red_cards",
+        "stats_as_of",
+        "shots_on_target",
+        "shots_off_target",
+        "fouls",
+        "offsides",
+        "goalkeeper_saves",
+        "total_passes",
+        "accurate_passes",
+        "pass_percentage"
+      ],
+      "stats_as_of_semantics": "per-team last-written timestamp by producer; data timestamp, not cache age",
+      "stats_as_of_is_first_observed": false,
+      "stats_as_of_is_per_field": false,
+      "expected_goals_as_of_minimum_plan": "solo",
+      "no_stats_response": "200 with meta.available=false and null sides",
+      "route_fetches_upstream_on_read": false
+    },
+    "bigballs_changelog": {
+      "url": "https://bigballsdata.com/whats-new",
+      "2026-11-11": "match statistics endpoint changed to Free; expected_goals remains Solo+",
+      "2026-11-29": "separate stats_as_of and expected_goals_as_of timestamps added per team",
+      "2026-12-01": "free-tier daily limits now derive from the current offer; no statistics entitlement change stated"
+    },
+    "bigballs_public_coverage": {
+      "serie_a_page_url": "https://bigballsdata.com/serie-a-api",
+      "all_history_finished_matches": 4591,
+      "all_history_matches_with_team_stats": 4210,
+      "all_history_team_stats_coverage": 0.917,
+      "page_last_ingested_team_stats": "2026-08-30",
+      "faq_claims_statistics_free": true,
+      "soccer_hub_url": "https://bigballsdata.com/soccer-api",
+      "soccer_hub_statistics_plan_label": "solo",
+      "soccer_hub_page_last_ingested_team_stats": "2026-09-16",
+      "free_history_scope": "current season only",
+      "latest_data_quality_snapshot": {
+        "url": "https://bigballsdata.com/docs/data-quality/3405541143",
+        "reviewed_at_utc": "2026-11-29T16:49:31Z",
+        "page_plan_label": [
+          "Pro",
+          "Ultra"
+        ],
+        "season": "2026/27",
+        "finished_matches": 110,
+        "fields_pct": {
+          "corners": 100,
+          "half_time_corners": 100,
+          "corner_line": 100,
+          "odds": 100,
+          "events": 100,
+          "live_stats": 100,
+          "cards": 100
+        }
+      },
+      "current_2026_27_per_fixture_field_completeness": "UNKNOWN_AFTER_2026-11-29"
+    },
+    "upstream_football_data_org": {
+      "licence_notice_identifies_provider": true,
+      "terms_url": "https://www.football-data.org/client/register",
+      "terms_last_updated": "2018-06-01",
+      "api_free_plan": {
+        "competitions_including_serie_a": true,
+        "features": [
+          "fixtures",
+          "results",
+          "league tables"
+        ],
+        "statistics_addon_included": false,
+        "calls_per_minute": 10
+      },
+      "statistics_addon": {
+        "price_eur_per_month": 15,
+        "requires_regular_plan": true,
+        "fields": [
+          "corners",
+          "free-kicks",
+          "goal-kicks",
+          "offsides",
+          "fouls",
+          "ball possession",
+          "saves",
+          "throw-ins",
+          "shots on/off goal",
+          "cards"
+        ]
+      },
+      "terms_require_visible_attribution": true,
+      "terms_limit_api_key_to_single_application": true,
+      "field_level_mapping_from_bigballs_to_upstream_not_published": true,
+      "sublicense_for_bigballs_statistics_not_independently_verified": true
+    },
+    "interpretation": [
+      "BigBalls' own Terms permit private storage and use of stored responses in internal models for training, evaluation and backtesting, and prohibit raw-feed redistribution.",
+      "The current OpenAPI marks GET /v1/matches/{id}/statistics as Free; the 2026-11-11 changelog says the same. expected_goals and expected_goals_as_of remain Solo+ and are not part of the frozen 19-feature contract.",
+      "The endpoint is stored-only post-match data, persisted hourly; the upstream feed generally posts within about 30 minutes after full time. The per-team stats_as_of timestamp is a last-written time, not first observation or correction history.",
+      "BigBalls' licence notices attribute football data to Football-Data.org API, but do not map specific fields to that upstream.",
+      "Football-Data.org's Free tier lists fixtures, results and league tables; its separate €15/month Statistic Add-On includes corners and cards. This does not prove BigBalls lacks a separate licence or another source, but the public field-level sublicense for these statistics is not independently verified.",
+      "The latest public current-season completeness snapshot remains 110 finished matches as of 2026-11-29, with 100% listed field coverage and a Pro/Ultra page label. Current 2026/27 per-fixture completeness after that date remains unknown; all-history team-stat coverage is 91.7%.",
+      "The source is promising for a future private lagged capture because stats_as_of plus local receipt time and exact-body SHA can establish project possession before a later quote. No actual response has been inspected, so exact 19-feature parity and current-season completeness remain unverified.",
+      "Decision remains HOLD_NO_INTEGRATION. No account/key, API request, download, Supabase access, feature calculation, inference, protected outcome read, model change or production artifact change was performed."
+    ],
+    "project_authorization": {
+      "account_created": false,
+      "api_key_created": false,
+      "provider_api_requests": 0,
+      "source_data_downloads": 0,
+      "response_sha256_captured": false,
+      "supabase_accessed": false,
+      "supabase_writes": 0,
+      "supabase_ddl": 0,
+      "feature_calculation_performed": false,
+      "inference_performed": false,
+      "protected_target_outcomes_read": false,
+      "model_or_production_artifact_changed": false
+    }
   }
 }
