@@ -108,7 +108,7 @@ def test_serie_a_free_access_is_documented_but_field_level_access_is_unverified(
     assert s["pricing_page_free_results_history_months"] == 3
     assert s["data_quality_page_minimum_plan"] == "Pro and Ultra"
     assert s["dedicated_page_finished_matches_last_12_months"] == 381
-    assert s["data_quality_page_finished_matches_last_12_months"] == 384
+    assert s["data_quality_page_finished_matches_last_12_months"] == 380
     assert "not proof" in s["plan_scope_note"].lower()
 
 
@@ -199,18 +199,18 @@ def test_report_and_offline_only_workflow_are_present_and_safe():
     assert "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065" in workflow
 
 
-def test_2026_12_01_official_recheck_keeps_free_serie_a_entitlement_on_hold():
+def test_2026_12_03_official_recheck_keeps_free_statistics_entitlement_on_hold():
     m = manifest()
     review = m["latest_official_recheck"]
-    assert m["reviewed_at_utc"] == "2026-12-01T07:56:48Z"
+    assert m["reviewed_at_utc"] == "2026-12-03T18:56:40Z"
     assert review["pricing_page"]["top_five_leagues"] == ["EPL", "La Liga", "Serie A", "Bundesliga", "Ligue 1"]
     assert review["pricing_page"]["free_results_history_months"] == 3
     assert review["serie_a_dedicated_page"]["claims_free_tier"] is True
     assert review["serie_a_dedicated_page"]["claims_statistics_and_full_odds_free"] is True
     assert review["serie_a_data_quality_page"]["minimum_plan_label"] == "Pro and Ultra"
     season = review["serie_a_data_quality_page"]["season_2026_27"]
-    assert season["fixtures"] == 127
-    assert season["finished"] == 127
+    assert season["fixtures"] == 130
+    assert season["finished"] == 130
     assert season["corners_percent"] == 100
     assert season["cards_percent"] == 100
     assert season["odds_percent"] == 100
@@ -264,10 +264,48 @@ def test_free_bet365_quote_cannot_replace_original_multi_book_market_anchor():
 
 def test_latest_official_report_preserves_the_unresolved_plan_and_timing_limits():
     report = REPORT_PATH.read_text(encoding="utf-8")
-    assert "**Review date:** 2026-12-01" in report
-    assert "127 finished" in report
+    assert "**Review date:** 2026-12-03" in report
+    assert "130 finished" in report
     assert "Free top-five league set" in report
     assert "Pro and Ultra" in report
     assert "require **Ultra**" in report
     assert "source_response_received_at < quote_response_received_at < kickoff" in report
     assert "No authenticated Free response was reviewed" in report
+
+
+
+def test_2026_12_03_free_statistics_entitlement_conflict_fails_closed():
+    m = manifest()
+    review = m["latest_official_recheck"]
+    pricing = review["pricing_page"]
+    serie_a = review["serie_a_dedicated_page"]
+    quality = review["serie_a_data_quality_page"]
+    assert pricing["match_statistics_explicitly_listed"] is False
+    assert pricing["corner_and_card_match_statistics_explicitly_listed"] is False
+    assert serie_a["claims_statistics_and_full_odds_free"] is True
+    assert quality["minimum_plan_label"] == "Pro and Ultra"
+    assert quality["season_2026_27"]["fixtures"] == 130
+    assert quality["season_2026_27"]["finished"] == 130
+    assert quality["season_2026_27"]["corners_percent"] == 100
+    assert quality["season_2026_27"]["cards_percent"] == 100
+    assert m["free_plan"]["free_match_statistics_entitlement_verified"] is False
+    assert m["research_decision"] == "HOLD_UNVERIFIED_FREE_STATISTICS_AND_CURRENT_QUOTE_TIMESTAMP"
+    assert m["automated_capture_authorized"] is False
+    assert m["frozen_inference_authorized"] is False
+    assert m["integration_allowed"] is False
+    assert m["provider_api_calls"] == 0
+    assert m["provider_data_downloads"] == 0
+
+
+def test_current_fixture_endpoints_do_not_prove_free_plan_statistics_access():
+    e = manifest()["latest_official_recheck"]["endpoints"]
+    assert e["fixture_detail"]["documented_full_time_fields"] == ["goals", "corners", "cards"]
+    assert e["fixture_detail"]["plan_entitlement_documented"] is False
+    assert e["fixture_events"]["documented_event_types"] == [
+        "goal", "corner", "yellow_card", "red_card", "period_score"
+    ]
+    assert e["fixture_events"]["plan_entitlement_documented"] is False
+    assert e["fixture_statistics"]["describes_live_match_statistics"] is True
+    assert e["fixture_statistics"]["does_not_document_full_time_goals_corners_cards"] is True
+    assert e["corner_stats_product"]["statement"] == "From $5/mo"
+    assert manifest()["research_decision"] == "HOLD_UNVERIFIED_FREE_STATISTICS_AND_CURRENT_QUOTE_TIMESTAMP"
