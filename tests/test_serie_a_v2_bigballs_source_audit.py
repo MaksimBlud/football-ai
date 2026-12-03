@@ -57,7 +57,7 @@ def test_match_statistics_endpoint_entitlement_conflict_remains_hold():
     assert free["requests_per_minute"] == 100
     assert free["odds_available"] is False
     assert free["expected_goals_available_on_free"] is False
-    assert free["match_statistics_endpoint_free_status"] == "CONFLICTING_OFFICIAL_DOCUMENTATION"
+    assert free["match_statistics_endpoint_free_status"] == "DOCUMENTED_FREE_IN_CURRENT_OPENAPI_AND_2026_11_11_CHANGELOG"
     assert free["openapi_endpoint_min_plan"] == "free"
     assert free["openapi_expected_goals_field_min_plan"] == "solo"
     assert free["serie_a_page_matrix_still_labels_statistics_endpoint"] is True
@@ -113,7 +113,7 @@ def test_aggregate_team_stats_coverage_is_not_misrepresented_as_current_season_c
     assert coverage["all_seasons_finished_matches"] == 4591
     assert coverage["all_seasons_matches_with_team_stats"] == 4210
     assert round(coverage["all_seasons_team_stats_coverage"], 3) == 0.917
-    assert coverage["current_2026_27_match_level_coverage"] == "UNKNOWN"
+    assert coverage["current_2026_27_match_level_coverage"] == "UNKNOWN_AFTER_2026-11-29"
     assert coverage["field_level_corner_yellow_red_card_coverage"] == "UNKNOWN"
 
 
@@ -218,7 +218,7 @@ def test_2026_11_26_official_recheck_preserves_provider_hold_and_current_plan_co
     assert free["openapi_statistics_operation_min_plan"] == "free"
     assert free["endpoint_plan_conflict"] is True
     assert coverage["serie_a_page_current_season"] == "2026-27"
-    assert coverage["current_2026_27_match_level_coverage"] == "UNKNOWN"
+    assert coverage["current_2026_27_match_level_coverage"] == "UNKNOWN_AFTER_2026-11-29"
     assert coverage["field_level_corner_yellow_red_card_coverage"] == "UNKNOWN"
     assert provenance["post_match_corrections_possible"] is True
     assert provenance["per_match_first_observed_timestamp_semantics_documented"] is False
@@ -337,7 +337,7 @@ def test_2026_11_27_live_serie_a_endpoint_registry_follow_up_keeps_integration_o
     assert follow_up["decision"] == "HOLD_NO_INTEGRATION"
 
     assert audit["free_plan"]["league_endpoint_registry_statistics_min_plan"] == "free"
-    assert audit["free_plan"]["endpoint_entitlement_status"] == "HOLD_REGISTRY_FREE_BUT_SERIE_A_MATRIX_EDGE_CONFLICT"
+    assert audit["free_plan"]["endpoint_entitlement_status"] == "FREE_DOCUMENTED_IN_OPENAPI_AND_CHANGELOG; SOCCER_HUB_SOLO_LABEL_STALE_OR_UNRECONCILED"
     assert audit["free_plan"]["endpoint_plan_conflict"] is True
     assert audit["coverage"]["coverage_page_team_stats_status"] == "PARTIAL"
     assert audit["coverage"]["current_2026_27_match_level_coverage"] == "UNKNOWN"
