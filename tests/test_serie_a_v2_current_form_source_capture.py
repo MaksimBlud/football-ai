@@ -21,6 +21,7 @@ from serie_a_v2_current_form_source_capture import (
     CURRENT_URL,
     MANIFEST_FILENAME,
     MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
+    NUMERIC_COLUMNS,
     REQUIRED_COLUMNS,
     capture_source_archive,
     count_unique_completed_primary_events,
@@ -1323,6 +1324,44 @@ def test_current_form_source_cli_rejects_nonmain_before_owner_rights_or_supabase
 
     with pytest.raises(RuntimeError, match="refs/heads/main"):
         source_capture.main()
+
+
+@pytest.mark.parametrize("bad_result", ["", "X", "P"])
+def test_current_csv_rejects_prior_day_populated_counts_without_valid_result(bad_result):
+    lines = current_csv(n=30).decode().splitlines()
+    row = lines[1].split(",")
+    row[REQUIRED_COLUMNS.index("FTR")] = bad_result
+    lines[1] = ",".join(row)
+    raw = ("\n".join(lines) + "\n").encode()
+
+    with pytest.raises(
+        ValueError,
+        match="populated score/stat fields but no valid H/D/A result",
+    ):
+        validate_current_season_csv(
+            raw,
+            captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+        )
+
+
+def test_current_csv_skips_prior_day_row_only_when_result_and_all_counts_are_blank():
+    lines = current_csv(n=30).decode().splitlines()
+    row = lines[1].split(",")
+    row[REQUIRED_COLUMNS.index("FTR")] = ""
+    for field in NUMERIC_COLUMNS:
+        row[REQUIRED_COLUMNS.index(field)] = ""
+    lines[1] = ",".join(row)
+    raw = ("\n".join(lines) + "\n").encode()
+
+    frame, excluded, total = validate_current_season_csv(
+        raw,
+        captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+    )
+
+    assert len(frame) == 29
+    assert excluded == 1
+    assert total == 30
+    assert "Home 0" not in set(frame["HomeTeam"])
 
 
 @pytest.mark.parametrize(
