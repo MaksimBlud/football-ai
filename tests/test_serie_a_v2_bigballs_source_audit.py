@@ -402,3 +402,57 @@ def test_openapi_documents_per_team_last_written_time_but_not_first_observation_
     assert provenance["correction_history"] is False
     assert provenance["exact_response_body_sha256_required"] is True
     assert recheck["decision"] == "HOLD_NO_INTEGRATION"
+
+
+
+def test_2026_12_03_bigballs_free_statistics_plan_and_upstream_rights_recheck_keeps_hold():
+    recheck = json.loads(
+        (ROOT / "research" / "source_rights" / "bigballs_upstream_rights_recheck_20261203.json").read_text(encoding="utf-8")
+    )
+    audit = load_audit()
+    endpoint = recheck["bigballs"]["statistics_endpoint"]
+    upstream = recheck["upstream"]
+    source = recheck["bigballs"]["licence_notices"]
+    assert endpoint["minimum_plan"] == "free"
+    assert endpoint["expected_goals_minimum_plan"] == "solo"
+    assert endpoint["stored_only"] is True
+    assert endpoint["persistence_cadence"] == "hourly"
+    assert endpoint["upstream_availability_after_full_time_minutes_approx"] == 30
+    assert endpoint["stats_as_of"] == "per-team last-written timestamp"
+    assert endpoint["stats_as_of_first_observed"] is False
+    assert source["football_attribution"] == "Football data provided by the Football-Data.org API"
+    assert source["field_level_source_mapping"] is False
+    assert upstream["provider"] == "Football-Data.org API"
+    assert upstream["free_tier"]["statistics_addon_included"] is False
+    assert upstream["statistics_addon"]["price_eur_per_month"] == 15
+    assert upstream["bigballs_field_level_sublicense_independently_verified"] is False
+    assert recheck["decision"] == "HOLD_NO_INTEGRATION"
+    assert audit["decision"] == "HOLD_NO_INTEGRATION"
+    assert audit["integration_allowed"] is False
+    assert audit["automated_capture_authorized"] is False
+    assert audit["frozen_inference_authorized"] is False
+    auth = recheck["project_authorization"]
+    assert auth["provider_api_requests"] == 0
+    assert auth["source_data_downloads"] == 0
+    assert auth["supabase_writes"] == 0
+    assert auth["supabase_ddl"] == 0
+    assert auth["feature_calculation_performed"] is False
+    assert auth["inference_performed"] is False
+    assert auth["protected_target_outcomes_read"] is False
+    assert auth["model_or_production_artifact_changed"] is False
+
+
+def test_latest_bigballs_source_before_quote_protocol_uses_last_written_timestamp_and_exact_receipt_sha():
+    recheck = json.loads(
+        (ROOT / "research" / "source_rights" / "bigballs_upstream_rights_recheck_20261203.json").read_text(encoding="utf-8")
+    )
+    protocol = recheck["source_before_quote"]
+    assert protocol["source_match_must_be_finished"] is True
+    assert protocol["stats_as_of_must_not_exceed_local_receipt_time"] is True
+    assert protocol["exact_raw_response_body_sha256_required"] is True
+    assert protocol["local_receipt_time_utc_required"] is True
+    assert protocol["source_receipt_must_precede_target_quote_snapshot"] is True
+    assert protocol["quote_snapshot_and_quote_created_at_must_precede_target_kickoff"] is True
+    assert protocol["stats_as_of_is_last_written_not_first_observed"] is True
+    assert protocol["feature_calculation_or_inference_authorized"] is False
+    assert "bigballs_upstream_rights_recheck_20261203.json" in WORKFLOW.read_text(encoding="utf-8")
