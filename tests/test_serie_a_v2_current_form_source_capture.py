@@ -1354,6 +1354,7 @@ def test_current_csv_rejects_prior_day_populated_counts_without_valid_result(bad
 def test_current_csv_skips_prior_day_row_only_when_result_and_all_counts_are_blank():
     lines = current_csv(n=30).decode().splitlines()
     row = lines[1].split(",")
+    row[REQUIRED_COLUMNS.index("FTR")] = ""
     for field in NUMERIC_COLUMNS:
         row[REQUIRED_COLUMNS.index(field)] = ""
     lines[1] = ",".join(row)
