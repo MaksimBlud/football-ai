@@ -11,6 +11,7 @@ from collections import defaultdict, deque
 from datetime import datetime, timezone
 import hashlib
 import json
+import math
 from pathlib import Path
 
 import pandas as pd
@@ -47,6 +48,21 @@ def _verify_original_feature_builder(path: Path | None = None) -> str:
     return actual
 
 
+def _is_valid_nonnegative_count(value: Any) -> bool:
+    """Accept only finite, integral counts representable by the frozen feature frame."""
+    try:
+        if isinstance(value, bool):
+            return False
+        integer = int(value)
+        return (
+            math.isfinite(float(value))
+            and value == integer
+            and 0 <= integer <= (2**63 - 1)
+        )
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
 def _canonical(team: str) -> str:
     if not isinstance(team, str) or not team.strip():
         raise ValueError("empty team identity")
@@ -68,12 +84,18 @@ def _validate_history(history: pd.DataFrame) -> pd.DataFrame:
     if frame["FTR"].isna().any() or not frame["FTR"].isin(("H", "D", "A")).all():
         raise ValueError("invalid/missing historical result")
     for field in ("FTHG", "FTAG", *STATS):
-        frame[field] = pd.to_numeric(frame[field], errors="coerce")
-        if frame[field].isna().any() or (frame[field] < 0).any():
-            raise ValueError("unverified or missing history stat: " + field)
-    if ((frame["FTHG"] > frame["FTAG"]) != (frame["FTR"] == "H")).any() or (
-        (frame["FTHG"] < frame["FTAG"]) != (frame["FTR"] == "A")
-    ).any():
+        numeric = pd.to_numeric(frame[field], errors="coerce")
+        if numeric.isna().any() or not numeric.map(_is_valid_nonnegative_count).all():
+            raise ValueError(
+                "unverified or invalid history stat: "
+                + field
+                + "; expected a finite nonnegative integer count"
+            )
+        frame[field] = numeric.astype("int64")
+    expected_result = pd.Series("D", index=frame.index, dtype="object")
+    expected_result.loc[frame["FTHG"] > frame["FTAG"]] = "H"
+    expected_result.loc[frame["FTHG"] < frame["FTAG"]] = "A"
+    if not expected_result.eq(frame["FTR"]).all():
         raise ValueError("historical full-time result does not match goals")
     frame["_home"] = frame["HomeTeam"].map(_canonical)
     frame["_away"] = frame["AwayTeam"].map(_canonical)
