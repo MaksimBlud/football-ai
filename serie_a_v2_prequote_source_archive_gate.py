@@ -20,7 +20,9 @@ import pandas as pd
 
 from serie_a_v2_live_diagnostic_report import _source_codes, PUBLIC_BASE
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA, parse_utc, _guard_outcome_free
-from serie_a_v2_asof_feature_manifest import REQUIRED, _validate_history
+from serie_a_v2_asof_feature_manifest import (
+    HISTORICAL_COUNT_FIELDS, REQUIRED, _validate_history,
+)
 
 ARCHIVE_REPORT = "serie_a_v2_real_quote_diagnostic.json"
 SOURCE_DIR = "serie_a_v2_source_capture/"
@@ -99,7 +101,11 @@ def verify_archive(archive_path: Path, quotes: list[Mapping[str, Any]], *,
             if uploaded is not None and observed > uploaded:
                 raise ValueError("source capture after GitHub artifact upload")
             source_times.append(observed)
-            frame = pd.read_csv(BytesIO(raw), low_memory=False)
+            frame = pd.read_csv(
+                BytesIO(raw),
+                dtype={field: "string" for field in HISTORICAL_COUNT_FIELDS},
+                low_memory=False,
+            )
             if len(frame) != item.get("completed_source_rows"):
                 raise ValueError("source row-count mismatch")
             if not REQUIRED.issubset(frame.columns):
