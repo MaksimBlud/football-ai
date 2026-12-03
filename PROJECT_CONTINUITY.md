@@ -7507,3 +7507,29 @@ The current Supabase table inspection still reports RLS disabled on five public 
 - Supabase SELECT-only odds metadata still shows 625 Serie A snapshots, 63 distinct events, and 0 future events with both `snapshot_time_utc` and `created_at` strictly before kickoff. Latest snapshot is 2026-10-13 14:48:53 UTC.
 - Supabase RLS remains disabled on `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, and `epl_ai_market_pair_ledger`. No RLS DDL or data writes were performed.
 - Original frozen candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 ordered features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`; historical stability gate FAILED. No target outcomes, inference, refit, threshold search, betting, publication, promotion, paid API request, Supabase write/DDL, production `.pkl` change, schedule change or other-agent setting change.
+
+
+## 2026-12-03 07:55 UTC — run 11: current-form CLI source-read gate regression proof
+
+### New exact-head regression PR
+- [PR #1082](https://github.com/MaksimBlud/football-ai/pull/1082), Draft test-only child of [#1081](https://github.com/MaksimBlud/football-ai/pull/1081), exact parent HEAD `65e83ee90b7d256d6aca2d6d5a983e315dedd433`.
+- Exact child HEAD: `6ff39c8310977e39bf6b8f42d403b85a49bf6379`; compare to parent is **1 ahead / 0 behind**, one changed file only: `tests/test_serie_a_v2_current_form_forward_capture.py`.
+- New CLI-level regressions prove that missing source, stale source, and absence of a successful post-source quote collector run all skip quote-run discovery or Supabase quote reads as appropriate. They assert explicit skip reason, zero quote rows, no target-outcome reads/scoring, and zero writes.
+- Exact Actions run [#47061725023](https://github.com/MaksimBlud/football-ai/actions/runs/47061725023): **424 passed on Python 3.11 and 424 passed on Python 3.12**; module compilation and production `.pkl` diff guard passed. No live access was enabled; tests are synthetic/offline.
+
+### Fresh original candidate and forward-workflow audit
+- Main is still `40887ebb215730190d7a6c7a1693373ec4afcdfc`; main candidate JSON blob `ac1303f6b096664983fbf52443bd0a381b23ba21` carries unchanged candidate fingerprint `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
+- Re-read main original forward workflow `.github/workflows/serie-a-v2-forward-preview.yml` (blob `48ce3b0d8e31c4cf293b94500e9c320047311467`) and `serie_a_v2_forward_capture.py` (blob `5db02cbd1367ed25b994b152acf371421859a014`). Main CLI still imports database and calls `fetch_saved_upcoming_serie_a_quotes` before `discover_archives`; workflow still has job-level Supabase credentials and an `if: always()` artifact upload. Do not claim original-forward source-before-quote is active on main.
+- Main `serie_a_v2_frozen_shadow_preview.py` blob `799d2e2f8e6f5733e2d2310c7d02546b00714268` also still exposes a standalone quote reader that selects no `created_at` and performs no persisted-time validation. The current unmerged source-first branch retires that standalone CLI and requires the guarded original-forward capability; exact branch test coverage verifies parent/ZIP SHA before lazy database import and quote read.
+- Current-form forward main code still has an older unconditional quote-reader call after source verification. The #1081 branch instead skips quote-run discovery and quote reads unless the latest source is verified and fresh, and only initializes Supabase after a successful post-source collector run. PR #1082 pins these branch-local skip paths; it does not change main.
+
+### Exact frozen contract and read-only market state
+- Current main feature-builder blob remains exactly `401b3a0893371bfa4a488ec92a4a54af2678c8f7`.
+- Candidate: 19 ordered original features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_residual_lambda=1`, historical stability gate **FAILED**.
+- Read-only aggregate of `public.odds_snapshots` used only pre-match identity/timestamps: Serie A **625** rows / **63** event IDs; **620** satisfy both snapshot and persistence timestamps strictly before kickoff; **0** future events have a strictly pre-kickoff saved quote. Latest snapshot remains `2026-10-13T14:48:53.042620Z`. No odds values or outcomes were selected.
+- Prospective target-outcome evaluation gate remains **0/30**. No Brier/LogLoss or superiority claim is admissible.
+
+### Root hold and integration boundary
+- Root [PR #781](https://github.com/MaksimBlud/football-ai/pull/781) remains OPEN / Ready for review / mergeable / unmerged at exact HEAD `7c7d444de452ab2d0765001283d3a16ff60a1620`, base main `40887ebb215730190d7a6c7a1693373ec4afcdfc`. Exact root checks re-read: eight PR validation workflows SUCCESS plus one exact-head push workflow SUCCESS.
+- Main remains public; root hold is not active until HUMAN-MERGE and a post-merge fresh-main audit. No source/provider access, Supabase write/DDL, paid request, protected outcome read, production `.pkl` change, main update, merge, or schedule/other-agent setting change occurred in this iteration.
+- #1082 remains Draft and must not merge before #1081 and the full source-integrity ancestry, with #781 integrated separately under HUMAN-MERGE.
