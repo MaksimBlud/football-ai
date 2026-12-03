@@ -314,6 +314,43 @@ def _archive_with_historical_value(raw, archive, field, value):
     }
 
 
+def _archive_with_historical_values(raw, archive, updates):
+    files = {}
+    with zipfile.ZipFile(BytesIO(raw), "r") as source_zip:
+        for name in source_zip.namelist():
+            files[name] = source_zip.read(name)
+
+    filename = f"serie_a_{_source_codes()[0]}.csv"
+    lines = files[filename].decode("utf-8").splitlines()
+    header = lines[0].split(",")
+    for row_index, row_updates in updates.items():
+        fields = lines[row_index + 1].split(",")
+        for field, value in row_updates.items():
+            fields[header.index(field)] = str(value)
+        lines[row_index + 1] = ",".join(fields)
+    files[filename] = ("\\n".join(lines) + "\\n").encode("utf-8")
+
+    manifest = json.loads(files[MANIFEST_FILENAME])
+    source_item = next(
+        item for item in manifest["source_files"]
+        if item["archived_source_name"] == filename
+    )
+    source_item["csv_sha256"] = hashlib.sha256(files[filename]).hexdigest()
+    files[MANIFEST_FILENAME] = (
+        json.dumps(manifest, sort_keys=True) + "\\n"
+    ).encode("utf-8")
+
+    output = BytesIO()
+    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as target_zip:
+        for name, body in files.items():
+            target_zip.writestr(name, body)
+    rebuilt = output.getvalue()
+    return rebuilt, {
+        **archive,
+        "sha256": hashlib.sha256(rebuilt).hexdigest(),
+    }
+
+
 def valid_parent(archive, *, quote_time):
     assert archive["run_id"] == 123
     assert quote_time.tzinfo is not None
@@ -735,6 +772,31 @@ def test_source_archive_rejects_invalid_historical_counts_during_prequote_verifi
                 quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
             ),
         )
+
+
+def test_archive_preserves_exact_historical_count_tokens_before_feature_validation():
+    raw, archives = make_archive()
+    tampered, archive = _archive_with_historical_values(
+        raw,
+        archives[0],
+        {
+            0: {"HC": "9007199254740993"},
+            1: {"HC": "1.0"},
+        },
+    )
+
+    history, metadata = verify_and_load_archive(
+        tampered,
+        archive,
+        valid_parent(
+            archive,
+            quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+        ),
+    )
+
+    assert metadata["historical_match_rows"] == len(history)
+    assert history["HC"].dtype == "int64"
+    assert int(history["HC"].max()) == 9007199254740993
 
 
 def test_archive_rejects_tampered_gate_identity_hash_even_when_outer_sha_is_recomputed():
