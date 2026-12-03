@@ -138,6 +138,57 @@ def make_source_archive():
     return raw, metadata
 
 
+def _archive_with_mixed_historical_count_tokens(raw, metadata):
+    payloads = {}
+    with zipfile.ZipFile(BytesIO(raw), "r") as source_zip:
+        for name in source_zip.namelist():
+            payloads[name] = source_zip.read(name)
+
+    code = _source_codes()[0]
+    filename = SOURCE_DIR + f"serie_a_{code}.csv"
+    lines = payloads[filename].decode("utf-8").splitlines()
+    header = lines[0].split(",")
+    first = lines[1].split(",")
+    first[header.index("HC")] = "9007199254740993"
+    lines[1] = ",".join(first)
+    year = 2000 + int(code[:2])
+    second = {
+        "Date": f"02/10/{year}",
+        "HomeTeam": "Inter",
+        "AwayTeam": "Roma",
+        "FTHG": "0",
+        "FTAG": "1",
+        "FTR": "A",
+        "HC": "1.0",
+        "AC": "2",
+        "HY": "1",
+        "AY": "1",
+        "HR": "0",
+        "AR": "0",
+    }
+    lines.append(",".join(second[field] for field in header))
+    payloads[filename] = ("\n".join(lines) + "\n").encode("utf-8")
+
+    report = json.loads(payloads[ARCHIVE_REPORT])
+    audit = next(
+        item for item in report["public_source_files"]
+        if item["archived_source_name"] == f"serie_a_{code}.csv"
+    )
+    audit["completed_source_rows"] = 2
+    audit["csv_sha256"] = hashlib.sha256(payloads[filename]).hexdigest()
+    payloads[ARCHIVE_REPORT] = json.dumps(report).encode("utf-8")
+
+    rebuilt = BytesIO()
+    with zipfile.ZipFile(rebuilt, "w") as target_zip:
+        for name, body in payloads.items():
+            target_zip.writestr(name, body)
+    raw_rebuilt = rebuilt.getvalue()
+    return raw_rebuilt, [{
+        **metadata[0],
+        "sha256": hashlib.sha256(raw_rebuilt).hexdigest(),
+    }]
+
+
 def fake_verified_parent_run(archive, quote_time):
     assert archive["run_id"] == 456
     assert archive["head_sha"] == "a" * 40
@@ -145,6 +196,33 @@ def fake_verified_parent_run(archive, quote_time):
     return {"run_completed_at_utc": "2026-10-13T15:01:00Z",
             "workflow_path": SOURCE_WORKFLOW_PATH, "run_id": 456}
 
+
+
+def test_original_forward_archive_preserves_exact_historical_count_tokens(monkeypatch):
+    raw, metadata = make_source_archive()
+    raw, metadata = _archive_with_mixed_historical_count_tokens(raw, metadata)
+    captured = {}
+
+    def fake_make_report(quotes, history, audits, *, as_of_utc, _authorization=None):
+        captured["history"] = history.copy()
+        return {
+            "diagnostic_scored": 1,
+            "diagnostic_previews": [{"synthetic_only": True}],
+        }
+
+    monkeypatch.setattr(forward_capture, "make_report", fake_make_report)
+    report = prepare_forward_capture(
+        [quote()],
+        metadata,
+        as_of_utc=NOW,
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=fake_verified_parent_run,
+    )
+
+    assert report["v2_diagnostic_previews_captured"] == 1
+    assert str(captured["history"]["HC"].dtype) == "string"
+    assert "9007199254740993" in captured["history"]["HC"].tolist()
+    assert "1.0" in captured["history"]["HC"].tolist()
 
 
 def test_forward_v2_scores_only_after_real_prior_archive_and_never_promotes():

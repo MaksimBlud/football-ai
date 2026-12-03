@@ -158,6 +158,32 @@ def test_public_free_history_never_downloads_protected_2026_27_outcomes():
     assert all(x["csv_sha256"] and x["source_observed_at_utc"] for x in audit)
 
 
+def test_public_history_preserves_exact_historical_count_tokens_before_pandas_coercion():
+    csv_completed = (
+        "Date,HomeTeam,AwayTeam,FTHG,FTAG,FTR,HC,AC,HY,AY,HR,AR\n"
+        "01/10/2016,Inter Milan,Genoa,2,0,H,9007199254740993,4,2,1,0,0\n"
+        "02/10/2016,Napoli,Lecce,1,1,D,1.0,3,1,1,0,0\n"
+    ).encode()
+
+    class Response:
+        status_code = 200
+        content = csv_completed
+
+    calls = []
+
+    def fake_get(url, timeout):
+        calls.append(url)
+        return Response()
+
+    history, audit = fetch_public_history(get=fake_get)
+
+    assert len(calls) == 10
+    assert len(audit) == 10
+    assert str(history["HC"].dtype) == "string"
+    assert history["HC"].iloc[0] == "9007199254740993"
+    assert history["HC"].iloc[1] == "1.0"
+
+
 def test_upstream_status_failure_is_not_filled_with_guessed_data():
     class BadResponse:
         status_code=503

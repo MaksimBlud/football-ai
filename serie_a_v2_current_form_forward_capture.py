@@ -34,12 +34,14 @@ from serie_a_v2_forward_capture import (
 
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
 from serie_a_v2_asof_feature_manifest import (
-    build_manifest, _parse_historical_date_only, _validate_history,
+    HISTORICAL_COUNT_FIELDS, build_manifest, _parse_historical_date_only,
+    _validate_history,
 )
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL,
     MANIFEST_FILENAME, MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
-    REQUIRED_COLUMNS, validate_current_season_csv, _current_season_fixture_identity_audit,
+    REQUIRED_COLUMNS, validate_current_season_csv,
+    _current_season_fixture_identity_audit,
 )
 from serie_a_v2_frozen_shadow_preview import (
     FROZEN_SHA, fetch_saved_upcoming_serie_a_quotes, parse_utc, shadow_preview, _guard_outcome_free,
@@ -440,7 +442,11 @@ def verify_and_load_archive(
             if observed > archive["created_at"]:
                 raise ValueError("historical source was observed after artifact upload")
             source_times.append(observed)
-            frame = pd.read_csv(BytesIO(body), low_memory=False)
+            frame = pd.read_csv(
+                BytesIO(body),
+                dtype={field: "string" for field in HISTORICAL_COUNT_FIELDS},
+                low_memory=False,
+            )
             if not set(REQUIRED_COLUMNS).issubset(frame.columns):
                 raise ValueError("frozen historical source lacks original V2 statistics")
             if len(frame) != item.get("completed_source_rows"):
@@ -524,7 +530,7 @@ def verify_and_load_archive(
         history = pd.concat(old_frames + [current_frame], ignore_index=True)
         # Complete all original 19-feature history validation before the CLI is
         # allowed to discover collector jobs or read any saved market quote.
-        _validate_history(history)
+        history = _validate_history(history)
         latest_source = max(source_times)
         declared_latest = parse_utc(manifest["current_season_source_observed_at_utc"])
         declared_archive = parse_utc(manifest["source_archive_created_at_utc"])

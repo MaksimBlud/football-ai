@@ -18,7 +18,7 @@ import requests
 import market_anchor_v2_direct_access as v2_access
 
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
-from serie_a_v2_asof_feature_manifest import build_manifest
+from serie_a_v2_asof_feature_manifest import HISTORICAL_COUNT_FIELDS, build_manifest
 from serie_a_v2_frozen_shadow_preview import parse_utc, shadow_preview
 
 PUBLIC_BASE = "https://www.football-data.co.uk/mmz4281"
@@ -109,7 +109,11 @@ def fetch_public_history(*, get=requests.get, capture_dir: Path | None = None) -
         capture = datetime.now(timezone.utc)
         if capture_dir is not None:
             (capture_dir / f"serie_a_{code}.csv").write_bytes(body)
-        frame = pd.read_csv(BytesIO(body), low_memory=False)
+        frame = pd.read_csv(
+            BytesIO(body),
+            dtype={field: "string" for field in HISTORICAL_COUNT_FIELDS},
+            low_memory=False,
+        )
         required = {"Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "FTR",
                     "HC", "AC", "HY", "AY", "HR", "AR"}
         missing = required - set(frame.columns)

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import pandas as pd
 import pytest
 
-from serie_a_v2_asof_feature_manifest import build_manifest
+from serie_a_v2_asof_feature_manifest import _validate_history, build_manifest
 from serie_a_v2_frozen_shadow_preview import shadow_preview
 
 QUOTE = {
@@ -84,6 +84,28 @@ def test_bad_history_cannot_be_silently_imputed_or_deduplicated():
     duplicated = pd.concat([history(), history().iloc[[0]]], ignore_index=True)
     with pytest.raises(ValueError, match="collision"):
         build_manifest(duplicated, [QUOTE])
+
+
+def test_history_preserves_exact_integer_tokens_without_float_coercion():
+    raw = history()
+    raw["HC"] = raw["HC"].astype(object)
+    raw.loc[0, "HC"] = "9007199254740993"
+    raw.loc[1, "HC"] = "1.0"
+
+    validated = _validate_history(raw)
+
+    assert validated["HC"].dtype == "int64"
+    assert int(validated["HC"].max()) == 9007199254740993
+    assert 1 in validated["HC"].tolist()
+
+
+def test_history_rejects_large_float_counts_whose_raw_integer_cannot_be_proven():
+    raw = history()
+    raw["HC"] = raw["HC"].astype("float64")
+    raw.loc[0, "HC"] = float(2**53)
+
+    with pytest.raises(ValueError, match="finite nonnegative integer count"):
+        _validate_history(raw)
 
 
 def test_latest_saved_quote_is_used_without_duplicate_feature_identity():
