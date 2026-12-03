@@ -675,7 +675,8 @@ def test_archive_accepts_two_digit_year_frozen_historical_source_date():
         ),
     )
 
-    assert metadata["historical_old_season_file_count"] == 10
+    assert metadata["historical_match_rows"] == 40
+    assert metadata["current_season_history_rows"] == 30
     assert len(history) == 40
 
 
