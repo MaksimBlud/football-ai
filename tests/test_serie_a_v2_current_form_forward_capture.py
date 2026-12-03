@@ -610,7 +610,7 @@ def test_archive_rejects_tampered_gate_identity_hash_even_when_outer_sha_is_reco
         "canonical_fixture_identity_set_sha256"
     ] = "0" * 64
     files[MANIFEST_FILENAME] = (
-        json.dumps(manifest, sort_keys=True) + "\\n"
+        json.dumps(manifest, sort_keys=True) + "\n"
     ).encode()
     bio = BytesIO()
     with zipfile.ZipFile(bio, "w", zipfile.ZIP_DEFLATED) as output_zip:
