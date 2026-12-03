@@ -61,7 +61,7 @@ def test_match_statistics_endpoint_entitlement_conflict_remains_hold():
     assert free["openapi_endpoint_min_plan"] == "free"
     assert free["openapi_expected_goals_field_min_plan"] == "solo"
     assert free["serie_a_page_matrix_still_labels_statistics_endpoint"] is True
-    assert free["endpoint_entitlement_status"] == "HOLD_REGISTRY_FREE_BUT_SERIE_A_MATRIX_EDGE_CONFLICT"
+    assert free["endpoint_entitlement_status"] == "FREE_DOCUMENTED_IN_OPENAPI_AND_CHANGELOG; SOCCER_HUB_SOLO_LABEL_STALE_OR_UNRECONCILED"
     assert free["endpoint_plan_conflict"] is True
     assert free["soccer_hub_endpoint_min_plan"] == "free"
     assert free["serie_a_page_matrix_endpoint_min_plan"] == "edge"
@@ -114,7 +114,7 @@ def test_aggregate_team_stats_coverage_is_not_misrepresented_as_current_season_c
     assert coverage["all_seasons_matches_with_team_stats"] == 4210
     assert round(coverage["all_seasons_team_stats_coverage"], 3) == 0.917
     assert coverage["current_2026_27_match_level_coverage"] == "UNKNOWN_AFTER_2026-11-29"
-    assert coverage["field_level_corner_yellow_red_card_coverage"] == "UNKNOWN"
+    assert coverage["field_level_corner_yellow_red_card_coverage"] == "LAST_PUBLISHED_SNAPSHOT_100_PERCENT_ON_110_MATCHES_AS_OF_2026-11-29; CURRENT_DENOMINATOR_UNKNOWN"
 
 
 def test_source_receipt_time_and_sha_are_required_but_not_claimed_as_upstream_first_observation():
@@ -219,7 +219,7 @@ def test_2026_11_26_official_recheck_preserves_provider_hold_and_current_plan_co
     assert free["endpoint_plan_conflict"] is True
     assert coverage["serie_a_page_current_season"] == "2026-27"
     assert coverage["current_2026_27_match_level_coverage"] == "UNKNOWN_AFTER_2026-11-29"
-    assert coverage["field_level_corner_yellow_red_card_coverage"] == "UNKNOWN"
+    assert coverage["field_level_corner_yellow_red_card_coverage"] == "LAST_PUBLISHED_SNAPSHOT_100_PERCENT_ON_110_MATCHES_AS_OF_2026-11-29; CURRENT_DENOMINATOR_UNKNOWN"
     assert provenance["post_match_corrections_possible"] is True
     assert provenance["per_match_first_observed_timestamp_semantics_documented"] is False
     assert audit["decision"] == "HOLD_NO_INTEGRATION"
@@ -340,7 +340,7 @@ def test_2026_11_27_live_serie_a_endpoint_registry_follow_up_keeps_integration_o
     assert audit["free_plan"]["endpoint_entitlement_status"] == "FREE_DOCUMENTED_IN_OPENAPI_AND_CHANGELOG; SOCCER_HUB_SOLO_LABEL_STALE_OR_UNRECONCILED"
     assert audit["free_plan"]["endpoint_plan_conflict"] is True
     assert audit["coverage"]["coverage_page_team_stats_status"] == "PARTIAL"
-    assert audit["coverage"]["current_2026_27_match_level_coverage"] == "UNKNOWN"
+    assert audit["coverage"]["current_2026_27_match_level_coverage"] == "UNKNOWN_AFTER_2026-11-29"
     assert audit["decision"] == "HOLD_NO_INTEGRATION"
     assert audit["integration_allowed"] is False
     assert audit["automated_capture_authorized"] is False
