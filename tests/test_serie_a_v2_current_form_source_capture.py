@@ -1210,6 +1210,20 @@ def test_current_csv_rejects_nonfinite_fractional_or_unrepresentable_count_field
         )
 
 
+@pytest.mark.parametrize("bad_value", ["1_000", "1e0", "+1", "-0", "١"])
+def test_current_csv_rejects_noncanonical_ascii_count_tokens(bad_value):
+    lines = current_csv(n=30).decode().splitlines()
+    row = lines[1].split(",")
+    row[REQUIRED_COLUMNS.index("HC")] = bad_value
+    lines[1] = ",".join(row)
+    raw = ("\n".join(lines) + "\n").encode()
+
+    with pytest.raises(ValueError, match="missing/invalid HC"):
+        validate_current_season_csv(
+            raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
+
 def test_current_csv_materializes_all_original_stat_counts_as_integers():
     frame, _excluded, _total = validate_current_season_csv(
         current_csv(n=30),

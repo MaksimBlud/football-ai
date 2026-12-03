@@ -12,6 +12,7 @@ from decimal import Decimal, InvalidOperation
 import hashlib
 import math
 import numbers
+import re
 from pathlib import Path
 from typing import Any
 
@@ -76,8 +77,14 @@ def _parse_nonnegative_int64_count(value: Any) -> int | None:
     if isinstance(value, numbers.Real) and not isinstance(value, numbers.Integral):
         if not isinstance(value, float) or not math.isfinite(value) or abs(value) >= 2**53:
             return None
+    raw = str(value).strip()
+    # Football-Data count cells are ASCII base-10 integer tokens. Decimal also
+    # accepts underscores, exponents and Unicode digits; those are not source
+    # CSV count spellings and must not be silently normalized.
+    if re.fullmatch(r"[0-9]+(?:\.0+)?", raw) is None:
+        return None
     try:
-        number = Decimal(str(value).strip())
+        number = Decimal(raw)
     except (InvalidOperation, TypeError, ValueError):
         return None
     if not number.is_finite() or number != number.to_integral_value():

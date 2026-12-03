@@ -108,6 +108,16 @@ def test_history_rejects_large_float_counts_whose_raw_integer_cannot_be_proven()
         _validate_history(raw)
 
 
+@pytest.mark.parametrize("bad_token", ["1_000", "1e0", "+1", "-0", "١"])
+def test_history_rejects_noncanonical_ascii_count_tokens(bad_token):
+    raw = history()
+    raw["HC"] = raw["HC"].astype(object)
+    raw.loc[0, "HC"] = bad_token
+
+    with pytest.raises(ValueError, match="finite nonnegative integer count"):
+        _validate_history(raw)
+
+
 def test_latest_saved_quote_is_used_without_duplicate_feature_identity():
     earlier = {**QUOTE, "snapshot_time_utc": "2025-10-13T10:00:00Z"}
     report = build_manifest(history(), [QUOTE, earlier])
