@@ -251,6 +251,44 @@ def test_online_manifest_matches_original_builder_after_frozen_30_match_truncati
 
 
 
+@pytest.mark.parametrize(
+    "bad_date",
+    [
+        "2026-10-10",
+        "10/10/2026 12:00",
+        "10/10/26 12:00",
+        "2026-10-10T00:00:00Z",
+        "31/02/2026",
+        20261010,
+    ],
+)
+def test_history_rejects_non_date_only_or_noncanonical_date_values(bad_date):
+    malformed = history()
+    malformed["Date"] = malformed["Date"].astype(object)
+    malformed.loc[0, "Date"] = bad_date
+
+    with pytest.raises(
+        ValueError,
+        match="date-only DD/MM/YY or DD/MM/YYYY",
+    ):
+        build_manifest(malformed, [QUOTE])
+
+
+def test_history_accepts_both_supported_football_data_date_only_year_widths():
+    four_digit = history()
+    two_digit = history()
+    two_digit.loc[0, "Date"] = "10/10/26"
+
+    four_digit_features = build_manifest(
+        four_digit, [QUOTE]
+    )["feature_manifests"][0]["features"]
+    two_digit_features = build_manifest(
+        two_digit, [QUOTE]
+    )["feature_manifests"][0]["features"]
+
+    assert two_digit_features == four_digit_features
+
+
 def test_history_rejects_team_reused_as_home_in_two_same_day_fixtures():
     base = history()
     extra = base.iloc[[0]].copy()

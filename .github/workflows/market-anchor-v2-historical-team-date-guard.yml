@@ -5,6 +5,7 @@ on:
     branches:
       - research/v2-historical-team-date-guard-20261202-run11
       - research/v2-historical-count-result-integrity-on-1071-20261202-run11
+      - research/v2-historical-date-only-contract-on-1073-20261202-run11
     paths:
       - "serie_a_v2_asof_feature_manifest.py"
       - "tests/test_serie_a_v2_asof_feature_manifest.py"
@@ -13,6 +14,7 @@ on:
     branches:
       - main
       - research/v2-historical-team-date-guard-20261202-run11
+      - research/v2-historical-count-result-integrity-on-1071-20261202-run11
     paths:
       - "serie_a_v2_asof_feature_manifest.py"
       - "tests/test_serie_a_v2_asof_feature_manifest.py"
