@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/v2-historical-team-date-guard-20261202-run11
+      - research/v2-historical-count-result-integrity-on-1071-20261202-run11
     paths:
       - "serie_a_v2_asof_feature_manifest.py"
       - "tests/test_serie_a_v2_asof_feature_manifest.py"
@@ -11,6 +12,7 @@ on:
   pull_request:
     branches:
       - main
+      - research/v2-historical-team-date-guard-20261202-run11
     paths:
       - "serie_a_v2_asof_feature_manifest.py"
       - "tests/test_serie_a_v2_asof_feature_manifest.py"
