@@ -272,3 +272,111 @@ def test_asof_manifest_cli_is_retired_before_reading_any_input_files(monkeypatch
     )
     with pytest.raises(RuntimeError, match="standalone as-of feature-manifest CLI is retired"):
         manifest.main()
+
+@pytest.mark.parametrize(
+    "bad_date",
+    [
+        "2026-10-10",
+        "10/10/2025 12:00",
+        "10/10/25 12:00",
+        "2025-10-10T00:00:00Z",
+        "31/02/2025",
+        20251010,
+    ],
+)
+def test_history_rejects_non_date_only_or_noncanonical_date_values(bad_date):
+    malformed = history()
+    malformed["Date"] = malformed["Date"].astype(object)
+    malformed.loc[0, "Date"] = bad_date
+
+    with pytest.raises(
+        ValueError,
+        match="date-only DD/MM/YY or DD/MM/YYYY",
+    ):
+        build_manifest(malformed, [QUOTE])
+
+
+def test_history_accepts_both_supported_football_data_date_only_year_widths():
+    four_digit = history()
+    two_digit = history()
+    two_digit.loc[0, "Date"] = "10/10/25"
+
+    four_digit_features = build_manifest(
+        four_digit, [QUOTE]
+    )["feature_manifests"][0]["features"]
+    two_digit_features = build_manifest(
+        two_digit, [QUOTE]
+    )["feature_manifests"][0]["features"]
+
+    assert two_digit_features == four_digit_features
+
+
+@pytest.mark.parametrize(
+    ("row_index", "wrong_result"),
+    [(2, "H"), (2, "A"), (0, "D")],
+)
+def test_history_rejects_every_home_draw_away_result_mismatch(row_index, wrong_result):
+    malformed = history()
+    malformed.loc[row_index, "FTR"] = wrong_result
+
+    with pytest.raises(ValueError, match="result does not match goals"):
+        build_manifest(malformed, [QUOTE])
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["FTHG", "FTAG", "HC", "AC", "HY", "AY", "HR", "AR"],
+)
+@pytest.mark.parametrize("bad_value", [1.5, float("inf"), -1])
+def test_history_rejects_non_integer_non_finite_or_negative_counts(field, bad_value):
+    malformed = history()
+    malformed[field] = malformed[field].astype("float64")
+    malformed.loc[0, field] = bad_value
+
+    with pytest.raises(ValueError, match="finite nonnegative integer count"):
+        build_manifest(malformed, [QUOTE])
+
+
+def test_history_rejects_team_reused_as_home_in_two_same_day_fixtures():
+    base = history()
+    extra = base.iloc[[0]].copy()
+    extra["AwayTeam"] = "Epsilon"
+    malformed = pd.concat([base, extra], ignore_index=True)
+
+    with pytest.raises(ValueError, match="multiple fixtures on same date"):
+        build_manifest(malformed, [QUOTE])
+
+
+def test_history_rejects_team_reused_as_away_in_two_same_day_fixtures():
+    base = history()
+    extra = base.iloc[[0]].copy()
+    extra["HomeTeam"] = "Epsilon"
+    malformed = pd.concat([base, extra], ignore_index=True)
+
+    with pytest.raises(ValueError, match="multiple fixtures on same date"):
+        build_manifest(malformed, [QUOTE])
+
+
+def test_history_rejects_same_day_team_collision_after_v2_alias_normalization():
+    first = history().iloc[[0]].copy()
+    first["HomeTeam"] = "Atalanta BC"
+    first["AwayTeam"] = "Gamma"
+    second = first.copy()
+    second["HomeTeam"] = "Epsilon"
+    second["AwayTeam"] = "Atalanta"
+    malformed = pd.concat([first, second], ignore_index=True)
+
+    with pytest.raises(ValueError, match="multiple fixtures on same date"):
+        build_manifest(malformed, [QUOTE])
+
+
+def test_history_allows_distinct_teams_to_play_on_the_same_date():
+    base = history()
+    extra = base.iloc[[0]].copy()
+    extra["HomeTeam"] = "Epsilon"
+    extra["AwayTeam"] = "Zeta"
+    valid = pd.concat([base, extra], ignore_index=True)
+
+    report = build_manifest(valid, [QUOTE])
+    assert len(report["feature_manifests"]) == 1
+    assert report["feature_count"] == 19
