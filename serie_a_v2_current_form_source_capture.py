@@ -638,6 +638,7 @@ def _capture_source_archive_contents_unchecked(
     at: datetime,
     preregistered_gate: Mapping[str, Any],
     gate_count: int,
+    gate_identity_audit: Mapping[str, Any],
     access: Mapping[str, Any],
     get=requests.get,
     history_fetch=fetch_public_history,
