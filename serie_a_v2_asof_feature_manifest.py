@@ -8,8 +8,10 @@ from __future__ import annotations
 
 from collections import defaultdict, deque
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 import hashlib
 import math
+import numbers
 from pathlib import Path
 from typing import Any
 
@@ -64,19 +66,24 @@ def _parse_historical_date_only(value: Any) -> datetime:
     )
 
 
-def _is_valid_nonnegative_count(value: Any) -> bool:
-    """Accept only finite, integral counts representable by the frozen feature frame."""
+def _parse_nonnegative_int64_count(value: Any) -> int | None:
+    """Parse a source count exactly, without pandas float coercion or precision loss."""
+    if isinstance(value, bool):
+        return None
+    # A float at/above 2**53 cannot prove which raw integer token produced it.
+    # Archived CSV counts are loaded as strings below; direct float callers fail closed.
+    if isinstance(value, numbers.Real) and not isinstance(value, numbers.Integral):
+        if not isinstance(value, float) or not math.isfinite(value) or abs(value) >= 2**53:
+            return None
     try:
-        if isinstance(value, bool):
-            return False
-        integer = int(value)
-        return (
-            math.isfinite(float(value))
-            and value == integer
-            and 0 <= integer <= (2**63 - 1)
-        )
-    except (OverflowError, TypeError, ValueError):
-        return False
+        number = Decimal(str(value).strip())
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    if not number.is_finite() or number != number.to_integral_value():
+        return None
+    if number < 0 or number > Decimal(2**63 - 1):
+        return None
+    return int(number)
 
 
 def _canonical(team: str) -> str:
@@ -103,14 +110,14 @@ def _validate_history(history: pd.DataFrame) -> pd.DataFrame:
     if frame["FTR"].isna().any() or not frame["FTR"].isin(("H", "D", "A")).all():
         raise ValueError("invalid/missing historical result")
     for field in ("FTHG", "FTAG", *STATS):
-        numeric = pd.to_numeric(frame[field], errors="coerce")
-        if numeric.isna().any() or not numeric.map(_is_valid_nonnegative_count).all():
+        parsed = frame[field].map(_parse_nonnegative_int64_count)
+        if parsed.isna().any():
             raise ValueError(
                 "missing history stat or invalid count: "
                 + field
                 + "; expected a finite nonnegative integer count"
             )
-        frame[field] = numeric.astype("int64")
+        frame[field] = parsed.astype("int64")
     expected_result = pd.Series("D", index=frame.index, dtype="object")
     expected_result.loc[frame["FTHG"] > frame["FTAG"]] = "H"
     expected_result.loc[frame["FTHG"] < frame["FTAG"]] = "A"
