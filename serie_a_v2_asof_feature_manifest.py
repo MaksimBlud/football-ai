@@ -9,7 +9,9 @@ from __future__ import annotations
 from collections import defaultdict, deque
 from datetime import datetime, timezone
 import hashlib
+import math
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
@@ -45,6 +47,38 @@ def _verify_original_feature_builder(path: Path | None = None) -> str:
     return actual
 
 
+def _parse_historical_date_only(value: Any) -> datetime:
+    """Parse only Football-Data's date-only DD/MM/YY or DD/MM/YYYY field."""
+    if not isinstance(value, str):
+        raise ValueError(
+            "historical source date must be date-only DD/MM/YY or DD/MM/YYYY"
+        )
+    raw = value.strip()
+    for date_format in ("%d/%m/%Y", "%d/%m/%y"):
+        try:
+            return datetime.strptime(raw, date_format)
+        except ValueError:
+            continue
+    raise ValueError(
+        "historical source date must be date-only DD/MM/YY or DD/MM/YYYY"
+    )
+
+
+def _is_valid_nonnegative_count(value: Any) -> bool:
+    """Accept only finite, integral counts representable by the frozen feature frame."""
+    try:
+        if isinstance(value, bool):
+            return False
+        integer = int(value)
+        return (
+            math.isfinite(float(value))
+            and value == integer
+            and 0 <= integer <= (2**63 - 1)
+        )
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
 def _canonical(team: str) -> str:
     if not isinstance(team, str) or not team.strip():
         raise ValueError("empty team identity")
@@ -58,25 +92,45 @@ def _validate_history(history: pd.DataFrame) -> pd.DataFrame:
     if missing:
         raise ValueError("historical source lacks required football stats: " + ", ".join(sorted(missing)))
     frame = history.copy()
-    frame["_match_date"] = pd.to_datetime(frame["Date"], dayfirst=True, format="mixed", errors="raise")
-    if frame["_match_date"].isna().any():
-        raise ValueError("unparseable historical match date")
+    parsed_dates = [
+        _parse_historical_date_only(value) for value in frame["Date"].tolist()
+    ]
+    frame["_match_date"] = pd.Series(
+        parsed_dates, index=frame.index, dtype="datetime64[ns]"
+    )
     if frame["_match_date"].dt.tz is not None:
         raise ValueError("expected date-only historical source")
     if frame["FTR"].isna().any() or not frame["FTR"].isin(("H", "D", "A")).all():
         raise ValueError("invalid/missing historical result")
     for field in ("FTHG", "FTAG", *STATS):
-        frame[field] = pd.to_numeric(frame[field], errors="coerce")
-        if frame[field].isna().any() or (frame[field] < 0).any():
-            raise ValueError("unverified or missing history stat: " + field)
-    if ((frame["FTHG"] > frame["FTAG"]) != (frame["FTR"] == "H")).any() or (
-        (frame["FTHG"] < frame["FTAG"]) != (frame["FTR"] == "A")
-    ).any():
+        numeric = pd.to_numeric(frame[field], errors="coerce")
+        if numeric.isna().any() or not numeric.map(_is_valid_nonnegative_count).all():
+            raise ValueError(
+                "missing history stat or invalid count: "
+                + field
+                + "; expected a finite nonnegative integer count"
+            )
+        frame[field] = numeric.astype("int64")
+    expected_result = pd.Series("D", index=frame.index, dtype="object")
+    expected_result.loc[frame["FTHG"] > frame["FTAG"]] = "H"
+    expected_result.loc[frame["FTHG"] < frame["FTAG"]] = "A"
+    if not expected_result.eq(frame["FTR"]).all():
         raise ValueError("historical full-time result does not match goals")
     frame["_home"] = frame["HomeTeam"].map(_canonical)
     frame["_away"] = frame["AwayTeam"].map(_canonical)
     if (frame["_home"] == frame["_away"]).any() or frame.duplicated(["_match_date", "_home", "_away"]).any():
         raise ValueError("historical fixture identity collision")
+    # Date-only historical rows have no reliable intra-day kickoff ordering.
+    # A canonical team may therefore appear in at most one fixture per date.
+    appearances = pd.concat(
+        [
+            frame[["_match_date", "_home"]].rename(columns={"_home": "_team"}),
+            frame[["_match_date", "_away"]].rename(columns={"_away": "_team"}),
+        ],
+        ignore_index=True,
+    )
+    if appearances.duplicated(["_match_date", "_team"]).any():
+        raise ValueError("historical team appears in multiple fixtures on same date")
     return frame.sort_values(["_match_date", "_home", "_away"], kind="stable")
 
 
