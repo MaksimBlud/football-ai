@@ -111,7 +111,7 @@
     "pricing_page_top5_includes_serie_a": true,
     "pricing_page_free_results_history_months": 3,
     "pricing_page_free_bet365_odds_markets": true,
-    "plan_scope_note": "The 2026-12-03 recheck remains internally inconsistent. Pricing lists Free top-five coverage, Bet365 odds, live scores, fixtures, standings and only the last 3 months of results, but does not list match statistics. The dedicated Serie A page still explicitly claims full statistics and odds are Free. The Serie A data-quality page is labelled Pro and Ultra and reports 130/130 finished 2026/27 fixtures with 100% field coverage. Fixture-detail and event docs show goals/corners/cards but do not specify plan entitlement; the separate live-statistics endpoint covers attacks/shots/possession. The corner-stats product page says From $5/mo. Do not infer Free statistics access from examples or marketing copy; no authenticated Free response was reviewed. Keep HOLD."
+    "plan_scope_note": "The 2026-12-03 recheck remains internally inconsistent. Pricing lists Free top-five coverage, Bet365 odds, live scores, fixtures, standings and only the last 3 months of results, but does not list match statistics. The dedicated Serie A page still explicitly claims full statistics and odds are Free. The Serie A data-quality page is labelled Pro and Ultra and reports 130/130 finished 2026/27 fixtures with 100% field coverage. Fixture-detail and event docs show goals/corners/cards but do not specify plan entitlement; the separate live-statistics endpoint covers attacks/shots/possession. The corner-stats product page says From $5/mo. Do not infer Free statistics access from examples or marketing copy; no authenticated Free response was reviewed. Keep HOLD. These page examples are not proof of Free-plan field entitlement."
   },
   "fixture_schema": {
     "full_time_goals_available_in_documented_fixture_response": true,
@@ -264,7 +264,8 @@
         "last 3 months of results"
       ],
       "match_statistics_explicitly_listed": false,
-      "corner_and_card_match_statistics_explicitly_listed": false
+      "corner_and_card_match_statistics_explicitly_listed": false,
+      "free_results_history_months": 3
     },
     "serie_a_dedicated_page": {
       "claims_free_tier": true,
