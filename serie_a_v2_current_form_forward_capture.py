@@ -34,12 +34,13 @@ from serie_a_v2_forward_capture import (
 
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
 from serie_a_v2_asof_feature_manifest import (
-    build_manifest, _parse_historical_date_only, _validate_history,
+    HISTORICAL_COUNT_FIELDS, build_manifest, _parse_historical_date_only,
+    _validate_history,
 )
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL,
     MANIFEST_FILENAME, MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
-    NUMERIC_COLUMNS, REQUIRED_COLUMNS, validate_current_season_csv,
+    REQUIRED_COLUMNS, validate_current_season_csv,
     _current_season_fixture_identity_audit,
 )
 from serie_a_v2_frozen_shadow_preview import (
@@ -443,7 +444,7 @@ def verify_and_load_archive(
             source_times.append(observed)
             frame = pd.read_csv(
                 BytesIO(body),
-                dtype={field: "string" for field in NUMERIC_COLUMNS},
+                dtype={field: "string" for field in HISTORICAL_COUNT_FIELDS},
                 low_memory=False,
             )
             if not set(REQUIRED_COLUMNS).issubset(frame.columns):
