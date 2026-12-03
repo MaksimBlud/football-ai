@@ -1,0 +1,128 @@
+{
+  "schema_version": "MARKET_ANCHOR_1X2_V2_PROVIDER_AUDIT_V1",
+  "provider": "Highlightly Football API",
+  "reviewed_on_utc": "2026-12-03",
+  "candidate": {
+    "name": "MARKET_ANCHOR_1X2_V2",
+    "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "git_blob_sha1": "ac1303f6b096664983fbf52443bd0a381b23ba21",
+    "feature_builder_path": "historical_football_signal_lab.py",
+    "feature_builder_git_blob_sha1": "401b3a0893371bfa4a488ec92a4a54af2678c8f7",
+    "feature_count": 19,
+    "weight_shape": [
+      20,
+      2
+    ],
+    "feature_names": [
+      "diff_points_5",
+      "diff_points_10",
+      "diff_points_venue5",
+      "diff_goals_for_5",
+      "diff_goals_for_10",
+      "diff_goals_against_5",
+      "diff_goals_against_10",
+      "diff_corners_for_5",
+      "diff_corners_for_10",
+      "diff_corners_against_5",
+      "diff_corners_against_10",
+      "diff_yellow_5",
+      "diff_yellow_10",
+      "diff_red_5",
+      "diff_red_10",
+      "diff_goals_for_venue5",
+      "diff_goals_against_venue5",
+      "diff_corners_for_venue5",
+      "diff_corners_against_venue5"
+    ],
+    "active_lambda": 0,
+    "shadow_lambda": 1,
+    "historical_stability_gate": "FAILED",
+    "prospective_outcome_gate": "CLOSED"
+  },
+  "official_sources": {
+    "terms": "https://highlightly.net/terms/",
+    "football_api": "https://highlightly.net/football-api/",
+    "api_documentation": "https://highlightly.net/football-api/documentation/",
+    "match_statistics": "https://highlightly.net/football-api/documentation/statistics/",
+    "match_detail": "https://highlightly.net/football-api/documentation/matches/"
+  },
+  "evidence": {
+    "terms_last_updated": "2026-11-03",
+    "reviewed_via_public_documentation": true,
+    "raw_policy_bytes_archived": false,
+    "raw_policy_sha256": null,
+    "raw_provider_data_downloaded": false,
+    "note": "No source hash is claimed because no raw provider bytes or raw policy-page bytes were downloaded. This is a documentation review, not a source-data capture."
+  },
+  "rights": {
+    "data_sources_described_by_provider": "publicly available data, authorised data feeds, and official developer APIs",
+    "storage_and_use_in_own_products_permitted_by_section_6_1": true,
+    "raw_data_resale_or_redistribution_permitted": false,
+    "systematic_extraction_for_competing_database_permitted": false,
+    "betting_gambling_wagering_use_permitted": false,
+    "ai_model_training_explicitly_addressed": false,
+    "upstream_source_by_field_established": false
+  },
+  "free_plan": {
+    "price_usd_per_month": 0,
+    "requests_per_day": 100,
+    "basic_plan_advertises_match_statistics": true,
+    "basic_plan_advertises_serie_a_coverage": true,
+    "free_plan_serie_a_statistics_authenticated": false,
+    "exact_2026_27_finished_fixture_completeness_verified": false,
+    "exact_19_feature_semantic_parity_verified": false,
+    "plan_specific_per_match_statistics_entitlement_independently_verified": false
+  },
+  "fixture_schema": {
+    "match_statistics_endpoint": "GET /statistics/{matchId}",
+    "documented_statistics_include": [
+      "corners",
+      "cards",
+      "shots_on_target",
+      "possession",
+      "fouls",
+      "passes_completed"
+    ],
+    "match_detail_includes_goals": true,
+    "team_and_match_identifiers_documented": true,
+    "kickoff_and_match_status_semantics_verified_for_serie_a_free": false,
+    "complete_required_feature_families_verified": false,
+    "exact_19_feature_semantic_parity_verified": false
+  },
+  "source_timing": {
+    "statistics_refresh_interval_minutes": 5,
+    "provider_first_observed_timestamp_documented": false,
+    "per_field_correction_timestamp_documented": false,
+    "client_response_received_at_can_be_recorded": true,
+    "raw_response_sha256_can_be_recorded_if_authorized": true,
+    "source_before_quote_can_be_enforced_by_sequential_capture": true,
+    "sequential_capture_protocol_activated": false
+  },
+  "frozen_market_quote_compatibility": {
+    "odds_available_on_basic_free": false,
+    "provider_may_replace_original_multi_book_market_anchor": false,
+    "original_market_anchor_unchanged": true,
+    "provider_role_if_later_authorized": "feature-source candidate only; never market anchor"
+  },
+  "research_decision": "HOLD_PROHIBITED_BETTING_USE_AND_UNVERIFIED_FREE_STATISTICS",
+  "automated_capture_authorized": false,
+  "frozen_inference_authorized": false,
+  "integration_allowed": false,
+  "account_or_api_key_created": false,
+  "provider_api_calls": 0,
+  "provider_data_downloads": 0,
+  "supabase_reads": 0,
+  "supabase_writes": 0,
+  "protected_2026_27_target_outcomes_read": false,
+  "model_or_weight_changes": 0,
+  "production_pkl_changes": 0,
+  "schedule_changes": 0,
+  "no_bet": true,
+  "next_required_evidence": [
+    "Obtain written permission from the provider explicitly covering use in this internal 1X2 model research, including any betting-related research interpretation; do not infer an exception from the general storage clause.",
+    "Only after owner authorization and written permission, verify the exact Basic-plan Serie A finished-match statistics response without upgrading or using paid endpoints.",
+    "Verify complete goals, corners, yellow/red cards, fixture identities and UTC kickoff/status fields across the rolling last-10 and venue5 windows required by the frozen 19 features.",
+    "Keep any authorized raw source responses private; record response-received UTC and raw-body SHA-256 before any later market quote.",
+    "Do not use Highlightly odds or change the original multi-book market anchor."
+  ]
+}
