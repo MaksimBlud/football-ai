@@ -33,7 +33,7 @@
 ### Frozen model and scientific status
 - Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`: 19 ordered features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`.
 - Historical stability gate remains FAILED. Independent prospective outcome evaluation remains **0/30**. No Brier/LogLoss comparison or V2-over-market claim is admissible.
-- The open candidate-freeze/right-controls branch #993 is a large stack (136 commits ahead of current main, 40 changed files in its cumulative compare); do not treat it as a small standalone freeze patch or merge it without resolving its parent chain.
+- The open candidate-freeze/right-controls PR #993 is a stacked change: its own PR diff contains 30 commits / 16 files, while its head is 136 commits ahead of current main and the cumulative main-to-head compare touches 48 files. It is not a small standalone freeze patch; resolve/restack its parent chain before integration.
 
 No provider request/download was initiated. No paid API, Supabase write/DDL, target-outcome read, model inference, training/refit, threshold tuning, production `.pkl` change, main write/merge, schedule change, or other-agent setting change occurred in this audit.
 
