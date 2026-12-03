@@ -28,6 +28,7 @@ from serie_a_v2_frozen_shadow_preview import (
     FROZEN_SHA, fetch_saved_upcoming_serie_a_quotes, parse_utc,
 )
 from serie_a_v2_live_diagnostic_report import make_report
+from serie_a_v2_asof_feature_manifest import HISTORICAL_COUNT_FIELDS
 from serie_a_v2_prequote_source_archive_gate import (
     ARCHIVE_REPORT, SOURCE_DIR, MAX_ZIP_BYTES, verify_archive,
 )
@@ -661,9 +662,11 @@ def _prepare_forward_capture_unchecked(
             archived_report = json.loads(z.read(ARCHIVE_REPORT))
             audits = archived_report["public_source_files"]
             history = pd.concat([
-                pd.read_csv(BytesIO(z.read(
-                    SOURCE_DIR + a["archived_source_name"]
-                )), low_memory=False)
+                pd.read_csv(
+                    BytesIO(z.read(SOURCE_DIR + a["archived_source_name"])),
+                    dtype={field: "string" for field in HISTORICAL_COUNT_FIELDS},
+                    low_memory=False,
+                )
                 for a in audits
             ], ignore_index=True)
         scored = make_report([q], history, audits, as_of_utc=now, _authorization=_authorization)
