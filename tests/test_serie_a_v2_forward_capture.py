@@ -167,7 +167,7 @@ def _archive_with_mixed_historical_count_tokens(raw, metadata):
         "AR": "0",
     }
     lines.append(",".join(second[field] for field in header))
-    payloads[filename] = ("\\n".join(lines) + "\\n").encode("utf-8")
+    payloads[filename] = ("\n".join(lines) + "\n").encode("utf-8")
 
     report = json.loads(payloads[ARCHIVE_REPORT])
     audit = next(
