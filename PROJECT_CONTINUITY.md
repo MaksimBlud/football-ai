@@ -1,3 +1,44 @@
+## 2026-12-03 10:17 UTC — run 11: fresh main runtime, zero future quotes, and exact-head V2 checks
+
+### Fresh main and continuity state
+- Re-read repository metadata, `main`, and the main copy of `PROJECT_CONTINUITY.md`. Main remains `40887ebb215730190d7a6c7a1693373ec4afcdfc`; main continuity blob remains `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b` and still begins at the 2026-10-18 checkpoint.
+- Updated this existing documentation PR #985 only; no main write or merge. The prior PR-branch continuity blob was `a4a9a3a188a26187cc2b838e05667811a9ece3b1`. The update records the verified 2026-12-03 10:07–10:16 UTC runtime evidence below.
+
+### Actual main Original V2 Forward run
+- [Run #47082826947](https://github.com/MaksimBlud/football-ai/actions/runs/47082826947), main SHA above, completed SUCCESS at 2026-12-03 10:07 UTC.
+- The exact job ran **71 tests PASS** before source attestation and forward capture.
+- Independent source attestation verified original historical archive artifact **#15694851199**, created by run **#47054719278**. GitHub artifact metadata confirms SHA-256 `c526e84f392715584ae3ad4f9cb51f77b9f00d9cd25c6174a7311b570fd373fd`, 425,067 bytes, 10 historical CSVs and 3,800 historical results.
+- The actual forward CLI reported `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `paid_provider_calls=0`, and `supabase_writes=0`. It generated no forecast.
+- Output artifact **#15707417123** was independently re-read from the run's artifact catalog: SHA-256 `6939cdfe389fa8ec46f65d1434d6f7dcfdba51832f4af75b9d153d328655467a`, 1,460 bytes.
+- Important ordering boundary: the workflow has a separate source-attestation step before invoking the CLI, but main `serie_a_v2_forward_capture.py` still initializes the database and reads saved quotes before its own `discover_archives()`. The CLI does not consume an internal capability/result from the earlier attestation step. Do not describe the direct main CLI as independently source-first. The capability-based fix remains in the unmerged #1042 ancestry.
+
+### Actual main Current-Form Forward run
+- [Run #47084286789](https://github.com/MaksimBlud/football-ai/actions/runs/47084286789), main SHA above, completed SUCCESS at 2026-12-03 10:16 UTC; **53 tests PASS**.
+- It verified the exact current-form source archive **#15688623806**, created by successful main source-capture run **#47044244637**. GitHub artifact metadata confirms SHA-256 `3dce592933d13d49e2e05f78cc406536ce93775860bfcf86392e07ac7d709140`, 441,847 bytes, 11 source files.
+- Runtime verification recorded 10 frozen historical CSVs / **3,930 historical rows**, plus **130 current-season lagged feature-input rows**. The feature-input metadata gate count was 130 (above the preregistered 30); source observation was 2026-12-03 05:40:51.190907 UTC and the successful parent run completed at 05:40:55 UTC. At forward verification the source was 16,528 seconds old, within the unchanged 24-hour source-age limit.
+- Crucially, `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, `paid_provider_calls=0`, and `production_or_supabase_writes=0`. The feature-input gate is NOT the separate target-outcome evaluation gate.
+- Output artifact **#15707607299** was independently re-read from the run's artifact catalog: SHA-256 `db01b8bcf5386d0bb2d1c2b6fbae8af9a32ff0e2b3534102513d93d3536017db`, 443,001 bytes.
+
+### Fresh Supabase pre-match availability
+- A SELECT-only query against `public.odds_snapshots` filtered to future kickoffs and required both `snapshot_time_utc < commence_time_utc` and `created_at < commence_time_utc`, with both timestamps no later than database now. It returned **zero rows**. Only league/event counts and timestamps were requested; no odds values, scores, results, settlements, or target outcomes were selected.
+- Therefore there is no currently saved future pre-kickoff quote to pair with the verified source archive. This is a data-availability blocker, not evidence for or against V2 quality.
+
+### Exact-head V2 PR checks and integration boundary
+- [PR #1083](https://github.com/MaksimBlud/football-ai/pull/1083), HEAD `d4e1aebc6703ac8d85dc97b78f299f047abd0d33`, exact PR run [#47091088359](https://github.com/MaksimBlud/football-ai/actions/runs/47091088359): Python 3.11 **431 passed**, Python 3.12 **431 passed**; compilation and production `.pkl` diff guards passed. It rejects noncanonical historical date tokens before calendar parsing. It remains Draft and stacked on #1082; do not merge it independently of its parent chain.
+- [PR #1066](https://github.com/MaksimBlud/football-ai/pull/1066), direct base `main`, HEAD `d6a5a316da586a5ac2f28aae29aa0bd401cf1309`, has **7/7 exact-head PR workflows SUCCESS**. It adds fail-closed pagination/cardinality/total-count/duplicate-ID validation to original and current-form source artifact catalogs.
+- [PR #1071](https://github.com/MaksimBlud/football-ai/pull/1071), direct base `main`, HEAD `fd4c7ec04d756ba336297b68a9bfa2ebb5100b7b`, has **8/8 exact-head PR workflows SUCCESS**. It rejects a canonical team appearing in multiple date-only historical fixtures on the same calendar date, avoiding arbitrary rolling-feature order.
+- Root [PR #781](https://github.com/MaksimBlud/football-ai/pull/781) remains OPEN / Ready for review / unmerged at HEAD `7c7d444de452ab2d0765001283d3a16ff60a1620`, with **8/8 exact-head PR workflows SUCCESS**. It defaults V2 live access off and gates source/quote access and artifact upload; until HUMAN-MERGE and a post-merge audit, main's scheduled workflows remain active.
+- No PR was merged and main was not changed.
+
+### Frozen model and scientific status
+- Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`: 19 ordered features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`.
+- Historical stability gate remains FAILED. Independent prospective outcome evaluation remains **0/30**. No Brier/LogLoss comparison or V2-over-market claim is admissible.
+- The open candidate-freeze/right-controls branch #993 is a large stack (136 commits ahead of current main, 40 changed files in its cumulative compare); do not treat it as a small standalone freeze patch or merge it without resolving its parent chain.
+
+No provider request/download was initiated. No paid API, Supabase write/DDL, target-outcome read, model inference, training/refit, threshold tuning, production `.pkl` change, main write/merge, schedule change, or other-agent setting change occurred in this audit.
+
+---
+
 ## 2026-12-03 07:05 UTC — run 11: exact historical count preservation and fresh live-main hold audit
 
 ### New exact-head V2 integrity result
