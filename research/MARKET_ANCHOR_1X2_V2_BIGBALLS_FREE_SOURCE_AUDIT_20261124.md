@@ -325,3 +325,18 @@ or current-season per-fixture completeness. The canonical rights decision remain
 `HOLD_NO_INTEGRATION`; the validator still refuses all live capture/inference while that
 manifest is held. No API call, account/key, download, Supabase access, feature calculation,
 inference, protected-outcome read, or model change was performed.
+
+
+## Official-source recheck — 2026-12-03
+
+The BigBalls candidate is materially closer to a usable no-cost source, but remains **HOLD / no integration**.
+
+- BigBalls' [Terms](https://bigballsdata.com/legal/terms) permit private storage of API responses and internal-model training, evaluation and backtesting; raw-feed redistribution is prohibited. Its [About page](https://bigballsdata.com/about) claims a commercially usable Free tier and says the company has data-licensing relationships.
+- The current [OpenAPI](https://bigballsdata.com/openapi.json) now clearly marks `GET /v1/matches/{id}/statistics` as Free; `expected_goals` and `expected_goals_as_of` remain Solo+. The [changelog](https://bigballsdata.com/whats-new) says the route became Free on 2026-11-11 and that per-team `stats_as_of` / `expected_goals_as_of` timestamps were added on 2026-11-29. The endpoint is stored-only, post-match, persisted hourly, and normally receives upstream stats about 30 minutes after full time. `stats_as_of` is the producer's per-team last-written time, not first observation or correction history.
+- The [Licence notices page](https://bigballsdata.com/attribution) says: “Football data provided by the Football-Data.org API.” It does not map individual fields to upstream sources.
+- The [Football-Data.org Free tier](https://www.football-data.org/pricing) lists fixtures, results and league tables; the separate Statistic Add-On is €15/month and includes corners and cards. BigBalls may have a separate licence or a different upstream for those statistics, but its public docs do not map the fields or prove a field-level sublicense. This is a provenance question, not proof of a violation.
+- BigBalls' published Serie A coverage remains 4,210/4,591 matches (91.7%) across all seasons. The latest detailed current-season data-quality snapshot is still 110 finished 2026/27 matches as of 2026-11-29 with 100% of the listed fields, but the page is labelled Pro/Ultra and current per-fixture completeness after that date is unknown. The global soccer page still has a stale Solo label while the OpenAPI and changelog say Free; the Free history window is current season only.
+
+The `stats_as_of` field plus local receipt time and exact raw-body SHA can support a strict project-side chronology: finished source match; `stats_as_of <= captured_at_utc`; exact response SHA; capture before the target quote snapshot; and both quote timestamps before target kickoff. It does not establish upstream first-observation time. No real API response has been inspected, so exact 19-feature parity and current-season completeness are not verified.
+
+**Decision remains `HOLD_NO_INTEGRATION`.** No account/key, provider API request, source download, Supabase access/write/DDL, feature calculation, inference, protected-outcome read, model change, production `.pkl` change, paid call, schedule change or merge was performed. The canonical rights manifest remains fail-closed and the offline archive validator still rejects this source until the remaining provenance/completeness questions are resolved.
