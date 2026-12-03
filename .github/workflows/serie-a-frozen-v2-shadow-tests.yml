@@ -22,6 +22,7 @@ on:
       - research/v2-current-form-source-job-boundary-on-1063-20261202-run11
       - research/v2-current-form-archive-main-context-on-1064-20261202-run11
       - research/v2-current-form-draw-result-integrity-on-1068-20261202-run11
+      - research/v2-reject-populated-incomplete-current-form-rows-on-1074-20261202-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
@@ -66,6 +67,7 @@ on:
       - research/v2-event-id-fixture-consistency-on-1021-20261130-run11
       - research/v2-strict-persisted-quote-time-on-1022-20261130-run11
       - research/v2-original-forward-internal-capability-on-1040-20261201-run11
+      - research/v2-current-form-draw-result-integrity-on-1068-20261202-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
