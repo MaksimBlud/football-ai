@@ -245,6 +245,40 @@ def make_archive():
     return raw, [meta]
 
 
+def _archive_with_historical_date(raw, archive, date_value):
+    files = {}
+    with zipfile.ZipFile(BytesIO(raw), "r") as source_zip:
+        for name in source_zip.namelist():
+            files[name] = source_zip.read(name)
+
+    filename = f"serie_a_{_source_codes()[0]}.csv"
+    lines = files[filename].decode("utf-8").splitlines()
+    fields = lines[1].split(",")
+    fields[0] = str(date_value)
+    lines[1] = ",".join(fields)
+    files[filename] = ("\n".join(lines) + "\n").encode("utf-8")
+
+    manifest = json.loads(files[MANIFEST_FILENAME])
+    source_item = next(
+        item for item in manifest["source_files"]
+        if item["archived_source_name"] == filename
+    )
+    source_item["csv_sha256"] = hashlib.sha256(files[filename]).hexdigest()
+    files[MANIFEST_FILENAME] = (
+        json.dumps(manifest, sort_keys=True) + "\n"
+    ).encode("utf-8")
+
+    output = BytesIO()
+    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as target_zip:
+        for name, body in files.items():
+            target_zip.writestr(name, body)
+    rebuilt = output.getvalue()
+    return rebuilt, {
+        **archive,
+        "sha256": hashlib.sha256(rebuilt).hexdigest(),
+    }
+
+
 def valid_parent(archive, *, quote_time):
     assert archive["run_id"] == 123
     assert quote_time.tzinfo is not None
@@ -597,6 +631,53 @@ def test_real_archive_verification_is_reported_even_without_any_fresh_quote(tmp_
     assert report["target_outcomes_scored"] is False
     assert report["paid_provider_calls"] == report["supabase_writes"] == 0
     assert len(list(tmp_path.glob("current-form-source-artifact-*.zip"))) == 1
+
+
+@pytest.mark.parametrize(
+    "bad_date",
+    [
+        "2026-10-10",
+        "10/10/2016 12:00",
+        "10/10/16 12:00",
+        "2026-10-10T00:00:00Z",
+        "31/02/2016",
+        20161010,
+    ],
+)
+def test_archive_rejects_non_date_only_frozen_historical_source_rows(bad_date):
+    raw, archives = make_archive()
+    tampered, archive = _archive_with_historical_date(raw, archives[0], bad_date)
+
+    with pytest.raises(
+        ValueError,
+        match="historical source date must be date-only DD/MM/YY or DD/MM/YYYY",
+    ):
+        verify_and_load_archive(
+            tampered,
+            archive,
+            valid_parent(
+                archive,
+                quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            ),
+        )
+
+
+def test_archive_accepts_two_digit_year_frozen_historical_source_date():
+    raw, archives = make_archive()
+    updated, archive = _archive_with_historical_date(raw, archives[0], "01/10/16")
+
+    history, metadata = verify_and_load_archive(
+        updated,
+        archive,
+        valid_parent(
+            archive,
+            quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+        ),
+    )
+
+    assert metadata["historical_match_rows"] == 40
+    assert metadata["current_season_history_rows"] == 30
+    assert len(history) == 40
 
 
 def test_archive_rejects_tampered_gate_identity_hash_even_when_outer_sha_is_recomputed():

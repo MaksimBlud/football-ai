@@ -61,6 +61,23 @@ MAX_ARCHIVE_BYTES = 16_000_000
 OLD_CUTOFF = pd.Timestamp("2026-07-01")
 
 
+def _parse_frozen_historical_date_only(value: Any) -> datetime:
+    """Parse only Football-Data's date-only DD/MM/YY or DD/MM/YYYY field."""
+    if not isinstance(value, str):
+        raise ValueError(
+            "historical source date must be date-only DD/MM/YY or DD/MM/YYYY"
+        )
+    raw = value.strip()
+    for date_format in ("%d/%m/%Y", "%d/%m/%y"):
+        try:
+            return datetime.strptime(raw, date_format)
+        except ValueError:
+            continue
+    raise ValueError(
+        "historical source date must be date-only DD/MM/YY or DD/MM/YYYY"
+    )
+
+
 def _require_current_form_forward_rights() -> dict:
     """Require owner live hold, distinct provider scopes, and private artifact storage."""
     require_v2_live_access()
@@ -443,7 +460,14 @@ def verify_and_load_archive(
                 raise ValueError("frozen historical source lacks original V2 statistics")
             if len(frame) != item.get("completed_source_rows"):
                 raise ValueError("frozen historical source row count mismatch")
-            dates = pd.to_datetime(frame["Date"], dayfirst=True, format="mixed", errors="raise")
+            dates = pd.Series(
+                [
+                    _parse_frozen_historical_date_only(value)
+                    for value in frame["Date"].tolist()
+                ],
+                index=frame.index,
+                dtype="datetime64[ns]",
+            )
             if (dates >= OLD_CUTOFF).any():
                 raise ValueError("old-season archive contains protected-season rows")
             old_frames.append(frame.loc[:, list(REQUIRED_COLUMNS)].copy())
@@ -501,7 +525,14 @@ def verify_and_load_archive(
             raise ValueError(
                 "current-season source fixture identity count does not match preregistered gate"
             )
-        current_dates = pd.to_datetime(current_frame["Date"], dayfirst=True, format="mixed", errors="raise")
+        current_dates = pd.Series(
+            [
+                _parse_frozen_historical_date_only(value)
+                for value in current_frame["Date"].tolist()
+            ],
+            index=current_frame.index,
+            dtype="datetime64[ns]",
+        )
         if current_dates.empty or (current_dates < OLD_CUTOFF).any():
             raise ValueError("current-season archive contains pre-2026/27 rows or no usable rows")
         source_times.append(current_observed)
