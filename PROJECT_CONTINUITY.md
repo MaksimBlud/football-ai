@@ -7477,3 +7477,33 @@ The current Supabase table inspection still reports RLS disabled on five public 
 - No future strictly pre-match Serie A quotes are currently available in `odds_snapshots`; prospective comparison cannot proceed.
 - The separate target-outcome evaluation gate remains 0/30 eligible prospective forecasts. No Brier Score or LogLoss claim is permitted.
 - No current-season target outcomes were read or scored; no inference, refit, threshold search, betting, publication, promotion, paid API call, Supabase write/DDL, production .pkl change, schedule change, or other-agent setting change.
+
+
+# Continuity update — 2026-12-03 — exact-count parser and fresh runtime audit
+
+## Exact original V2 source/count validation chain
+
+- #1080 is an OPEN / Draft child of #1079. Exact HEAD `252d8cfb0613adb286427648aef922197333d8a7`, base #1079 HEAD `a4a7cbadf04082690035a284e0669ac660fccb72`. Exact CI run #47055698034: 411 passed on Python 3.11 and 411 passed on Python 3.12. It carries the historical count-token preservation and full validation before quote reads. Its original-forward CLI verifies source-parent workflow, exact provenance and ZIP SHA before the lazy Supabase quote reader; the standalone free diagnostic CLI is retired in this branch.
+- #1081 is an OPEN / Draft child of #1080, exact parent #1080 HEAD above. Final HEAD `65e83ee90b7d256d6aca2d6d5a983e315dedd433`, 8 commits ahead / 0 behind. Exact CI run #47057705749: 421 passed on Python 3.11 and 421 passed on Python 3.12; compile and production-model-binary guard passed. It aligns historical/current-form count tokens to ASCII base-10 digits with an optional all-zero fractional suffix, rejecting underscores, exponents, signs, negative zero and non-ASCII digits. It does not change any frozen model input/weight or production artifact.
+- #1081 remains Draft / HUMAN-MERGE. Do not merge before #1080, its ancestors and root hold #781. No main update was performed.
+
+## Fresh main-vs-branch source-before-quote audit
+
+- Fresh main remains `40887ebb215730190d7a6c7a1693373ec4afcdfc`.
+- Main `serie_a_v2_forward_capture.py` blob `5db02cbd1367ed25b994b152acf371421859a014` still calls `fetch_saved_upcoming_serie_a_quotes()` before `discover_archives()`. The source-first implementation is present only in the open #1079/#1080 chain; its CLI preflights authenticated source-parent metadata and ZIP SHA before lazy Supabase quote reads.
+- Main `serie_a_v2_live_diagnostic_report.py` blob `fae3698769f857fbcb6c8d3ea7826eb81135fec4` still has a quote-first standalone CLI. Scheduled free diagnostic run #47054719278 used it: 10 public Football-Data HTTP requests, 3,800 historical rows, 0 quoted fixtures, 0 diagnostic scores, 0 paid-provider requests, 0 Supabase writes. It uploaded artifact ID `15694851199`, ZIP SHA-256 `c526e84f392715584ae3ad4f9cb51f77b9f00d9cd25c6174a7311b570fd373fd`. The output correctly remained `RESEARCH_ONLY_UNVERIFIED_PROVENANCE_NO_BET` and ineligible for prospective/product use. The quote-first CLI is retired only in the open #1080 branch, not yet in main.
+- Main Original Forward-Only workflow still has its existing 08:08 UTC free schedule and workflow_run trigger; the paid odds workflow remains workflow_dispatch-only. No workflow schedule was changed or manually dispatched in this run.
+
+## Fresh current-form source archive evidence
+
+- Main Current-Form Source Capture run #47044244637 (2026-12-03 05:40 UTC) completed with 130 metadata-gated current-season feature-input rows, 10 frozen historical files, 11 source files total, `paid_provider_calls=0`, `supabase_writes=0`, and `target_outcomes_scored=false`.
+- Artifact ID `15688623806`, ZIP SHA-256 `3dce592933d13d49e2e05f78cc406536ce93775860bfcf86392e07ac7d709140`, 441,847 bytes. Source observation: 2026-12-03 05:40:51.190907 UTC.
+- Current-Form Forward-Only run #47044352166 verified the exact artifact SHA and parent workflow; 3,930 historical+current feature-source rows were available, but `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, and `target_outcomes_scored=false`. This is source/archive integrity proof, not a prospective model-quality observation.
+- The 130 current-season feature-input rows do not open the separate prospective outcome-evaluation gate. That gate remains 0/30; no Brier Score or LogLoss claim is permitted.
+
+## Binding holds
+
+- Root hold #781 remains OPEN / Ready for review / unmerged, exact HEAD `7c7d444de452ab2d0765001283d3a16ff60a1620`; 8 PR validation workflows and the separate push Frozen V2 Shadow Tests run #46281254823 passed. Main is still public, and the scheduled source workflows still have job-level Supabase credentials and public artifact upload paths. Keep HUMAN-MERGE; do not auto-merge or alter schedules.
+- Supabase SELECT-only odds metadata still shows 625 Serie A snapshots, 63 distinct events, and 0 future events with both `snapshot_time_utc` and `created_at` strictly before kickoff. Latest snapshot is 2026-10-13 14:48:53 UTC.
+- Supabase RLS remains disabled on `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, and `epl_ai_market_pair_ledger`. No RLS DDL or data writes were performed.
+- Original frozen candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 ordered features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`; historical stability gate FAILED. No target outcomes, inference, refit, threshold search, betting, publication, promotion, paid API request, Supabase write/DDL, production `.pkl` change, schedule change or other-agent setting change.
