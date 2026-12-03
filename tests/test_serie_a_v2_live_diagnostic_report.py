@@ -160,9 +160,9 @@ def test_public_free_history_never_downloads_protected_2026_27_outcomes():
 
 def test_public_history_preserves_exact_historical_count_tokens_before_pandas_coercion():
     csv_completed = (
-        "Date,HomeTeam,AwayTeam,FTHG,FTAG,FTR,HC,AC,HY,AY,HR,AR\\n"
-        "01/10/2016,Inter Milan,Genoa,2,0,H,9007199254740993,4,2,1,0,0\\n"
-        "02/10/2016,Napoli,Lecce,1,1,D,1.0,3,1,1,0,0\\n"
+        "Date,HomeTeam,AwayTeam,FTHG,FTAG,FTR,HC,AC,HY,AY,HR,AR\n"
+        "01/10/2016,Inter Milan,Genoa,2,0,H,9007199254740993,4,2,1,0,0\n"
+        "02/10/2016,Napoli,Lecce,1,1,D,1.0,3,1,1,0,0\n"
     ).encode()
 
     class Response:
