@@ -48,9 +48,14 @@ def fetch_public_history(*, get=requests.get, capture_dir: Path | None = None) -
         if len(code) != 4 or not code.isdigit():
             raise ValueError("unexpected historical season code")
         url = f"{PUBLIC_BASE}/{code}/{SERIE_A_RUNTIME_CONFIG.historical_source.competition_code}.csv"
-        response = get(url, timeout=30)
+        # Do not follow redirects: the SHA attestation must describe bytes
+        # returned by the exact frozen Football-Data URL, not an unrecorded
+        # mirror or redirect target.
+        response = get(url, timeout=30, allow_redirects=False)
         if response.status_code != 200:
             raise RuntimeError(f"Public Serie A CSV unavailable: season={code}, http={response.status_code}")
+        if getattr(response, "url", None) != url:
+            raise RuntimeError(f"Public Serie A CSV returned an unexpected final URL: season={code}")
         body = response.content
         capture = datetime.now(timezone.utc)
         if capture_dir is not None:
