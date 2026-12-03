@@ -408,6 +408,14 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
             raise ValueError("completed current-season source date prefix is inconsistent")
         result_code = row[positions["FTR"]].strip().upper()
         if result_code not in ("H", "D", "A"):
+            # A prior-day row with every score/stat cell blank is a legitimate
+            # incomplete/postponed fixture and is excluded. If any count is
+            # populated, silently skipping it would hide a malformed completed
+            # source row and change rolling V2 history without an audit failure.
+            if any(row[positions[field]].strip() for field in NUMERIC_COLUMNS):
+                raise ValueError(
+                    "prior-day source row has populated score/stat fields but no valid H/D/A result"
+                )
             continue
         record = {
             field: row[index].strip()
