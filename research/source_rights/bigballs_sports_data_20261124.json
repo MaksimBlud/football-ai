@@ -45,7 +45,9 @@
     "football_data_org_terms_url": "https://www.football-data.org/client/register",
     "football_data_org_pricing_url": "https://www.football-data.org/pricing",
     "football_data_org_coverage_url": "https://www.football-data.org/coverage",
-    "football_data_org_api_policies_url": "https://docs.football-data.org/general/v4/policies.html"
+    "football_data_org_api_policies_url": "https://docs.football-data.org/general/v4/policies.html",
+    "bigballs_latest_openapi_checked_at_utc": "2026-12-03T18:56:40Z",
+    "bigballs_latest_changelog_checked_at_utc": "2026-12-03T18:56:40Z"
   },
   "provider_terms": {
     "api_response_storage_permitted": true,
@@ -87,7 +89,7 @@
     "pricing_page_summary_says_current_season": true,
     "pricing_page_plan_bullet_says_current_plus_most_recent_season": true,
     "pricing_page_internal_season_depth_conflict": true,
-    "endpoint_entitlement_status": "FREE_DOCUMENTED_IN_OPENAPI_AND_CHANGELOG; SOCCER_HUB_SOLO_LABEL_IS_STALE_OR_UNRECONCILED",
+    "endpoint_entitlement_status": "FREE_DOCUMENTED_IN_OPENAPI_AND_CHANGELOG; SOCCER_HUB_SOLO_LABEL_STALE_OR_UNRECONCILED",
     "endpoint_plan_conflict": true,
     "soccer_hub_endpoint_min_plan": "free",
     "serie_a_page_matrix_endpoint_min_plan": "edge",
@@ -120,7 +122,8 @@
     "latest_serie_a_page_current_statistics_matrix": "NOT_PRESENT_ON_CURRENT_PAGE",
     "latest_serie_a_page_faq_statistics_claim": "FREE",
     "latest_soccer_hub_statistics_table_plan": "solo",
-    "latest_plan_interpretation": "OpenAPI x-bbs-min-plan=free plus the 2026-11-11 changelog are the strongest current entitlement evidence; expected_goals is Solo+. The older soccer-hub route table still says Solo and is stale/unreconciled. Do not treat the plan conflict as a reason to use a paid route; do not make a request until upstream rights and field completeness are cleared."
+    "latest_plan_interpretation": "OpenAPI x-bbs-min-plan=free plus the 2026-11-11 changelog are the strongest current entitlement evidence; expected_goals is Solo+. The older soccer-hub route table still says Solo and is stale/unreconciled. Do not use any paid route; do not make a request until upstream rights and field completeness are cleared.",
+    "latest_expected_goals_minimum_plan": "solo"
   },
   "coverage": {
     "all_seasons_finished_matches": 4591,
@@ -239,6 +242,8 @@
     "The canonical rights manifest remains HOLD_NO_INTEGRATION; integration, automated capture and frozen inference remain false.",
     "2026-11-27 live follow-up: the dedicated Serie A page's league-endpoints.json registry lists GET /v1/matches/{id}/statistics as Free and says the endpoint catalogue is generated from the same registry the gateway enforces; the same page's capability matrix still lists the route as Edge. This narrows but does not eliminate the first-party documentation conflict. No authenticated Free response or provider clarification was obtained.",
     "The latest OpenAPI and 2026-11-11 changelog document the BigBalls match-statistics route as Free, with expected_goals Solo+. However, the provider's licence notices attribute football data to Football-Data.org, whose Free tier covers basic fixtures/results/tables while corners/cards are listed in a separate €15/month statistics add-on. BigBalls may have a separate licence or different upstream for those fields, but the public field-level mapping and sublicensing authority are not independently verified. Keep HOLD.",
+    "The per-team stats_as_of timestamp is a last-written time, not first observation or correction history. It can support source-before-quote when combined with local receipt time and exact-body SHA, but no real response has been inspected and current 2026/27 per-fixture completeness after the 2026-11-29 110-match snapshot is unknown.",
+    "The latest OpenAPI and 2026-11-11 changelog document the BigBalls match-statistics route as Free, with expected_goals Solo+. However, the provider's licence notices attribute football data to Football-Data.org, whose Free tier covers basic fixtures/results/tables while corners/cards are listed in a separate €15/month statistics add-on. BigBalls may have a separate licence or different upstream for those fields, but the public field-level mapping and sublicensing authority are not independently verified. Keep HOLD.",
     "The per-team stats_as_of timestamp is a last-written time, not first observation or correction history. It can support source-before-quote when combined with local receipt time and exact-body SHA, but no real response has been inspected and current 2026/27 per-fixture completeness after the 2026-11-29 110-match snapshot is unknown."
   ],
   "integration_allowed": false,
@@ -316,7 +321,7 @@
         "accurate_passes",
         "pass_percentage"
       ],
-      "stats_as_of_semantics": "per-team last-written timestamp by producer; data timestamp, not cache age",
+      "stats_as_of_semantics": "per-team last-written timestamp by producer; not cache age",
       "stats_as_of_is_first_observed": false,
       "stats_as_of_is_per_field": false,
       "expected_goals_as_of_minimum_plan": "solo",
@@ -327,7 +332,7 @@
       "url": "https://bigballsdata.com/whats-new",
       "2026-11-11": "match statistics endpoint changed to Free; expected_goals remains Solo+",
       "2026-11-29": "separate stats_as_of and expected_goals_as_of timestamps added per team",
-      "2026-12-01": "free-tier daily limits now derive from the current offer; no statistics entitlement change stated"
+      "2026-12-01": "free-tier daily limits now derive from current offer; no statistics entitlement change stated"
     },
     "bigballs_public_coverage": {
       "serie_a_page_url": "https://bigballsdata.com/serie-a-api",
@@ -365,15 +370,16 @@
       "licence_notice_identifies_provider": true,
       "terms_url": "https://www.football-data.org/client/register",
       "terms_last_updated": "2018-06-01",
-      "api_free_plan": {
-        "competitions_including_serie_a": true,
+      "free_tier": {
+        "competitions": 12,
+        "serie_a_included": true,
         "features": [
           "fixtures",
           "results",
           "league tables"
         ],
-        "statistics_addon_included": false,
-        "calls_per_minute": 10
+        "calls_per_minute": 10,
+        "statistics_addon_included": false
       },
       "statistics_addon": {
         "price_eur_per_month": 15,
@@ -402,23 +408,9 @@
       "The endpoint is stored-only post-match data, persisted hourly; the upstream feed generally posts within about 30 minutes after full time. The per-team stats_as_of timestamp is a last-written time, not first observation or correction history.",
       "BigBalls' licence notices attribute football data to Football-Data.org API, but do not map specific fields to that upstream.",
       "Football-Data.org's Free tier lists fixtures, results and league tables; its separate €15/month Statistic Add-On includes corners and cards. This does not prove BigBalls lacks a separate licence or another source, but the public field-level sublicense for these statistics is not independently verified.",
-      "The latest public current-season completeness snapshot remains 110 finished matches as of 2026-11-29, with 100% listed field coverage and a Pro/Ultra page label. Current 2026/27 per-fixture completeness after that date remains unknown; all-history team-stat coverage is 91.7%.",
-      "The source is promising for a future private lagged capture because stats_as_of plus local receipt time and exact-body SHA can establish project possession before a later quote. No actual response has been inspected, so exact 19-feature parity and current-season completeness remain unverified.",
+      "The latest public current-season completeness snapshot remains 110 finished 2026/27 matches as of 2026-11-29 with 100% listed field coverage and a Pro/Ultra page label. Current 2026/27 per-fixture completeness after that date remains unknown; all-history team-stat coverage is 91.7%.",
+      "The stats_as_of field plus local receipt time and exact raw-body SHA can support a strict project-side chronology. No real response has been inspected, so exact 19-feature parity and current-season completeness are not verified.",
       "Decision remains HOLD_NO_INTEGRATION. No account/key, API request, download, Supabase access, feature calculation, inference, protected outcome read, model change or production artifact change was performed."
-    ],
-    "project_authorization": {
-      "account_created": false,
-      "api_key_created": false,
-      "provider_api_requests": 0,
-      "source_data_downloads": 0,
-      "response_sha256_captured": false,
-      "supabase_accessed": false,
-      "supabase_writes": 0,
-      "supabase_ddl": 0,
-      "feature_calculation_performed": false,
-      "inference_performed": false,
-      "protected_target_outcomes_read": false,
-      "model_or_production_artifact_changed": false
-    }
+    ]
   }
 }
