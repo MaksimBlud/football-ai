@@ -1216,7 +1216,7 @@ def test_current_csv_rejects_noncanonical_ascii_count_tokens(bad_value):
     row = lines[1].split(",")
     row[REQUIRED_COLUMNS.index("HC")] = bad_value
     lines[1] = ",".join(row)
-    raw = ("\\n".join(lines) + "\\n").encode()
+    raw = ("\n".join(lines) + "\n").encode()
 
     with pytest.raises(ValueError, match="missing/invalid HC"):
         validate_current_season_csv(
