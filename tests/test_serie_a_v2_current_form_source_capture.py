@@ -1333,6 +1333,43 @@ def test_current_form_source_cli_rejects_nonmain_before_owner_rights_or_supabase
         "1,1,A",
     ],
 )
+@pytest.mark.parametrize("bad_result", ["", "X", "P"])
+def test_current_csv_rejects_prior_day_populated_counts_without_valid_result(bad_result):
+    lines = current_csv(n=30).decode().splitlines()
+    row = lines[1].split(",")
+    row[REQUIRED_COLUMNS.index("FTR")] = bad_result
+    lines[1] = ",".join(row)
+    raw = ("\n".join(lines) + "\n").encode()
+
+    with pytest.raises(
+        ValueError,
+        match="populated score/stat fields but no valid H/D/A result",
+    ):
+        validate_current_season_csv(
+            raw,
+            captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+        )
+
+
+def test_current_csv_skips_prior_day_row_only_when_result_and_all_counts_are_blank():
+    lines = current_csv(n=30).decode().splitlines()
+    row = lines[1].split(",")
+    for field in NUMERIC_COLUMNS:
+        row[REQUIRED_COLUMNS.index(field)] = ""
+    lines[1] = ",".join(row)
+    raw = ("\n".join(lines) + "\n").encode()
+
+    frame, excluded, total = validate_current_season_csv(
+        raw,
+        captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+    )
+
+    assert len(frame) == 29
+    assert excluded == 1
+    assert total == 30
+    assert "Home 0" not in set(frame["HomeTeam"])
+
+
 def test_current_csv_rejects_every_home_draw_away_result_mismatch(replacement):
     raw = current_csv(n=30)
     original = b"01/08/2026,Home 0,Away 0,1,0,H,5,3,2,1,0,0"
