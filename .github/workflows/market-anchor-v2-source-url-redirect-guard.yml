@@ -1,0 +1,64 @@
+name: Original V2 Source URL Redirect Guard
+
+on:
+  push:
+    branches:
+      - research/v2-source-url-redirect-guard-20261202-run11
+    paths:
+      - "serie_a_v2_live_diagnostic_report.py"
+      - "tests/test_serie_a_v2_live_diagnostic_report.py"
+      - ".github/workflows/market-anchor-v2-source-url-redirect-guard.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "serie_a_v2_live_diagnostic_report.py"
+      - "tests/test_serie_a_v2_live_diagnostic_report.py"
+      - ".github/workflows/market-anchor-v2-source-url-redirect-guard.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  source-url-integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    env:
+      PYTHONPATH: .
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install offline V2 regression dependencies
+        run: python -m pip install --disable-pip-version-check pytest numpy pandas scipy scikit-learn requests supabase
+      - name: Compile and run exact-source URL and frozen V2 regressions
+        run: |
+          python -m py_compile historical_football_signal_lab.py market_anchor_1x2_v2_shadow.py serie_a_v2_frozen_shadow_preview.py serie_a_v2_asof_feature_manifest.py serie_a_v2_live_diagnostic_report.py
+          python -m pytest -q tests/test_serie_a_v2_live_diagnostic_report.py tests/test_serie_a_v2_asof_feature_manifest.py tests/test_serie_a_v2_atalanta_alias.py tests/test_serie_a_v2_frozen_shadow_preview.py
+      - name: Verify unchanged original V2 candidate and production artifacts
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          candidate = json.loads(Path("research/models/market_anchor_v2_serie_a_frozen_candidate.json").read_text())
+          assert candidate["artifact_sha256"] == "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6"
+          assert len(candidate["features"]) == 19
+          assert len(candidate["weights"]) == 20 and all(len(row) == 2 for row in candidate["weights"])
+          assert candidate["active_lambda"] == 0.0 and candidate["shadow_residual_lambda"] == 1.0
+          assert candidate["stability_gate_passed"] is False
+          print("PASS: original MARKET_ANCHOR_1X2_V2 frozen contract")
+          PY
+          git fetch origin main
+          git diff --exit-code origin/main...HEAD -- '*.pkl'
+          echo "PASS: no production .pkl changes"
