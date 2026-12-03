@@ -26,6 +26,7 @@ from serie_a_v2_current_form_source_capture import (
     capture_source_archive,
     count_unique_completed_primary_events,
     read_completed_primary_event_count,
+    read_completed_primary_event_summary,
     validate_current_season_csv,
     validate_preregistered_outcome_read_gate,
 )
@@ -231,6 +232,18 @@ def test_live_feature_gate_query_selects_only_fixture_metadata_not_scores():
         client, now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
     )
     assert count == 30
+    assert client.selected == "match_date,home_team,away_team"
+
+
+def test_live_feature_gate_returns_canonical_identity_sha_without_reading_results():
+    client = FakeQuery(event_rows(30))
+    audit = read_completed_primary_event_summary(
+        client, now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+    )
+    assert audit["canonical_unique_fixture_identities"] == 30
+    digest = audit["canonical_fixture_identity_set_sha256"]
+    assert len(digest) == 64
+    assert set(digest) <= set("0123456789abcdef")
     assert client.selected == "match_date,home_team,away_team"
 
 
@@ -521,6 +534,11 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["feature_source_gate"]["passed"] is True
     assert report["feature_source_gate"]["observed_completed_primary_events"] == 30
     assert report["feature_source_gate"]["score_or_result_fields_selected_for_gate"] is False
+    gate_identity_audit = report["feature_source_gate"]["identity_audit"]
+    assert gate_identity_audit["canonical_unique_fixture_identities"] == 30
+    assert report["current_season_source_identity_audit"] == gate_identity_audit
+    assert report["preregistered_outcome_read_gate"]["identity_audit"] == gate_identity_audit
+    assert report["source_files"][-1]["current_season_source_identity_audit"] == gate_identity_audit
     assert report["feature_source_gate"]["uses_exact_preregistered_outcome_read_gate"] is True
     assert report["preregistered_outcome_read_gate"]["passed"] is True
     assert report["preregistered_outcome_read_gate"]["required_completed_primary_events"] == 30
@@ -547,6 +565,54 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["target_outcome_evaluation_gate"]["outcome_gate_open"] is False
     assert report["paid_provider_calls"] == report["supabase_writes"] == 0
     assert report["model_refit_or_promotion"] is False
+
+
+def test_capture_rejects_same_count_source_identity_mismatch_before_archive_publication(tmp_path):
+    raw = current_csv(n=30).replace(b"Home 0", b"Different Home 0", 1)
+    source_times = iter([
+        datetime(2026, 10, 18, 8, 1, tzinfo=timezone.utc),
+        datetime(2026, 10, 18, 8, 2, tzinfo=timezone.utc),
+    ])
+
+    def fake_history(*, get, capture_dir):
+        audits = []
+        for code in _source_codes():
+            filename = f"serie_a_{code}.csv"
+            body = (
+                "Date,HomeTeam,AwayTeam,FTHG,FTAG,FTR,HC,AC,HY,AY,HR,AR\n"
+                f"01/10/{2000 + int(code[:2])},Juventus,Napoli,1,0,H,5,3,2,1,0,0\n"
+            ).encode()
+            (capture_dir / filename).write_bytes(body)
+            audits.append({
+                "season_code": code,
+                "source_url": f"https://www.football-data.co.uk/mmz4281/{code}/I1.csv",
+                "archived_source_name": filename,
+                "csv_sha256": hashlib.sha256(body).hexdigest(),
+                "source_observed_at_utc": "2026-10-18T08:00:00+00:00",
+                "completed_source_rows": 1,
+            })
+        return pd.DataFrame([{"historical": 1}]), audits
+
+    class Response:
+        status_code = 200
+        url = CURRENT_URL
+        content = raw
+
+        def raise_for_status(self):
+            return None
+
+    output_dir = tmp_path / "must-not-publish"
+    with pytest.raises(ValueError, match="identity set"):
+        capture_source_archive(
+            output_dir=output_dir,
+            client=FakeQuery(event_rows(30)),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=lambda url, timeout, allow_redirects=False: Response(),
+            history_fetch=fake_history,
+            clock=lambda: next(source_times),
+        )
+    assert not output_dir.exists()
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_source_capture_workflow_is_default_deny_and_preserves_existing_schedule():
@@ -654,8 +720,8 @@ def _write_historical_capture_sources(*, get, capture_dir):
     for code in _source_codes():
         filename = f"serie_a_{code}.csv"
         body = (
-            "Date,HomeTeam,AwayTeam,FTHG,FTAG,FTR,HC,AC,HY,AY,HR,AR\\n"
-            f"01/10/{2000 + int(code[:2])},Juventus,Napoli,1,0,H,5,3,2,1,0,0\\n"
+            "Date,HomeTeam,AwayTeam,FTHG,FTAG,FTR,HC,AC,HY,AY,HR,AR\n"
+            f"01/10/{2000 + int(code[:2])},Juventus,Napoli,1,0,H,5,3,2,1,0,0\n"
         ).encode()
         (capture_dir / filename).write_bytes(body)
         audits.append({

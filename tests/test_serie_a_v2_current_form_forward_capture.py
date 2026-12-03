@@ -21,9 +21,12 @@ from serie_a_v2_current_form_forward_capture import (
     prepare_forward_capture,
     verify_latest_source_archive,
     verify_source_run,
+    verify_and_load_archive,
 )
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL, REQUIRED_COLUMNS,
+    _current_season_fixture_identity_audit, summarize_completed_primary_events,
+    validate_current_season_csv,
 )
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_forward_capture import (
@@ -132,6 +135,22 @@ def make_archive():
         })
     current = make_current_csv()
     files[CURRENT_FILENAME] = current
+    current_frame, _, _ = validate_current_season_csv(
+        current, captured_at=datetime.fromisoformat(SOURCE_OBSERVED)
+    )
+    current_identity_audit = _current_season_fixture_identity_audit(current_frame)
+    gate_rows = [
+        {
+            "match_date": (date(2026, 8, 1) + timedelta(days=i)).isoformat(),
+            "home_team": "Juventus",
+            "away_team": "Napoli",
+        }
+        for i in range(30)
+    ]
+    gate_identity_audit = summarize_completed_primary_events(
+        gate_rows, before_date=date(2026, 10, 18)
+    )
+    assert current_identity_audit == gate_identity_audit
     source_files.append({
         "season_code": CURRENT_CODE,
         "season": CURRENT_SEASON,
@@ -140,11 +159,12 @@ def make_archive():
         "csv_sha256": hashlib.sha256(current).hexdigest(),
         "source_observed_at_utc": SOURCE_OBSERVED,
         "completed_source_rows": 30,
+        "current_season_source_identity_audit": current_identity_audit,
         "total_source_rows": 30,
         "excluded_incomplete_or_same_day_rows": 0,
     })
     manifest = {
-        "schema_version": "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V1",
+        "schema_version": "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V2",
         "experiment_id": "MARKET_ANCHOR_1X2_V2_CURRENT_FORM_FORWARD_ONLY",
         "mode": "RESEARCH_ONLY_CURRENT_FORM_SOURCE_ARCHIVE",
         "repository": "MaksimBlud/football-ai",
@@ -162,6 +182,7 @@ def make_archive():
         "current_season_source_sha256": hashlib.sha256(current).hexdigest(),
         "current_season_source_observed_at_utc": SOURCE_OBSERVED,
         "current_season_completed_prior_day_rows": 30,
+        "current_season_source_identity_audit": current_identity_audit,
         "current_season_total_csv_rows": 30,
         "current_season_excluded_incomplete_or_same_day_rows": 0,
         "feature_source_gate": {
@@ -174,6 +195,7 @@ def make_archive():
             "metadata_fields_read": ["match_date", "home_team", "away_team"],
             "score_or_result_fields_selected_for_gate": False,
             "passed": True,
+            "identity_audit": gate_identity_audit,
         },
         "feature_policy": {
             "use_current_season_matches_only_as_lagged_features": True,
@@ -182,6 +204,10 @@ def make_archive():
             "model_weights_or_feature_definitions_changed": False,
             "model_refit": False,
             "model_selection": False,
+        },
+        "preregistered_outcome_read_gate": {
+            "observed_completed_primary_events": 30,
+            "identity_audit": gate_identity_audit,
         },
         "target_outcome_evaluation_gate": {
             "minimum_completed_eligible_prospective_forecasts": 30,
@@ -571,6 +597,37 @@ def test_real_archive_verification_is_reported_even_without_any_fresh_quote(tmp_
     assert report["target_outcomes_scored"] is False
     assert report["paid_provider_calls"] == report["supabase_writes"] == 0
     assert len(list(tmp_path.glob("current-form-source-artifact-*.zip"))) == 1
+
+
+def test_archive_rejects_tampered_gate_identity_hash_even_when_outer_sha_is_recomputed():
+    raw, archives = make_archive()
+    files = {}
+    with zipfile.ZipFile(BytesIO(raw), "r") as source_zip:
+        for name in source_zip.namelist():
+            files[name] = source_zip.read(name)
+    manifest = json.loads(files[MANIFEST_FILENAME])
+    manifest["feature_source_gate"]["identity_audit"][
+        "canonical_fixture_identity_set_sha256"
+    ] = "0" * 64
+    files[MANIFEST_FILENAME] = (
+        json.dumps(manifest, sort_keys=True) + "\n"
+    ).encode()
+    bio = BytesIO()
+    with zipfile.ZipFile(bio, "w", zipfile.ZIP_DEFLATED) as output_zip:
+        for name, body in files.items():
+            output_zip.writestr(name, body)
+    tampered = bio.getvalue()
+    archives[0]["sha256"] = hashlib.sha256(tampered).hexdigest()
+
+    with pytest.raises(ValueError, match="identity set"):
+        verify_and_load_archive(
+            tampered,
+            archives[0],
+            valid_parent(
+                archives[0],
+                quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            ),
+        )
 
 
 def test_missing_source_artifact_is_explicitly_reported_without_reading_outcomes():

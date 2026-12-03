@@ -47,7 +47,7 @@ def require_current_form_source_main_context() -> None:
     if os.environ.get("GITHUB_REF") != "refs/heads/main":
         raise RuntimeError("current-form source capture must run from refs/heads/main")
 WORKFLOW_PATH = ".github/workflows/serie-a-v2-current-form-source-capture.yml"
-SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V1"
+SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V2"
 CURRENT_CODE = SERIE_A_RUNTIME_CONFIG.finished_results_source.season_code
 CURRENT_SEASON = SERIE_A_RUNTIME_CONFIG.finished_results_source.season
 CURRENT_URL = f"{PUBLIC_BASE}/{CURRENT_CODE}/{SERIE_A_RUNTIME_CONFIG.finished_results_source.competition_code}.csv"
@@ -157,10 +157,23 @@ def _canonical_team(value: Any) -> str:
     return V2_ONLY_ALIASES.get(known, known)
 
 
-def count_unique_completed_primary_events(
+def _fixture_identity_set_sha256(identities: set[tuple[str, str, str]]) -> str:
+    payload = json.dumps(
+        {
+            "schema": "SERIE_A_V2_CANONICAL_FIXTURE_IDENTITIES_V1",
+            "identities": sorted(identities),
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def summarize_completed_primary_events(
     rows: list[Mapping[str, Any]], *, before_date: date
-) -> int:
-    """Count fixture identities only; never request or inspect goal/result fields."""
+) -> dict[str, Any]:
+    """Return a deterministic metadata-only identity count and SHA-256."""
     unique: set[tuple[str, str, str]] = set()
     orientation_by_pair: dict[tuple[str, str, str], tuple[str, str]] = {}
     teams_by_date: dict[str, set[str]] = {}
@@ -208,12 +221,24 @@ def count_unique_completed_primary_events(
             )
         teams_for_date.update((home, away))
         unique.add(identity)
-    return len(unique)
+    return {
+        "canonical_unique_fixture_identities": len(unique),
+        "canonical_fixture_identity_set_sha256": _fixture_identity_set_sha256(unique),
+    }
 
 
-def _read_completed_primary_event_count_unchecked(
-    client: Any, *, now: datetime, _authorization: object | None = None
+def count_unique_completed_primary_events(
+    rows: list[Mapping[str, Any]], *, before_date: date
 ) -> int:
+    """Count fixture identities only; never request or inspect goal/result fields."""
+    return summarize_completed_primary_events(
+        rows, before_date=before_date
+    )["canonical_unique_fixture_identities"]
+
+
+def _read_completed_primary_event_summary_unchecked(
+    client: Any, *, now: datetime, _authorization: object | None = None
+) -> dict[str, Any]:
     """Internal metadata query; requires the capture orchestrator capability."""
     _require_source_capture_internal_authority(_authorization)
     if now.tzinfo is None:
@@ -242,15 +267,32 @@ def _read_completed_primary_event_count_unchecked(
         start += page_size
         if start > 10000:
             raise ValueError("Supabase feature-source gate pagination exceeded safety bound")
-    return count_unique_completed_primary_events(rows, before_date=now.astimezone(timezone.utc).date())
+    return summarize_completed_primary_events(
+        rows, before_date=now.astimezone(timezone.utc).date()
+    )
+
+
+def _read_completed_primary_event_count_unchecked(
+    client: Any, *, now: datetime, _authorization: object | None = None
+) -> int:
+    return _read_completed_primary_event_summary_unchecked(
+        client, now=now, _authorization=_authorization
+    )["canonical_unique_fixture_identities"]
+
+
+def read_completed_primary_event_summary(client: Any, *, now: datetime) -> dict[str, Any]:
+    """Guard direct metadata reads before touching the supplied client."""
+    _require_current_form_source_capture_access()
+    return _read_completed_primary_event_summary_unchecked(
+        client, now=now, _authorization=_SOURCE_CAPTURE_INTERNAL_AUTHORITY
+    )
 
 
 def _read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
-    """Guard direct metadata reads before touching the supplied client."""
-    _require_current_form_source_capture_access()
-    return _read_completed_primary_event_count_unchecked(
-        client, now=now, _authorization=_SOURCE_CAPTURE_INTERNAL_AUTHORITY
-    )
+    """Compatibility wrapper; the canonical gate is the full identity summary."""
+    return read_completed_primary_event_summary(
+        client, now=now
+    )["canonical_unique_fixture_identities"]
 
 
 def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
@@ -474,6 +516,24 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
     excluded_rows = dated_source_rows - len(result)
     return result, excluded_rows, total_source_rows
 
+def _current_season_fixture_identity_audit(frame: pd.DataFrame) -> dict[str, Any]:
+    """Hash the exact canonical date/home/away identities in validated current-season rows."""
+    identities: set[tuple[str, str, str]] = set()
+    for row in frame.itertuples(index=False):
+        match_date = datetime.strptime(str(row.Date), "%d/%m/%Y").date().isoformat()
+        home = _canonical_team(row.HomeTeam)
+        away = _canonical_team(row.AwayTeam)
+        if home == away:
+            raise ValueError("current-season source has identical canonical teams")
+        identities.add((match_date, home, away))
+    if len(identities) != len(frame):
+        raise ValueError("current-season source identity audit found duplicate fixtures")
+    return {
+        "canonical_unique_fixture_identities": len(identities),
+        "canonical_fixture_identity_set_sha256": _fixture_identity_set_sha256(identities),
+    }
+
+
 def _capture_source_archive(
     *,
     output_dir: Path,
@@ -518,9 +578,10 @@ def _capture_source_archive_unchecked(
     ):
         raise FileExistsError("source archive output directory must be absent or empty")
 
-    gate_count = _read_completed_primary_event_count_unchecked(
+    gate_identity_audit = _read_completed_primary_event_summary_unchecked(
         client, now=at, _authorization=_SOURCE_CAPTURE_INTERNAL_AUTHORITY
     )
+    gate_count = gate_identity_audit["canonical_unique_fixture_identities"]
     if not outcome_read_permitted(gate_count):
         raise RuntimeError(
             "current-form feature-source gate closed by preregistered V2 outcome-read gate: "
@@ -541,6 +602,7 @@ def _capture_source_archive_unchecked(
             at=at,
             preregistered_gate=preregistered_gate,
             gate_count=gate_count,
+            gate_identity_audit=gate_identity_audit,
             access=access,
             get=get,
             history_fetch=history_fetch,
@@ -558,6 +620,7 @@ def _capture_source_archive_contents(
     preregistered_gate: Mapping[str, Any],
     gate_count: int,
     access: Mapping[str, Any],
+    gate_identity_audit: Mapping[str, Any] | None = None,
     get=requests.get,
     history_fetch=fetch_public_history,
     clock=lambda: datetime.now(timezone.utc),
@@ -576,6 +639,7 @@ def _capture_source_archive_contents_unchecked(
     preregistered_gate: Mapping[str, Any],
     gate_count: int,
     access: Mapping[str, Any],
+    gate_identity_audit: Mapping[str, Any] | None = None,
     get=requests.get,
     history_fetch=fetch_public_history,
     clock=lambda: datetime.now(timezone.utc),
@@ -583,6 +647,8 @@ def _capture_source_archive_contents_unchecked(
 ) -> dict:
     """Build source bytes only when called with the orchestrator capability."""
     _require_source_capture_internal_authority(_authorization)
+    if not isinstance(gate_identity_audit, Mapping):
+        raise ValueError("current-form source capture requires the canonical metadata identity audit")
     output_dir.mkdir(parents=True, exist_ok=True)
     old_history, old_audit = history_fetch(get=get, capture_dir=output_dir)
     if old_history.empty or len(old_audit) != len(_source_codes()):
@@ -598,6 +664,15 @@ def _capture_source_archive_contents_unchecked(
     current_rows, excluded_rows, total_source_rows = validate_current_season_csv(
         raw, captured_at=observed_at
     )
+    current_identity_audit = _current_season_fixture_identity_audit(current_rows)
+    if (
+        current_identity_audit["canonical_unique_fixture_identities"] != gate_count
+        or current_identity_audit["canonical_fixture_identity_set_sha256"]
+        != gate_identity_audit.get("canonical_fixture_identity_set_sha256")
+    ):
+        raise ValueError(
+            "current-season source fixture identity set does not match completed-event gate metadata"
+        )
     if len(current_rows) < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:
         raise RuntimeError(
             "public current-season source has fewer completed prior-day matches than the feature-source gate"
@@ -612,6 +687,7 @@ def _capture_source_archive_contents_unchecked(
         "csv_sha256": hashlib.sha256(raw).hexdigest(),
         "source_observed_at_utc": observed_at.isoformat(),
         "completed_source_rows": len(current_rows),
+        "current_season_source_identity_audit": current_identity_audit,
         "total_source_rows": total_source_rows,
         "excluded_incomplete_or_same_day_rows": excluded_rows,
         "future_dated_rows_excluded_by_date_only": True,
@@ -638,6 +714,7 @@ def _capture_source_archive_contents_unchecked(
         "current_season_source_sha256": hashlib.sha256(raw).hexdigest(),
         "current_season_source_observed_at_utc": observed_at.isoformat(),
         "current_season_completed_prior_day_rows": len(current_rows),
+        "current_season_source_identity_audit": current_identity_audit,
         "current_season_total_csv_rows": audits[-1]["total_source_rows"],
         "current_season_excluded_incomplete_or_same_day_rows": excluded_rows,
         "preregistered_outcome_read_gate": {
@@ -647,6 +724,7 @@ def _capture_source_archive_contents_unchecked(
             "metadata_fields_read": ["match_date", "home_team", "away_team"],
             "score_or_result_fields_selected_for_gate": False,
             "passed": outcome_read_permitted(gate_count),
+            "identity_audit": dict(gate_identity_audit),
         },
         "source_capture_access": {
             "scope": access["access_scope"],
@@ -670,6 +748,7 @@ def _capture_source_archive_contents_unchecked(
             "uses_exact_preregistered_outcome_read_gate": True,
             "protocol_blob_sha1": preregistered_gate["protocol_blob_sha1"],
             "passed": outcome_read_permitted(gate_count),
+            "identity_audit": dict(gate_identity_audit),
         },
         "feature_policy": {
             "use_current_season_matches_only_as_lagged_features": True,

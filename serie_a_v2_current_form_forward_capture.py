@@ -37,7 +37,7 @@ from serie_a_v2_asof_feature_manifest import build_manifest
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL,
     MANIFEST_FILENAME, MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
-    REQUIRED_COLUMNS, validate_current_season_csv,
+    REQUIRED_COLUMNS, validate_current_season_csv, _current_season_fixture_identity_audit,
 )
 from serie_a_v2_frozen_shadow_preview import (
     FROZEN_SHA, fetch_saved_upcoming_serie_a_quotes, parse_utc, shadow_preview, _guard_outcome_free,
@@ -53,8 +53,8 @@ SOURCE_CAPTURE_SCRIPT_PATH = "serie_a_v2_current_form_source_capture.py"
 SOURCE_CAPTURE_WORKFLOW_NAME = "Serie A V2 Current-Form Source Capture"
 SOURCE_CAPTURE_JOB_NAME = "capture-current-form"
 EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1 = "522fe1ec96f983e450f1ce4bf127e082ae42d1a9"
-EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "9779f8c31eb79fe2f86e5217800c18871ef2c42d"
-SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V1"
+EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "cf90d0b7563735af1351f65ef2c883f33cf91a8d"
+SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V2"
 MAX_QUOTE_AGE = timedelta(hours=24)
 MAX_SOURCE_AGE = timedelta(hours=24)
 MAX_ARCHIVE_BYTES = 16_000_000
@@ -378,7 +378,7 @@ def verify_and_load_archive(
         if len(names) != len(expected) or set(names) != expected:
             raise ValueError("current-form archive has unexpected/missing files")
         manifest = json.loads(z.read(MANIFEST_FILENAME))
-        if (manifest.get("schema_version") != "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V1"
+        if (manifest.get("schema_version") != "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V2"
                 or manifest.get("experiment_id") != "MARKET_ANCHOR_1X2_V2_CURRENT_FORM_FORWARD_ONLY"
                 or manifest.get("workflow_path") != SOURCE_WORKFLOW_PATH
                 or manifest.get("git_sha") != archive.get("head_sha")
@@ -465,6 +465,42 @@ def verify_and_load_archive(
         if (len(current_frame) != manifest.get("current_season_completed_prior_day_rows")
                 or current_item.get("completed_source_rows") != len(current_frame)):
             raise ValueError("current-season completed row count mismatch")
+        current_identity_audit = _current_season_fixture_identity_audit(current_frame)
+        declared_identity_audit = manifest.get("current_season_source_identity_audit")
+        source_item_identity_audit = current_item.get("current_season_source_identity_audit")
+        gate_identity_audit = gate.get("identity_audit")
+        preregistered_gate = manifest.get("preregistered_outcome_read_gate")
+        preregistered_identity_audit = (
+            preregistered_gate.get("identity_audit")
+            if isinstance(preregistered_gate, dict) else None
+        )
+        identity_fields = (
+            "canonical_unique_fixture_identities",
+            "canonical_fixture_identity_set_sha256",
+        )
+        for declared in (
+            declared_identity_audit,
+            source_item_identity_audit,
+            gate_identity_audit,
+            preregistered_identity_audit,
+        ):
+            if not isinstance(declared, dict) or any(
+                declared.get(field) != current_identity_audit[field]
+                for field in identity_fields
+            ):
+                raise ValueError(
+                    "current-season source fixture identity set does not match archived CSV and gate metadata"
+                )
+        if (
+            gate.get("observed_completed_primary_events")
+            != current_identity_audit["canonical_unique_fixture_identities"]
+            or not isinstance(preregistered_gate, dict)
+            or preregistered_gate.get("observed_completed_primary_events")
+            != current_identity_audit["canonical_unique_fixture_identities"]
+        ):
+            raise ValueError(
+                "current-season source fixture identity count does not match preregistered gate"
+            )
         current_dates = pd.to_datetime(current_frame["Date"], dayfirst=True, format="mixed", errors="raise")
         if current_dates.empty or (current_dates < OLD_CUTOFF).any():
             raise ValueError("current-season archive contains pre-2026/27 rows or no usable rows")
@@ -485,6 +521,7 @@ def verify_and_load_archive(
             "parent_run": dict(parent),
             "historical_match_rows": len(history),
             "current_season_history_rows": len(current_frame),
+            "current_season_source_identity_audit": current_identity_audit,
         }
 
 
@@ -544,6 +581,7 @@ def verify_latest_source_archive(
         "source_file_count": manifest["source_file_count"],
         "historical_match_rows": source_meta["historical_match_rows"],
         "current_season_history_rows": source_meta["current_season_history_rows"],
+        "current_season_source_identity_audit": source_meta["current_season_source_identity_audit"],
         "candidate_sha256": FROZEN_SHA,
         "target_outcomes_read": False,
         "target_outcomes_scored": False,
