@@ -312,6 +312,7 @@ def test_history_rejects_every_home_draw_away_result_mismatch(row_index, wrong_r
 @pytest.mark.parametrize("bad_value", [1.5, float("inf"), -1])
 def test_history_rejects_non_integer_non_finite_or_negative_counts(field, bad_value):
     malformed = history()
+    malformed[field] = malformed[field].astype("float64")
     malformed.loc[0, field] = bad_value
 
     with pytest.raises(ValueError, match="finite nonnegative integer count"):
