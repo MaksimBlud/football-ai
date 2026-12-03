@@ -619,8 +619,8 @@ def _capture_source_archive_contents(
     at: datetime,
     preregistered_gate: Mapping[str, Any],
     gate_count: int,
-    gate_identity_audit: Mapping[str, Any],
     access: Mapping[str, Any],
+    gate_identity_audit: Mapping[str, Any] | None = None,
     get=requests.get,
     history_fetch=fetch_public_history,
     clock=lambda: datetime.now(timezone.utc),
@@ -638,8 +638,8 @@ def _capture_source_archive_contents_unchecked(
     at: datetime,
     preregistered_gate: Mapping[str, Any],
     gate_count: int,
-    gate_identity_audit: Mapping[str, Any],
     access: Mapping[str, Any],
+    gate_identity_audit: Mapping[str, Any] | None = None,
     get=requests.get,
     history_fetch=fetch_public_history,
     clock=lambda: datetime.now(timezone.utc),
@@ -647,6 +647,8 @@ def _capture_source_archive_contents_unchecked(
 ) -> dict:
     """Build source bytes only when called with the orchestrator capability."""
     _require_source_capture_internal_authority(_authorization)
+    if not isinstance(gate_identity_audit, Mapping):
+        raise ValueError("current-form source capture requires the canonical metadata identity audit")
     output_dir.mkdir(parents=True, exist_ok=True)
     old_history, old_audit = history_fetch(get=get, capture_dir=output_dir)
     if old_history.empty or len(old_audit) != len(_source_codes()):
