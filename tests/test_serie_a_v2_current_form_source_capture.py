@@ -1326,14 +1326,6 @@ def test_current_form_source_cli_rejects_nonmain_before_owner_rights_or_supabase
         source_capture.main()
 
 
-@pytest.mark.parametrize(
-    "replacement",
-    [
-        "1,0,D",
-        "1,1,H",
-        "1,1,A",
-    ],
-)
 @pytest.mark.parametrize("bad_result", ["", "X", "P"])
 def test_current_csv_rejects_prior_day_populated_counts_without_valid_result(bad_result):
     lines = current_csv(n=30).decode().splitlines()
@@ -1372,6 +1364,14 @@ def test_current_csv_skips_prior_day_row_only_when_result_and_all_counts_are_bla
     assert "Home 0" not in set(frame["HomeTeam"])
 
 
+@pytest.mark.parametrize(
+    "replacement",
+    [
+        "1,0,D",
+        "1,1,H",
+        "1,1,A",
+    ],
+)
 def test_current_csv_rejects_every_home_draw_away_result_mismatch(replacement):
     raw = current_csv(n=30)
     original = b"01/08/2026,Home 0,Away 0,1,0,H,5,3,2,1,0,0"
