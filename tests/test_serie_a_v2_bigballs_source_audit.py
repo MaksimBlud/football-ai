@@ -456,3 +456,12 @@ def test_latest_bigballs_source_before_quote_protocol_uses_last_written_timestam
     assert protocol["stats_as_of_is_last_written_not_first_observed"] is True
     assert protocol["feature_calculation_or_inference_authorized"] is False
     assert "bigballs_upstream_rights_recheck_20261203.json" in WORKFLOW.read_text(encoding="utf-8")
+
+
+
+def test_bigballs_rights_manifest_and_workflow_recheck_are_single_and_path_watched_twice():
+    audit = load_audit()
+    reasons = audit["decision_reasons"]
+    assert len(reasons) == len(set(reasons))
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+    assert workflow.count("bigballs_upstream_rights_recheck_20261203.json") == 2
