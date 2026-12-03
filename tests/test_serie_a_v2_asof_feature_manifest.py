@@ -264,6 +264,7 @@ def test_online_manifest_matches_original_builder_after_frozen_30_match_truncati
 )
 def test_history_rejects_non_date_only_or_noncanonical_date_values(bad_date):
     malformed = history()
+    malformed["Date"] = malformed["Date"].astype(object)
     malformed.loc[0, "Date"] = bad_date
 
     with pytest.raises(
