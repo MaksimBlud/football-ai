@@ -33,7 +33,9 @@ from serie_a_v2_forward_capture import (
 )
 
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
-from serie_a_v2_asof_feature_manifest import build_manifest
+from serie_a_v2_asof_feature_manifest import (
+    build_manifest, _parse_historical_date_only, _validate_history,
+)
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL,
     MANIFEST_FILENAME, MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
@@ -59,23 +61,6 @@ MAX_QUOTE_AGE = timedelta(hours=24)
 MAX_SOURCE_AGE = timedelta(hours=24)
 MAX_ARCHIVE_BYTES = 16_000_000
 OLD_CUTOFF = pd.Timestamp("2026-07-01")
-
-
-def _parse_frozen_historical_date_only(value: Any) -> datetime:
-    """Parse only Football-Data's date-only DD/MM/YY or DD/MM/YYYY field."""
-    if not isinstance(value, str):
-        raise ValueError(
-            "historical source date must be date-only DD/MM/YY or DD/MM/YYYY"
-        )
-    raw = value.strip()
-    for date_format in ("%d/%m/%Y", "%d/%m/%y"):
-        try:
-            return datetime.strptime(raw, date_format)
-        except ValueError:
-            continue
-    raise ValueError(
-        "historical source date must be date-only DD/MM/YY or DD/MM/YYYY"
-    )
 
 
 def _require_current_form_forward_rights() -> dict:
@@ -462,7 +447,7 @@ def verify_and_load_archive(
                 raise ValueError("frozen historical source row count mismatch")
             dates = pd.Series(
                 [
-                    _parse_frozen_historical_date_only(value)
+                    _parse_historical_date_only(value)
                     for value in frame["Date"].tolist()
                 ],
                 index=frame.index,
@@ -527,7 +512,7 @@ def verify_and_load_archive(
             )
         current_dates = pd.Series(
             [
-                _parse_frozen_historical_date_only(value)
+                _parse_historical_date_only(value)
                 for value in current_frame["Date"].tolist()
             ],
             index=current_frame.index,
@@ -537,6 +522,9 @@ def verify_and_load_archive(
             raise ValueError("current-season archive contains pre-2026/27 rows or no usable rows")
         source_times.append(current_observed)
         history = pd.concat(old_frames + [current_frame], ignore_index=True)
+        # Complete all original 19-feature history validation before the CLI is
+        # allowed to discover collector jobs or read any saved market quote.
+        _validate_history(history)
         latest_source = max(source_times)
         declared_latest = parse_utc(manifest["current_season_source_observed_at_utc"])
         declared_archive = parse_utc(manifest["source_archive_created_at_utc"])
