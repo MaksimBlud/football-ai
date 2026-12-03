@@ -320,11 +320,33 @@ def _archive_with_historical_values(raw, archive, updates):
         for name in source_zip.namelist():
             files[name] = source_zip.read(name)
 
-    filename = f"serie_a_{_source_codes()[0]}.csv"
+    code = _source_codes()[0]
+    filename = f"serie_a_{code}.csv"
     lines = files[filename].decode("utf-8").splitlines()
     header = lines[0].split(",")
     for row_index, row_updates in updates.items():
-        fields = lines[row_index + 1].split(",")
+        if row_index >= len(lines) - 1:
+            if row_index != len(lines) - 1:
+                raise ValueError("synthetic archive helper only appends the next historical row")
+            year = 2000 + int(code[:2])
+            defaults = {
+                "Date": f"02/10/{year}",
+                "HomeTeam": "Inter",
+                "AwayTeam": "Roma",
+                "FTHG": "0",
+                "FTAG": "1",
+                "FTR": "A",
+                "HC": "0",
+                "AC": "0",
+                "HY": "0",
+                "AY": "0",
+                "HR": "0",
+                "AR": "0",
+            }
+            fields = [defaults.get(field, "") for field in header]
+            lines.append("")
+        else:
+            fields = lines[row_index + 1].split(",")
         for field, value in row_updates.items():
             fields[header.index(field)] = str(value)
         lines[row_index + 1] = ",".join(fields)
@@ -335,6 +357,7 @@ def _archive_with_historical_values(raw, archive, updates):
         item for item in manifest["source_files"]
         if item["archived_source_name"] == filename
     )
+    source_item["completed_source_rows"] = len(lines) - 1
     source_item["csv_sha256"] = hashlib.sha256(files[filename]).hexdigest()
     files[MANIFEST_FILENAME] = (
         json.dumps(manifest, sort_keys=True) + "\n"
