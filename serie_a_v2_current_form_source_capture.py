@@ -428,9 +428,10 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
                 + "; expected a finite nonnegative integer count"
             )
         completed[field] = parsed.astype("int64")
-    if ((completed["FTHG"] > completed["FTAG"]) != (completed["FTR"] == "H")).any() or (
-        (completed["FTHG"] < completed["FTAG"]) != (completed["FTR"] == "A")
-    ).any():
+    expected_result = pd.Series("D", index=completed.index, dtype="object")
+    expected_result.loc[completed["FTHG"] > completed["FTAG"]] = "H"
+    expected_result.loc[completed["FTHG"] < completed["FTAG"]] = "A"
+    if not expected_result.eq(completed["FTR"]).all():
         raise ValueError("current-season result does not match full-time goals")
     identities: set[tuple[str, str, str]] = set()
     orientation_by_pair: dict[tuple[str, str, str], tuple[str, str]] = {}
