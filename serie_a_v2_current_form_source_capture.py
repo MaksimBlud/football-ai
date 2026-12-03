@@ -9,14 +9,14 @@ from __future__ import annotations
 
 import argparse
 import csv
-from datetime import date, datetime, timezone
 import hashlib
-from decimal import Decimal, InvalidOperation
-from io import StringIO
-import re
 import json
 import os
+import re
 import tempfile
+from datetime import date, datetime, timezone
+from decimal import Decimal, InvalidOperation
+from io import StringIO
 from pathlib import Path
 from typing import Any, Mapping
 
