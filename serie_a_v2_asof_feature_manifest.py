@@ -72,14 +72,34 @@ def _canonical(team: str) -> str:
     return V2_HISTORICAL_TEAM_ALIASES.get(known, known)
 
 
+def _parse_historical_date_only(value: Any) -> datetime:
+    """Parse only Football-Data's date-only DD/MM/YY or DD/MM/YYYY field."""
+    if not isinstance(value, str):
+        raise ValueError(
+            "historical source date must be date-only DD/MM/YY or DD/MM/YYYY"
+        )
+    raw = value.strip()
+    for date_format in ("%d/%m/%Y", "%d/%m/%y"):
+        try:
+            return datetime.strptime(raw, date_format)
+        except ValueError:
+            continue
+    raise ValueError(
+        "historical source date must be date-only DD/MM/YY or DD/MM/YYYY"
+    )
+
+
 def _validate_history(history: pd.DataFrame) -> pd.DataFrame:
     missing = REQUIRED - set(history.columns)
     if missing:
         raise ValueError("historical source lacks required football stats: " + ", ".join(sorted(missing)))
     frame = history.copy()
-    frame["_match_date"] = pd.to_datetime(frame["Date"], dayfirst=True, format="mixed", errors="raise")
-    if frame["_match_date"].isna().any():
-        raise ValueError("unparseable historical match date")
+    parsed_dates = [
+        _parse_historical_date_only(value) for value in frame["Date"].tolist()
+    ]
+    frame["_match_date"] = pd.Series(
+        parsed_dates, index=frame.index, dtype="datetime64[ns]"
+    )
     if frame["_match_date"].dt.tz is not None:
         raise ValueError("expected date-only historical source")
     if frame["FTR"].isna().any() or not frame["FTR"].isin(("H", "D", "A")).all():
