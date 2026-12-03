@@ -88,7 +88,7 @@ def _validate_history(history: pd.DataFrame) -> pd.DataFrame:
         numeric = pd.to_numeric(frame[field], errors="coerce")
         if numeric.isna().any() or not numeric.map(_is_valid_nonnegative_count).all():
             raise ValueError(
-                "unverified or invalid history stat: "
+                 "missing history stat or invalid count: "
                 + field
                 + "; expected a finite nonnegative integer count"
             )
