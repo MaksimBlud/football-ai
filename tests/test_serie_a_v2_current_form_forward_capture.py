@@ -1524,3 +1524,123 @@ def test_current_form_get_archive_rejects_noncanonical_context_before_rights_or_
         )
 
     assert calls == []
+
+
+@pytest.mark.parametrize(
+    ("source_verification", "expected_reason"),
+    [
+        (
+            {"status": "NO_SOURCE_ARCHIVE", "verified": False},
+            "SOURCE_ARCHIVE_NOT_VERIFIED",
+        ),
+        (
+            {"status": "VERIFIED", "verified": True, "fresh_for_new_quote": False},
+            "SOURCE_ARCHIVE_NOT_FRESH",
+        ),
+    ],
+)
+def test_cli_skips_quote_run_discovery_and_supabase_read_without_fresh_verified_source(
+    monkeypatch, tmp_path, source_verification, expected_reason
+):
+    calls = []
+    monkeypatch.setattr(forward_module, "require_v2_live_access", lambda: None)
+    monkeypatch.setattr(forward_module, "discover_archives", lambda *, token: [])
+    monkeypatch.setattr(
+        forward_module,
+        "verify_latest_source_archive",
+        lambda *args, **kwargs: source_verification,
+    )
+    monkeypatch.setattr(
+        forward_module,
+        "discover_quote_capture_runs",
+        lambda **kwargs: calls.append("quote_run_discovery") or [],
+    )
+    monkeypatch.setattr(
+        forward_module,
+        "fetch_saved_upcoming_serie_a_quotes",
+        lambda *args, **kwargs: calls.append("supabase_quote_read") or [],
+    )
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setenv("SUPABASE_URL", "https://synthetic.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "synthetic-read-only-key")
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "serie_a_v2_current_form_forward_capture.py",
+            "--output",
+            str(tmp_path / "report.json"),
+            "--sources-output-dir",
+            str(tmp_path / "sources"),
+        ],
+    )
+
+    forward_module.main()
+
+    report = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
+    assert calls == []
+    assert report["quote_read_skipped"] is True
+    assert report["quote_read_skip_reason"] == expected_reason
+    assert report["quotes_read_from_supabase"] == 0
+    assert report["quote_capture_runs_verified_after_source"] == 0
+    assert report["target_outcomes_read"] is False
+    assert report["target_outcomes_scored"] is False
+    assert report["production_or_supabase_writes"] == 0
+
+
+def test_cli_skips_supabase_quote_read_when_no_verified_collector_run_follows_source(
+    monkeypatch, tmp_path
+):
+    calls = []
+    source_parent = {"run_completed_at_utc": "2026-10-19T05:32:00Z"}
+    source_verification = {
+        "status": "VERIFIED",
+        "verified": True,
+        "fresh_for_new_quote": True,
+        "artifact_id": 9876,
+        "parent_run": source_parent,
+    }
+    archives = [{"artifact_id": 9876}]
+    monkeypatch.setattr(forward_module, "require_v2_live_access", lambda: None)
+    monkeypatch.setattr(forward_module, "discover_archives", lambda *, token: archives)
+    monkeypatch.setattr(
+        forward_module,
+        "verify_latest_source_archive",
+        lambda *args, **kwargs: source_verification,
+    )
+    monkeypatch.setattr(
+        forward_module,
+        "discover_quote_capture_runs",
+        lambda **kwargs: calls.append("quote_run_discovery") or [],
+    )
+    monkeypatch.setattr(
+        forward_module,
+        "fetch_saved_upcoming_serie_a_quotes",
+        lambda *args, **kwargs: calls.append("supabase_quote_read") or [],
+    )
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setenv("SUPABASE_URL", "https://synthetic.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "synthetic-read-only-key")
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "serie_a_v2_current_form_forward_capture.py",
+            "--output",
+            str(tmp_path / "report.json"),
+            "--sources-output-dir",
+            str(tmp_path / "sources"),
+        ],
+    )
+
+    forward_module.main()
+
+    report = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
+    assert calls == ["quote_run_discovery"]
+    assert report["quote_read_skipped"] is True
+    assert report["quote_read_skip_reason"] == "NO_POST_SOURCE_COLLECTOR_RUN"
+    assert report["quotes_read_from_supabase"] == 0
+    assert report["quote_capture_runs_verified_after_source"] == 0
+    assert report["target_outcomes_read"] is False
+    assert report["target_outcomes_scored"] is False
+    assert report["production_or_supabase_writes"] == 0
