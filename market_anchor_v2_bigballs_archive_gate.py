@@ -26,6 +26,13 @@ RIGHTS_MANIFEST_PATH = (
     / "bigballs_sports_data_20261124.json"
 )
 RIGHTS_MANIFEST_GIT_BLOB_SHA1 = "dabb25451e1df54e4c65beb74f4877388208b806"
+UPSTREAM_RIGHTS_RECHECK_PATH = (
+    Path(__file__).resolve().parent
+    / "research"
+    / "source_rights"
+    / "bigballs_upstream_rights_recheck_20261203.json"
+)
+UPSTREAM_RIGHTS_RECHECK_GIT_BLOB_SHA1 = "a2efbce4722ffca44cfda3a012108a65de7a4a91"
 
 
 def _git_blob_sha1(raw: bytes) -> str:
@@ -47,6 +54,23 @@ def _load_verified_rights_manifest() -> dict[str, Any]:
         raise ArchiveGateError("canonical provider rights manifest is invalid JSON") from exc
     if not isinstance(value, dict):
         raise ArchiveGateError("canonical provider rights manifest must be an object")
+    return value
+
+
+def _load_verified_upstream_rights_recheck() -> dict[str, Any]:
+    """Load the latest independently reviewed upstream-rights decision by exact Git blob."""
+    path = UPSTREAM_RIGHTS_RECHECK_PATH
+    if path.is_symlink() or not path.is_file():
+        raise ArchiveGateError("canonical upstream-rights recheck is missing or unsafe")
+    raw = path.read_bytes()
+    if _git_blob_sha1(raw) != UPSTREAM_RIGHTS_RECHECK_GIT_BLOB_SHA1:
+        raise ArchiveGateError("upstream-rights recheck Git blob SHA-1 mismatch")
+    try:
+        value = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ArchiveGateError("upstream-rights recheck is invalid JSON") from exc
+    if not isinstance(value, dict):
+        raise ArchiveGateError("upstream-rights recheck must be an object")
     return value
 
 
@@ -108,11 +132,47 @@ def validate_private_prequote_archive(
     missing; no zero, median, feature value, or prediction is fabricated here.
     """
     rights_manifest = _load_verified_rights_manifest()
+    if rights_manifest.get("provider") != "Big Balls Sports Data":
+        raise ArchiveGateError("provider rights manifest does not match Big Balls Sports Data")
     if rights_manifest.get("decision") != "APPROVED":
         raise ArchiveGateError("provider rights decision is not APPROVED")
     for key in ("integration_allowed", "automated_capture_authorized", "frozen_inference_authorized"):
         if rights_manifest.get(key) is not True:
             raise ArchiveGateError(f"provider rights do not authorize {key}")
+    provider_terms = rights_manifest.get("provider_terms")
+    if not isinstance(provider_terms, dict):
+        raise ArchiveGateError("provider terms evidence is missing")
+    for key in ("api_response_storage_permitted", "internal_model_use_permitted",
+                "internal_training_evaluation_backtesting_permitted"):
+        if provider_terms.get(key) is not True:
+            raise ArchiveGateError(f"provider terms do not explicitly permit {key}")
+    if provider_terms.get("raw_feed_resale_or_redistribution_permitted") is not False:
+        raise ArchiveGateError("raw-feed redistribution rights must remain explicitly prohibited")
+    if (provider_terms.get("upstream_provider_identity_and_field_level_rights_independently_verified") is not True
+            or provider_terms.get("upstream_field_level_rights_independently_verified") is not True
+            or provider_terms.get("upstream_sublicensing_authority_independently_verified") is not True):
+        raise ArchiveGateError("upstream field-level rights and sublicensing are not independently verified")
+
+    upstream_recheck = _load_verified_upstream_rights_recheck()
+    if upstream_recheck.get("provider") != "Big Balls Sports Data":
+        raise ArchiveGateError("upstream-rights recheck provider does not match Big Balls Sports Data")
+    if upstream_recheck.get("decision") != "APPROVED":
+        raise ArchiveGateError("upstream rights recheck decision is not APPROVED")
+    upstream_bigballs = upstream_recheck.get("bigballs")
+    upstream = upstream_recheck.get("upstream")
+    if not isinstance(upstream_bigballs, dict) or not isinstance(upstream, dict):
+        raise ArchiveGateError("upstream-rights recheck evidence is incomplete")
+    upstream_terms = upstream_bigballs.get("terms")
+    if not isinstance(upstream_terms, dict):
+        raise ArchiveGateError("Big Balls terms are missing from upstream-rights recheck")
+    for key in ("private_storage", "internal_model_training_evaluation_backtesting", "derived_outputs_permitted"):
+        if upstream_terms.get(key) is not True:
+            raise ArchiveGateError(f"latest Big Balls terms do not permit {key}")
+    if upstream_terms.get("raw_feed_redistribution") is not False:
+        raise ArchiveGateError("latest Big Balls terms do not preserve raw-feed redistribution prohibition")
+    if (upstream.get("licence_notice_source_mapping_field_level") is not True
+            or upstream.get("bigballs_field_level_sublicense_independently_verified") is not True):
+        raise ArchiveGateError("latest upstream field-level source mapping and sublicensing are not independently verified")
 
     if archive_manifest.get("provider") != "Big Balls Sports Data":
         raise ArchiveGateError("unexpected source provider")
@@ -262,6 +322,9 @@ def validate_private_prequote_archive(
         "source_match_id": source_id,
         "target_match_id": target_id,
         "candidate_sha256": expected,
+        "provider_rights_manifest_git_blob_sha1": RIGHTS_MANIFEST_GIT_BLOB_SHA1,
+        "upstream_rights_recheck_git_blob_sha1": UPSTREAM_RIGHTS_RECHECK_GIT_BLOB_SHA1,
+        "upstream_field_level_sublicense_verified": True,
         "match_body_sha256": match_sha,
         "statistics_body_sha256": stats_sha,
         "stats_as_of_utc_by_side": stats_as_of_by_side,
