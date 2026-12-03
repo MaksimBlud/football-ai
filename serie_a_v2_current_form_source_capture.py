@@ -13,6 +13,7 @@ from datetime import date, datetime, timezone
 import hashlib
 from decimal import Decimal, InvalidOperation
 from io import StringIO
+import re
 import json
 import os
 import tempfile
@@ -67,8 +68,12 @@ V2_ONLY_ALIASES = {"Atalanta BC": "Atalanta"}
 
 def _parse_nonnegative_count(value: Any) -> int | None:
     """Parse a count exactly, without float coercion or int64 precision loss."""
+    raw = str(value).strip()
+    # Keep the raw CSV token grammar aligned with the historical V2 reader.
+    if re.fullmatch(r"[0-9]+(?:\.0+)?", raw) is None:
+        return None
     try:
-        number = Decimal(str(value).strip())
+        number = Decimal(raw)
     except (InvalidOperation, TypeError, ValueError):
         return None
     if not number.is_finite() or number != number.to_integral_value():
