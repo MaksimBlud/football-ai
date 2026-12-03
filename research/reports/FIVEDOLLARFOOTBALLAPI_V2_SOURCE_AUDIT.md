@@ -1,6 +1,6 @@
 # 5DollarFootballAPI — original MARKET_ANCHOR_1X2_V2 source audit
 
-**Review date:** 2026-12-01  
+**Review date:** 2026-12-03  
 **Decision:** `HOLD_UNVERIFIED_FREE_STATISTICS_AND_CURRENT_QUOTE_TIMESTAMP`  
 **Scope:** documentation-only, offline audit. Original frozen V2 only.
 
@@ -45,14 +45,14 @@ The dedicated Serie A page reports 4,813 fixtures on record since 2014, 381 fini
 
 The separate data-quality page is labelled **Pro and Ultra**. It reports 384 finished matches in the last 12 months and for 2026/27 (2026-08-23 through 2026-11-30):
 
-- 127 fixtures, 127 finished;
+- 127 fixtures, 130 finished;
 - 100% corners and half-time corners;
 - 100% corner-line coverage and odds;
 - 100% events, live stats and cards.
 
 The data-quality page said it had been recounted about two hours before this review; it exposes no exact publication timestamp. The 381 vs 384 count difference is therefore treated as a dynamic page-count difference, not as evidence that Serie A is excluded from Free.
 
-The remaining issue is narrower: public marketing/docs say Free includes Serie A and the dedicated page says statistics are included, but the per-season completeness table is labelled Pro/Ultra. No authenticated Free response has verified the exact finished-fixture fields or all 19-feature rolling coverage. Do not treat the 127/127 figure as a Free-plan coverage proof.
+The remaining issue is narrower: public marketing/docs say Free includes Serie A and the dedicated page says statistics are included, but the per-season completeness table is labelled Pro/Ultra. No authenticated Free response has verified the exact finished-fixture fields or all 19-feature rolling coverage. Do not treat the 130/130 figure as a Free-plan coverage proof.
 
 ## 4. Compatibility with the frozen 19-feature contract
 
@@ -65,7 +65,7 @@ The documented finished-fixture response includes:
 
 Points can be derived from final scores. At schema level, these fields can map to the five required feature families and all 19 original feature names, including last-5, last-10 and venue-specific windows.
 
-The Free history window is three months. As of 2026-12-01 that may be enough for a mature 2026/27 rolling cohort, but it does not reproduce the original 2014–2026 training archive and does not prove that every club has ten recent matches plus five same-venue matches within the Free window. The Community 12-month plan could widen that window, but eligibility is not assumed.
+The Free history window is three months. As of 2026-12-03 that may be enough for a mature 2026/27 rolling cohort, but it does not reproduce the original 2014–2026 training archive and does not prove that every club has ten recent matches plus five same-venue matches within the Free window. The Community 12-month plan could widen that window, but eligibility is not assumed.
 
 No feature substitution, new imputation, new threshold, refit or weight change is proposed.
 
@@ -121,3 +121,21 @@ Client receipt time proves when this project received bytes, not when the provid
 ## Decision
 
 **HOLD — do not integrate or schedule capture yet.** The source is promising and Free top-five Serie A inclusion is documented, but exact Free finished-statistics coverage and current pre-match quote timestamp/freshness must be demonstrated without a paid plan. Only then can a private source-before-quote SHA-verified capture be considered.
+
+
+## 8. Official documentation recheck — 2026-12-03
+
+The current official pages still conflict on whether full-match statistics are included in the $0 Free plan. This recheck is documentation-only; no account/key, API request, fixture response, odds response, download or Supabase access was performed.
+
+- The [pricing page](https://5dollarfootballapi.com/pricing) lists Free top-five leagues (including Serie A), Bet365 odds, live scores, fixtures, standings and the last three months of results. Its Free feature list does **not** list match statistics.
+- The [dedicated Serie A page](https://5dollarfootballapi.com/serie-a-api) still explicitly says that full statistics and odds are included in Free. It reports 381 finished matches in the last 12 months and 100% corner-line coverage.
+- The [Serie A data-quality page](https://5dollarfootballapi.com/docs/data-quality/3405541143) is labelled **Pro and Ultra**. Its 2026/27 row reports 130/130 finished fixtures and 100% coverage for corners, half-time corners, corner lines, odds, events, live statistics and cards. The page says it was recounted eight hours before retrieval; no exact publication timestamp is exposed.
+- The [fixture detail documentation](https://5dollarfootballapi.com/docs/fixture) shows full-time goals, corners and cards in the fixture response. The [fixture events endpoint](https://5dollarfootballapi.com/docs/events) documents goals, corners, yellow cards and red cards. Neither page specifies Free-plan entitlement for those fields.
+- The separate [fixture statistics endpoint](https://5dollarfootballapi.com/docs/statistics) describes live attacks, shots and possession; it is not itself a documented substitute for the full-time goals/corners/cards needed by the frozen 19-feature vector.
+- The [Corner Stats product page](https://5dollarfootballapi.com/football/corner-stats-api) describes full-time and half-time corners and timestamped corner events, with the product advertised “From $5/mo”.
+
+The three official surfaces therefore remain contradictory: Free pricing does not list match statistics; the dedicated Serie A page says they are Free; and the detailed data-quality page is labelled Pro and Ultra. The endpoint examples do not resolve the entitlement. The current 130/130 completeness figures are not proof that a Free key can retrieve those fields.
+
+**Decision remains HOLD.** Do not create a key, call the API, capture data, or infer Free entitlement from the marketing page. The no-cost source is not cleared for the original V2 feature archive until the provider's plan entitlement is documented consistently or an already-authorized Free response can be reviewed. No paid plan or endpoint is proposed.
+
+The original candidate SHA, 19-feature order, 20×2 weights, scaler/imputer, active_lambda=0, shadow_lambda=1, failed historical stability gate and closed 30-primary-completed-event outcome gate remain unchanged.
