@@ -7413,3 +7413,37 @@ This is database persistence chronology, not independent upstream first-observed
 ### Separate Supabase security advisory
 
 The current Supabase table inspection still reports RLS disabled on five public tables: teams, predictions, match_statistics, league_prediction_ledger, and epl_ai_market_pair_ledger. No RLS DDL was applied. Do not enable RLS without first designing policies that preserve intended application access.
+
+# Continuity update — 2026-12-03 — current-form fixture identity and full source preflight
+
+## Exact repository state
+
+- Fresh `main` remains `40887ebb215730190d7a6c7a1693373ec4afcdfc`; no merge or main update was performed.
+- The `main` copy of `PROJECT_CONTINUITY.md` is blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b` and still ends with the 2026-10-10 update. This continuity PR is the existing documentation branch; it remains Draft / HUMAN-MERGE.
+- Original frozen candidate re-read from main: SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features; 20×2 weights; 3,799 training rows; `active_lambda=0`; `shadow_lambda=1`; historical stability gate FAILED. No candidate, feature, weight, scaler/imputer, or production .pkl change.
+
+## New current-form integrity work
+
+- #1077, exact HEAD `317076de4277a460aeca8a5facd7bfb261bd1ac4`, adds canonical fixture-identity-set SHA-256 reconciliation between metadata-only Supabase gate identities and the archived current-season CSV. Exact isolated source-first CI run #47041479967 passed on Python 3.11 and 3.12: 359 tests per job.
+- #1078, exact HEAD `f3e1ee2de9e981b79aeb226bee74a6180fcb6aa6`, adds strict date-only parsing to the current-form archive verifier. Exact CI run #47047070168 passed on Python 3.11 and 3.12: 366 tests per job. Draft child of #1077.
+- #1079, exact HEAD `a4a7cbadf04082690035a284e0669ac660fccb72`, restacks historical-only integrity into the current-form source-first path. It validates date-only dates, finite nonnegative integer goal/corner/card counts, H/D/A consistency, and same-day canonical-team uniqueness inside `verify_and_load_archive()` before quote-collector discovery or saved-quote reads. Exact CI run #47047944368 passed on Python 3.11 and 3.12: 406 tests per job; production .pkl diff guard passed. Draft child of #1078.
+- Required order remains #1076 → #1077 → #1078 → #1079, with root hold #781 first. Do not merge any child ahead of its parent. HUMAN-MERGE only.
+
+## Root hold and live access
+
+- #781 remains OPEN / Ready for review / unmerged, exact HEAD `7c7d444de452ab2d0765001283d3a16ff60a1620`, base main `40887ebb215730190d7a6c7a1693373ec4afcdfc`. Eight PR validation workflows and the separate push Frozen V2 Shadow Tests run #46281254823 passed. The root hold is still not integrated.
+- Main Current-Form Source Capture workflow blob `9722416862b42d55ff7181003353c39620f23cf2` still has a scheduled trigger, job-level Supabase credentials, and an `if: always()` artifact upload; it has no explicit `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false` guard. The protected branch copy in the current-form research chain contains the hold. Do not manually dispatch source capture while provider rights remain unresolved.
+- Main Current-Form Forward-Only Preview workflow blob `6ebbcaff290a78e9ccffa4ac9a09bc0982eaff35` still has its existing schedule and workflow_run trigger. No schedule was changed in this run.
+- Football-Data automated source capture remains HOLD pending provider-issued permission. No live source request or archive download was made in this run.
+
+## Read-only Supabase evidence (no outcomes selected)
+
+- `public.odds_snapshots`, Serie A: 625 rows, 63 unique events; 0 future events with a snapshot whose `snapshot_time_utc` and `created_at` are both strictly before kickoff. Latest qualifying future snapshot: none.
+- Metadata-only `public.league_finished_results` query selected only `season`, counts, and date range (no goals or result fields): current season `2026-2027`, 133 rows / 133 raw ordered fixture identities, 2026-08-22 through 2026-11-30. This is not a target-outcome evaluation and no protected outcome values were read.
+- Supabase schema inspection still reports RLS disabled on `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, and `epl_ai_market_pair_ledger`. No RLS DDL or data writes were performed.
+
+## Binding evaluation status
+
+- No future strictly pre-match Serie A quotes are currently available in `odds_snapshots`; prospective comparison cannot proceed.
+- The separate target-outcome evaluation gate remains 0/30 eligible prospective forecasts. No Brier Score or LogLoss claim is permitted.
+- No current-season target outcomes were read or scored; no inference, refit, threshold search, betting, publication, promotion, paid API call, Supabase write/DDL, production .pkl change, schedule change, or other-agent setting change.
