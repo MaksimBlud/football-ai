@@ -1323,3 +1323,28 @@ def test_current_form_source_cli_rejects_nonmain_before_owner_rights_or_supabase
 
     with pytest.raises(RuntimeError, match="refs/heads/main"):
         source_capture.main()
+
+
+@pytest.mark.parametrize(
+    "replacement",
+    [
+        "1,0,D",
+        "1,1,H",
+        "1,1,A",
+    ],
+)
+def test_current_csv_rejects_every_home_draw_away_result_mismatch(replacement):
+    raw = current_csv(n=30)
+    original = b"01/08/2026,Home 0,Away 0,1,0,H,5,3,2,1,0,0"
+    malformed = raw.replace(
+        original,
+        b"01/08/2026,Home 0,Away 0," + replacement.encode() + b",5,3,2,1,0,0",
+        1,
+    )
+    assert malformed != raw
+
+    with pytest.raises(ValueError, match="result does not match full-time goals"):
+        validate_current_season_csv(
+            malformed,
+            captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+        )
