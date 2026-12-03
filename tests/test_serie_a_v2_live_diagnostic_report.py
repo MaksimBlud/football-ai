@@ -123,13 +123,17 @@ def test_public_free_history_never_downloads_protected_2026_27_outcomes():
     class Response:
         status_code = 200
         content = csv_completed
-    def fake_get(url, timeout):
-        calls.append((url, timeout))
+        def __init__(self, url):
+            self.url = url
+    def fake_get(url, timeout, allow_redirects):
+        calls.append((url, timeout, allow_redirects))
+        assert allow_redirects is False
         assert url.startswith(PUBLIC_BASE + "/") and url.endswith("/I1.csv")
         assert f"/{current}/" not in url
-        return Response()
+        return Response(url)
     history, audit = fetch_public_history(get=fake_get)
     assert len(calls) == 10
+    assert all(call[2] is False for call in calls)
     assert len(audit) == len(calls)
     assert len(history) == 3*len(calls)
     assert all(x["csv_sha256"] and x["source_observed_at_utc"] for x in audit)
@@ -140,7 +144,40 @@ def test_upstream_status_failure_is_not_filled_with_guessed_data():
         status_code=503
         content=b""
     with pytest.raises(RuntimeError,match="unavailable"):
-        fetch_public_history(get=lambda url,timeout: BadResponse())
+        fetch_public_history(get=lambda url, timeout, allow_redirects: BadResponse())
+
+
+def test_public_source_redirect_is_not_followed_or_attested_as_football_data():
+    calls = []
+
+    class RedirectResponse:
+        status_code = 302
+        content = b""
+        def __init__(self, url):
+            self.url = url
+
+    def fake_get(url, timeout, allow_redirects):
+        calls.append((url, allow_redirects))
+        return RedirectResponse(url)
+
+    with pytest.raises(RuntimeError, match="unavailable"):
+        fetch_public_history(get=fake_get)
+    assert len(calls) == 1
+    assert calls[0][1] is False
+
+
+def test_unexpected_final_source_url_is_rejected_even_with_http_200():
+    class UnexpectedResponse:
+        status_code = 200
+        content = b"Date,HomeTeam,AwayTeam,FTHG,FTAG,FTR,HC,AC,HY,AY,HR,AR\n"
+        url = "https://mirror.invalid/1617/I1.csv"
+
+    def fake_get(url, timeout, allow_redirects):
+        assert allow_redirects is False
+        return UnexpectedResponse()
+
+    with pytest.raises(RuntimeError, match="unexpected final URL"):
+        fetch_public_history(get=fake_get)
 
 
 
