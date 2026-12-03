@@ -25,7 +25,7 @@ RIGHTS_MANIFEST_PATH = (
     / "source_rights"
     / "bigballs_sports_data_20261124.json"
 )
-RIGHTS_MANIFEST_GIT_BLOB_SHA1 = "b212de86f613216d28e6324e7cccafd3046abd60"
+RIGHTS_MANIFEST_GIT_BLOB_SHA1 = "ca9fc8971a279475123554b552df1c7e4d2ff7f1"
 
 
 def _git_blob_sha1(raw: bytes) -> str:
