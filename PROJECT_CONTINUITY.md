@@ -1,3 +1,23 @@
+## 2026-12-03 17:51 UTC — observed main V2 runtime dependency drift
+
+### New reproducibility finding from exact main job logs
+- Main is still `40887ebb215730190d7a6c7a1693373ec4afcdfc`; this addendum updates only the existing documentation branch for PR #985.
+- Original V2 Forward [run #47082826947](https://github.com/MaksimBlud/football-ai/actions/runs/47082826947), job #144170939407, and Current-Form Forward [run #47084286789](https://github.com/MaksimBlud/football-ai/actions/runs/47084286789), job #144176052133, both installed the numerical stack from unpinned workflow commands (`pip install pandas numpy scipy scikit-learn requests supabase python-dotenv pytest`).
+- The actual Python 3.12 install logs for both runs show `numpy 2.5.5`, `scipy 1.18.1`, `pandas 3.1.2`, `scikit-learn 1.9.1`, and `pytest 9.2.0`. These versions are runtime observations, not a model-quality result. A future scheduled run can resolve different package versions without a source commit changing, so this is a reproducibility gap for frozen inference.
+- Current-Form Forward still reported `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, and `target_outcomes_scored=false`; no inference output or Brier/LogLoss was obtained.
+
+### Existing fix; do not duplicate it
+- [PR #983](https://github.com/MaksimBlud/football-ai/pull/983), Draft / OPEN, exact HEAD `d1b321276ccd798098305acfc8cf03a5205c45d9`, already adds Python 3.11/3.12 exact dependency lock files and switches the original-forward, current-form source-capture, current-form forward, and free diagnostic workflows to those locks. Its exact-head checks are **2/2 SUCCESS**.
+- [PR #984](https://github.com/MaksimBlud/football-ai/pull/984), Draft / OPEN, exact HEAD `faadd6ae7ccd163af58cfcc48e59e51812058b0c`, aligns NumPy/SciPy across Python 3.11 and 3.12 (`numpy 2.4.6`, `scipy 1.17.1`) and has **2/2 exact-head checks SUCCESS**.
+- These PRs remain stacked on the private/source-first ancestry under #781 and are not active on main. Keep their ancestry intact; do not create a duplicate lock PR or merge a child ahead of its parents.
+
+### Current source and evaluation boundary
+- The same main Current-Form Forward run verified source artifact #15688623806 (SHA-256 `3dce592933d13d49e2e05f78cc406536ce93775860bfcf86392e07ac7d709140`) before its quote-read stage, but found no saved quote. Its public artifact #15707607299 still contains the source-used ZIP directory; root [PR #781](https://github.com/MaksimBlud/football-ai/pull/781) remains the default-deny remedy, OPEN / Ready for review / unmerged, exact HEAD `7c7d444de452ab2d0765001283d3a16ff60a1620`, **9/9 exact-head checks SUCCESS**.
+- Read-only Supabase metadata still shows 133 Serie A 2026-2027 fixture rows, with `source_updated_at_utc` NULL on all 133 and `persisted_at_utc` present on all 133. The odds metadata query still returns zero future events with both snapshot and persistence strictly before kickoff. No score, result, odds value, settlement or target-outcome column was selected.
+- Provider rights remain unresolved. No provider request, quote read, target-outcome read, Supabase write/DDL, model inference, refit, threshold tuning, production `.pkl` change, main update, merge, or schedule/other-agent setting change was performed. The frozen candidate SHA, 19-feature order, weights, `active_lambda=0`, and `shadow_lambda=1` remain unchanged.
+
+---
+
 ## 2026-12-03 10:17 UTC — run 11: fresh main runtime, zero future quotes, and exact-head V2 checks
 
 ### Fresh main and continuity state
