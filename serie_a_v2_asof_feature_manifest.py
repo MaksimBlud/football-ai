@@ -58,6 +58,16 @@ def _parse_historical_date_only(value: Any) -> datetime:
             "historical source date must be date-only DD/MM/YY or DD/MM/YYYY"
         )
     raw = value.strip()
+    # datetime.strptime accepts non-zero-padded day/month tokens such as
+    # 1/2/2026. Football-Data's date-only contract is fixed-width ASCII
+    # DD/MM/YY or DD/MM/YYYY; reject schema drift before calendar parsing.
+    if re.fullmatch(
+        r"(?:0[1-9]|[12][0-9]|3[01])/(?:0[1-9]|1[0-2])/(?:[0-9]{2}|[0-9]{4})",
+        raw,
+    ) is None:
+        raise ValueError(
+            "historical source date must be date-only DD/MM/YY or DD/MM/YYYY"
+        )
     for date_format in ("%d/%m/%Y", "%d/%m/%y"):
         try:
             return datetime.strptime(raw, date_format)

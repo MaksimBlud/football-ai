@@ -1467,3 +1467,18 @@ def test_current_csv_rejects_every_home_draw_away_result_mismatch(replacement):
             malformed,
             captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
         )
+
+@pytest.mark.parametrize(
+    ("canonical", "malformed"),
+    [
+        ("01/08/2026", "1/08/2026"),
+        ("01/08/2026", "01/8/2026"),
+    ],
+)
+def test_current_season_csv_rejects_unpadded_date_tokens(canonical, malformed):
+    raw = current_csv(n=30).replace(canonical.encode(), malformed.encode(), 1)
+    with pytest.raises(ValueError, match="canonical DD/MM/YYYY"):
+        validate_current_season_csv(
+            raw,
+            captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+        )
