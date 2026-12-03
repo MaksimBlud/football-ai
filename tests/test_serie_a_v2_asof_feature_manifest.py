@@ -249,3 +249,48 @@ def test_online_manifest_matches_original_builder_after_frozen_30_match_truncati
         else:
             assert actual == pytest.approx(float(expected), abs=1e-12)
 
+
+
+def test_history_rejects_team_reused_as_home_in_two_same_day_fixtures():
+    base = history()
+    extra = base.iloc[[0]].copy()
+    extra["AwayTeam"] = "Epsilon"
+    malformed = pd.concat([base, extra], ignore_index=True)
+
+    with pytest.raises(ValueError, match="multiple fixtures on same date"):
+        build_manifest(malformed, [QUOTE])
+
+
+def test_history_rejects_team_reused_as_away_in_two_same_day_fixtures():
+    base = history()
+    extra = base.iloc[[0]].copy()
+    extra["HomeTeam"] = "Epsilon"
+    malformed = pd.concat([base, extra], ignore_index=True)
+
+    with pytest.raises(ValueError, match="multiple fixtures on same date"):
+        build_manifest(malformed, [QUOTE])
+
+
+def test_history_rejects_same_day_team_collision_after_v2_alias_normalization():
+    first = history().iloc[[0]].copy()
+    first["HomeTeam"] = "Atalanta BC"
+    first["AwayTeam"] = "Gamma"
+    second = first.copy()
+    second["HomeTeam"] = "Epsilon"
+    second["AwayTeam"] = "Atalanta"
+    malformed = pd.concat([first, second], ignore_index=True)
+
+    with pytest.raises(ValueError, match="multiple fixtures on same date"):
+        build_manifest(malformed, [QUOTE])
+
+
+def test_history_allows_distinct_teams_to_play_on_the_same_date():
+    base = history()
+    extra = base.iloc[[0]].copy()
+    extra["HomeTeam"] = "Epsilon"
+    extra["AwayTeam"] = "Zeta"
+    valid = pd.concat([base, extra], ignore_index=True)
+
+    report = build_manifest(valid, [QUOTE])
+    assert len(report["feature_manifests"]) == 1
+    assert report["feature_count"] == 19
