@@ -7439,7 +7439,7 @@ The current Supabase table inspection still reports RLS disabled on five public 
 ## Read-only Supabase evidence (no outcomes selected)
 
 - `public.odds_snapshots`, Serie A: 625 rows, 63 unique events; 0 future events with a snapshot whose `snapshot_time_utc` and `created_at` are both strictly before kickoff. Latest qualifying future snapshot: none.
-- Metadata-only `public.league_finished_results` query selected only `season`, counts, and date range (no goals or result fields): current season `2026-2027`, 133 rows / 133 raw ordered fixture identities, 2026-08-22 through 2026-11-30. This is not a target-outcome evaluation and no protected outcome values were read.
+- Metadata-only `public.league_finished_results` query selected only `match_date`, `home_team`, and `away_team` (no goals or result fields): current season `2026-2027`, 133 raw rows / 133 raw ordered identities, 130 canonical fixture identities after the exact V2 aliases (three duplicate Atalanta/Atalanta BC rows), zero reversed pairs and zero same-day team collisions, 2026-08-22 through 2026-11-30. The feature-input gate count is therefore 130 (above the preregistered 30-event minimum), but no current-season outcome values were read; the separate prospective evaluation gate remains 0/30.
 - Supabase schema inspection still reports RLS disabled on `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, and `epl_ai_market_pair_ledger`. No RLS DDL or data writes were performed.
 
 ## Binding evaluation status
