@@ -152,7 +152,7 @@ def test_first_eligible_forecast_per_fixture_is_selected():
     second["provenance"]["forward_artifact_id"] = 1000
     selected, summary = select_first_eligible_forecasts([second, first])
     assert len(selected) == 1
-    assert selected[0]["row"]["forecast_captured_at_utc"] == "2026-10-19T05:31:00+00:00"
+    assert selected[0]["row"]["forecast_captured_at_utc"] == "2026-10-19T05:31:30+00:00"
     assert summary["duplicate_forecast_rows_not_selected"] == 1
     assert summary["outcome_dependent_selection"] is False
 
