@@ -47,9 +47,24 @@ class TestFreeApiSourceAudit(unittest.TestCase):
 
     def test_original_frozen_v2_contract_is_only_recorded(self):
         item = self.manifest["frozen_model"]
+        self.assertEqual(item["candidate_git_blob_sha1"], "ac1303f6b096664983fbf52443bd0a381b23ba21")
         self.assertEqual(item["candidate_sha256"], "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6")
+        self.assertEqual(item["original_feature_builder_git_blob_sha1"], "401b3a0893371bfa4a488ec92a4a54af2678c8f7")
+        self.assertEqual(item["feature_names"], [
+            "diff_points_5", "diff_points_10", "diff_points_venue5",
+            "diff_goals_for_5", "diff_goals_for_10",
+            "diff_goals_against_5", "diff_goals_against_10",
+            "diff_corners_for_5", "diff_corners_for_10",
+            "diff_corners_against_5", "diff_corners_against_10",
+            "diff_yellow_5", "diff_yellow_10", "diff_red_5", "diff_red_10",
+            "diff_goals_for_venue5", "diff_goals_against_venue5",
+            "diff_corners_for_venue5", "diff_corners_against_venue5",
+        ])
         self.assertEqual(item["feature_count"], 19)
         self.assertEqual(item["weight_matrix_shape"], [20, 2])
+        self.assertEqual(item["training_rows"], 3799)
+        self.assertEqual(item["training_data_through_utc"], "2026-06-30T23:59:59+00:00")
+        self.assertEqual(item["training_fingerprint_sha256"], "f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098")
         self.assertEqual(item["active_lambda"], 0)
         self.assertEqual(item["shadow_lambda"], 1)
         self.assertEqual(item["historical_stability_gate"], "FAILED")
