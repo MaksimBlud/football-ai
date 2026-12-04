@@ -43,7 +43,7 @@ jobs:
           changed="$(git diff --name-only origin/main...HEAD -- '*.pkl')"
           if [[ -n "$changed" ]]; then
             echo "FAIL: production .pkl changes are forbidden:"
-            printf '%s\\n' "$changed"
+            printf '%s\n' "$changed"
             exit 1
           fi
           echo "PASS: no committed production .pkl changes relative to main"
