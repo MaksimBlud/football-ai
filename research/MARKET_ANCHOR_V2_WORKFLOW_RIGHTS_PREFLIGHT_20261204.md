@@ -13,13 +13,16 @@ publication, each workflow must run an offline rights preflight. The preflight:
 2. independently requires provider-issued automated source-capture permission;
 3. independently requires provider-issued frozen-inference permission;
 4. only after both permissions pass, checks that the exact GitHub artifact
-   repository is private before source artifacts can be accessed or uploaded.
+   repository is private before source access;
+5. repeats the full rights and privacy preflight after live work and immediately
+   before every source-artifact upload.
 
 The pinned current manifest records both capture and inference as false,
 \`authorization=null\`, and AI model training as false. Therefore the preflight
 currently fails closed before any source/quote/Supabase/model operation. The
 private-repository check is not called while rights are denied, avoiding an
-unnecessary network request.
+unnecessary network request. The second preflight closes the gap between the
+initial access check and the later artifact-upload boundary.
 
 The five existing cron expressions, workflow schedules, original V2 candidate,
 19-feature order, frozen 20x2 weights, \`active_lambda=0\`, and
