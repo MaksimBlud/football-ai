@@ -1,4 +1,4 @@
-name: Original V2 11footy Source Audit
+name: Original V2 Free API Source Audit
 
 on:
   push:
@@ -8,6 +8,8 @@ on:
       - "research/SERIE_A_V2_OPEN_SOURCE_PROVIDER_RIGHTS_AUDIT_20261117.md"
       - "research/source_rights/11footy_dataset_20261201.json"
       - "tests/test_serie_a_v2_11footy_source_audit.py"
+      - "research/source_rights/football_charts_footballapi_20261203.json"
+      - "tests/test_serie_a_v2_free_api_source_audit.py"
       - ".github/workflows/market-anchor-v2-11footy-source-audit.yml"
   pull_request:
     branches:
@@ -16,6 +18,8 @@ on:
       - "research/SERIE_A_V2_OPEN_SOURCE_PROVIDER_RIGHTS_AUDIT_20261117.md"
       - "research/source_rights/11footy_dataset_20261201.json"
       - "tests/test_serie_a_v2_11footy_source_audit.py"
+      - "research/source_rights/football_charts_footballapi_20261203.json"
+      - "tests/test_serie_a_v2_free_api_source_audit.py"
       - ".github/workflows/market-anchor-v2-11footy-source-audit.yml"
 
 permissions:
@@ -37,7 +41,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Run offline original V2 provider-rights assertions
-        run: python -m unittest discover -s tests -p "test_serie_a_v2_11footy_source_audit.py" -v
+        run: python -m unittest discover -s tests -p "test_serie_a_v2_*_source_audit.py" -v
       - name: Enforce no production model artifact changes
         run: |
           git fetch origin main

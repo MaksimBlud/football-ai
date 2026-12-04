@@ -327,3 +327,49 @@ Official repository evidence reviewed:
 - Latest release metadata: https://github.com/fm-devlab/11footy-dataset/releases/tag/11footy-2026-11-10.
 
 No changes to the frozen candidate, 19-feature order, weights, scaler/imputer, lambdas, evaluation gates, production artifacts, schedules, Supabase, or main branch. HUMAN-MERGE only.
+
+
+## 2026-12-03 — additional free API candidates: Football API and Football-Charts (documentation-only; HOLD)
+
+This screen used only the providers' public documentation. No account or API key was created, no endpoint was called, no match dataset was downloaded, and no Supabase, saved-quote, target-outcome, or inference path was accessed.
+
+### 1. Football API (footballapi.org) — HOLD: free entitlement excludes Serie A
+
+The official Terms of Use were last updated **21 October 2026**. The complimentary key is limited to **this season's Premier League**, with 50 calls/day and 10 calls/minute. Membership is $29/month or $299/year for all 68 competitions. The official match-statistics endpoint documents corners, shots, shots on target, possession, passes, fouls, offsides, yellow/red cards and expected goals, but explicitly says the complimentary key reads only this season's Premier League; requests outside that scope return `403 upgrade_required`.
+
+The endpoint's reviewed response schema includes `kickoff_utc` and `match_status`, but the reviewed documentation does not specify per-match first-observed or per-field correction timestamps. No source-before-quote runtime proof exists because no API response was requested.
+
+**Decision:** `HOLD_NO_FREE_SERIE_A_ENTITLEMENT`. The statistics schema is technically relevant, but the free entitlement does not include the Serie A candidate cohort. The paid membership is excluded by the user's no-paid-provider constraint.
+
+Official references:
+- https://footballapi.org/terms
+- https://footballapi.org/documentation/match-stats
+- https://footballapi.org/key
+
+### 2. Football-Charts — HOLD: free API is not a match-statistics plan
+
+The official developer/pricing page states:
+- Free key: 200 requests/day, current and previous season, for personal projects; API output is probabilities, projections, results and tables, with no odds.
+- The provider says an app, site, bot or channel used by other people needs the Commercial plan.
+- The Personal plan for models/research costs €19/month and adds per-match xG, shots, passes and possession for supported leagues.
+- The Commercial plan for apps, sites and bots costs €39/month.
+- The separate public CC BY 4.0 snapshot contains results and goal minutes for 76,991 matches in 92 leagues (2023–2026); the reviewed description does not establish the full original 19-feature match-stat vector.
+
+Thus the no-cost API tier is not documented as providing the per-match statistics needed by the frozen V2 feature builder, and its own plan table does not authorize a public site/bot on the free tier. The paid plans are not considered.
+
+**Decision:** `HOLD_FREE_TIER_NO_MATCH_STATISTICS_AND_PUBLIC_APP_RIGHTS`. The public CC BY 4.0 results/goal-minute snapshot may be useful for limited descriptive historical checks, but it is not a complete replacement for the frozen 19-feature source and must not be substituted into V2.
+
+Official reference:
+- https://www.football-charts.com/developers
+
+### Updated source-screen conclusion
+
+These candidates do not change the existing decision: **no reviewed free source is currently approved for automated private archiving and full original Serie A V2 feature construction**. Do not call either provider, create an account/key, download data, substitute features, or enable capture based on this documentation review. The root default-deny hold remains necessary.
+
+### Frozen and safety invariants
+
+- Candidate SHA-256: `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
+- Original 19 feature definitions/order, 20×2 weights, scaler/imputer and training fingerprint: unchanged.
+- `active_lambda=0`; `shadow_lambda=1`; historical stability gate FAILED; prospective outcome gate CLOSED at 0/30.
+- No provider API calls, accounts/keys, dataset downloads, Supabase reads/writes/DDL, saved quote reads, protected 2026/27 target-outcome reads, feature calculation, inference, training/refit, production `.pkl` changes, schedule changes, main updates, or merges.
+- This is a provider-eligibility screen, not model-quality evidence or legal advice.
