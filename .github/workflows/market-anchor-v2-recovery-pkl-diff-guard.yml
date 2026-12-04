@@ -1,0 +1,60 @@
+name: Market Anchor V2 Recovery Pickle Diff Guard
+
+on:
+  push:
+    branches:
+      - research/v2-recovery-pkl-diff-guard-on-781-20261204-run11
+    paths:
+      - ".github/workflows/recover-market-anchor-v2-candidate.yml"
+      - "tests/test_serie_a_v2_workflow_external_access_hold.py"
+      - ".github/workflows/market-anchor-v2-recovery-pkl-diff-guard.yml"
+  pull_request:
+    branches:
+      - research/v2-workflow-live-access-hold-20261110-run11
+    paths:
+      - ".github/workflows/recover-market-anchor-v2-candidate.yml"
+      - "tests/test_serie_a_v2_workflow_external_access_hold.py"
+      - ".github/workflows/market-anchor-v2-recovery-pkl-diff-guard.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: market-anchor-v2-recovery-pickle-diff-guard
+  cancel-in-progress: false
+
+jobs:
+  guard-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install offline test runner
+        run: python -m pip install pytest==9.2.0
+      - name: Compile and run V2 recovery workflow guard regressions
+        run: |
+          python -m py_compile tests/test_serie_a_v2_workflow_external_access_hold.py
+          python -m pytest -q tests/test_serie_a_v2_workflow_external_access_hold.py
+      - name: Verify this branch contains no production pickle changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main --depth=1
+          git rev-parse --verify 'origin/main^{commit}' >/dev/null
+          changed="$(git diff --name-only origin/main...HEAD -- '*.pkl')"
+          if [[ -n "$changed" ]]; then
+            echo "FAIL: production .pkl changes are forbidden:"
+            printf '%s\n' "$changed"
+            exit 1
+          fi
+          echo "PASS: no committed production .pkl changes relative to main"
