@@ -515,7 +515,8 @@ def test_2026_12_04_official_recheck_keeps_bigballs_held_and_records_current_pla
     assert auth["supabase_writes"] == 0
     assert auth["supabase_ddl"] == 0
     assert auth["protected_target_outcomes_read"] is False
-    assert frozen["candidate_sha256"] == CANDIDATE_SHA
+    candidate = json.loads(CANDIDATE.read_text(encoding="utf-8"))
+    assert frozen["candidate_sha256"] == candidate["artifact_sha256"]
     assert frozen["feature_count"] == 19
     assert frozen["weight_shape"] == [20, 2]
     assert frozen["active_lambda"] == 0
