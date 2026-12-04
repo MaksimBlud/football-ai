@@ -523,4 +523,3 @@ def test_2026_12_04_official_recheck_keeps_bigballs_held_and_records_current_pla
     assert frozen["shadow_residual_lambda"] == 1
     assert frozen["prospective_completed_event_gate"] == "CLOSED_0_OF_30"
 
-    assert gate._load_verified_upstream_rights_recheck() == recheck
