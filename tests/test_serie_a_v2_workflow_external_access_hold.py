@@ -19,10 +19,15 @@ WORKFLOWS = {
             "GITHUB_REPOSITORY": "${{ github.repository }}",
             "GITHUB_TOKEN": "${{ github.token }}",
         },
+        "Recheck provider rights and private archive storage before any source artifact upload": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
         "cron": "13 6 * * *",
         "live": (
             "Verify provider rights and private archive storage before any live access",
             "Fetch and SHA-archive public source, preview original frozen V2 diagnostics",
+            "Recheck provider rights and private archive storage before any source artifact upload",
         ),
         "upload": "Archive diagnostic and exact public CSV bytes for provenance",
     },
@@ -31,11 +36,16 @@ WORKFLOWS = {
             "GITHUB_REPOSITORY": "${{ github.repository }}",
             "GITHUB_TOKEN": "${{ github.token }}",
         },
+        "Recheck provider rights and private archive storage before any source artifact upload": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
         "cron": "8 8 * * *",
         "live": (
             "Verify provider rights and private archive storage before any live access",
             "Attest original historical source ZIP from real GitHub Actions (no quotes read)",
             "Generate actual original frozen V2 source-verified read-only preview",
+            "Recheck provider rights and private archive storage before any source artifact upload",
         ),
         "upload": "Save immutable original V2 predictions and exact older source bytes",
     },
@@ -44,10 +54,15 @@ WORKFLOWS = {
             "GITHUB_REPOSITORY": "${{ github.repository }}",
             "GITHUB_TOKEN": "${{ github.token }}",
         },
+        "Recheck provider rights and private archive storage before any source artifact upload": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
         "cron": "50 5 * * *",
         "live": (
             "Verify provider rights and private archive storage before any live access",
             "Capture frozen historical seasons plus gated current-form source",
+            "Recheck provider rights and private archive storage before any source artifact upload",
         ),
         "upload": "Archive source bytes and gate manifest for future quotes only",
     },
@@ -56,10 +71,15 @@ WORKFLOWS = {
             "GITHUB_REPOSITORY": "${{ github.repository }}",
             "GITHUB_TOKEN": "${{ github.token }}",
         },
+        "Recheck provider rights and private archive storage before any source artifact upload": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
         "cron": "18 8 * * *",
         "live": (
             "Verify provider rights and private archive storage before any live access",
             "Generate read-only current-form V2 shadow from already saved quotes",
+            "Recheck provider rights and private archive storage before any source artifact upload",
         ),
         "upload": "Archive pre-kickoff V2 shadow and exact source ZIPs",
     },
@@ -69,6 +89,7 @@ WORKFLOWS = {
             "Verify provider rights and private archive storage before any live access",
             "Rebuild September candidate from fixed 2016-2026 training input only",
             "Prove frozen checksum, immutable recipe and research-only status",
+            "Recheck provider rights and private archive storage before any source artifact upload",
         ),
         "upload": "Archive recovered frozen V2 research candidate",
     },
@@ -188,6 +209,10 @@ CREDENTIAL_BINDINGS = {
     },
     ".github/workflows/recover-market-anchor-v2-candidate.yml": {
         "Verify provider rights and private archive storage before any live access": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
+        "Recheck provider rights and private archive storage before any source artifact upload": {
             "GITHUB_REPOSITORY": "${{ github.repository }}",
             "GITHUB_TOKEN": "${{ github.token }}",
         },
