@@ -7749,3 +7749,47 @@ The existing #952 branch now pins `research/source_rights/bigballs_upstream_righ
 - The frozen candidate remains SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 ordered features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`; historical stability remains FAILED and the protected prospective evaluation gate remains 0/30.
 
 No main update, merge, workflow dispatch, provider request, artifact download/deletion, Supabase write/DDL, target-outcome read, model/weight/production artifact change, schedule change or other-agent setting change occurred while preparing this addendum.
+
+
+## 2026-12-04 23:45 UTC — fresh original-forward order, exact CI, and metadata-only provenance audit
+
+### Fresh main and current continuity state
+- Re-read GitHub main: `40887ebb215730190d7a6c7a1693373ec4afcdfc`; latest main commit remains 2026-10-18. The main copy of `PROJECT_CONTINUITY.md` still ends at the 2026-10-18 entry. This addendum is appended only to the existing Draft documentation branch for [PR #985](https://github.com/MaksimBlud/football-ai/pull/985); no main update or merge.
+- The frozen original candidate is unchanged: `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 ordered inputs, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`; historical stability remains FAILED and prospective evaluation remains 0/30.
+
+### Original forward on main is still quote-first
+A fresh read of main `serie_a_v2_forward_capture.py` confirms this exact order in `main()`:
+1. import/initialize `database.supabase`;
+2. call `fetch_saved_upcoming_serie_a_quotes(...)`;
+3. only then call `discover_archives(...)`;
+4. pass quotes and archives to `prepare_forward_capture(...)`.
+
+The main workflow `.github/workflows/serie-a-v2-forward-preview.yml` also exposes Supabase credentials at job environment scope. Therefore the original-forward source-before-quote requirement is **not yet satisfied on main**.
+
+The existing source-first implementation is still branch-only: [PR #1042](https://github.com/MaksimBlud/football-ai/pull/1042), HEAD `be42021739142cecf6a8b0ba983998ce8ba25db7`, based on #1041. Its CLI requires the default-false live-access gate, provider-rights preflight and private-repository check; it discovers and verifies source archive/parent provenance before a lazy `fetch_quotes()` function imports/initializes Supabase. The standalone frozen-shadow CLI is retired in that branch. Exact associated source-first and shadow workflow runs #46876867864 and #46876867929 passed. #1042 remains Draft and is not on main.
+
+### Current-form branch distinction
+- Main `serie_a_v2_current_form_forward_capture.py` does discover and verify a source archive before creating a Supabase client, but then reads saved quotes unconditionally even when the source-verification result is missing/stale or there is no verified post-source quote-collector run.
+- Draft [PR #1082](https://github.com/MaksimBlud/football-ai/pull/1082), HEAD `6ff39c8310977e39bf6b8f42d403b85a49bf6379`, adds the branch-local fail-closed skip: no quote-run discovery or Supabase quote read unless the source artifact and parent are verified and fresh and a qualifying post-source collector run exists. Its exact PR run #47061725023 passed. Child #1083 adds a separate historical date-token hardening; these are not main changes.
+
+### Latest exact-main Original V2 runtime
+- Original Forward [run #47380668615](https://github.com/MaksimBlud/football-ai/actions/runs/47380668615) completed SUCCESS on main. Its source-attestation step verified artifact #15852862392 from parent run #47356815713 (10 historical CSVs / 3,800 historical rows). The forward report had `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `forecasts_created=0`, paid calls 0 and Supabase writes 0. Uploaded output artifact #15863387493 is 1,460 bytes. This is source-attestation/runtime evidence, not a forecast.
+- Current-Form Forward [run #47382211147](https://github.com/MaksimBlud/football-ai/actions/runs/47382211147) completed SUCCESS. It verified current-form source artifact #15815701278 (SHA-256 `e42a644c6006a9956bfb0c50e494016b6076e0fce4d2aae0cd3b9cc30efc82e6`), containing 10 historical CSVs / 3,930 historical rows plus 130 current-season lagged input rows (11 source files total). It nevertheless reported `quotes_seen=0` and `v2_current_form_shadow_captured=0`; target outcomes were neither read nor scored. Output artifact #15864967062 is 443,015 bytes.
+- The later scheduled Serie A Live Cycle [run #47386902934](https://github.com/MaksimBlud/football-ai/actions/runs/47386902934) failed at its single `Run durable Serie A live cycle` step after the MARKET_ONLY safety step passed. The connector exposed step conclusions but not the failing step log, so the cause is **unresolved** and is not attributed to V2 or to a provider failure.
+
+### Read-only Supabase provenance snapshot
+Only aggregate metadata was selected; no odds values, scores, result fields, settlement data or target outcomes were read.
+- `public.odds_snapshots`: 3,966 rows / 327 event IDs / 3,915 rows with both snapshot and persistence timestamps strictly before kickoff; 0 future events with a strictly pre-kickoff saved quote. Serie A: 625 rows / 63 event IDs / 620 strictly pre-kickoff rows; latest snapshot 2026-10-13 14:48:53 UTC.
+- `public.league_finished_results`, Serie A season `2026-2027`: 133 distinct fixture metadata rows, 2026-08-22 through 2026-11-30; `source_updated_at_utc` is NULL on 133/133 rows, while `persisted_at_utc` is populated on all 133. This table-level metadata does not prove upstream first-observation time; a separately archived raw source response, receipt time and SHA are still required.
+
+### Exact open-PR checks re-read
+- Root [#781](https://github.com/MaksimBlud/football-ai/pull/781): OPEN / Ready / unmerged, HEAD `d8bfd3d4eaf4dbd45619fea95248120e5087c55d`; 9/9 exact-head checks SUCCESS. Its default-false live hold is not active on main until HUMAN-MERGE and a fresh-main audit.
+- Child [#1089](https://github.com/MaksimBlud/football-ai/pull/1089): OPEN / Ready / unmerged, HEAD `3764dde6ff5161561947d5e53a5953990cfaaa1d`; 2/2 exact-head checks SUCCESS. It remains dependent on #781.
+- [#1087](https://github.com/MaksimBlud/football-ai/pull/1087): 2/2 exact-head guard checks SUCCESS at `8f3c23af5b32858238cc498bc431da33ace009a7`; child [#1090](https://github.com/MaksimBlud/football-ai/pull/1090) has 2/2 exact-head Python-matrix checks SUCCESS at `ae795077ba1a6eb2023b58c9d88e4aa7d1ebfba5`. #1090 explicitly adds `main` to the recovery pickle-guard workflow's PR target branches while retaining the #781 branch target. Both remain open; #1090 must follow #1087.
+- [#1083](https://github.com/MaksimBlud/football-ai/pull/1083): current exact HEAD `ab0777ffd6b5200bef849ff9bd39db7582738d4c`; 4/4 push+PR matrix checks SUCCESS across Python 3.11/3.12. Its actual scope is strict canonical ASCII `DD/MM/YY` or `DD/MM/YYYY` tokens in the historical feature manifest, with regressions for unpadded/invalid-width dates. It is not the current-form CSV future-tail parser fix.
+- [#1088](https://github.com/MaksimBlud/football-ai/pull/1088): 2/2 exact-head targeted checks SUCCESS at `756f0a602f9f889da025efbaa516ad57b4fe4d27`; it remains Draft and addresses persistence-before-kickoff evidence for the 30-event evaluator.
+- Existing docs PR [#985](https://github.com/MaksimBlud/football-ai/pull/985) was at HEAD `fae5189f98ef8af71d170ea038722d8af0c66a93` with 7/7 exact-head checks SUCCESS before this addendum. Its new commit must receive its own exact-head checks before the documentation update is treated as verified.
+
+### Binding interpretation
+- No new saved future quotes exist; no prospective V2 forecast was captured. The 30-event target-outcome gate remains CLOSED at 0/30. No Brier/LogLoss or superiority claim is available.
+- Provider rights/private-storage clearance and HUMAN-MERGE remain blockers. No source download/API request, paid request, Supabase write/DDL, target-outcome read, production `.pkl` change, model/weight/feature-contract change, merge, main update, schedule change or other-agent setting change occurred in this iteration.
