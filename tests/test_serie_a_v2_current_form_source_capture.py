@@ -491,8 +491,10 @@ def test_closed_feature_source_gate_stops_before_any_public_download(tmp_path):
     assert calls == []
 
 
-def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_path):
-    raw = current_csv(n=30)
+def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_path, monkeypatch):
+    # Include a protected future-row tail: the full capture path must count rows
+    # without invoking pandas' full-frame parser on the raw current-season CSV.
+    raw = current_csv(n=30, future_completed=True)
     source_times = iter([
         datetime(2026, 10, 18, 8, 1, tzinfo=timezone.utc),
         datetime(2026, 10, 18, 8, 2, tzinfo=timezone.utc),
@@ -523,6 +525,13 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
         def raise_for_status(self):
             return None
 
+    monkeypatch.setattr(
+        source_capture.pd,
+        "read_csv",
+        lambda *_args, **_kwargs: pytest.fail(
+            "full current-season CSV parsing is forbidden during source capture"
+        ),
+    )
     report = capture_source_archive(
         output_dir=tmp_path,
         client=FakeQuery(event_rows(30)),
@@ -557,6 +566,10 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["current_season_code"] == CURRENT_CODE == "2627"
     assert report["current_season"] == CURRENT_SEASON == "2026-2027"
     assert report["current_season_completed_prior_day_rows"] == 30
+    assert report["current_season_total_csv_rows"] == 31
+    assert report["source_files"][-1]["total_source_rows"] == 31
+    assert report["current_season_excluded_incomplete_or_same_day_rows"] == 1
+    assert report["source_files"][-1]["excluded_incomplete_or_same_day_rows"] == 1
     assert report["current_season_source_sha256"] == hashlib.sha256(raw).hexdigest()
     assert (tmp_path / CURRENT_FILENAME).read_bytes() == raw
     assert (tmp_path / MANIFEST_FILENAME).exists()
@@ -1465,5 +1478,20 @@ def test_current_csv_rejects_every_home_draw_away_result_mismatch(replacement):
     with pytest.raises(ValueError, match="result does not match full-time goals"):
         validate_current_season_csv(
             malformed,
+            captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+        )
+
+@pytest.mark.parametrize(
+    ("canonical", "malformed"),
+    [
+        ("01/08/2026", "1/08/2026"),
+        ("01/08/2026", "01/8/2026"),
+    ],
+)
+def test_current_season_csv_rejects_unpadded_date_tokens(canonical, malformed):
+    raw = current_csv(n=30).replace(canonical.encode(), malformed.encode(), 1)
+    with pytest.raises(ValueError, match="canonical DD/MM/YYYY"):
+        validate_current_season_csv(
+            raw,
             captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
         )

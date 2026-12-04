@@ -313,6 +313,11 @@ def test_asof_manifest_cli_is_retired_before_reading_any_input_files(monkeypatch
         "10/10/25 12:00",
         "2025-10-10T00:00:00Z",
         "31/02/2025",
+        "1/02/2025",
+        "01/2/2025",
+        "1/2/25",
+        "001/02/2025",
+        "01/002/2025",
         20251010,
     ],
 )

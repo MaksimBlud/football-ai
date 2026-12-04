@@ -28,6 +28,7 @@ on:
       - research/v2-current-form-archive-main-context-on-1064-20261202-run11
       - research/v2-current-form-draw-result-integrity-on-1068-20261202-run11
       - research/v2-reject-populated-incomplete-current-form-rows-on-1074-20261202-run11
+      - research/v2-canonical-historical-date-tokens-on-1082-20261203-run11
     paths:
       - "serie_a_v2_forward_capture.py"
       - "serie_a_v2_frozen_shadow_preview.py"
@@ -38,6 +39,8 @@ on:
       - "market_anchor_v2_source_rights.py"
       - "market_anchor_v2_artifact_privacy.py"
       - "serie_a_v2_live_diagnostic_report.py"
+      - "serie_a_v2_asof_feature_manifest.py"
+      - "tests/test_serie_a_v2_asof_feature_manifest.py"
       - "tests/test_serie_a_v2_live_diagnostic_report.py"
       - "research/source_rights/football_data_co_uk.json"
       - "tests/test_market_anchor_v2_source_capture_rights.py"
@@ -62,6 +65,8 @@ on:
       - "market_anchor_v2_source_rights.py"
       - "market_anchor_v2_artifact_privacy.py"
       - "serie_a_v2_live_diagnostic_report.py"
+      - "serie_a_v2_asof_feature_manifest.py"
+      - "tests/test_serie_a_v2_asof_feature_manifest.py"
       - "tests/test_serie_a_v2_live_diagnostic_report.py"
       - "research/source_rights/football_data_co_uk.json"
       - "tests/test_market_anchor_v2_source_capture_rights.py"
