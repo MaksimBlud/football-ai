@@ -61,6 +61,12 @@ jobs:
             tests/test_serie_a_v2_atalanta_alias.py \
             tests/test_serie_a_v2_frozen_shadow_preview.py \
             tests/test_serie_a_v2_manual_quote_trigger_contract.py
+      - name: Verify provider rights and private archive storage before any live access
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python market_anchor_v2_workflow_access_preflight.py
       - name: Generate read-only current-form V2 shadow from already saved quotes
         if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
         env:
@@ -74,6 +80,12 @@ jobs:
           python serie_a_v2_current_form_forward_capture.py \
             --output artifacts/serie_a_v2_current_form_forward_preview.json \
             --sources-output-dir artifacts/serie_a_v2_current_form_sources_used
+      - name: Recheck provider rights and private archive storage before any source artifact upload
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python market_anchor_v2_workflow_access_preflight.py
       - name: Archive pre-kickoff V2 shadow and exact source ZIPs
         if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
