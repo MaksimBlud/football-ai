@@ -1036,3 +1036,22 @@ def test_v2_live_workflows_use_explicit_read_only_permissions():
             re.match(r"^    permissions:", line) for line in lines
         ), f"{path}: job-level permissions must not override the audited workflow scope"
 
+def test_frozen_v2_shadow_workflow_checks_committed_pickle_changes_against_main():
+    """The PR guard must inspect committed branch changes, not a clean worktree."""
+    path = ".github/workflows/serie-a-frozen-v2-shadow-tests.yml"
+    text = _workflow(path)
+    lines = text.splitlines()
+    checkout_index = next(
+        i for i, line in enumerate(lines)
+        if line == "      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683"
+    )
+    checkout_end = next(
+        (i for i in range(checkout_index + 1, len(lines)) if lines[i].startswith("      - ")),
+        len(lines),
+    )
+    checkout_block = "\\n".join(lines[checkout_index:checkout_end])
+    assert "fetch-depth: 0" in checkout_block
+    assert "persist-credentials: false" in checkout_block
+    assert "git rev-parse --verify 'origin/main^{commit}'" in text
+    assert "git diff --name-only origin/main...HEAD -- '*.pkl'" in text
+    assert "git diff --exit-code -- '*.pkl'" not in text
