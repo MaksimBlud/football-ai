@@ -105,6 +105,12 @@ jobs:
         run: |
           sha256sum ./*.pkl 2>/dev/null | sort > /tmp/recovery-pkl-after || true
           diff -u /tmp/recovery-pkl-before /tmp/recovery-pkl-after
+      - name: Recheck provider rights and private archive storage before any source artifact upload
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python market_anchor_v2_workflow_access_preflight.py
       - name: Archive recovered frozen V2 research candidate
         if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
