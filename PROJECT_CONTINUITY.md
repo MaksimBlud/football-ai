@@ -29,6 +29,7 @@
 - #1089 pins the current Football-Data rights manifest Git blob SHA-1 `96ee20eb99abc2eb73d1ff67d71e1d6fcdeab310`, independently checks automated source-capture and frozen-inference permissions, and checks private repository storage before live access and again before source-artifact upload across all five V2 live/recovery workflows. The manifest currently denies both scopes and AI training; the workflow live flag remains false. No live workflow was dispatched.
 - #1089 supersedes the overlapping private-only guard in #1061; do not merge #1061 separately if #1089 is accepted. #1089 must not merge before #781. HUMAN-MERGE only.
 - Existing source-first capability ancestry #1042 remains open and is not duplicated by #1089.
+- The source-first chain remains #1040 (HEAD `501a2563e24cd09777640004f240db8af75afc5d`) → #1041 (HEAD `f71945c064547e4d9265aa58b3fa2af55d9389f6`) → #1042 (HEAD `be42021739142cecf6a8b0ba983998ce8ba25db7`). All three are OPEN / Draft / stacked; #1042's exact PR runs #46876867864 and #46876867929 are SUCCESS. Keep that chain intact; #1089 only adds provider-rights/private-storage workflow preflights and does not replace the source-first capability fix.
 
 ### Evaluation boundary
 - Prospective primary-completed-event gate remains **0/30**. The 130 current-season feature-input rows do not count as completed primary evaluation events.
