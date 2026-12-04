@@ -1,0 +1,52 @@
+name: Original V2 Free API Source Audit
+
+on:
+  push:
+    branches:
+      - research/v2-open-source-provider-rights-audit-20261117-run11
+    paths:
+      - "research/SERIE_A_V2_OPEN_SOURCE_PROVIDER_RIGHTS_AUDIT_20261117.md"
+      - "research/source_rights/11footy_dataset_20261201.json"
+      - "tests/test_serie_a_v2_11footy_source_audit.py"
+      - "research/source_rights/football_charts_footballapi_20261203.json"
+      - "tests/test_serie_a_v2_free_api_source_audit.py"
+      - ".github/workflows/market-anchor-v2-11footy-source-audit.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "research/SERIE_A_V2_OPEN_SOURCE_PROVIDER_RIGHTS_AUDIT_20261117.md"
+      - "research/source_rights/11footy_dataset_20261201.json"
+      - "tests/test_serie_a_v2_11footy_source_audit.py"
+      - "research/source_rights/football_charts_footballapi_20261203.json"
+      - "tests/test_serie_a_v2_free_api_source_audit.py"
+      - ".github/workflows/market-anchor-v2-11footy-source-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  offline-audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run offline original V2 provider-rights assertions
+        run: python -m unittest discover -s tests -p "test_serie_a_v2_*_source_audit.py" -v
+      - name: Enforce no production model artifact changes
+        run: |
+          git fetch origin main
+          if git diff --name-only origin/main...HEAD | grep -E '[.]pkl$'; then
+            echo "Production model artifact change detected"
+            exit 1
+          fi
+          echo "PASS: no production .pkl changes"
