@@ -72,6 +72,13 @@ jobs:
             tests/test_serie_a_v2_asof_feature_manifest.py \
             tests/test_serie_a_v2_atalanta_alias.py \
             tests/test_serie_a_v2_frozen_shadow_preview.py
+      - name: Verify repository is private before V2 source access
+        id: private-repo
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python verify_private_repo_before_v2_capture.py
       - name: Attest original historical source ZIP from real GitHub Actions (no quotes read)
         if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
         env:
@@ -92,6 +99,13 @@ jobs:
           python serie_a_v2_forward_capture.py \
             --output artifacts/serie_a_v2_forward_source_checked.json \
             --sources-output-dir artifacts/serie_a_v2_forward_original_sources
+      - name: Recheck repository is private before V2 source artifact upload
+        id: private-repo-before-upload
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python verify_private_repo_before_v2_capture.py
       - name: Save immutable original V2 predictions and exact older source bytes
         if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -58,6 +58,13 @@ jobs:
           assert PAID_PROVIDER_REQUESTS == 0
           print("PASS: public-only source; no paid provider key in workflow")
           PY
+      - name: Verify repository is private before V2 source access
+        id: private-repo
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python verify_private_repo_before_v2_capture.py
       - name: Fetch and SHA-archive public source, preview original frozen V2 diagnostics
         if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
         env:
@@ -69,6 +76,13 @@ jobs:
           python serie_a_v2_live_diagnostic_report.py \
             --output artifacts/serie_a_v2_real_quote_diagnostic.json \
             --raw-source-dir artifacts/serie_a_v2_source_capture
+      - name: Recheck repository is private before V2 source artifact upload
+        id: private-repo-before-upload
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python verify_private_repo_before_v2_capture.py
       - name: Archive diagnostic and exact public CSV bytes for provenance
         if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
