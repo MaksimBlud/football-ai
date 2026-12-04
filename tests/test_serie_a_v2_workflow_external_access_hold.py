@@ -15,30 +15,50 @@ UPLOAD_GATE = "${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'tru
 
 WORKFLOWS = {
     ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": {
+        "Verify provider rights and private archive storage before any live access": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
         "cron": "13 6 * * *",
         "live": (
+            "Verify provider rights and private archive storage before any live access",
             "Fetch and SHA-archive public source, preview original frozen V2 diagnostics",
         ),
         "upload": "Archive diagnostic and exact public CSV bytes for provenance",
     },
     ".github/workflows/serie-a-v2-forward-preview.yml": {
+        "Verify provider rights and private archive storage before any live access": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
         "cron": "8 8 * * *",
         "live": (
+            "Verify provider rights and private archive storage before any live access",
             "Attest original historical source ZIP from real GitHub Actions (no quotes read)",
             "Generate actual original frozen V2 source-verified read-only preview",
         ),
         "upload": "Save immutable original V2 predictions and exact older source bytes",
     },
     ".github/workflows/serie-a-v2-current-form-source-capture.yml": {
+        "Verify provider rights and private archive storage before any live access": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
         "cron": "50 5 * * *",
         "live": (
+            "Verify provider rights and private archive storage before any live access",
             "Capture frozen historical seasons plus gated current-form source",
         ),
         "upload": "Archive source bytes and gate manifest for future quotes only",
     },
     ".github/workflows/serie-a-v2-current-form-forward-preview.yml": {
+        "Verify provider rights and private archive storage before any live access": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
         "cron": "18 8 * * *",
         "live": (
+            "Verify provider rights and private archive storage before any live access",
             "Generate read-only current-form V2 shadow from already saved quotes",
         ),
         "upload": "Archive pre-kickoff V2 shadow and exact source ZIPs",
@@ -46,6 +66,7 @@ WORKFLOWS = {
     ".github/workflows/recover-market-anchor-v2-candidate.yml": {
         "cron": None,
         "live": (
+            "Verify provider rights and private archive storage before any live access",
             "Rebuild September candidate from fixed 2016-2026 training input only",
             "Prove frozen checksum, immutable recipe and research-only status",
         ),
@@ -165,7 +186,12 @@ CREDENTIAL_BINDINGS = {
             "GITHUB_TOKEN": "${{ github.token }}",
         },
     },
-    ".github/workflows/recover-market-anchor-v2-candidate.yml": {},
+    ".github/workflows/recover-market-anchor-v2-candidate.yml": {
+        "Verify provider rights and private archive storage before any live access": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
+    },
 }
 
 
