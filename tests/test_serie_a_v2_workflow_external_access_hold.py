@@ -1055,3 +1055,17 @@ def test_frozen_v2_shadow_workflow_checks_committed_pickle_changes_against_main(
     assert "git rev-parse --verify 'origin/main^{commit}'" in text
     assert "git diff --name-only origin/main...HEAD -- '*.pkl'" in text
     assert "git diff --exit-code -- '*.pkl'" not in text
+
+
+
+def test_recovery_workflow_rejects_committed_production_pickle_changes():
+    """The recovery workflow must compare the PR diff, not only its clean worktree."""
+    path = ".github/workflows/recover-market-anchor-v2-candidate.yml"
+    text = _workflow(path)
+    assert "git fetch origin main --depth=1" in text
+    assert "git rev-parse --verify 'origin/main^{commit}'" in text
+    assert "git diff --name-only origin/main...HEAD -- '*.pkl'" in text
+    assert "FAIL: production .pkl changes are forbidden" in text
+    # Keep the separate runtime before/after hash check as defense in depth.
+    assert "sha256sum ./*.pkl" in text
+    assert "diff -u /tmp/recovery-pkl-before /tmp/recovery-pkl-after" in text
