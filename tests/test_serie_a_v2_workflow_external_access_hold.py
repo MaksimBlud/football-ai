@@ -1070,3 +1070,18 @@ def test_recovery_workflow_rejects_committed_production_pickle_changes():
     # Keep the separate runtime before/after hash check as defense in depth.
     assert "sha256sum ./*.pkl" in text
     assert "diff -u /tmp/recovery-pkl-before /tmp/recovery-pkl-after" in text
+
+
+
+def test_recovery_pickle_diff_guard_runs_for_main_and_stacked_pull_requests():
+    """The recovery pickle guard must remain active after its parent lands on main."""
+    path = ".github/workflows/market-anchor-v2-recovery-pkl-diff-guard.yml"
+    text = _workflow(path)
+
+    pull_request = text.split("  pull_request:\n", 1)[1].split("\n\npermissions:", 1)[0]
+    assert "      - main" in pull_request
+    assert "      - research/v2-workflow-live-access-hold-20261110-run11" in pull_request
+    assert "      - research/v2-recovery-pkl-diff-guard-on-781-20261204-run11" in pull_request
+
+    push = text.split("  push:\n", 1)[1].split("  pull_request:", 1)[0]
+    assert "      - research/v2-recovery-pkl-guard-main-trigger-on-1087-20261204-run11" in push
