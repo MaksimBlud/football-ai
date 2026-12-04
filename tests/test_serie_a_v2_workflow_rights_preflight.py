@@ -96,6 +96,22 @@ WORKFLOWS = {
     ".github/workflows/recover-market-anchor-v2-candidate.yml": "Rebuild September candidate from fixed 2016-2026 training input only",
 }
 
+LAST_LIVE_STEPS = {
+    ".github/workflows/serie-a-v2-forward-preview.yml": "Generate actual original frozen V2 source-verified read-only preview",
+    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": "Fetch and SHA-archive public source, preview original frozen V2 diagnostics",
+    ".github/workflows/serie-a-v2-current-form-forward-preview.yml": "Generate read-only current-form V2 shadow from already saved quotes",
+    ".github/workflows/serie-a-v2-current-form-source-capture.yml": "Capture frozen historical seasons plus gated current-form source",
+    ".github/workflows/recover-market-anchor-v2-candidate.yml": "Prove frozen checksum, immutable recipe and research-only status",
+}
+
+UPLOAD_STEPS = {
+    ".github/workflows/serie-a-v2-forward-preview.yml": "Save immutable original V2 predictions and exact older source bytes",
+    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": "Archive diagnostic and exact public CSV bytes for provenance",
+    ".github/workflows/serie-a-v2-current-form-forward-preview.yml": "Archive pre-kickoff V2 shadow and exact source ZIPs",
+    ".github/workflows/serie-a-v2-current-form-source-capture.yml": "Archive source bytes and gate manifest for future quotes only",
+    ".github/workflows/recover-market-anchor-v2-candidate.yml": "Archive recovered frozen V2 research candidate",
+}
+
 
 def test_every_live_v2_workflow_has_rights_and_private_storage_preflight_before_live_step():
     expected_step = "Verify provider rights and private archive storage before any live access"
@@ -111,4 +127,14 @@ def test_every_live_v2_workflow_has_rights_and_private_storage_preflight_before_
         assert "GITHUB_REPOSITORY: ${{ github.repository }}" in preflight_block, path
         assert "GITHUB_TOKEN: ${{ github.token }}" in preflight_block, path
         assert "python market_anchor_v2_workflow_access_preflight.py" in preflight_block, path
-        assert text.index("uses: actions/upload-artifact@") > preflight_at
+        assert "continue-on-error" not in preflight_block, path
+        last_live_at = text.index(f"- name: {LAST_LIVE_STEPS[path]}")
+        recheck_at = text.index("- name: Recheck provider rights and private archive storage before any source artifact upload")
+        upload_at = text.index(f"- name: {UPLOAD_STEPS[path]}")
+        assert preflight_at < live_at <= last_live_at < recheck_at < upload_at, path
+        recheck_block = text[recheck_at:upload_at]
+        assert expected_condition in recheck_block, path
+        assert "GITHUB_REPOSITORY: ${{ github.repository }}" in recheck_block, path
+        assert "GITHUB_TOKEN: ${{ github.token }}" in recheck_block, path
+        assert "python market_anchor_v2_workflow_access_preflight.py" in recheck_block, path
+        assert "continue-on-error" not in recheck_block, path
