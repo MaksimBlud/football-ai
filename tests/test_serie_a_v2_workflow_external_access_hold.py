@@ -1066,6 +1066,7 @@ def test_recovery_workflow_rejects_committed_production_pickle_changes():
     assert "git rev-parse --verify 'origin/main^{commit}'" in text
     assert "git diff --name-only origin/main...HEAD -- '*.pkl'" in text
     assert "FAIL: production .pkl changes are forbidden" in text
+    assert "printf '%s\\n' \"$changed\"" in text
     # Keep the separate runtime before/after hash check as defense in depth.
     assert "sha256sum ./*.pkl" in text
     assert "diff -u /tmp/recovery-pkl-before /tmp/recovery-pkl-after" in text
