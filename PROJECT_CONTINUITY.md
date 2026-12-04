@@ -7702,3 +7702,50 @@ A fresh aggregate selected only league/event identity and snapshot/persistence/k
 - Original `MARKET_ANCHOR_1X2_V2`: 19 ordered features, 20×2 weights, 3,799 training rows, candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, training fingerprint `f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098`.
 - `active_lambda=0`; `shadow_lambda=1). Historical stability gate remains **FAILED**; prospective completed-event gate remains **0/30**. No independent Brier/LogLoss or superiority claim is available.
 - No production `.pkl`, original weights, feature contract, main, Supabase, schedules or other-agent settings were changed. No paid calls, betting, promotion or merge occurred.
+
+
+## 2026-12-04 19:45 UTC — future-row outcome parser gap, latest exact runtime and provider recheck
+
+### Main parser finding — do not equate the report flag with parser isolation
+
+Fresh main remains `40887ebb215730190d7a6c7a1693373ec4afcdfc`. Main `serie_a_v2_current_form_source_capture.py` blob is `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4`. Its current `validate_current_season_csv()` calls `pandas.read_csv(BytesIO(raw), low_memory=False)` for the whole 2026/27 CSV and then evaluates `frame["FTR"]` across all rows before filtering by date. This means future-row result fields can be parsed/accessed if present. A runtime report saying `target_outcomes_read=false` or `target_outcomes_scored=false` does not itself prove that future outcome columns were never parsed. This is a code-path finding only: no source CSV/artifact was downloaded or inspected, and no assertion is made that any populated future outcome was present in the scheduled run.
+
+### Tested date-prefix parser fix exists, but is not on main
+
+Open Draft source-first chain #1050 → #1051 → #1052 → #1053 changes current-form validation to:
+- parse the CSV header and require Date before result/stat fields;
+- scan each row only through its Date field;
+- discard same-day/future row tails without passing them to `csv.reader`;
+- fully parse only prior-day rows eligible as lagged feature inputs;
+- retain raw bytes only for the separate source SHA/provenance archive;
+- include mutation regressions showing future-row score/result/stat changes cannot alter the eligible feature frame.
+
+Exact #1053 branch HEAD: `87820ab4ee6e63eac4be357e1e8049bdafc443ca`; current source-capture file blob: `ee97951c70d509266be16d58b0a5ed13f618da1e`.
+
+Exact-head push and PR validations both succeeded:
+- Original V2 Forward Source-First runs #46732465329 and #46732486562: **335 tests passed** on Python 3.12 and Python 3.11, with production `.pkl` diff guards passing.
+- Frozen V2 Shadow runs #46732465390 and #46732486449: **315 tests passed** on Python 3.11 and Python 3.12, with production `.pkl` guards passing.
+
+This chain is still Draft and not on main. #1054–#1060 add further strict date/count/identity validation and must be considered with their ancestry. The separate historical-before-quote validation chain #1079–#1083 also remains Draft. Do not merge a child independently or re-enable source capture before the complete parser/provenance chain and provider rights are reviewed.
+
+### Latest exact-main V2 runtime logs (metadata/logs only)
+
+- Original Forward #47380668615 on main: source attestation verified source artifact #15852862392 from parent run #47356815713 (10 pre-prospective CSVs / 3,800 historical results; SHA-256 verified). The forward step reported `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `forecasts_created=0`, `paid_provider_calls=0`, `supabase_writes=0`. Its own uploaded artifact is #15863387493 (1,460 bytes; digest `a76b18bb186a55c7c0ebed44edcef84c2c94753fcb9c2a24979d7cd751813249`).
+- Current-Form Forward #47382211147 on main: source archive #15815701278 was verified (10 old-season CSVs / 3,930 historical rows, 130 current-season feature-input rows, 11 source files; candidate SHA unchanged). Latest source observation was `2026-12-04T06:24:22.920150Z`; it was fresh under the existing 24-hour source-age rule at verification. Nevertheless `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, paid calls 0 and production/Supabase writes 0. Artifact #15864967062 is 443,015 bytes (digest `86bf6fb28797c41ba288aa5397ac05d4fcfb17159a01431ac5be68ae59306b53`). No artifact was downloaded or opened.
+- These are successful technical runs, not forecasts or model-quality evidence. Zero quotes means no real source-before-quote pair was exercised in either forward run.
+
+### Latest read-only Supabase pre-match inventory
+
+Aggregate SELECT from `public.odds_snapshots` selected only league/event identity and snapshot/persistence/kickoff timestamps. Across nine leagues: **3,966** snapshot rows, **327** distinct events, **3,915** strict pre-kickoff rows, and **0** future events with both `snapshot_time_utc < commence_time_utc` and `created_at < commence_time_utc`. No odds values, scores or outcomes were selected. No writes or DDL.
+
+### Big Balls latest official-document recheck
+
+The existing #952 branch now pins `research/source_rights/bigballs_upstream_rights_recheck_20261204.json` at blob `b12283d9c22aa9c1355533ee701bf9e8061461b7`. Decision remains `HOLD_NO_INTEGRATION`: statistics endpoint plan entitlement is internally inconsistent (Free vs Edge), current Free per-fixture completeness after 2026-11-29 is unknown, upstream field-level identity/sublicensing is not independently verified, and `stats_as_of` is a per-team last-written timestamp, not first-observed or per-field correction history. No account/key, API request, source download, Supabase access, feature calculation or inference was performed.
+
+### Current root/child hold heads
+
+- Root #781 remains open / Ready for review / unmerged at `d8bfd3d4eaf4dbd45619fea95248120e5087c55d`, based on main. Its default-false live hold is not active on main until HUMAN-MERGE and a fresh-main audit.
+- Child #1089 remains open / Ready for review / unmerged at `3764dde6ff5161561947d5e53a5953990cfaaa1d`, based on #781. Exact push and PR runs #47405184626 / #47405193003 both passed: 118 original-V2 regression tests, 42 rights/preflight tests, and the production `.pkl` diff guard. It does not replace the separate source-first capability/parser chains.
+- The frozen candidate remains SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 ordered features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`; historical stability remains FAILED and the protected prospective evaluation gate remains 0/30.
+
+No main update, merge, workflow dispatch, provider request, artifact download/deletion, Supabase write/DDL, target-outcome read, model/weight/production artifact change, schedule change or other-agent setting change occurred while preparing this addendum.
