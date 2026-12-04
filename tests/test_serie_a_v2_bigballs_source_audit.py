@@ -465,3 +465,61 @@ def test_bigballs_rights_manifest_and_workflow_recheck_are_single_and_path_watch
     assert len(reasons) == len(set(reasons))
     workflow = WORKFLOW.read_text(encoding="utf-8")
     assert workflow.count("bigballs_upstream_rights_recheck_20261203.json") == 2
+
+
+def test_2026_12_04_official_recheck_keeps_bigballs_held_and_records_current_plan_and_provenance_conflicts():
+    recheck = json.loads(
+        (ROOT / "research" / "source_rights" / "bigballs_upstream_rights_recheck_20261204.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    endpoint = recheck["bigballs"]["statistics_endpoint"]
+    free = recheck["bigballs"]["free_plan"]
+    coverage = recheck["bigballs"]["coverage"]
+    upstream = recheck["upstream"]
+    protocol = recheck["source_before_quote"]
+    auth = recheck["project_authorization"]
+    frozen = recheck["frozen_v2"]
+
+    assert recheck["decision"] == "HOLD_NO_INTEGRATION"
+    assert endpoint["minimum_plan_openapi"] == "free"
+    assert endpoint["minimum_plan_serie_a_endpoint_registry"] == "free"
+    assert endpoint["minimum_plan_serie_a_faq_claim"] == "free"
+    assert endpoint["minimum_plan_serie_a_capability_matrix"] == "edge"
+    assert endpoint["plan_entitlement_resolved"] is False
+    assert endpoint["stats_as_of_field"] == "FixtureTeamStatistics.stats_as_of"
+    assert endpoint["stats_as_of_is_first_observed"] is False
+    assert endpoint["stats_as_of_is_per_field"] is False
+    assert free["serie_a_season_scope"] == "CURRENT_SEASON_ONLY"
+    assert free["odds_available"] is False
+
+    assert coverage["serie_a_page_finished_matches"] == 4679
+    assert coverage["coverage_snapshot_finished_matches"] == 4591
+    assert coverage["coverage_snapshot_matches_with_team_stats"] == 4210
+    assert coverage["finished_match_count_difference"] == 88
+    assert coverage["finished_match_count_difference_reconciled_by_public_docs"] is False
+    assert coverage["current_2026_27_per_fixture_and_per_field_completeness_after_2026-11-29"] == "UNKNOWN"
+
+    assert upstream["public_attribution_names_football_data_org"] is True
+    assert upstream["field_level_mapping_to_football_data_org"] is False
+    assert upstream["upstream_field_level_rights_independently_verified"] is False
+    assert upstream["bigballs_sublicensing_authority_for_required_fields_independently_verified"] is False
+
+    assert protocol["exact_raw_response_body_sha256_required"] is True
+    assert protocol["source_receipt_must_precede_target_quote_snapshot"] is True
+    assert protocol["stats_as_of_is_last_written_not_first_observed"] is True
+    assert protocol["feature_calculation_or_inference_authorized"] is False
+
+    assert auth["provider_api_requests"] == 0
+    assert auth["source_data_downloads"] == 0
+    assert auth["supabase_writes"] == 0
+    assert auth["supabase_ddl"] == 0
+    assert auth["protected_target_outcomes_read"] is False
+    assert frozen["candidate_sha256"] == CANDIDATE_SHA
+    assert frozen["feature_count"] == 19
+    assert frozen["weight_shape"] == [20, 2]
+    assert frozen["active_lambda"] == 0
+    assert frozen["shadow_residual_lambda"] == 1
+    assert frozen["prospective_completed_event_gate"] == "CLOSED_0_OF_30"
+
+    assert gate._load_verified_upstream_rights_recheck() == recheck

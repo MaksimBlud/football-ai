@@ -30,9 +30,9 @@ UPSTREAM_RIGHTS_RECHECK_PATH = (
     Path(__file__).resolve().parent
     / "research"
     / "source_rights"
-    / "bigballs_upstream_rights_recheck_20261203.json"
+    / "bigballs_upstream_rights_recheck_20261204.json"
 )
-UPSTREAM_RIGHTS_RECHECK_GIT_BLOB_SHA1 = "a2efbce4722ffca44cfda3a012108a65de7a4a91"
+UPSTREAM_RIGHTS_RECHECK_GIT_BLOB_SHA1 = "b12283d9c22aa9c1355533ee701bf9e8061461b7"
 
 
 def _git_blob_sha1(raw: bytes) -> str:
