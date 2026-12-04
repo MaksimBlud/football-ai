@@ -81,10 +81,26 @@ def test_actual_forward_report_maps_to_exact_frozen_evaluator_schema():
     assert row["source_parent_run_id"] == 456
     assert row["source_parent_run_sha"] == "a" * 40
     assert row["source_archive_sha256"] == "b" * 64
-    assert row["forecast_captured_at_utc"] == report["as_of_utc"]
+    assert row["forecast_captured_at_utc"] == run["artifact_created_at_utc"]
+    assert row["forecast_captured_at_utc"] != report["as_of_utc"]
     assert row["active_lambda"] == 0 and row["shadow_residual_lambda"] == 1
     assert "incumbent_1x2" not in row and "incumbent_evidence" not in row
 
+
+
+def test_forward_artifact_must_be_persisted_strictly_before_kickoff_even_when_report_clock_is_earlier():
+    report, run = _fixture()
+    run["artifact_created_at_utc"] = "2026-10-19T18:00:00+00:00"
+    run["run_completed_at_utc"] = "2026-10-19T18:00:30+00:00"
+    with pytest.raises(ValueError, match="artifact was not persisted strictly before fixture kickoff"):
+        normalize_forward_report(report, forward_artifact_id=999, forward_run=run)
+
+
+def test_report_as_of_clock_must_not_follow_artifact_persistence():
+    report, run = _fixture()
+    report["as_of_utc"] = "2026-10-19T05:32:00+00:00"
+    with pytest.raises(ValueError, match="persisted artifact window"):
+        normalize_forward_report(report, forward_artifact_id=999, forward_run=run)
 
 def test_source_sha_must_match_forward_row_and_source_manifest():
     report, run = _fixture()

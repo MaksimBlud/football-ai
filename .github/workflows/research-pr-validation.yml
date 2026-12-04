@@ -10,9 +10,14 @@ on:
   pull_request:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
+      - research/v2-prospective-gated-evaluator-20261027
   push:
     branches:
       - research/v2-prospective-gated-evaluator-20261027
+      - research/v2-prospective-artifact-persistence-before-kickoff-on-701-20261204-run11
 
 permissions:
   contents: read

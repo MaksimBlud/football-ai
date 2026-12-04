@@ -151,8 +151,8 @@ def normalize_forward_report(
         raise ValueError("forward report violates the frozen original V2 research-only contract")
 
     captured_at = _utc(report.get("as_of_utc"), "forward report as_of_utc")
-    if not run_created <= captured_at <= run_completed:
-        raise ValueError("forward report capture time is outside its successful main run")
+    if not run_created <= captured_at <= artifact_created <= run_completed:
+        raise ValueError("forward report capture time is outside the persisted artifact window")
     rows = report.get("rows")
     if not isinstance(rows, list) or any(not isinstance(row, Mapping) for row in rows):
         raise ValueError("forward report rows must be a list of mappings")
@@ -207,7 +207,13 @@ def normalize_forward_report(
         kickoff = raw_row.get("kickoff_utc")
         _same_time(preview.get("market_snapshot_time_utc"), quote_time, "market snapshot time")
         _same_time(preview.get("kickoff_utc"), kickoff, "kickoff time")
-        match_date = _utc(kickoff, "kickoff_utc").date().isoformat()
+        kickoff_at = _utc(kickoff, "kickoff_utc")
+        # The report as_of clock is sampled before forward preflight. The
+        # GitHub artifact creation time is the first externally verifiable
+        # persistence boundary for this forecast and must precede kickoff.
+        if not artifact_created < kickoff_at:
+            raise ValueError("forward artifact was not persisted strictly before fixture kickoff")
+        match_date = kickoff_at.date().isoformat()
         normalized = {
             "experiment_id": evaluator.EXPERIMENT_ID,
             "evidence_class": evaluator.EVIDENCE_CLASS,
@@ -231,7 +237,7 @@ def normalize_forward_report(
             "source_parent_run_sha": parent["run_head_sha"],
             "source_parent_run_completed_at_utc": parent["run_completed_at_utc"],
             "quote_time_utc": quote_time,
-            "forecast_captured_at_utc": report["as_of_utc"],
+            "forecast_captured_at_utc": artifact_created.isoformat(),
             "kickoff_utc": kickoff,
             "market_1x2": preview.get("market_1x2"),
             "active_market_fallback_1x2": preview.get("active_market_fallback_1x2"),
@@ -246,6 +252,7 @@ def normalize_forward_report(
                 "forward_run_head_sha": forward_run["head_sha"],
                 "forward_run_created_at_utc": forward_run["run_created_at_utc"],
                 "forward_artifact_created_at_utc": forward_run["artifact_created_at_utc"],
+                "forward_report_as_of_utc": report["as_of_utc"],
                 "source_artifact_id": source_id,
                 "source_artifact_info": source,
             },
