@@ -10,9 +10,6 @@ on:
   pull_request:
     branches:
       - main
-  pull_request:
-    branches:
-      - main
       - research/v2-prospective-gated-evaluator-20261027
   push:
     branches:
