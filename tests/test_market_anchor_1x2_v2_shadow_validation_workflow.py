@@ -8,6 +8,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW_PATH = ROOT / ".github/workflows/market-anchor-1x2-v2-shadow-validation.yml"
+LOCK_PATH = ROOT / "research/locks/market-anchor-v2-frozen-shadow.lock"
 TEST_PATH = "tests/test_market_anchor_1x2_v2_shadow_validation_workflow.py"
 
 
@@ -61,3 +62,19 @@ def test_workflow_runs_this_guard_and_keeps_the_production_pickle_diff_check():
     assert TEST_PATH in text
     assert "tests/test_market_anchor_1x2_v2_shadow_validation_workflow.py" in text
     assert "git diff --name-only origin/main...HEAD -- '*.pkl'" in text
+
+
+def test_workflow_uses_shared_exact_runtime_lock_and_checks_dependency_integrity():
+    text = workflow_text()
+    assert "research/locks/market-anchor-v2-frozen-shadow.lock" in text.split("permissions:", 1)[0]
+    assert "python -m pip install -r research/locks/market-anchor-v2-frozen-shadow.lock" in text
+    assert "python -m pip check" in text
+    assert "pip install numpy pandas scipy scikit-learn requests pytest" not in text
+    pins = {}
+    for line in LOCK_PATH.read_text(encoding="utf-8").splitlines():
+        value = line.strip()
+        if value and not value.startswith("#"):
+            name, version = value.split("==", 1)
+            pins[name.lower().replace("_", "-")] = version
+    for name in ("numpy", "pandas", "scipy", "scikit-learn", "requests", "pytest"):
+        assert name in pins, f"missing exact runtime pin: {name}"
