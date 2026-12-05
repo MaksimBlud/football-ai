@@ -192,6 +192,9 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["feature_source_gate"]["passed"] is True
     assert report["feature_source_gate"]["observed_completed_primary_events"] == 30
     assert report["feature_source_gate"]["score_or_result_fields_selected_for_gate"] is False
+    assert report["feature_source_gate"]["event_identity_sets_match"] is True
+    assert report["feature_source_gate"]["matched_event_identity_count"] == 30
+    assert report["feature_source_gate"]["metadata_event_identity_sha256"] == report["feature_source_gate"]["csv_event_identity_sha256"]
     assert report["historical_old_season_file_count"] == 10
     assert report["source_file_count"] == 11
     assert report["current_season_code"] == CURRENT_CODE == "2627"
@@ -336,3 +339,36 @@ def test_feature_source_gate_normalizes_valid_non_utc_offset_to_utc_day():
     local_clock = datetime(2026, 10, 19, 1, tzinfo=timezone(timedelta(hours=3)))
 
     assert read_completed_primary_event_count(client, now=local_clock) == 30
+
+
+
+@pytest.mark.parametrize("metadata_count,csv_count", [(31, 30), (30, 31)])
+def test_source_capture_rejects_metadata_csv_identity_mismatch_before_old_history_download(
+    tmp_path, metadata_count, csv_count
+):
+    calls = []
+
+    class Response:
+        status_code = 200
+        url = CURRENT_URL
+        content = current_csv(n=csv_count)
+
+        def raise_for_status(self):
+            return None
+
+    def forbidden_history(**_kwargs):
+        calls.append("old-history")
+        raise AssertionError("historical source must not be fetched after an identity mismatch")
+
+    with pytest.raises(RuntimeError, match="fixture identity mismatch"):
+        capture_source_archive(
+            output_dir=tmp_path / "not-published",
+            client=FakeQuery(event_rows(metadata_count)),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=lambda *_args, **_kwargs: calls.append("current-csv") or Response(),
+            history_fetch=forbidden_history,
+            clock=lambda: datetime(2026, 10, 18, 8, 1, tzinfo=timezone.utc),
+        )
+
+    assert calls == ["current-csv"]
+    assert not (tmp_path / "not-published").exists()
