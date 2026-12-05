@@ -356,3 +356,14 @@ The latest public-documentation-only recheck narrows some questions but **does n
 The exact recheck is preserved in `research/source_rights/bigballs_upstream_rights_recheck_20261204.json` and pinned by the offline archive gate's Git blob SHA-1. The source gate remains fail-closed. No account or API key was created, no provider API request or data download was made, and no Supabase access, feature calculation, inference, protected target-outcome read, model change or production artifact change occurred.
 
 **Decision: `HOLD_NO_INTEGRATION`.** No provider is connected to the original V2, no paid endpoint is used, and no source response is treated as a forecast or outcome.
+
+
+## Superseding current-season fixture-denominator recheck — 2026-12-05
+
+- The official [Serie A page](https://bigballsdata.com/serie-a-api) says its served sources were checked at 2026-12-04 20:18 UTC; the standings snapshot is dated 2026-12-02 17:12 UTC.
+- Its 2026/27 table lists 20 clubs with 13 matches played each. This yields **130 implied completed fixtures** (260 team appearances / 2). It is a denominator derived from an aggregate standings table, not a direct fixture endpoint count and not a team-stat coverage count.
+- The latest separately published team-stat quality snapshot remains 110 finished matches as of 2026-11-29, with 100% listed coverage for corners, yellow cards and red cards on that 110-match snapshot. The current-season per-fixture/per-field coverage for the newer implied 130-fixture denominator is **unknown**. Do not extrapolate the 110-match coverage rate.
+- The plan conflict remains: OpenAPI, the Serie A endpoint registry and FAQ say the statistics route is Free, while the dedicated Serie A capability matrix labels it Edge. No authenticated Free response was reviewed. Upstream field-level rights/sublicensing and account-closure retention remain unresolved.
+- Decision remains **HOLD_NO_INTEGRATION**. This recheck used public documentation only: no account/key, API request, source download, raw-response inspection, Supabase provider read/write/DDL, feature calculation, inference, training/refit, individual target-outcome read, paid call or model change.
+
+The exact recheck is recorded in `research/source_rights/bigballs_current_season_recheck_20261205.json`; an offline regression test prevents the derived 130-fixture denominator from being misrepresented as current team-stat completeness.

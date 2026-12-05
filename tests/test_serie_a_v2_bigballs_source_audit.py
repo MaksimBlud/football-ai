@@ -523,3 +523,42 @@ def test_2026_12_04_official_recheck_keeps_bigballs_held_and_records_current_pla
     assert frozen["shadow_residual_lambda"] == 1
     assert frozen["prospective_completed_event_gate"] == "CLOSED_0_OF_30"
 
+
+
+CURRENT_SEASON_RECHECK = (
+    ROOT / "research" / "source_rights" / "bigballs_current_season_recheck_20261205.json"
+)
+
+
+def test_2026_12_05_fixture_denominator_is_not_misrepresented_as_team_stat_coverage():
+    recheck = json.loads(CURRENT_SEASON_RECHECK.read_text(encoding="utf-8"))
+    fixtures = recheck["current_season_fixture_observation"]
+    stats = recheck["latest_public_team_statistics_quality_snapshot"]
+
+    assert fixtures["season"] == "2026-27"
+    assert fixtures["clubs_listed"] == 20
+    assert fixtures["matches_played_per_club"] == 13
+    assert fixtures["team_appearances"] == 260
+    assert fixtures["implied_completed_fixtures"] == 130
+    assert fixtures["direct_fixture_count_from_api"] is False
+    assert fixtures["aggregate_standings_only"] is True
+    assert fixtures["use_for_feature_values"] is False
+
+    assert stats["snapshot_date"] == "2026-11-29"
+    assert stats["finished_matches_in_snapshot"] == 110
+    assert stats["field_coverage_percent"] == {
+        "corners": 100,
+        "yellow_cards": 100,
+        "red_cards": 100,
+    }
+    assert stats["current_season_team_statistics_coverage_after_2026_11_29"] == "UNKNOWN"
+    assert stats["completeness_for_130_implied_fixtures"] == "NOT_ESTABLISHED"
+
+    assert recheck["statistics_endpoint"]["plan_entitlement_resolved"] is False
+    assert recheck["decision"] == "HOLD_NO_INTEGRATION"
+    actions = recheck["project_actions"]
+    assert actions["provider_api_requests"] == 0
+    assert actions["provider_source_downloads"] == 0
+    assert actions["feature_calculation_performed"] is False
+    assert actions["inference_performed"] is False
+    assert actions["individual_target_match_outcomes_read"] is False

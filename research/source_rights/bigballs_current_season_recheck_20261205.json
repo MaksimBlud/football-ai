@@ -1,0 +1,110 @@
+{
+  "schema_version": "MARKET_ANCHOR_1X2_V2_BIGBALLS_CURRENT_SEASON_FIXTURE_RECHECK_V1",
+  "provider": "Big Balls Sports Data",
+  "reviewed_at_utc": "2026-12-05T16:54:01Z",
+  "evidence_type": "PUBLIC_OFFICIAL_PAGE_AND_OPENAPI_DOCUMENTATION_ONLY",
+  "official_sources": {
+    "terms_url": "https://bigballsdata.com/legal/terms",
+    "terms_effective_date": "2026-08-10",
+    "serie_a_page_url": "https://bigballsdata.com/serie-a-api",
+    "openapi_url": "https://bigballsdata.com/openapi.json",
+    "league_endpoint_registry_url": "https://bigballsdata.com/league-endpoints.json",
+    "page_served_sources_checked_at_utc": "2026-12-04T20:18:00Z",
+    "standings_snapshot_as_of_utc": "2026-12-02T17:12:00Z"
+  },
+  "current_season_fixture_observation": {
+    "season": "2026-27",
+    "clubs_listed": 20,
+    "matches_played_per_club": 13,
+    "team_appearances": 260,
+    "implied_completed_fixtures": 130,
+    "derivation": "20 clubs × 13 played = 260 team appearances; divide by 2 sides per fixture.",
+    "direct_fixture_count_from_api": false,
+    "aggregate_standings_only": true,
+    "use_for_feature_values": false,
+    "limitation": "This is a derived fixture denominator only. It is not a match-statistics coverage count and does not establish that any required field is present for these fixtures."
+  },
+  "latest_public_team_statistics_quality_snapshot": {
+    "snapshot_date": "2026-11-29",
+    "finished_matches_in_snapshot": 110,
+    "field_coverage_percent": {
+      "corners": 100,
+      "yellow_cards": 100,
+      "red_cards": 100
+    },
+    "page_plan_label": [
+      "Pro",
+      "Ultra"
+    ],
+    "current_season_team_statistics_coverage_after_2026_11_29": "UNKNOWN",
+    "completeness_for_130_implied_fixtures": "NOT_ESTABLISHED",
+    "no_missing_values_imputed_or_replaced_with_zero": true
+  },
+  "statistics_endpoint": {
+    "path": "/v1/matches/{id}/statistics",
+    "openapi_minimum_plan": "free",
+    "league_endpoint_registry_minimum_plan": "free",
+    "serie_a_faq_minimum_plan": "free",
+    "serie_a_capability_matrix_minimum_plan": "edge",
+    "plan_entitlement_resolved": false,
+    "response_mode": "STORED_ONLY_POST_MATCH",
+    "persistence_cadence": "hourly",
+    "upstream_availability_after_full_time_minutes_approx": 30,
+    "documented_required_fields": [
+      "corner_kicks",
+      "yellow_cards",
+      "red_cards"
+    ],
+    "stats_as_of_semantics": "Per-team last-written timestamp; not upstream first-observation time and not per-field correction history."
+  },
+  "provider_terms": {
+    "private_response_storage_permitted": true,
+    "internal_model_training_evaluation_backtesting_permitted": true,
+    "derived_outputs_publish_and_sell_permitted": true,
+    "raw_feed_resale_or_redistribution_permitted": false,
+    "upstream_field_level_rights_independently_verified": false,
+    "upstream_sublicensing_authority_independently_verified": false,
+    "retention_after_account_closure_explicitly_defined": false
+  },
+  "source_before_quote": {
+    "exact_raw_response_body_sha256_required": true,
+    "local_receipt_timestamp_utc_required": true,
+    "archive_creation_must_precede_target_quote_snapshot": true,
+    "quote_snapshot_and_created_at_must_precede_target_kickoff": true,
+    "local_receipt_and_sha_prove_project_possession_before_quote": true,
+    "local_receipt_and_sha_prove_upstream_first_observation": false,
+    "automated_capture_authorized": false
+  },
+  "decision": "HOLD_NO_INTEGRATION",
+  "project_actions": {
+    "account_created": false,
+    "api_key_created": false,
+    "provider_api_requests": 0,
+    "provider_source_downloads": 0,
+    "authenticated_free_response_examined": false,
+    "supabase_provider_audit_reads": 0,
+    "supabase_writes": 0,
+    "supabase_ddl": 0,
+    "feature_calculation_performed": false,
+    "inference_performed": false,
+    "individual_target_match_outcomes_read": false,
+    "model_refit_or_training_performed": false,
+    "production_pickle_changed": false
+  },
+  "frozen_v2": {
+    "experiment_id": "MARKET_ANCHOR_1X2_V2",
+    "candidate_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "training_fingerprint_sha256": "f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098",
+    "training_rows": 3799,
+    "feature_count": 19,
+    "weight_shape": [
+      20,
+      2
+    ],
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1,
+    "historical_stability_gate_passed": false,
+    "prospective_completed_event_gate": "CLOSED_0_OF_30",
+    "automatic_promotion": false
+  }
+}
