@@ -1,7 +1,7 @@
 {
   "schema_version": "MARKET_ANCHOR_1X2_V2_PROVIDER_RIGHTS_AUDIT_V1",
   "provider": "API_FOOTBALL",
-  "reviewed_at_utc": "2026-11-29T07:40:00Z",
+  "reviewed_at_utc": "2026-12-05T23:47:45Z",
   "decision": "HOLD_INCOMPLETE_SEASON_COVERAGE_AND_UPSTREAM_RIGHTS",
   "source_urls": {
     "pricing": "https://www.api-football.com/pricing/",
@@ -11,16 +11,18 @@
     "rate_limit": "https://www.api-football.com/news/post/how-ratelimit-works"
   },
   "source_review": {
-    "coverage_page_last_update": "2026-11-28",
+    "coverage_page_last_update": "2026-12-05",
     "terms_last_update": "2025-05-21",
-    "reviewed_at_utc": "2026-11-29T07:40:00Z",
+    "rate_limit_article_date": "2026-06-12",
+    "reviewed_at_utc": "2026-12-05T23:47:45Z",
+    "official_betting_license_clause_rechecked": true,
     "no_api_request_or_account_created": true
   },
   "free_plan": {
     "monthly_price_usd": 0,
     "requests_per_day": 100,
     "requests_per_minute": 10,
-    "all_endpoints_listed": true,
+    "documented_endpoint_categories": ["statistics", "pre-match-odds"],
     "season_access": "LIMITED_BUT_UNSPECIFIED_ON_REVIEWED_PRICING_PAGE",
     "free_plan_data_limits_may_change_without_prior_notice": true
   },
@@ -47,10 +49,18 @@
     "raw_data_resale_permitted": false,
     "underlying_competition_data_license_granted_by_api_provider": false,
     "user_must_obtain_necessary_third_party_authorizations": true,
+    "betting_platform_use_may_require_additional_licenses": true,
+    "written_permission_for_betting_related_ml_confirmed": false,
     "internal_ml_training_right_explicitly_granted": false,
     "internal_ml_inference_right_explicitly_granted": false,
     "private_raw_archive_retention_right_explicitly_granted": false,
     "commercial_use_right_explicitly_granted": false
+  },
+  "intended_use": {
+    "candidate_source_role": "LAGGED_MATCH_STATISTICS_ONLY",
+    "api_football_odds_endpoint_used": false,
+    "existing_multibook_market_anchor_unchanged": true,
+    "feature_contract_substitution_permitted": false
   },
   "frozen_v2_contract": {
     "experiment_id": "MARKET_ANCHOR_1X2_V2",
