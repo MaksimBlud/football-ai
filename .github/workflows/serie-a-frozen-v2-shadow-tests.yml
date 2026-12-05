@@ -1,6 +1,15 @@
 name: Serie A Frozen V2 Shadow Tests
 
 on:
+  # Exact-branch offline validation for the saved-quote pagination restack.
+  # This is push-only validation; it adds no schedule or live-data access.
+  push:
+    branches:
+      - research/v2-saved-quote-pagination-on-1094-20261205-run11
+    paths:
+      - "serie_a_v2_frozen_shadow_preview.py"
+      - "tests/test_serie_a_v2_frozen_shadow_preview.py"
+      - ".github/workflows/serie-a-frozen-v2-shadow-tests.yml"
   pull_request:
     branches:
       - main
