@@ -11,10 +11,12 @@ from serie_a_v2_current_form_forward_capture import (
     MANIFEST_FILENAME,
     SOURCE_WORKFLOW_PATH,
     prepare_forward_capture,
+    verify_and_load_archive,
     verify_latest_source_archive,
 )
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL, REQUIRED_COLUMNS,
+    current_season_event_identities, event_identity_set_sha256, validate_current_season_csv,
 )
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes
@@ -57,7 +59,7 @@ def make_current_csv():
     return (header + "\n" + "\n".join(rows) + "\n").encode()
 
 
-def make_archive():
+def make_archive(*, identity_overrides=None):
     files = {}
     source_files = []
     for code in _source_codes():
@@ -76,6 +78,11 @@ def make_archive():
             "completed_source_rows": 1,
         })
     current = make_current_csv()
+    current_frame, _excluded = validate_current_season_csv(
+        current, captured_at=datetime.fromisoformat(SOURCE_OBSERVED)
+    )
+    identities = current_season_event_identities(current_frame)
+    identity_sha256 = event_identity_set_sha256(identities)
     files[CURRENT_FILENAME] = current
     source_files.append({
         "season_code": CURRENT_CODE,
@@ -118,6 +125,10 @@ def make_archive():
             "checked_at_utc": "2026-10-18T06:00:00+00:00",
             "metadata_fields_read": ["match_date", "home_team", "away_team"],
             "score_or_result_fields_selected_for_gate": False,
+            "metadata_event_identity_sha256": identity_sha256,
+            "csv_event_identity_sha256": identity_sha256,
+            "matched_event_identity_count": len(identities),
+            "event_identity_sets_match": True,
             "passed": True,
         },
         "feature_policy": {
@@ -148,6 +159,8 @@ def make_archive():
         "target_outcomes_scored": False,
         "model_refit_or_promotion": False,
     }
+    if identity_overrides:
+        manifest["feature_source_gate"].update(identity_overrides)
     files[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\n").encode()
     bio = BytesIO()
     with zipfile.ZipFile(bio, "w", zipfile.ZIP_DEFLATED) as z:
@@ -317,3 +330,21 @@ def test_unverified_parent_cannot_admit_quote():
     assert report["v2_current_form_shadow_captured"] == 0
     assert report["blocked"]["SOURCE_PARENT_UNVERIFIED"] == 1
     assert report["rows"][0]["status"] == "SOURCE_PARENT_UNVERIFIED"
+
+
+
+@pytest.mark.parametrize("identity_overrides,message", [
+    ({"metadata_event_identity_sha256": "b" * 64}, "identity reconciliation"),
+    ({"metadata_event_identity_sha256": "b" * 64, "csv_event_identity_sha256": "b" * 64},
+     "fixture identity digest mismatch"),
+    ({"matched_event_identity_count": 29}, "identity reconciliation"),
+])
+def test_current_form_forward_rejects_unreconciled_source_fixture_identity_manifest(
+    identity_overrides, message
+):
+    raw, archives = make_archive(identity_overrides=identity_overrides)
+    with pytest.raises(ValueError, match=message):
+        verify_and_load_archive(
+            raw, archives[0],
+            valid_parent(archives[0], quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)),
+        )
