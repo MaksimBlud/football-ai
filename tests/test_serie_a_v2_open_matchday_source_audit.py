@@ -1,4 +1,4 @@
-"""Offline-only rights and coverage assertions for the original V2 source audit."""
+"""Offline-only rights, coverage, and frozen-contract assertions for Open-Matchday."""
 from __future__ import annotations
 
 import json
@@ -30,7 +30,6 @@ EXPECTED_FEATURES = (
     "diff_corners_for_venue5",
     "diff_corners_against_venue5",
 )
-
 EXPECTED_CANDIDATE_SHA = (
     "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6"
 )
@@ -47,40 +46,63 @@ class OpenMatchdaySourceAuditTests(unittest.TestCase):
             self.manifest["decision"],
             "HOLD_NONCOMMERCIAL_AND_UPSTREAM_RIGHTS_AND_FIELD_PROVENANCE_UNRESOLVED",
         )
+        self.assertIs(self.manifest["rights"]["upstream_rights_cleared_for_private_ml_research"], False)
+        self.assertIs(self.manifest["rights"]["upstream_rights_cleared_for_product_or_commercial_use"], False)
 
-    def test_exact_upstream_repository_and_commit_are_pinned(self):
+    def test_latest_upstream_repository_and_build_are_exactly_pinned(self):
         provider = self.manifest["provider"]
         self.assertEqual(provider["repository"], "oladeeayo/open-matchday")
         self.assertEqual(
             provider["reviewed_commit"],
-            "968bc4fdb0adfd2a412962793b59fda2c39bdfd9",
+            "3d71e7f9323dc6c017c746ed726d239a2940df86",
         )
+        self.assertEqual(provider["reviewed_commit_created_at_utc"], "2026-12-04T00:43:20Z")
+        self.assertEqual(provider["build_generated_utc"], "2026-12-04T00:32:03Z")
         self.assertEqual(
-            provider["build_generated_utc"],
-            "2026-11-25T07:50:20Z",
+            provider["build_summary_blob_sha1"],
+            "eb0920ab216076dfc7a47c8a879d73eb28f6e63b",
         )
 
-    def test_dataset_noncommercial_restriction_is_not_treated_as_product_permission(self):
+    def test_current_serie_a_catalogue_metadata_is_not_misrepresented_as_match_coverage(self):
+        coverage = self.manifest["observed_serie_a_catalogue_metadata"]
+        self.assertEqual(coverage["results_rows"], 130)
+        self.assertEqual(coverage["fixtures_rows"], 250)
+        self.assertEqual(coverage["latest_result_match_date"], "2026-11-30")
+        self.assertEqual(coverage["errors_reported_by_build_summary"], [])
+        self.assertIn(
+            "fotmob corners: fotmob blocked earlier in this run; using cache",
+            coverage["warnings_reported_by_build_summary"],
+        )
+        self.assertEqual(coverage["build_summary_corners_counter"], 0)
+        self.assertIs(coverage["build_summary_corners_counter_semantics_verified"], False)
+        self.assertIsNone(coverage["rows_with_corner_totals_reported_by_build_summary"])
+        self.assertIs(coverage["per_match_completeness_of_all_six_corner_fields_verified"], False)
+        self.assertIs(coverage["stable_match_id_in_results_schema"], False)
+
+    def test_documented_coverage_is_approximate_and_field_provenance_is_not_complete(self):
+        coverage = self.manifest["coverage"]
+        stats = coverage["stats_coverage_claims_from_readme"]
+        self.assertEqual(stats["shots_fouls_cards_approx_result_rows_percent"], 19)
+        self.assertEqual(stats["corner_totals_approx_result_rows_percent"], 19)
+        self.assertIs(stats["claims_are_approximate_and_not_per_fixture_evidence"], True)
+        self.assertIs(coverage["row_level_source_column"], True)
+        self.assertIs(coverage["source_column_is_field_level_provenance"], False)
+        self.assertIs(coverage["fotmob_corner_source_documented_in_readme"], True)
+        self.assertIs(coverage["fotmob_present_in_source_column_values"], False)
+        self.assertIs(coverage["fotmob_present_in_disclaimer_provider_terms_table"], False)
+        self.assertIs(coverage["exact_serie_a_per_match_field_coverage_verified"], False)
+        self.assertIs(coverage["frozen_v2_19_feature_parity_verified"], False)
+
+    def test_noncommercial_compilation_and_upstream_rights_are_not_conflated(self):
         rights = self.manifest["rights"]
         self.assertEqual(rights["dataset_terms"], "Informational, non-commercial use only")
         self.assertIs(rights["commercial_use_permitted"], False)
         self.assertIs(rights["upstream_rights_cleared_for_private_ml_research"], False)
         self.assertIs(rights["upstream_rights_cleared_for_product_or_commercial_use"], False)
-
-    def test_upstream_provider_gap_is_explicit(self):
-        rights = self.manifest["rights"]
-        notes = rights["provider_terms_notes"]
-        self.assertIn("FotMob", notes)
-        self.assertIn("absent", notes["FotMob"])
+        self.assertIs(rights["fotmob_in_disclaimer_terms_table"], False)
         self.assertIs(rights["written_permission_for_private_raw_storage"], False)
         self.assertIs(rights["written_permission_for_model_training_or_evaluation"], False)
-
-    def test_serie_a_catalogue_claims_are_pinned_but_not_overstated(self):
-        coverage = self.manifest["observed_serie_a_catalogue_metadata"]
-        self.assertEqual(coverage["results_rows"], 120)
-        self.assertEqual(coverage["rows_with_corner_totals_reported_by_build_summary"], 120)
-        self.assertIs(coverage["per_match_completeness_of_all_six_corner_fields_verified"], False)
-        self.assertIs(coverage["stable_match_id_in_results_schema"], False)
+        self.assertIn("absent", rights["provider_terms_notes"]["FotMob"])
 
     def test_no_upstream_first_seen_or_correction_clock_is_claimed(self):
         chronology = self.manifest["chronology"]
@@ -88,40 +110,46 @@ class OpenMatchdaySourceAuditTests(unittest.TestCase):
         self.assertIs(chronology["per_field_upstream_correction_timestamp"], False)
         self.assertIs(chronology["upstream_first_seen_before_quote_proof"], False)
         self.assertIs(chronology["local_project_source_before_quote_proof_possible_if_archived_before_quote"], True)
+        self.assertIs(chronology["project_immutable_archive_implemented"], False)
+        self.assertIs(chronology["source_before_quote_proven"], False)
 
     def test_exact_original_candidate_and_feature_order_are_unchanged(self):
         self.assertEqual(self.candidate["artifact_sha256"], EXPECTED_CANDIDATE_SHA)
-        self.assertEqual(self.manifest["model_contract"]["candidate_sha256"], EXPECTED_CANDIDATE_SHA)
         self.assertEqual(tuple(self.candidate["features"]), EXPECTED_FEATURES)
+        self.assertEqual(len(self.candidate["weights"]), 20)
+        self.assertTrue(all(len(row) == 2 for row in self.candidate["weights"]))
+        self.assertEqual(self.candidate["active_lambda"], 0.0)
+        self.assertEqual(self.candidate["shadow_residual_lambda"], 1.0)
+        self.assertIs(self.candidate["stability_gate_passed"], False)
+        self.assertEqual(self.manifest["model_contract"]["candidate_sha256"], EXPECTED_CANDIDATE_SHA)
         self.assertEqual(self.manifest["model_contract"]["feature_count"], 19)
         self.assertEqual(self.manifest["model_contract"]["weights_shape"], [20, 2])
         self.assertEqual(self.manifest["model_contract"]["active_lambda"], 0.0)
         self.assertEqual(self.manifest["model_contract"]["shadow_lambda"], 1.0)
+        self.assertEqual(self.manifest["model_contract"]["historical_stability_gate"], "FAILED")
+        self.assertEqual(self.manifest["model_contract"]["prospective_outcome_gate"], "CLOSED_0_OF_30")
 
-    def test_no_live_or_production_operation_is_authorized(self):
+    def test_no_source_capture_or_model_operation_is_authorized(self):
         safety = self.manifest["safety"]
-        for key in (
-            "raw_dataset_downloaded",
-            "raw_dataset_archived",
-            "protected_2026_27_outcomes_read",
-            "training_or_refit",
-            "automatic_promotion",
-            "betting",
-        ):
-            self.assertIs(safety[key], False)
-        for key in (
-            "provider_api_calls",
-            "supabase_reads",
-            "supabase_writes",
-            "supabase_ddl",
-            "saved_quote_reads",
-            "feature_builds",
-            "inference_runs",
-            "production_pkl_changes",
-            "schedule_changes",
-            "paid_provider_calls",
-        ):
-            self.assertEqual(safety[key], 0)
+        self.assertIs(safety["raw_dataset_downloaded"], False)
+        self.assertIs(safety["raw_dataset_archived"], False)
+        self.assertEqual(safety["raw_match_csv_downloads"], 0)
+        self.assertEqual(safety["provider_api_calls"], 0)
+        self.assertIs(safety["provider_metadata_only_reviewed"], True)
+        self.assertIs(safety["supabase_access_for_this_source_audit"], False)
+        self.assertEqual(safety["odds_values_read"], 0)
+        self.assertEqual(safety["supabase_writes"], 0)
+        self.assertEqual(safety["supabase_ddl"], 0)
+        self.assertEqual(safety["saved_quote_reads"], 0)
+        self.assertEqual(safety["feature_builds"], 0)
+        self.assertEqual(safety["inference_runs"], 0)
+        self.assertIs(safety["protected_2026_27_outcomes_read"], False)
+        self.assertIs(safety["training_or_refit"], False)
+        self.assertEqual(safety["production_pkl_changes"], 0)
+        self.assertEqual(safety["schedule_changes"], 0)
+        self.assertEqual(safety["paid_provider_calls"], 0)
+        self.assertIs(safety["automatic_promotion"], False)
+        self.assertIs(safety["betting"], False)
 
 
 if __name__ == "__main__":
