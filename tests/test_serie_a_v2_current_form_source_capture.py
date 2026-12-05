@@ -372,3 +372,37 @@ def test_source_capture_rejects_metadata_csv_identity_mismatch_before_old_histor
 
     assert calls == ["current-csv"]
     assert not (tmp_path / "not-published").exists()
+
+
+def test_source_capture_rejects_same_count_but_different_fixture_identity_before_old_history_download(
+    tmp_path,
+):
+    # Equal counts must not conceal a different fixture set.
+    raw = current_csv(n=30).replace(b"Home 29", b"Unexpected Home 29", 1)
+    calls = []
+
+    class Response:
+        status_code = 200
+        url = CURRENT_URL
+        content = raw
+
+        def raise_for_status(self):
+            return None
+
+    def forbidden_history(**_kwargs):
+        calls.append("old-history")
+        raise AssertionError("historical source must not be fetched after an identity mismatch")
+
+    output_dir = tmp_path / "same-count-different-identities"
+    with pytest.raises(RuntimeError, match="fixture identity mismatch"):
+        capture_source_archive(
+            output_dir=output_dir,
+            client=FakeQuery(event_rows(30)),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=lambda *_args, **_kwargs: calls.append("current-csv") or Response(),
+            history_fetch=forbidden_history,
+            clock=lambda: datetime(2026, 10, 18, 8, 1, tzinfo=timezone.utc),
+        )
+
+    assert calls == ["current-csv"]
+    assert not output_dir.exists()
