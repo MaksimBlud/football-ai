@@ -12,6 +12,8 @@ on:
       - "serie_a_v2_asof_feature_manifest.py"
       - "serie_a_v2_frozen_shadow_preview.py"
       - "tests/test_serie_a_v2_live_diagnostic_report.py"
+      - "research/locks/market-anchor-v2-forward-py312.lock"
+      - "tests/test_serie_a_v2_live_runtime_lock.py"
       - "tests/test_serie_a_v2_atalanta_alias.py"
       - "serie_a_v2_prequote_source_archive_gate.py"
       - "tests/test_serie_a_v2_prequote_source_archive_gate.py"
@@ -44,12 +46,14 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - name: Install read-only diagnostic dependencies
-        run: python -m pip install pandas numpy scipy scikit-learn requests supabase python-dotenv pytest
+      - name: Install exact read-only original V2 runtime
+        run: |
+          python -m pip install -r research/locks/market-anchor-v2-forward-py312.lock
+          python -m pip check
       - name: Offline regression tests
         run: |
           python -m py_compile serie_a_v2_live_diagnostic_report.py serie_a_v2_prequote_source_archive_gate.py
-          python -m pytest -q tests/test_serie_a_v2_live_diagnostic_report.py tests/test_serie_a_v2_asof_feature_manifest.py tests/test_serie_a_v2_atalanta_alias.py tests/test_serie_a_v2_frozen_shadow_preview.py tests/test_serie_a_v2_prequote_source_archive_gate.py
+          python -m pytest -q tests/test_serie_a_v2_live_diagnostic_report.py tests/test_serie_a_v2_asof_feature_manifest.py tests/test_serie_a_v2_atalanta_alias.py tests/test_serie_a_v2_frozen_shadow_preview.py tests/test_serie_a_v2_prequote_source_archive_gate.py tests/test_serie_a_v2_live_runtime_lock.py
       - name: Verify source access, no paid credentials
         run: |
           python - <<'PY'
