@@ -52,10 +52,10 @@ def _canonical_team(value: Any) -> str:
     return V2_ONLY_ALIASES.get(known, known)
 
 
-def count_unique_completed_primary_events(
+def completed_primary_event_identities(
     rows: list[Mapping[str, Any]], *, before_date: date
-) -> int:
-    """Count fixture identities only; never request or inspect goal/result fields."""
+) -> set[tuple[str, str, str]]:
+    """Return unique fixture identities only; never inspect goal/result fields."""
     unique: set[tuple[str, str, str]] = set()
     for row in rows:
         match_date = row.get("match_date")
@@ -75,10 +75,42 @@ def count_unique_completed_primary_events(
         if home == away:
             raise ValueError("invalid primary event identity in gate metadata")
         unique.add((parsed_date.isoformat(), home, away))
-    return len(unique)
+    return unique
 
 
-def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
+def count_unique_completed_primary_events(
+    rows: list[Mapping[str, Any]], *, before_date: date
+) -> int:
+    return len(completed_primary_event_identities(rows, before_date=before_date))
+
+
+def event_identity_set_sha256(identities: set[tuple[str, str, str]]) -> str:
+    """Hash sorted date/home/away identities without storing outcome fields."""
+    payload = json.dumps(sorted(identities), separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(payload.encode("ascii")).hexdigest()
+
+
+def current_season_event_identities(frame: pd.DataFrame) -> set[tuple[str, str, str]]:
+    """Extract only date/team identity from an already validated completed CSV frame."""
+    required = {"Date", "HomeTeam", "AwayTeam"}
+    if not required.issubset(frame.columns):
+        raise ValueError("current-season CSV lacks fixture identity fields")
+    identities: set[tuple[str, str, str]] = set()
+    for _, row in frame.iterrows():
+        parsed_date = pd.to_datetime(
+            row["Date"], dayfirst=True, format="%d/%m/%Y", errors="raise"
+        ).date()
+        home = _canonical_team(row["HomeTeam"])
+        away = _canonical_team(row["AwayTeam"])
+        if home == away:
+            raise ValueError("current-season CSV has identical canonical teams")
+        identities.add((parsed_date.isoformat(), home, away))
+    if len(identities) != len(frame):
+        raise ValueError("current-season CSV identity set is not unique")
+    return identities
+
+
+def read_completed_primary_event_metadata(client: Any, *, now: datetime) -> list[dict[str, Any]]:
     """Read only event date/team metadata; no goals, result or settlement columns."""
     now = _normalize_utc_clock(
         now,
@@ -108,9 +140,19 @@ def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
         start += page_size
         if start > 10000:
             raise ValueError("Supabase feature-source gate pagination exceeded safety bound")
-    return count_unique_completed_primary_events(rows, before_date=now.date())
+    return rows
 
 
+def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
+    now = _normalize_utc_clock(
+        now,
+        error_message="feature-source gate clock must have a real UTC offset",
+    )
+    identities = completed_primary_event_identities(
+        read_completed_primary_event_metadata(client, now=now),
+        before_date=now.date(),
+    )
+    return len(identities)
 def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[pd.DataFrame, int]:
     """Return only completed, fully observed rows strictly before capture day.
 
@@ -184,17 +226,17 @@ def capture_source_archive(
         now,
         error_message="source capture clock must have a real UTC offset",
     )
-    gate_count = read_completed_primary_event_count(client, now=at)
+    metadata_rows = read_completed_primary_event_metadata(client, now=at)
+    metadata_identities = completed_primary_event_identities(
+        metadata_rows, before_date=at.date()
+    )
+    gate_count = len(metadata_identities)
     if gate_count < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:
         raise RuntimeError(
             "current-form feature-source gate closed: "
             f"{gate_count} completed primary events < {MIN_COMPLETED_FEATURE_SOURCE_EVENTS}; "
             "no current-season source request was made"
         )
-    output_dir.mkdir(parents=True, exist_ok=True)
-    old_history, old_audit = history_fetch(get=get, capture_dir=output_dir)
-    if old_history.empty or len(old_audit) != len(_source_codes()):
-        raise ValueError("original frozen historical source archive incomplete")
     response = get(CURRENT_URL, timeout=30)
     response.raise_for_status()
     raw = response.content
@@ -203,10 +245,25 @@ def capture_source_archive(
         error_message="current-season source observation clock must have a real UTC offset",
     )
     current_rows, excluded_rows = validate_current_season_csv(raw, captured_at=observed_at)
+    csv_identities = current_season_event_identities(current_rows)
+    if metadata_identities != csv_identities:
+        missing_from_csv = len(metadata_identities - csv_identities)
+        extra_in_csv = len(csv_identities - metadata_identities)
+        raise RuntimeError(
+            "current-form source fixture identity mismatch: "
+            f"{missing_from_csv} Supabase metadata fixtures absent from CSV; "
+            f"{extra_in_csv} CSV fixtures absent from Supabase metadata"
+        )
     if len(current_rows) < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:
         raise RuntimeError(
             "public current-season source has fewer completed prior-day matches than the feature-source gate"
         )
+    metadata_identity_sha256 = event_identity_set_sha256(metadata_identities)
+    csv_identity_sha256 = event_identity_set_sha256(csv_identities)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    old_history, old_audit = history_fetch(get=get, capture_dir=output_dir)
+    if old_history.empty or len(old_audit) != len(_source_codes()):
+        raise ValueError("original frozen historical source archive incomplete")
     archive_created_at = _normalize_utc_clock(
         clock(),
         error_message="source archive creation clock must have a real UTC offset",
@@ -258,6 +315,10 @@ def capture_source_archive(
             "checked_at_utc": at.isoformat(),
             "metadata_fields_read": ["match_date", "home_team", "away_team"],
             "score_or_result_fields_selected_for_gate": False,
+            "metadata_event_identity_sha256": metadata_identity_sha256,
+            "csv_event_identity_sha256": csv_identity_sha256,
+            "matched_event_identity_count": len(metadata_identities),
+            "event_identity_sets_match": metadata_identities == csv_identities,
             "passed": True,
         },
         "feature_policy": {
