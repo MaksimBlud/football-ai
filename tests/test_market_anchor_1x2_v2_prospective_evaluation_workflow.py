@@ -55,12 +55,27 @@ def test_prospective_evaluation_workflow_is_main_only_and_has_no_schedule_or_pai
     assert "github.event.workflow_run.event == 'workflow_run'" in job
     assert "github.event_name != 'workflow_run'" not in job
     assert "github.event.workflow_run.event != 'pull_request'" not in job
-    assert "SUPABASE_KEY: " + "$" + "{{ secrets.SUPABASE_KEY }}" in job
-    assert "GITHUB_TOKEN: " + "$" + "{{ github.token }}" in job
+    assert 'MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED: "false"' in text
+    job_header = job.split("    steps:", 1)[0]
+    assert "SUPABASE_URL:" not in job_header
+    assert "SUPABASE_KEY:" not in job_header
+    assert "GITHUB_TOKEN:" not in job_header
+    live_step = job.split(
+        "      - name: Verify source-before-quote artifacts and evaluate only after the frozen gate",
+        1,
+    )[1].split("      - name: Archive metrics-only research report", 1)[0]
+    assert "if: " + "$" + "{{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}" in live_step
+    assert "SUPABASE_URL: " + "$" + "{{ secrets.SUPABASE_URL }}" in live_step
+    assert "SUPABASE_KEY: " + "$" + "{{ secrets.SUPABASE_KEY }}" in live_step
+    assert "GITHUB_TOKEN: " + "$" + "{{ github.token }}" in live_step
     assert "GITHUB_REPOSITORY: " + "$" + "{{ github.repository }}" in job
     assert "market_anchor_v2_artifact_privacy.py" in job
     assert "market_anchor_1x2_v2_prospective_evaluation.py" in job
-    assert "actions/upload-artifact@v4" in job
+    upload_step = job.split("      - name: Archive metrics-only research report", 1)[1]
+    assert "if: " + "$" + "{{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}" in upload_step
+    assert "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02" in upload_step
+    assert "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683" in job
+    assert "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065" in job
     assert "retention-days: 90" in job
 
 
