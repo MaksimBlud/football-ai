@@ -324,7 +324,7 @@ def test_shadow_preview_rejects_missing_quote_persistence_timestamp():
 
 def test_saved_quote_reader_rejects_created_at_equal_to_snapshot():
     class Result:
-        data = [market(created_at=QUOTE)]
+        data = [{"id": 7, **market(created_at=QUOTE)}]
     class Query:
         def select(self, _value): return self
         def eq(self, *_args): return self
