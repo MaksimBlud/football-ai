@@ -27,6 +27,7 @@ from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL,
     MANIFEST_FILENAME, MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
     REQUIRED_COLUMNS, validate_current_season_csv,
+    current_season_event_identities, event_identity_set_sha256,
 )
 from serie_a_v2_frozen_shadow_preview import (
     FROZEN_SHA, fetch_saved_upcoming_serie_a_quotes, parse_utc, shadow_preview, _guard_outcome_free,
@@ -183,8 +184,21 @@ def verify_and_load_archive(
                 or not isinstance(gate.get("observed_completed_primary_events"), int)
                 or gate["observed_completed_primary_events"] < MIN_COMPLETED_FEATURE_SOURCE_EVENTS
                 or gate.get("score_or_result_fields_selected_for_gate") is not False
-                or gate.get("passed") is not True):
+                or gate.get("passed") is not True
+                or gate.get("event_identity_sets_match") is not True):
             raise ValueError("current-form feature input gate is not authenticated/open")
+        metadata_identity_sha256 = gate.get("metadata_event_identity_sha256")
+        csv_identity_sha256 = gate.get("csv_event_identity_sha256")
+        matched_identity_count = gate.get("matched_event_identity_count")
+        if (not isinstance(metadata_identity_sha256, str)
+                or not re.fullmatch(r"[0-9a-f]{64}", metadata_identity_sha256)
+                or not isinstance(csv_identity_sha256, str)
+                or not re.fullmatch(r"[0-9a-f]{64}", csv_identity_sha256)
+                or metadata_identity_sha256 != csv_identity_sha256
+                or type(matched_identity_count) is not int
+                or matched_identity_count != gate.get("observed_completed_primary_events")
+                or matched_identity_count != manifest.get("current_season_completed_prior_day_rows")):
+            raise ValueError("current-form source fixture identity reconciliation is missing or inconsistent")
         evaluation_gate = manifest.get("target_outcome_evaluation_gate")
         if (not isinstance(evaluation_gate, dict)
                 or evaluation_gate.get("minimum_completed_eligible_prospective_forecasts") != 30
@@ -247,6 +261,10 @@ def verify_and_load_archive(
         if (len(current_frame) != manifest.get("current_season_completed_prior_day_rows")
                 or current_item.get("completed_source_rows") != len(current_frame)):
             raise ValueError("current-season completed row count mismatch")
+        current_identities = current_season_event_identities(current_frame)
+        if (len(current_identities) != matched_identity_count
+                or event_identity_set_sha256(current_identities) != csv_identity_sha256):
+            raise ValueError("current-season source fixture identity digest mismatch")
         current_dates = pd.to_datetime(current_frame["Date"], dayfirst=True, format="mixed", errors="raise")
         if current_dates.empty or (current_dates < OLD_CUTOFF).any():
             raise ValueError("current-season archive contains pre-2026/27 rows or no usable rows")
