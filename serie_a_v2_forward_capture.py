@@ -173,6 +173,15 @@ def prepare_forward_capture(
         kickoff = parse_utc(q["commence_time_utc"])
         if quote_time > now or not quote_time < kickoff:
             raise ValueError("invalid stored quote timing")
+        if "created_at" not in q:
+            raise ValueError("saved quote row is missing created_at")
+        created_at = parse_utc(q["created_at"])
+        if not quote_time < created_at:
+            raise ValueError("saved quote row persisted at or before declared snapshot time")
+        if not created_at < kickoff:
+            raise ValueError("saved quote row persisted at or after kickoff")
+        if created_at > now:
+            raise ValueError("saved quote row persisted after capture clock")
         if not now < kickoff:
             continue
         key = (q["event_id"], quote_time)
