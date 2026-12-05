@@ -1,0 +1,152 @@
+{
+  "schema_version": "MARKET_ANCHOR_1X2_V2_BIGBALLS_UPSTREAM_RIGHTS_RECHECK_V2",
+  "provider": "Big Balls Sports Data",
+  "reviewed_on_utc_date": "2026-12-04",
+  "reviewed_at_utc": "2026-12-04T06:55:54Z",
+  "evidence_type": "PUBLIC_OFFICIAL_DOCUMENTATION_ONLY",
+  "decision": "HOLD_NO_INTEGRATION",
+  "official_evidence": {
+    "terms_url": "https://bigballsdata.com/legal/terms",
+    "terms_effective_date": "2026-08-10",
+    "serie_a_page_url": "https://bigballsdata.com/serie-a-api",
+    "soccer_guide_url": "https://bigballsdata.com/docs/soccer",
+    "openapi_url": "https://bigballsdata.com/openapi.json",
+    "league_endpoint_registry_url": "https://bigballsdata.com/league-endpoints.json",
+    "attribution_url": "https://bigballsdata.com/attribution",
+    "coverage_url": "https://bigballsdata.com/coverage",
+    "about_url": "https://bigballsdata.com/about",
+    "openapi_aggregation_description": "19+ free-tier upstream sources and 10 MCP scrapers; the public OpenAPI does not map each required field to an upstream source.",
+    "attribution_notice": "Football data provided by the Football-Data.org API.",
+    "attribution_field_level_mapping": false
+  },
+  "bigballs": {
+    "terms": {
+      "private_storage_permitted": true,
+      "internal_model_training_evaluation_backtesting_permitted": true,
+      "derived_outputs_permitted": true,
+      "raw_feed_resale_or_redistribution_permitted": false,
+      "retention_after_account_closure_explicitly_defined": false,
+      "upstream_field_level_sublicensing_independently_verified": false
+    },
+    "free_plan": {
+      "monthly_price_usd": 0,
+      "requests_per_day": 1000,
+      "requests_per_minute": 100,
+      "serie_a_season_scope": "CURRENT_SEASON_ONLY",
+      "serie_a_current_season": "2026-27",
+      "odds_available": false,
+      "odds_minimum_plan": "edge",
+      "account_or_key_created": false,
+      "global_pricing_free_bullet_season_scope": "CURRENT_PLUS_MOST_RECENT",
+      "serie_a_page_season_scope": "CURRENT_SEASON_ONLY",
+      "season_scope_interpretation": "Use the dedicated Serie A page's current-season-only scope for this league; the global pricing bullet says current plus most-recent season, so do not assume historical access."
+    },
+    "statistics_endpoint": {
+      "path": "/v1/matches/{id}/statistics",
+      "minimum_plan_openapi": "free",
+      "minimum_plan_serie_a_endpoint_registry": "free",
+      "minimum_plan_serie_a_faq_claim": "free",
+      "minimum_plan_serie_a_capability_matrix": "edge",
+      "plan_entitlement_resolved": false,
+      "expected_goals_minimum_plan": "solo",
+      "stored_only": true,
+      "persistence_cadence": "hourly",
+      "upstream_availability_after_full_time_minutes_approx": 30,
+      "stats_as_of_field": "FixtureTeamStatistics.stats_as_of",
+      "stats_as_of_semantics": "Per-team last-written timestamp describing the data, not response cache age.",
+      "stats_as_of_is_first_observed": false,
+      "stats_as_of_is_per_field": false,
+      "fields": [
+        "corner_kicks",
+        "yellow_cards",
+        "red_cards"
+      ],
+      "no_stats_response": "200 with meta.available=false and null team sides"
+    },
+    "coverage": {
+      "all_history_finished_matches": 4591,
+      "all_history_matches_with_team_stats": 4210,
+      "all_history_team_stats_coverage": 0.917,
+      "last_public_current_season_snapshot_date": "2026-11-29",
+      "last_public_current_season_finished_matches": 110,
+      "last_public_current_season_field_coverage_percent": {
+        "corners": 100,
+        "yellow_cards": 100,
+        "red_cards": 100
+      },
+      "current_2026_27_per_fixture_and_per_field_completeness_after_2026-11-29": "UNKNOWN",
+      "coverage_page_team_stats_status": "PARTIAL",
+      "coverage_page_last_refreshed": "2026-11-06",
+      "serie_a_page_finished_matches": 4679,
+      "serie_a_page_seasons": 13,
+      "serie_a_page_reaches_back_to": "2014-15",
+      "serie_a_page_last_updated_date": "2026-11-23",
+      "coverage_snapshot_finished_matches": 4591,
+      "coverage_snapshot_matches_with_team_stats": 4210,
+      "coverage_snapshot_team_stats_coverage": 0.917,
+      "finished_match_count_difference": 88,
+      "finished_match_count_difference_reconciled_by_public_docs": false,
+      "current_season_data_quality_page_plan_label": [
+        "Pro",
+        "Ultra"
+      ]
+    },
+    "feature_mapping": {
+      "points": "Derived from completed final score using the unchanged 3/1/0 points rule.",
+      "goals_for_against": "Canonical home/away final score.",
+      "corners_for_against": "FixtureTeamStatistics.corner_kicks.",
+      "yellow_cards": "FixtureTeamStatistics.yellow_cards.",
+      "red_cards": "FixtureTeamStatistics.red_cards.",
+      "exact_19_feature_parity_verified": false
+    }
+  },
+  "upstream": {
+    "public_attribution_names_football_data_org": true,
+    "field_level_mapping_to_football_data_org": false,
+    "upstream_provider_identity_for_required_corners_cards_fields_independently_verified": false,
+    "upstream_field_level_rights_independently_verified": false,
+    "bigballs_sublicensing_authority_for_required_fields_independently_verified": false,
+    "interpretation": "The public attribution page gives a generic Football-Data.org credit, while the OpenAPI describes 19+ upstream sources and 10 MCP scrapers. Neither identifies the licensor for each required corner/card field or proves field-level sublicensing authority. Do not infer either clearance or violation."
+  },
+  "source_before_quote": {
+    "source_match_must_be_finished": true,
+    "stats_as_of_must_follow_source_kickoff": true,
+    "stats_as_of_must_not_exceed_local_receipt_time": true,
+    "exact_raw_response_body_sha256_required": true,
+    "local_receipt_time_utc_required": true,
+    "source_receipt_must_precede_target_quote_snapshot": true,
+    "quote_snapshot_and_quote_created_at_must_precede_target_kickoff": true,
+    "stats_as_of_is_last_written_not_first_observed": true,
+    "local_receipt_and_sha_prove_project_possession_before_quote_not_upstream_first_observation": true,
+    "feature_calculation_or_inference_authorized": false
+  },
+  "project_authorization": {
+    "account_created": false,
+    "api_key_created": false,
+    "provider_api_requests": 0,
+    "source_data_downloads": 0,
+    "source_response_bodies_examined": false,
+    "supabase_accessed": false,
+    "supabase_writes": 0,
+    "supabase_ddl": 0,
+    "feature_calculation_performed": false,
+    "inference_performed": false,
+    "protected_target_outcomes_read": false,
+    "model_or_production_artifact_changed": false
+  },
+  "frozen_v2": {
+    "candidate_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "training_fingerprint_sha256": "f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098",
+    "training_rows": 3799,
+    "feature_count": 19,
+    "weight_shape": [
+      20,
+      2
+    ],
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1,
+    "historical_stability_gate_passed": false,
+    "prospective_completed_event_gate": "CLOSED_0_OF_30",
+    "automatic_promotion": false
+  }
+}
