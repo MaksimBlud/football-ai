@@ -59,11 +59,22 @@ def test_rights_and_source_timestamp_gaps_keep_provider_on_hold():
     assert rights["internal_ml_training_right_explicitly_granted"] is False
     assert rights["internal_ml_inference_right_explicitly_granted"] is False
     assert rights["private_raw_archive_retention_right_explicitly_granted"] is False
+    assert rights["betting_platform_use_may_require_additional_licenses"] is True
+    assert rights["written_permission_for_betting_related_ml_confirmed"] is False
     provenance = data["provenance"]
     assert provenance["upstream_first_observed_timestamp_documented"] is False
     assert provenance["per_field_correction_timestamp_documented"] is False
     assert provenance["source_before_quote_can_be_proven_from_published_metadata"] is False
     assert data["operations"]["integration_authorized"] is False
+
+
+def test_api_football_is_statistics_only_and_does_not_replace_market_anchor():
+    data = load()
+    intended = data["intended_use"]
+    assert intended["candidate_source_role"] == "LAGGED_MATCH_STATISTICS_ONLY"
+    assert intended["api_football_odds_endpoint_used"] is False
+    assert intended["existing_multibook_market_anchor_unchanged"] is True
+    assert intended["feature_contract_substitution_permitted"] is False
 
 
 def test_audit_is_offline_only_and_does_not_touch_production_or_outcomes():
