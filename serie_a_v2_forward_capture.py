@@ -117,7 +117,7 @@ def require_original_forward_rights() -> dict:
     or feature access and deliberately keeps source and inference scopes separate.
     """
     require_v2_live_access()
-    source = v2_access.require_v2_source_capture_rights()
+    source = v2_access.require_v2_source_capture_access()
     from market_anchor_v2_source_rights import (
         require_personal_research_inference_scope,
     )
