@@ -7,6 +7,7 @@ lazy and is invoked only by the evaluator after every frozen gate is satisfied.
 """
 from __future__ import annotations
 
+import os
 from copy import deepcopy
 from datetime import datetime, timezone
 from types import MappingProxyType
@@ -14,6 +15,24 @@ from typing import Any, Callable, Iterable, Mapping
 
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
 import market_anchor_1x2_v2_prospective_evaluator as evaluator
+
+from market_anchor_v2_artifact_privacy import require_private_repository_for_source_artifacts
+from market_anchor_v2_source_rights import require_personal_research_inference_scope
+
+
+def _require_live_evaluation_access() -> None:
+    """Fail closed before any Supabase identity or outcome read."""
+    if os.environ.get("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED") != "true":
+        raise PermissionError("original V2 prospective live evaluation is default-denied")
+    require_personal_research_inference_scope()
+    require_private_repository_for_source_artifacts(
+        os.environ.get("GITHUB_REPOSITORY", ""),
+        os.environ.get("GITHUB_TOKEN", ""),
+    )
+
+
+def _now_utc() -> datetime:
+    return datetime.now(timezone.utc)
 
 from market_anchor_1x2_v2_completed_fixture_gate import read_completed_fixture_gate
 from market_anchor_1x2_v2_prospective_evaluator import (
@@ -37,6 +56,7 @@ def evaluate_live_prospective_cohort(
     enforces the 30 eligible completed primary-event gate and the separately
     pinned non-legacy incumbent requirement before it can invoke outcome_loader.
     """
+    _require_live_evaluation_access()
     if not callable(outcome_loader):
         raise ValueError("outcome_loader must be a lazy callable, not preloaded outcomes")
 
@@ -49,22 +69,15 @@ def evaluate_live_prospective_cohort(
     )
 
 
-def evaluate_live_market_only_prospective_cohort(
+def _evaluate_live_market_only_prospective_cohort(
     client: Any,
     forecast_rows: Iterable[Mapping[str, Any]],
     outcome_loader: Callable[[frozenset[tuple[str, str, str]]], Mapping[tuple[str, str, str], str]],
     *,
     preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
-    """Run market-vs-shadow evaluation against one immutable identity-gate snapshot.
-
-    The optional preflight receives only the frozen identity set and a detached
-    attestation copy. It is intended for source/archive verification before
-    evaluation. The exact same identity set and original attestation are then
-    passed to the pure evaluator, avoiding a second Supabase gate read and any
-    race between source-completeness verification and the outcome-read gate.
-    It cannot receive target outcomes or alter the evaluator's attestation.
-    """
+    """Internal orchestration with its own rights/privacy/default-deny preflight."""
+    _require_live_evaluation_access()
     if not callable(outcome_loader):
         raise ValueError("outcome_loader must be a lazy callable, not preloaded outcomes")
     if preflight is not None and not callable(preflight):
@@ -84,6 +97,20 @@ def evaluate_live_market_only_prospective_cohort(
         outcome_loader,
         completed_fixture_gate_attestation=attestation,
     )
+
+
+def evaluate_live_market_only_prospective_cohort(
+    client: Any,
+    forecast_rows: Iterable[Mapping[str, Any]],
+    outcome_loader: Callable[[frozenset[tuple[str, str, str]]], Mapping[tuple[str, str, str], str]],
+    *,
+    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any]], None] | None = None,
+) -> dict[str, Any]:
+    """Run market-vs-shadow evaluation after access, source and frozen-gate checks."""
+    return _evaluate_live_market_only_prospective_cohort(
+        client, forecast_rows, outcome_loader, preflight=preflight
+    )
+
 
 # These aliases are the exact Serie A identity normalization used by the
 # original V2 current-form source and the frozen prospective evaluator.
@@ -115,92 +142,6 @@ def _raw_team_aliases(canonical: str) -> list[str]:
     return sorted(aliases)
 
 
-def _read_exact_completed_outcomes(
-    client: Any,
-    identities: frozenset[tuple[str, str, str]],
-    kickoff_by_identity: Mapping[tuple[str, str, str], str],
-    *,
-    observed_at_utc: str,
-) -> dict[tuple[str, str, str], str]:
-    """Read H/D/A labels for exact gated identities, never scores or extra fixtures.
-
-    This function is intended only as the lazy callback passed to the market-only
-    evaluator. Its caller must not invoke it before the evaluator opens the
-    30-eligible-completed-prospective-forecast gate.
-    """
-    from datetime import date
-
-    if not isinstance(identities, frozenset) or not identities:
-        raise ValueError("outcome loader requires a non-empty frozen set of exact fixture identities")
-    if not isinstance(kickoff_by_identity, Mapping):
-        raise ValueError("outcome loader requires forecast-bound kickoff timestamps")
-    observed_at = evaluator._utc(observed_at_utc, "evaluation observed_at_utc")
-    outcomes: dict[tuple[str, str, str], str] = {}
-    selected_columns = "match_date,home_team,away_team,result,persisted_at_utc"
-    for identity in sorted(identities):
-        if not isinstance(identity, tuple) or len(identity) != 3:
-            raise ValueError("outcome loader received a malformed fixture identity")
-        match_date, home, away = identity
-        try:
-            parsed_date = date.fromisoformat(match_date)
-        except (TypeError, ValueError) as exc:
-            raise ValueError("outcome loader fixture date must be canonical ISO form") from exc
-        if parsed_date.isoformat() != match_date:
-            raise ValueError("outcome loader fixture date must be canonical ISO form")
-        canonical_home = _canonical_team(home)
-        canonical_away = _canonical_team(away)
-        if canonical_home != home or canonical_away != away or home == away:
-            raise ValueError("outcome loader identities must already be canonical V2 fixture keys")
-        kickoff_value = kickoff_by_identity.get(identity)
-        if kickoff_value is None:
-            raise ValueError("gated fixture has no matching frozen forecast kickoff timestamp")
-        kickoff = evaluator._utc(kickoff_value, "kickoff_utc")
-        if kickoff.date().isoformat() != match_date:
-            raise ValueError("forecast kickoff UTC date does not match gated fixture identity")
-
-        response = (
-            client.table("league_finished_results")
-            .select(selected_columns)
-            .eq("league", SERIE_A_RUNTIME_CONFIG.identity.identifier)
-            .eq("season", SERIE_A_RUNTIME_CONFIG.finished_results_source.season)
-            .eq("match_date", match_date)
-            .in_("home_team", _raw_team_aliases(home))
-            .in_("away_team", _raw_team_aliases(away))
-            .execute()
-        )
-        rows = getattr(response, "data", None)
-        if not isinstance(rows, list) or not rows:
-            raise ValueError(f"no completed outcome row found for gated fixture {identity!r}")
-        labels: set[str] = set()
-        for row in rows:
-            if not isinstance(row, Mapping) or set(row) != {
-                "match_date", "home_team", "away_team", "result", "persisted_at_utc"
-            }:
-                raise ValueError("outcome query returned fields outside the exact identity+result allowlist")
-            raw_date = row["match_date"]
-            if isinstance(raw_date, date):
-                raw_date = raw_date.isoformat()
-            if raw_date != match_date:
-                raise ValueError("outcome query returned a different fixture date")
-            raw_home = _canonical_team(row["home_team"])
-            raw_away = _canonical_team(row["away_team"])
-            if (raw_date, raw_home, raw_away) != identity:
-                raise ValueError("outcome query returned a different canonical fixture identity")
-            persisted_at = evaluator._utc(row["persisted_at_utc"], "persisted_at_utc")
-            if persisted_at <= kickoff:
-                raise ValueError("outcome persisted_at_utc must be strictly after kickoff_utc")
-            if persisted_at > observed_at:
-                raise ValueError("outcome persisted_at_utc cannot be later than evaluation observation time")
-            label = row["result"]
-            if not isinstance(label, str) or label not in {"H", "D", "A"}:
-                raise ValueError("outcome query returned a malformed H/D/A result label")
-            labels.add(label)
-        if len(labels) != 1:
-            raise ValueError("duplicate raw aliases disagree on the completed fixture result")
-        outcomes[identity] = next(iter(labels))
-    return outcomes
-
-
 def _forecast_kickoff_lookup(
     forecast_rows: Iterable[Mapping[str, Any]],
 ) -> tuple[tuple[Mapping[str, Any], ...], dict[tuple[str, str, str], str]]:
@@ -229,24 +170,107 @@ def evaluate_live_market_only_from_supabase(
     client: Any,
     forecast_rows: Iterable[Mapping[str, Any]],
     *,
-    observed_at_utc: str | None = None,
+    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any]], None] | None = None,
+    on_outcome_read: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
-    """Run market-vs-shadow evaluation with an internally lazy, exact-row outcome reader.
+    """Read exact outcomes only through the guarded lazy 30-forecast evaluator.
 
-    The only Supabase read before the frozen gate is the identity-only reader
-    used by evaluate_live_market_only_prospective_cohort. The result-column
-    query is encapsulated in a callback and is invoked only after 30 eligible
-    completed prospective forecasts pass the evaluator gate.
+    The exact Supabase result reader is a local closure, not a module-level
+    callable. Direct imports therefore cannot bypass the access/source/identity
+    gates. Its observation clock is sampled internally after the gate opens.
     """
-    rows, kickoff_by_identity = _forecast_kickoff_lookup(forecast_rows)
-    observed = observed_at_utc or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    # Validate before the identity gate or any possible outcome query.
-    evaluator._utc(observed, "evaluation observed_at_utc")
-    return evaluate_live_market_only_prospective_cohort(
-        client,
-        rows,
-        lambda identities: _read_exact_completed_outcomes(
-            client, identities, kickoff_by_identity, observed_at_utc=observed
-        ),
-    )
+    if preflight is not None and not callable(preflight):
+        raise ValueError("preflight must be a callable receiving identity metadata only")
+    if on_outcome_read is not None and not callable(on_outcome_read):
+        raise ValueError("on_outcome_read must be a callable")
 
+    rows, kickoff_by_identity = _forecast_kickoff_lookup(forecast_rows)
+
+    def load_exact_completed_outcomes(
+        identities: frozenset[tuple[str, str, str]],
+    ) -> dict[tuple[str, str, str], str]:
+        from datetime import date
+
+        if not isinstance(identities, frozenset) or not identities:
+            raise ValueError("outcome loader requires a non-empty frozen set of exact fixture identities")
+        if not isinstance(kickoff_by_identity, Mapping):
+            raise ValueError("outcome loader requires forecast-bound kickoff timestamps")
+        observed_at = _now_utc()
+        if (
+            not isinstance(observed_at, datetime)
+            or observed_at.tzinfo is None
+            or observed_at.utcoffset() is None
+        ):
+            raise ValueError("evaluation observation clock must have a real UTC offset")
+        observed_at = observed_at.astimezone(timezone.utc)
+        if on_outcome_read is not None:
+            on_outcome_read()
+
+        outcomes: dict[tuple[str, str, str], str] = {}
+        selected_columns = "match_date,home_team,away_team,result,persisted_at_utc"
+        for identity in sorted(identities):
+            if not isinstance(identity, tuple) or len(identity) != 3:
+                raise ValueError("outcome loader received a malformed fixture identity")
+            match_date, home, away = identity
+            try:
+                parsed_date = date.fromisoformat(match_date)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("outcome loader fixture date must be canonical ISO form") from exc
+            if parsed_date.isoformat() != match_date:
+                raise ValueError("outcome loader fixture date must be canonical ISO form")
+            canonical_home = _canonical_team(home)
+            canonical_away = _canonical_team(away)
+            if canonical_home != home or canonical_away != away or home == away:
+                raise ValueError("outcome loader identities must already be canonical V2 fixture keys")
+            kickoff_value = kickoff_by_identity.get(identity)
+            if kickoff_value is None:
+                raise ValueError("gated fixture has no matching frozen forecast kickoff timestamp")
+            kickoff = evaluator._utc(kickoff_value, "kickoff_utc")
+            if kickoff.date().isoformat() != match_date:
+                raise ValueError("forecast kickoff UTC date does not match gated fixture identity")
+
+            response = (
+                client.table("league_finished_results")
+                .select(selected_columns)
+                .eq("league", SERIE_A_RUNTIME_CONFIG.identity.identifier)
+                .eq("season", SERIE_A_RUNTIME_CONFIG.finished_results_source.season)
+                .eq("match_date", match_date)
+                .in_("home_team", _raw_team_aliases(home))
+                .in_("away_team", _raw_team_aliases(away))
+                .execute()
+            )
+            result_rows = getattr(response, "data", None)
+            if not isinstance(result_rows, list) or not result_rows:
+                raise ValueError(f"no completed outcome row found for gated fixture {identity!r}")
+            labels: set[str] = set()
+            for row in result_rows:
+                if not isinstance(row, Mapping) or set(row) != {
+                    "match_date", "home_team", "away_team", "result", "persisted_at_utc"
+                }:
+                    raise ValueError("outcome query returned fields outside the exact identity+result allowlist")
+                raw_date = row["match_date"]
+                if isinstance(raw_date, date):
+                    raw_date = raw_date.isoformat()
+                if raw_date != match_date:
+                    raise ValueError("outcome query returned a different fixture date")
+                raw_home = _canonical_team(row["home_team"])
+                raw_away = _canonical_team(row["away_team"])
+                if (raw_date, raw_home, raw_away) != identity:
+                    raise ValueError("outcome query returned a different canonical fixture identity")
+                persisted_at = evaluator._utc(row["persisted_at_utc"], "persisted_at_utc")
+                if persisted_at <= kickoff:
+                    raise ValueError("outcome persisted_at_utc must be strictly after kickoff_utc")
+                if persisted_at > observed_at:
+                    raise ValueError("outcome persisted_at_utc cannot be later than evaluation observation time")
+                label = row["result"]
+                if not isinstance(label, str) or label not in {"H", "D", "A"}:
+                    raise ValueError("outcome query returned a malformed H/D/A result label")
+                labels.add(label)
+            if len(labels) != 1:
+                raise ValueError("duplicate raw aliases disagree on the completed fixture result")
+            outcomes[identity] = next(iter(labels))
+        return outcomes
+
+    return _evaluate_live_market_only_prospective_cohort(
+        client, rows, load_exact_completed_outcomes, preflight=preflight
+    )

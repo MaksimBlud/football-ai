@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/v2-prospective-evaluator-restack-on-1102-20261206-run11
+      - research/v2-prospective-outcome-reader-guard-on-1103-20261206-run11
     paths:
       - "market_anchor_1x2_v2_*.py"
       - "market_anchor_v2_artifact_privacy.py"
