@@ -16,6 +16,15 @@ QUOTE = "2026-10-13T14:00:00+00:00"
 CUTOFF = "2026-10-13T13:00:00Z"
 
 
+@pytest.fixture(autouse=True)
+def allow_synthetic_v2_inference_access(monkeypatch):
+    import market_anchor_v2_direct_access as direct_access
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
+    )
+
+
 def market(**overrides):
     row = {
         "league": "SERIE_A", "event_id": "event-serie-a-001",
@@ -39,6 +48,42 @@ def features(**overrides):
     }
     row.update(overrides)
     return row
+
+
+def test_shadow_preview_denies_before_candidate_or_input_access(monkeypatch):
+    import market_anchor_v2_direct_access as direct_access
+
+    def deny():
+        raise PermissionError("V2 frozen inference scope remains unresolved")
+
+    monkeypatch.setattr(direct_access, "require_v2_inference_access", deny)
+    monkeypatch.setattr(
+        v2_preview, "load_verified_original",
+        lambda: pytest.fail("candidate must not be loaded before inference rights"),
+    )
+
+    class ForbiddenInput:
+        def __iter__(self):
+            pytest.fail("market/features must not be inspected before inference rights")
+
+    with pytest.raises(PermissionError, match="V2 frozen inference scope remains unresolved"):
+        v2_preview.shadow_preview(ForbiddenInput(), ForbiddenInput(), as_of_utc=NOW)
+
+
+def test_saved_quote_reader_denies_before_supabase_access(monkeypatch):
+    import market_anchor_v2_direct_access as direct_access
+
+    def deny():
+        raise PermissionError("V2 frozen inference scope remains unresolved")
+
+    monkeypatch.setattr(direct_access, "require_v2_inference_access", deny)
+
+    class ForbiddenClient:
+        def table(self, name):
+            pytest.fail(f"Supabase table {name!r} must not be accessed before inference rights")
+
+    with pytest.raises(PermissionError, match="V2 frozen inference scope remains unresolved"):
+        v2_preview.fetch_saved_upcoming_serie_a_quotes(ForbiddenClient(), now=NOW)
 
 
 def test_actual_sha_restored_candidate_is_used_and_shadow_is_not_active_market():
