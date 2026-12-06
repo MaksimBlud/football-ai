@@ -19,9 +19,13 @@ def _allow_synthetic_live_evaluation(monkeypatch):
     monkeypatch.setattr(runner, "_require_live_evaluation_access", lambda: None)
 
 
-def _source_preflight(_identities, _attestation):
-    """Explicit no-op source proof used only by synthetic unit fixtures."""
-    return None
+def _source_preflight(_identities, attestation, required_archives):
+    """Synthetic source proof bound to the exact identity snapshot and archive SHAs."""
+    return {
+        "schema_version": "MARKET_ANCHOR_V2_SOURCE_PREFLIGHT_PROOF_V1",
+        "completed_fixture_identity_sha256": attestation["completed_fixture_identity_sha256"],
+        "verified_source_archive_sha256": dict(required_archives),
+    }
 
 
 def _forecast_rows(count: int = 30) -> list[dict]:
@@ -456,6 +460,63 @@ def test_missing_source_preflight_cannot_reach_identity_or_outcome_reads(monkeyp
     assert client.select_calls == []
 
 
+def test_noop_source_preflight_cannot_reach_outcome_reader(monkeypatch):
+    rows = _forecast_rows()
+    identities = {
+        (row["match_date"], row["home_team"], row["away_team"])
+        for row in rows
+    }
+    attestation = _gate_attestation(identities)
+    monkeypatch.setattr(
+        runner,
+        "read_completed_fixture_gate",
+        lambda _client: (identities, attestation),
+    )
+    outcome_calls = []
+
+    with pytest.raises(ValueError, match="source preflight proof"):
+        runner.evaluate_live_market_only_prospective_cohort(
+            object(),
+            rows,
+            lambda keys: outcome_calls.append(keys) or {},
+            preflight=lambda *_args: None,
+        )
+
+    assert outcome_calls == []
+
+
+def test_source_preflight_proof_must_cover_each_forecast_archive_sha(monkeypatch):
+    rows = _forecast_rows()
+    identities = {
+        (row["match_date"], row["home_team"], row["away_team"])
+        for row in rows
+    }
+    attestation = _gate_attestation(identities)
+    monkeypatch.setattr(
+        runner,
+        "read_completed_fixture_gate",
+        lambda _client: (identities, attestation),
+    )
+    outcome_calls = []
+
+    def incomplete_preflight(_identities, gate_attestation, _required_archives):
+        return {
+            "schema_version": "MARKET_ANCHOR_V2_SOURCE_PREFLIGHT_PROOF_V1",
+            "completed_fixture_identity_sha256": gate_attestation["completed_fixture_identity_sha256"],
+            "verified_source_archive_sha256": {},
+        }
+
+    with pytest.raises(ValueError, match="did not verify every forecast-referenced source archive"):
+        runner.evaluate_live_market_only_prospective_cohort(
+            object(),
+            rows,
+            lambda keys: outcome_calls.append(keys) or {},
+            preflight=incomplete_preflight,
+        )
+
+    assert outcome_calls == []
+
+
 def test_live_supabase_market_only_runner_rejects_offsetless_outcome_persistence_timestamp(monkeypatch):
     rows = _forecast_rows(30)
     for row in rows:
@@ -611,14 +672,16 @@ def test_market_only_preflight_and_evaluator_share_one_immutable_gate_snapshot(m
         gate_calls.append(received_client)
         return set(identities), attestation
 
-    def preflight(received_identities, received_attestation):
+    def preflight(received_identities, received_attestation, required_archives):
         call_order.append("preflight")
         preflight_seen.append((received_identities, received_attestation))
         assert isinstance(received_identities, frozenset)
         assert received_identities == frozenset(identities)
+        assert dict(required_archives) == {20001: "a" * 64}
         # Mutating this detached nested list must not alter the attestation
         # later supplied to the evaluator.
         received_attestation["selected_columns"].append("result")
+        return _source_preflight(received_identities, received_attestation, required_archives)
 
     def fake_evaluate(received_rows, received_identities, outcome_loader, *, completed_fixture_gate_attestation):
         call_order.append("evaluate")
@@ -668,7 +731,7 @@ def test_market_only_preflight_failure_stops_before_evaluator_or_outcomes(monkey
     evaluator_calls = []
     outcome_calls = []
 
-    def preflight(_identities, _attestation):
+    def preflight(_identities, _attestation, _required_archives):
         raise RuntimeError("source identity SHA mismatch")
 
     def fake_evaluate(*args, **kwargs):

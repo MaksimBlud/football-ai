@@ -86,7 +86,7 @@ def test_source_preflight_and_outcome_evaluator_share_one_gate_snapshot():
     script = (ROOT / "market_anchor_1x2_v2_prospective_evaluation.py").read_text(encoding="utf-8")
     assert "read_completed_primary_event_identities" not in script
     assert "current_gate = " not in script
-    assert "def verify_source_preflight(completed_identities, _gate_attestation):" in script
+    assert "def verify_source_preflight(completed_identities, gate_attestation, _required_archives):" in script
     assert "preflight=verify_source_preflight" in script
     assert "current_gate_identities=set(completed_identities)" in script
 
@@ -231,6 +231,7 @@ def test_live_market_only_bridge_uses_guarded_runner_and_lazy_outcome_callback(m
             "away_team": f"Away {index:02d}",
             "kickoff_utc": f"2026-11-01T{index % 24:02d}:00:00Z",
             "source_artifact_id": 999,
+            "source_archive_sha256": "b" * 64,
         }
         rows.append(row)
         candidates.append({
@@ -274,7 +275,15 @@ def test_live_market_only_bridge_uses_guarded_runner_and_lazy_outcome_callback(m
             (row["match_date"], row["home_team"], row["away_team"])
             for row in selected_rows
         }
-        preflight(identities, {"selected_columns": ["match_date", "home_team", "away_team"]})
+        proof = preflight(
+            identities,
+            {
+                "selected_columns": ["match_date", "home_team", "away_team"],
+                "completed_fixture_identity_sha256": "c" * 64,
+            },
+            {999: "b" * 64},
+        )
+        assert proof["verified_source_archive_sha256"] == {999: verified_source_sha}
         call_order.append("source_preflight")
         on_outcome_read()
         call_order.append("lazy_outcome_read")

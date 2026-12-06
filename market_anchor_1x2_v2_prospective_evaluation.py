@@ -361,17 +361,22 @@ def run_live_evaluation(client: Any, token: str, *, get=requests.get):
     outcome_state = {"called": False}
     verified_shas: dict[int, str] = {}
 
-    def verify_source_preflight(completed_identities, _gate_attestation):
-        # The runner supplies the one freshly read, immutable identity snapshot
-        # that the evaluator will also use for its frozen 30-forecast gate.
-        # Source verification remains metadata-only and runs before any outcome
-        # callback can be invoked.
-        verified_shas.update(verify_source_artifacts_for_candidates(
+    def verify_source_preflight(completed_identities, gate_attestation, _required_archives):
+        # The runner supplies the freshly read immutable identity snapshot and
+        # the exact archive SHA requirements derived from selected forecast rows.
+        # Verification remains metadata-only and precedes every outcome read.
+        verified = verify_source_artifacts_for_candidates(
             candidates,
             token=token,
             current_gate_identities=set(completed_identities),
             get=get,
-        ))
+        )
+        verified_shas.update(verified)
+        return {
+            "schema_version": "MARKET_ANCHOR_V2_SOURCE_PREFLIGHT_PROOF_V1",
+            "completed_fixture_identity_sha256": gate_attestation["completed_fixture_identity_sha256"],
+            "verified_source_archive_sha256": verified,
+        }
 
     def mark_outcome_read() -> None:
         outcome_state["called"] = True
