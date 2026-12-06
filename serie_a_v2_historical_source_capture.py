@@ -46,14 +46,18 @@ def capture_source_archive(
         raise RuntimeError("source capture is restricted to the canonical GitHub repository")
     if os.environ.get("GITHUB_REF") != "refs/heads/main":
         raise RuntimeError("source capture is restricted to the canonical main ref")
-    captured_at = now or datetime.now(timezone.utc)
-    if captured_at.tzinfo is None or captured_at.utcoffset() is None:
+    capture_started_at = now or datetime.now(timezone.utc)
+    if capture_started_at.tzinfo is None or capture_started_at.utcoffset() is None:
         raise ValueError("source capture clock must be timezone-aware")
-    captured_at = captured_at.astimezone(timezone.utc)
+    capture_started_at = capture_started_at.astimezone(timezone.utc)
 
     # The rights check precedes the first directory creation or public request.
     access_check()
     history, audit = fetch_history(capture_dir=raw_source_dir)
+    capture_completed_at = (
+        now.astimezone(timezone.utc) if now is not None
+        else datetime.now(timezone.utc)
+    )
     expected_codes = _source_codes()
     if not isinstance(audit, list) or len(audit) != len(expected_codes):
         raise ValueError("source archive must contain the exact frozen historical season set")
@@ -80,7 +84,7 @@ def capture_source_archive(
         ):
             raise ValueError("source archive contains an invalid CSV SHA-256")
         observed = _utc(item.get("source_observed_at_utc"))
-        if observed > captured_at:
+        if observed > capture_completed_at:
             raise ValueError("source archive observation is later than capture completion")
         row_count = item.get("completed_source_rows")
         if type(row_count) is not int or row_count <= 0:
@@ -118,7 +122,9 @@ def capture_source_archive(
     report = {
         "schema_version": "MARKET_ANCHOR_1X2_V2_HISTORICAL_SOURCE_ONLY_V1",
         "mode": "ORIGINAL_V2_SOURCE_ARCHIVE_ONLY_NO_QUOTES_NO_FORECAST",
-        "captured_at_utc": captured_at.isoformat(),
+        "capture_started_at_utc": capture_started_at.isoformat(),
+        "capture_completed_at_utc": capture_completed_at.isoformat(),
+        "captured_at_utc": capture_completed_at.isoformat(),
         "repository": REPOSITORY,
         "source_ref": "refs/heads/main",
         "frozen_candidate_sha256": FROZEN_SHA,
