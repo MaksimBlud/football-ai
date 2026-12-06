@@ -35,9 +35,11 @@ from serie_a_v2_prequote_source_archive_gate import (
 REPOSITORY = "MaksimBlud/football-ai"
 ARTIFACT_NAME = "serie-a-v2-free-real-quote-diagnostic"
 SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
-EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1 = "b311cfb33703361f6a540ba6d3d19f1d9774ebc0"
+EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1 = "6cae15139d563b60db254d4d5adf2e4cc7ff660d"
 SOURCE_CAPTURE_WORKFLOW_NAME = "Serie A V2 Free Real-Quote Diagnostic"
 SOURCE_CAPTURE_JOB_NAME = "free-diagnostic"
+SOURCE_CAPTURE_SCRIPT_PATH = "serie_a_v2_historical_source_capture.py"
+EXPECTED_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "44549300d7bfce6d7586581d4b306cd2a825e815"
 QUOTE_CAPTURE_WORKFLOW_FILE = "serie-a-odds-snapshots.yml"
 QUOTE_CAPTURE_WORKFLOW_PATH = f".github/workflows/{QUOTE_CAPTURE_WORKFLOW_FILE}"
 QUOTE_CAPTURE_WORKFLOW_NAME = "Serie A Odds Snapshots"
@@ -426,11 +428,23 @@ def verify_source_run(archive: dict, *, quote_time: datetime,
             or workflow_blob.get("type") != "file"
             or workflow_blob.get("sha") != EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1):
         raise ValueError("source workflow YAML blob does not match frozen original V2 source provenance")
+
+    script_url = (
+        GITHUB_API + "/contents/" + SOURCE_CAPTURE_SCRIPT_PATH
+        + "?ref=" + archive["head_sha"]
+    )
+    script_blob = _github_json(script_url, token=token, get=get)
+    if (script_blob.get("path") != SOURCE_CAPTURE_SCRIPT_PATH
+            or script_blob.get("type") != "file"
+            or script_blob.get("sha") != EXPECTED_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1):
+        raise ValueError("source capture script blob does not match frozen original V2 source provenance")
     return {
         "run_id": run_id,
         "run_head_sha": archive["head_sha"],
         "workflow_path": SOURCE_WORKFLOW_PATH,
         "source_workflow_blob_sha1": workflow_blob["sha"],
+        "source_capture_script_path": SOURCE_CAPTURE_SCRIPT_PATH,
+        "source_capture_script_blob_sha1": script_blob["sha"],
         "workflow_name": SOURCE_CAPTURE_WORKFLOW_NAME,
         "run_attempt": run_attempt,
         "source_job_id": job_id,
