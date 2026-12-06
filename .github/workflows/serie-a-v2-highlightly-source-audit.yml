@@ -1,0 +1,43 @@
+name: Original V2 Highlightly Free-Source Rights Audit
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "research/providers/market_anchor_v2_highlightly_rights_manifest.json"
+      - "research/reports/HIGHLIGHTLY_V2_SOURCE_AUDIT.md"
+      - "tests/test_highlightly_v2_source_audit.py"
+      - ".github/workflows/serie-a-v2-highlightly-source-audit.yml"
+  push:
+    branches:
+      - research/v2-highlightly-free-stats-rights-audit-20261203-run11
+    paths:
+      - "research/providers/market_anchor_v2_highlightly_rights_manifest.json"
+      - "research/reports/HIGHLIGHTLY_V2_SOURCE_AUDIT.md"
+      - "tests/test_highlightly_v2_source_audit.py"
+      - ".github/workflows/serie-a-v2-highlightly-source-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  offline-source-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Install offline audit test dependency
+        run: python -m pip install pytest
+      - name: Run offline original V2 provider-rights contract
+        run: |
+          python -m py_compile tests/test_highlightly_v2_source_audit.py
+          python -m pytest -q tests/test_highlightly_v2_source_audit.py
+      - name: Verify frozen production model artifacts are unchanged
+        run: |
+          git fetch origin main --depth=1
+          git diff --exit-code origin/main -- '*.pkl'
