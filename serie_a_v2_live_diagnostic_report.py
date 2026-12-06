@@ -1,31 +1,84 @@
-"""Free, outcome-blind, non-admissible LIVE Serie A V2 research diagnostic.
+"""Retired legacy diagnostic CLI; original V2 source and inference helpers are rights-gated.
 
-This reads already-persisted 1X2 quotes and publicly accessible Football-Data
-history completed before the 2026/27 protected prospective cohort; it NEVER\ncalls the paid Odds API or inserts into Supabase. Crucially,
-newly downloaded history CANNOT be represented as verified at older quote time.
-The 19-feature V2 outputs are DIAGNOSTIC ONLY, not prospective observations.
+The canonical live route is the original-forward source-first orchestrator.
+These in-memory diagnostics are not prospective evidence and cannot independently
+read saved quotes or download provider history without separate rights preflight.
 """
 from __future__ import annotations
 
-import argparse
 from datetime import datetime, timezone
 import hashlib
 from io import BytesIO
-import json
+import os
 from pathlib import Path
 
 import pandas as pd
 import requests
 
+import market_anchor_v2_direct_access as v2_access
+
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
 from serie_a_v2_asof_feature_manifest import build_manifest
-from serie_a_v2_frozen_shadow_preview import (
-    fetch_saved_upcoming_serie_a_quotes, parse_utc, shadow_preview,
-)
+from serie_a_v2_frozen_shadow_preview import parse_utc, shadow_preview
 
 PUBLIC_BASE = "https://www.football-data.co.uk/mmz4281"
 PAID_PROVIDER_REQUESTS = 0
 MAX_PUBLIC_SOURCE_FILES = len(SERIE_A_RUNTIME_CONFIG.historical_source.season_codes)
+
+REPOSITORY = "MaksimBlud/football-ai"
+GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
+LIVE_ACCESS_FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
+
+
+def require_v2_live_access() -> None:
+    """Fail closed unless the owner explicitly clears the original V2 live hold."""
+    if os.environ.get(LIVE_ACCESS_FLAG, "false").strip().lower() != "true":
+        raise PermissionError(
+            "original V2 diagnostic source/quote access is held; "
+            f"{LIVE_ACCESS_FLAG}=true is required"
+        )
+
+
+def require_private_repository(*, token: str, get=requests.get) -> dict:
+    """Require authenticated metadata proving this exact repository is private."""
+    require_v2_live_access()
+    if not isinstance(token, str) or not token.strip():
+        raise ValueError("GitHub read token missing for private-repository verification")
+    response = get(GITHUB_API, headers={
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }, timeout=30, allow_redirects=False)
+    if getattr(response, "url", None) != GITHUB_API:
+        raise ValueError("unexpected GitHub repository metadata response URL")
+    status = getattr(response, "status_code", None)
+    if status != 200:
+        raise ValueError(f"GitHub repository metadata request returned HTTP {status}")
+    data = response.json()
+    if not isinstance(data, dict) or data.get("full_name") != REPOSITORY:
+        raise ValueError("GitHub repository metadata identity mismatch")
+    if data.get("private") is not True:
+        raise PermissionError(
+            "original V2 diagnostic access requires the exact GitHub repository to be private"
+        )
+    return {"repository": REPOSITORY, "private": True}
+
+
+def require_v2_source_capture_access() -> dict:
+    """Require owner hold, provider capture scope, and private artifact storage."""
+    require_v2_live_access()
+    return v2_access.require_v2_source_capture_access()
+
+
+def require_v2_inference_access() -> dict:
+    """Require owner hold, provider frozen-inference scope, and private storage."""
+    require_v2_live_access()
+    return v2_access.require_v2_inference_access()
+
+def _require_original_forward_source_first_authority(authorization: object | None) -> None:
+    """Allow report construction only inside the verified original-forward pipeline."""
+    from serie_a_v2_forward_capture import _require_original_forward_internal_authority
+    _require_original_forward_internal_authority(authorization)
 
 
 def _source_codes() -> list[str]:
@@ -39,7 +92,8 @@ def _source_codes() -> list[str]:
 
 
 def fetch_public_history(*, get=requests.get, capture_dir: Path | None = None) -> tuple[pd.DataFrame, list[dict]]:
-    """Explicit, bounded configured public URLs; never odds API, never cache guess."""
+    """Explicit, bounded configured public URLs after source-capture rights preflight."""
+    require_v2_source_capture_access()
     all_frames = []
     audit = []
     if capture_dir is not None:
@@ -120,7 +174,9 @@ def _assert_original_v2_source_embargo(history: pd.DataFrame, audit: list[dict],
 
 
 def make_report(quotes: list[dict], history: pd.DataFrame, source_audit: list[dict], *,
-                as_of_utc: datetime) -> dict:
+                as_of_utc: datetime, _authorization: object | None = None) -> dict:
+    require_v2_inference_access()
+    _require_original_forward_source_first_authority(_authorization)
     if not source_audit:
         raise ValueError("history provenance required")
     if as_of_utc.tzinfo is None:
@@ -189,28 +245,12 @@ def make_report(quotes: list[dict], history: pd.DataFrame, source_audit: list[di
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--output", type=Path, required=True)
-    p.add_argument("--raw-source-dir", type=Path, required=True)
-    args = p.parse_args()
-    from database import supabase
-    now = datetime.now(timezone.utc)
-    quotes = fetch_saved_upcoming_serie_a_quotes(supabase, now=now)
-    history, sources = fetch_public_history(capture_dir=args.raw_source_dir)
-    report = make_report(quotes, history, sources, as_of_utc=datetime.now(timezone.utc))
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True)+"\n", encoding="utf-8")
-    summary = {key: report[key] for key in (
-        "mode", "historical_source", "public_http_requests", "paid_provider_requests",
-        "supabase_writes", "quoted_fixtures", "history_rows", "feature_count",
-        "quotes_with_source_observed_after_quote", "diagnostic_scored",
-        "diagnostic_blocked", "feature_rows_with_missing_values",
-        "feature_rows_all_median_imputed", "feature_rows_with_all_19_observed",
-        "eligible_for_frozen_prospective_cohort",
-        "eligible_for_product_publication", "no_bet",
-    )}
-    print(json.dumps(summary, indent=2, sort_keys=True))
-
+    """Retired CLI: all live quote reads now belong to original-forward source-first."""
+    require_v2_live_access()
+    raise RuntimeError(
+        "standalone free diagnostic CLI is retired; use serie_a_v2_forward_capture.py "
+        "for the authenticated source-before-quote path"
+    )
 
 if __name__ == "__main__":
     main()
