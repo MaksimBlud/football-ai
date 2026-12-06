@@ -21,11 +21,7 @@ from market_anchor_1x2_v2_forward_artifact_adapter import (
     normalize_forward_report,
     select_first_eligible_forecasts,
 )
-from market_anchor_1x2_v2_prospective_runner import (
-    _forecast_kickoff_lookup,
-    _read_exact_completed_outcomes,
-    evaluate_live_market_only_prospective_cohort,
-)
+from market_anchor_1x2_v2_prospective_runner import evaluate_live_market_only_from_supabase
 from market_anchor_v2_source_rights import require_personal_research_inference_scope, write_research_scope_blocked_report
 from market_anchor_v2_artifact_privacy import require_private_repository_for_source_artifacts
 from serie_a_v2_current_form_forward_capture import (
@@ -299,12 +295,13 @@ def verify_source_artifacts_for_candidates(
 
 
 def run_live_evaluation(client: Any, token: str, *, now: datetime | None = None, get=requests.get):
+    if os.environ.get("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED") != "true":
+        raise PermissionError("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED is not explicitly true")
     if now is None:
         now = datetime.now(timezone.utc)
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("evaluation observation clock must have a real UTC offset")
     now = now.astimezone(timezone.utc)
-    observed_at_utc = now.isoformat().replace("+00:00", "Z")
     base = {
         "schema_version": "MARKET_ANCHOR_1X2_V2_PROSPECTIVE_MARKET_EVALUATION_RUN_V1",
         "run_at_utc": now.astimezone(timezone.utc).isoformat(),
@@ -359,9 +356,7 @@ def run_live_evaluation(client: Any, token: str, *, now: datetime | None = None,
                 "target_outcomes_read": False, "target_outcomes_scored": False}
 
     selected, selection = select_first_eligible_forecasts(candidates)
-    selected_rows, kickoff_by_identity = _forecast_kickoff_lookup(
-        [item["row"] for item in selected]
-    )
+    selected_rows = [item["row"] for item in selected]
     outcome_state = {"called": False}
     verified_shas: dict[int, str] = {}
 
@@ -377,18 +372,15 @@ def run_live_evaluation(client: Any, token: str, *, now: datetime | None = None,
             get=get,
         ))
 
-    def lazy_outcome_loader(identities):
+    def mark_outcome_read() -> None:
         outcome_state["called"] = True
-        return _read_exact_completed_outcomes(
-            client, identities, kickoff_by_identity, observed_at_utc=observed_at_utc
-        )
 
     try:
-        evaluation = evaluate_live_market_only_prospective_cohort(
+        evaluation = evaluate_live_market_only_from_supabase(
             client,
             selected_rows,
-            lazy_outcome_loader,
             preflight=verify_source_preflight,
+            on_outcome_read=mark_outcome_read,
         )
     except Exception as exc:
         return {
@@ -426,6 +418,14 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if os.environ.get("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED") != "true":
+        report = write_research_scope_blocked_report(
+            args.output,
+            "MARKET_ANCHOR_1X2_V2_PROSPECTIVE_EVALUATION",
+            "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED is not explicitly true; live evaluation is default-denied",
+        )
+        print(json.dumps(report, sort_keys=True))
+        return 0
     try:
         require_personal_research_inference_scope()
     except PermissionError as exc:
