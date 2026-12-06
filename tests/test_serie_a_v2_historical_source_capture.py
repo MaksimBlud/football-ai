@@ -55,6 +55,9 @@ def test_source_only_capture_writes_exact_historical_bytes_and_no_forecasts(tmp_
     assert report["mode"] == "ORIGINAL_V2_SOURCE_ARCHIVE_ONLY_NO_QUOTES_NO_FORECAST"
     assert report["frozen_candidate_sha256"] == capture.FROZEN_SHA
     assert report["source_file_count"] == len(_source_codes()) == 10
+    assert report["public_source_files"] == report["source_files"]
+    assert report["2026_27_public_results_downloaded"] is False
+    assert report["protect_2026_27_prospective_outcomes"] is True
     assert "2627" not in _source_codes()
     assert report["quotes_read"] == 0
     assert report["supabase_reads"] == report["supabase_writes"] == 0
