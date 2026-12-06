@@ -7,6 +7,7 @@ on:
       - research/v2-original-v2-source-only-collector-on-1098-20261206-run11
       - research/v2-shared-source-budget-restack-on-1099-20261206-run11
       - research/v2-quote-pagination-source-first-restack-on-1100-20261206-run11
+      - research/v2-current-form-identity-restack-on-1101-20261206-run11
     paths:
       - "serie_a_v2_forward_capture.py"
       - "serie_a_v2_frozen_shadow_preview.py"
