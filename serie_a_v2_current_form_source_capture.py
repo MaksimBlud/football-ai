@@ -363,9 +363,13 @@ def _capture_source_archive_unchecked(
     ):
         raise FileExistsError("source archive output directory must be absent or empty")
 
-    gate_count = _read_completed_primary_event_count_unchecked(
+    metadata_rows = _read_completed_primary_event_metadata_unchecked(
         client, now=at, _authorization=_SOURCE_CAPTURE_INTERNAL_AUTHORITY
     )
+    metadata_identities = completed_primary_event_identities(
+        metadata_rows, before_date=at.date()
+    )
+    gate_count = len(metadata_identities)
     if not outcome_read_permitted(gate_count):
         raise RuntimeError(
             "current-form feature-source gate closed by preregistered V2 outcome-read gate: "
@@ -374,7 +378,7 @@ def _capture_source_archive_unchecked(
         )
 
     # Stage beside the destination so the final directory rename is atomic.
-    # Any failure after historical files are written discards the whole staging tree.
+    # Current CSV identity equality is checked before any historical CSV download.
     output_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(
         prefix=f".{output_dir.name}.staging-",
@@ -386,6 +390,7 @@ def _capture_source_archive_unchecked(
             at=at,
             preregistered_gate=preregistered_gate,
             gate_count=gate_count,
+            metadata_identities=metadata_identities,
             access=access,
             get=get,
             history_fetch=history_fetch,
@@ -420,6 +425,7 @@ def _capture_source_archive_contents_unchecked(
     at: datetime,
     preregistered_gate: Mapping[str, Any],
     gate_count: int,
+    metadata_identities: set[tuple[str, str, str]],
     access: Mapping[str, Any],
     get=requests.get,
     history_fetch=fetch_public_history,
@@ -428,10 +434,9 @@ def _capture_source_archive_contents_unchecked(
 ) -> dict:
     """Build source bytes only when called with the orchestrator capability."""
     _require_source_capture_internal_authority(_authorization)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    old_history, old_audit = history_fetch(get=get, capture_dir=output_dir)
-    if old_history.empty or len(old_audit) != len(_source_codes()):
-        raise ValueError("original frozen historical source archive incomplete")
+    if len(metadata_identities) != gate_count or gate_count < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:
+        raise ValueError("current-form metadata identity set differs from its frozen gate count")
+
     response = get(CURRENT_URL, timeout=30, allow_redirects=False)
     response.raise_for_status()
     if response.status_code != 200:
@@ -441,10 +446,27 @@ def _capture_source_archive_contents_unchecked(
     raw = response.content
     observed_at = _clock_utc(clock, field="current-season source observation clock")
     current_rows, excluded_rows = validate_current_season_csv(raw, captured_at=observed_at)
+    csv_identities = current_season_event_identities(current_rows)
+    if metadata_identities != csv_identities:
+        missing_from_csv = len(metadata_identities - csv_identities)
+        extra_in_csv = len(csv_identities - metadata_identities)
+        raise RuntimeError(
+            "current-form source fixture identity mismatch: "
+            f"{missing_from_csv} Supabase metadata fixtures absent from CSV; "
+            f"{extra_in_csv} CSV fixtures absent from Supabase metadata"
+        )
     if len(current_rows) < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:
         raise RuntimeError(
             "public current-season source has fewer completed prior-day matches than the feature-source gate"
         )
+    metadata_identity_sha256 = event_identity_set_sha256(metadata_identities)
+    csv_identity_sha256 = event_identity_set_sha256(csv_identities)
+
+    # Historical downloads are deliberately after exact identity reconciliation.
+    output_dir.mkdir(parents=True, exist_ok=True)
+    old_history, old_audit = history_fetch(get=get, capture_dir=output_dir)
+    if old_history.empty or len(old_audit) != len(_source_codes()):
+        raise ValueError("original frozen historical source archive incomplete")
     current_path = output_dir / CURRENT_FILENAME
     current_path.write_bytes(raw)
     audits = list(old_audit) + [{
@@ -509,6 +531,10 @@ def _capture_source_archive_contents_unchecked(
             "checked_at_utc": at.isoformat(),
             "metadata_fields_read": ["match_date", "home_team", "away_team"],
             "score_or_result_fields_selected_for_gate": False,
+            "metadata_event_identity_sha256": metadata_identity_sha256,
+            "csv_event_identity_sha256": csv_identity_sha256,
+            "matched_event_identity_count": len(metadata_identities),
+            "event_identity_sets_match": metadata_identities == csv_identities,
             "uses_exact_preregistered_outcome_read_gate": True,
             "protocol_blob_sha1": preregistered_gate["protocol_blob_sha1"],
             "passed": outcome_read_permitted(gate_count),
