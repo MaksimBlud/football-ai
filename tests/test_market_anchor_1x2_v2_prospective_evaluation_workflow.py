@@ -209,6 +209,8 @@ def test_live_market_only_bridge_uses_guarded_runner_and_lazy_outcome_callback(m
     import market_anchor_1x2_v2_prospective_evaluation as live
 
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
     monkeypatch.setattr(live, "require_personal_research_inference_scope", lambda: None)
     monkeypatch.setattr(
         live,
@@ -321,6 +323,8 @@ def test_public_repository_blocks_before_forward_artifact_listing_or_supabase_re
     import market_anchor_1x2_v2_prospective_evaluation as live
 
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
     monkeypatch.setattr(live, "require_personal_research_inference_scope", lambda: None)
     monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
     calls = []
@@ -354,6 +358,8 @@ def test_private_repository_gate_precedes_forward_artifact_listing(monkeypatch):
     import market_anchor_1x2_v2_prospective_evaluation as live
 
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
     monkeypatch.setattr(live, "require_personal_research_inference_scope", lambda: None)
     monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
     calls = []
@@ -451,6 +457,8 @@ def test_direct_live_runner_requires_provider_inference_rights_before_private_or
     import market_anchor_1x2_v2_prospective_evaluation as live
 
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
     calls = []
 
     def deny_rights():
@@ -484,6 +492,25 @@ def test_direct_live_runner_does_not_accept_a_caller_supplied_observation_clock(
     import market_anchor_1x2_v2_prospective_evaluation as live
 
     assert "now" not in inspect.signature(live.run_live_evaluation).parameters
+
+
+
+def test_direct_live_runner_rejects_non_main_ref_before_provider_rights_or_external_reads(monkeypatch):
+    import market_anchor_1x2_v2_prospective_evaluation as live
+
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/research/unmerged-v2")
+    calls = []
+
+    monkeypatch.setattr(live, "require_personal_research_inference_scope", lambda: calls.append("rights"))
+    monkeypatch.setattr(live, "require_private_repository_for_source_artifacts", lambda *_a, **_k: calls.append("privacy"))
+    monkeypatch.setattr(live, "discover_forward_artifacts", lambda *_a, **_k: pytest.fail("artifact discovery must not run off main"))
+
+    with pytest.raises(PermissionError, match="canonical repository on main"):
+        live.run_live_evaluation(object(), "read-only-test-token")
+
+    assert calls == []
 
 
 def test_run_live_evaluation_default_deny_precedes_private_lookup_and_artifact_reads(monkeypatch):

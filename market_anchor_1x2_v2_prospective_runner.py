@@ -20,10 +20,19 @@ from market_anchor_v2_artifact_privacy import require_private_repository_for_sou
 from market_anchor_v2_source_rights import require_personal_research_inference_scope
 
 
+CANONICAL_REPOSITORY = "MaksimBlud/football-ai"
+CANONICAL_REF = "refs/heads/main"
+
+
 def _require_live_evaluation_access() -> None:
     """Fail closed before any Supabase identity or outcome read."""
     if os.environ.get("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED") != "true":
         raise PermissionError("original V2 prospective live evaluation is default-denied")
+    if (
+        os.environ.get("GITHUB_REPOSITORY") != CANONICAL_REPOSITORY
+        or os.environ.get("GITHUB_REF") != CANONICAL_REF
+    ):
+        raise PermissionError("original V2 prospective live evaluation is allowed only in the canonical repository on main")
     require_personal_research_inference_scope()
     require_private_repository_for_source_artifacts(
         os.environ.get("GITHUB_REPOSITORY", ""),
