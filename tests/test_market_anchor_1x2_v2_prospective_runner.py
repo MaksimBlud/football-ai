@@ -28,6 +28,24 @@ def _source_preflight(_identities, attestation, required_archives):
     }
 
 
+def _run_live_prospective_cohort(*args, **kwargs):
+    return runner._evaluate_live_prospective_cohort_unchecked(
+        *args, _authorization=runner._LIVE_RUNNER_INTERNAL_AUTHORITY, **kwargs
+    )
+
+
+def _run_live_market_only_prospective_cohort(*args, **kwargs):
+    return runner._evaluate_live_market_only_prospective_cohort_unchecked(
+        *args, _authorization=runner._LIVE_RUNNER_INTERNAL_AUTHORITY, **kwargs
+    )
+
+
+def _run_live_market_only_from_supabase(*args, **kwargs):
+    return runner._evaluate_live_market_only_from_supabase_unchecked(
+        *args, _authorization=runner._LIVE_RUNNER_INTERNAL_AUTHORITY, **kwargs
+    )
+
+
 def _forecast_rows(count: int = 30) -> list[dict]:
     rows = []
     first_day = date(2026, 10, 19)
@@ -130,7 +148,7 @@ def test_live_runner_reads_identity_gate_and_keeps_outcomes_lazy_when_incumbent_
         outcome_calls.append(keys)
         return {key: "H" for key in keys}
 
-    report = runner.evaluate_live_prospective_cohort(client, rows, load_outcomes, preflight=_source_preflight)
+    report = _run_live_prospective_cohort(client, rows, load_outcomes, preflight=_source_preflight)
 
     assert gate_calls == [client]
     assert report["eligible_completed_forecasts"] == 30
@@ -156,7 +174,7 @@ def test_live_runner_stops_if_identity_gate_fails_before_evaluator_or_outcomes(m
     monkeypatch.setattr(runner, "evaluate_after_gate", forbidden_evaluator)
 
     with pytest.raises(RuntimeError, match="identity-only gate unavailable"):
-        runner.evaluate_live_prospective_cohort(
+        _run_live_prospective_cohort(
             object(),
             [],
             lambda keys: outcome_calls.append(keys) or {},
@@ -189,7 +207,7 @@ def test_live_market_only_runner_uses_identity_gate_and_scores_only_after_30(mon
         outcome_calls.append(keys)
         return {key: "H" for key in keys}
 
-    report = runner.evaluate_live_market_only_prospective_cohort(
+    report = _run_live_market_only_prospective_cohort(
         client,
         rows,
         load_outcomes,
@@ -269,7 +287,7 @@ def test_live_supabase_market_only_runner_does_not_read_results_below_30(monkeyp
     client = _ExactOutcomeClient([])
     outcome_read_calls = []
 
-    report = runner.evaluate_live_market_only_from_supabase(
+    report = _run_live_market_only_from_supabase(
         client,
         rows,
         on_outcome_read=lambda: outcome_read_calls.append(True),
@@ -329,7 +347,7 @@ def test_live_supabase_market_only_runner_reads_only_exact_identity_and_result_a
     client = _ExactOutcomeClient(outcome_rows)
     outcome_read_calls = []
 
-    report = runner.evaluate_live_market_only_from_supabase(
+    report = _run_live_market_only_from_supabase(
         client,
         rows,
         on_outcome_read=lambda: outcome_read_calls.append(True),
@@ -375,7 +393,7 @@ def test_live_supabase_market_only_runner_rejects_outcome_persisted_at_or_before
     client = _ExactOutcomeClient(outcome_rows)
 
     with pytest.raises(ValueError, match="persisted_at_utc must be strictly after kickoff_utc"):
-        runner.evaluate_live_market_only_from_supabase(client, rows, preflight=_source_preflight)
+        _run_live_market_only_from_supabase(client, rows, preflight=_source_preflight)
 
     assert client.result_query_count == 1
     assert client.select_calls == ["match_date,home_team,away_team,result,persisted_at_utc"]
@@ -415,7 +433,7 @@ def test_live_supabase_market_only_runner_rejects_outcome_persisted_after_intern
     client = _ExactOutcomeClient(outcome_rows)
 
     with pytest.raises(ValueError, match="cannot be later than evaluation observation time"):
-        runner.evaluate_live_market_only_from_supabase(client, rows, preflight=_source_preflight)
+        _run_live_market_only_from_supabase(client, rows, preflight=_source_preflight)
 
     assert client.result_query_count == 1
     assert client.select_calls == ["match_date,home_team,away_team,result,persisted_at_utc"]
@@ -423,7 +441,7 @@ def test_live_supabase_market_only_runner_rejects_outcome_persisted_after_intern
 
 def test_live_supabase_market_only_runner_does_not_accept_caller_observation_clock():
     assert "observed_at_utc" not in inspect.signature(
-        runner.evaluate_live_market_only_from_supabase
+        runner._evaluate_live_market_only_from_supabase_unchecked
     ).parameters
 
 
@@ -431,14 +449,60 @@ def test_exact_supabase_outcome_reader_is_not_exposed_as_a_direct_module_entrypo
     assert not hasattr(runner, "_read_exact_completed_outcomes")
 
 
-def test_every_live_runner_entrypoint_requires_explicit_source_preflight():
+def test_live_runner_has_no_public_direct_evaluation_entrypoints():
+    assert not hasattr(runner, "evaluate_live_prospective_cohort")
+    assert not hasattr(runner, "evaluate_live_market_only_prospective_cohort")
+    assert not hasattr(runner, "evaluate_live_market_only_from_supabase")
+
+
+def test_every_private_live_runner_helper_requires_internal_capability_and_source_preflight():
     for function in (
-        runner.evaluate_live_prospective_cohort,
-        runner.evaluate_live_market_only_prospective_cohort,
-        runner.evaluate_live_market_only_from_supabase,
+        runner._evaluate_live_prospective_cohort_unchecked,
+        runner._evaluate_live_market_only_prospective_cohort_unchecked,
+        runner._evaluate_live_market_only_from_supabase_unchecked,
     ):
-        parameter = inspect.signature(function).parameters["preflight"]
-        assert parameter.default is inspect.Parameter.empty
+        parameters = inspect.signature(function).parameters
+        for name in ("_authorization", "preflight"):
+            assert parameters[name].default is inspect.Parameter.empty
+
+
+@pytest.mark.parametrize(
+    "entrypoint",
+    [
+        "_evaluate_live_prospective_cohort_unchecked",
+        "_evaluate_live_market_only_prospective_cohort_unchecked",
+        "_evaluate_live_market_only_from_supabase_unchecked",
+    ],
+)
+def test_private_live_runner_helpers_reject_wrong_capability_before_inputs_or_supabase(
+    monkeypatch, entrypoint
+):
+    class ForbiddenRows:
+        def __iter__(self):
+            pytest.fail("forecast rows were inspected before capability validation")
+
+    monkeypatch.setattr(
+        runner,
+        "read_completed_fixture_gate",
+        lambda *_args, **_kwargs: pytest.fail("identity gate was read before capability validation"),
+    )
+    forbidden = ForbiddenRows()
+    with pytest.raises(PermissionError, match="internal to the verified source bridge"):
+        if entrypoint == "_evaluate_live_prospective_cohort_unchecked":
+            getattr(runner, entrypoint)(
+                object(), forbidden, lambda _ids: {},
+                _authorization=object(), preflight=_source_preflight
+            )
+        elif entrypoint == "_evaluate_live_market_only_prospective_cohort_unchecked":
+            getattr(runner, entrypoint)(
+                object(), forbidden, lambda _ids: {},
+                _authorization=object(), preflight=_source_preflight
+            )
+        else:
+            getattr(runner, entrypoint)(
+                object(), forbidden,
+                _authorization=object(), preflight=_source_preflight
+            )
 
 
 def test_missing_source_preflight_cannot_reach_identity_or_outcome_reads(monkeypatch):
@@ -453,7 +517,7 @@ def test_missing_source_preflight_cannot_reach_identity_or_outcome_reads(monkeyp
         ),
     )
     with pytest.raises(TypeError, match="preflight"):
-        runner.evaluate_live_market_only_from_supabase(client, _forecast_rows(30))
+        _run_live_market_only_from_supabase(client, _forecast_rows(30))
 
     assert calls == []
     assert client.result_query_count == 0
@@ -475,7 +539,7 @@ def test_noop_source_preflight_cannot_reach_outcome_reader(monkeypatch):
     outcome_calls = []
 
     with pytest.raises(ValueError, match="source preflight proof"):
-        runner.evaluate_live_market_only_prospective_cohort(
+        _run_live_market_only_prospective_cohort(
             object(),
             rows,
             lambda keys: outcome_calls.append(keys) or {},
@@ -507,7 +571,7 @@ def test_source_preflight_proof_must_cover_each_forecast_archive_sha(monkeypatch
         }
 
     with pytest.raises(ValueError, match="did not verify every forecast-referenced source archive"):
-        runner.evaluate_live_market_only_prospective_cohort(
+        _run_live_market_only_prospective_cohort(
             object(),
             rows,
             lambda keys: outcome_calls.append(keys) or {},
@@ -545,7 +609,7 @@ def test_live_supabase_market_only_runner_rejects_offsetless_outcome_persistence
     client = _ExactOutcomeClient(outcome_rows)
 
     with pytest.raises(ValueError, match="persisted_at_utc must have a real UTC offset"):
-        runner.evaluate_live_market_only_from_supabase(client, rows, preflight=_source_preflight)
+        _run_live_market_only_from_supabase(client, rows, preflight=_source_preflight)
 
     assert client.result_query_count == 1
     assert client.select_calls == ["match_date,home_team,away_team,result,persisted_at_utc"]
@@ -597,7 +661,7 @@ def test_live_supabase_market_only_runner_rejects_missing_persistence_timestamp_
     client = _MissingPersistenceTimestampClient(outcome_rows)
 
     with pytest.raises(ValueError, match="outcome query returned fields outside the exact identity\\+result allowlist"):
-        runner.evaluate_live_market_only_from_supabase(client, rows, preflight=_source_preflight)
+        _run_live_market_only_from_supabase(client, rows, preflight=_source_preflight)
 
     assert client.result_query_count == 1
     assert client.select_calls == ["match_date,home_team,away_team,result,persisted_at_utc"]
@@ -644,7 +708,7 @@ def test_live_supabase_market_only_runner_rejects_conflicting_duplicate_alias_re
     client = _ExactOutcomeClient(outcome_rows)
 
     with pytest.raises(ValueError, match="duplicate raw aliases disagree"):
-        runner.evaluate_live_market_only_from_supabase(client, rows, preflight=_source_preflight)
+        _run_live_market_only_from_supabase(client, rows, preflight=_source_preflight)
 
     assert client.result_query_count == 1
     assert client.select_calls == ["match_date,home_team,away_team,result,persisted_at_utc"]
@@ -700,7 +764,7 @@ def test_market_only_preflight_and_evaluator_share_one_immutable_gate_snapshot(m
     monkeypatch.setattr(runner, "read_completed_fixture_gate", read_gate)
     monkeypatch.setattr(runner, "evaluate_market_only_after_gate", fake_evaluate)
 
-    report = runner.evaluate_live_market_only_prospective_cohort(
+    report = _run_live_market_only_prospective_cohort(
         client, rows, outcome_loader, preflight=preflight
     )
 
@@ -745,7 +809,7 @@ def test_market_only_preflight_failure_stops_before_evaluator_or_outcomes(monkey
     monkeypatch.setattr(runner, "evaluate_market_only_after_gate", fake_evaluate)
 
     with pytest.raises(RuntimeError, match="source identity SHA mismatch"):
-        runner.evaluate_live_market_only_prospective_cohort(
+        _run_live_market_only_prospective_cohort(
             object(), rows, outcome_loader, preflight=preflight
         )
 
@@ -779,11 +843,11 @@ def test_live_runner_entrypoints_require_access_before_any_supabase_read(monkeyp
     )
     with pytest.raises(PermissionError, match="synthetic live access denied"):
         if entrypoint == "evaluate_live_prospective_cohort":
-            runner.evaluate_live_prospective_cohort(client, rows, lambda _ids: {}, preflight=_source_preflight)
+            _run_live_prospective_cohort(client, rows, lambda _ids: {}, preflight=_source_preflight)
         elif entrypoint == "evaluate_live_market_only_prospective_cohort":
-            runner.evaluate_live_market_only_prospective_cohort(client, rows, lambda _ids: {}, preflight=_source_preflight)
+            _run_live_market_only_prospective_cohort(client, rows, lambda _ids: {}, preflight=_source_preflight)
         else:
-            runner.evaluate_live_market_only_from_supabase(client, rows, preflight=_source_preflight)
+            _run_live_market_only_from_supabase(client, rows, preflight=_source_preflight)
 
     assert client.result_query_count == 0
     assert client.select_calls == []
@@ -857,6 +921,6 @@ def test_direct_supabase_runner_rejects_non_main_ref_before_identity_gate(monkey
     )
 
     with pytest.raises(PermissionError, match="canonical repository on main"):
-        runner.evaluate_live_market_only_from_supabase(_ExactOutcomeClient([]), [], preflight=_source_preflight)
+        _run_live_market_only_from_supabase(_ExactOutcomeClient([]), [], preflight=_source_preflight)
 
 
