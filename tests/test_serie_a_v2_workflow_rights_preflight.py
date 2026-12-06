@@ -90,15 +90,15 @@ def test_preflight_passes_only_when_all_three_independent_gates_pass(monkeypatch
 
 WORKFLOWS = {
     ".github/workflows/serie-a-v2-forward-preview.yml": "Attest original historical source ZIP from real GitHub Actions (no quotes read)",
-    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": "Fetch and SHA-archive public source, preview original frozen V2 diagnostics",
+    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": "Check shared public-source download budget",
     ".github/workflows/serie-a-v2-current-form-forward-preview.yml": "Generate read-only current-form V2 shadow from already saved quotes",
-    ".github/workflows/serie-a-v2-current-form-source-capture.yml": "Capture frozen historical seasons plus gated current-form source",
+    ".github/workflows/serie-a-v2-current-form-source-capture.yml": "Check shared public-source download budget",
     ".github/workflows/recover-market-anchor-v2-candidate.yml": "Rebuild September candidate from fixed 2016-2026 training input only",
 }
 
 LAST_LIVE_STEPS = {
     ".github/workflows/serie-a-v2-forward-preview.yml": "Generate actual original frozen V2 source-verified read-only preview",
-    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": "Fetch and SHA-archive public source, preview original frozen V2 diagnostics",
+    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": "Fetch and SHA-archive pre-freeze public source only (no quotes or inference)",
     ".github/workflows/serie-a-v2-current-form-forward-preview.yml": "Generate read-only current-form V2 shadow from already saved quotes",
     ".github/workflows/serie-a-v2-current-form-source-capture.yml": "Capture frozen historical seasons plus gated current-form source",
     ".github/workflows/recover-market-anchor-v2-candidate.yml": "Prove frozen checksum, immutable recipe and research-only status",
@@ -115,7 +115,10 @@ UPLOAD_STEPS = {
 
 def test_every_live_v2_workflow_has_rights_and_private_storage_preflight_before_live_step():
     expected_step = "Verify provider rights and private archive storage before any live access"
-    expected_condition = "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}"
+    source_workflows = {
+        ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml",
+        ".github/workflows/serie-a-v2-current-form-source-capture.yml",
+    }
     for path, first_live_step in WORKFLOWS.items():
         text = Path(path).read_text(encoding="utf-8")
         assert 'MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED: "false"' in text, path
@@ -123,17 +126,28 @@ def test_every_live_v2_workflow_has_rights_and_private_storage_preflight_before_
         live_at = text.index(f"- name: {first_live_step}")
         assert preflight_at < live_at, path
         preflight_block = text[preflight_at:live_at]
-        assert expected_condition in preflight_block, path
+        assert "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true'" in preflight_block, path
+        if path in source_workflows:
+            assert "github.event_name != 'push'" in preflight_block, path
+            assert "github.ref == 'refs/heads/main'" in preflight_block, path
+            assert "require_v2_source_capture_access" in preflight_block, path
+        else:
+            assert "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}" in preflight_block, path
+            assert "python market_anchor_v2_workflow_access_preflight.py" in preflight_block, path
         assert "GITHUB_REPOSITORY: ${{ github.repository }}" in preflight_block, path
         assert "GITHUB_TOKEN: ${{ github.token }}" in preflight_block, path
-        assert "python market_anchor_v2_workflow_access_preflight.py" in preflight_block, path
         assert "continue-on-error" not in preflight_block, path
         last_live_at = text.index(f"- name: {LAST_LIVE_STEPS[path]}")
         recheck_at = text.index("- name: Recheck provider rights and private archive storage before any source artifact upload")
         upload_at = text.index(f"- name: {UPLOAD_STEPS[path]}")
         assert preflight_at < live_at <= last_live_at < recheck_at < upload_at, path
         recheck_block = text[recheck_at:upload_at]
-        assert expected_condition in recheck_block, path
+        assert "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true'" in recheck_block, path
+        if path in source_workflows:
+            assert "github.event_name != 'push'" in recheck_block, path
+            assert "github.ref == 'refs/heads/main'" in recheck_block, path
+        else:
+            assert "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}" in recheck_block, path
         assert "GITHUB_REPOSITORY: ${{ github.repository }}" in recheck_block, path
         assert "GITHUB_TOKEN: ${{ github.token }}" in recheck_block, path
         assert "python market_anchor_v2_workflow_access_preflight.py" in recheck_block, path
