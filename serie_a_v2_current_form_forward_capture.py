@@ -38,6 +38,7 @@ from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL,
     MANIFEST_FILENAME, MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
     REQUIRED_COLUMNS, validate_current_season_csv,
+    current_season_event_identities, event_identity_set_sha256,
 )
 from serie_a_v2_frozen_shadow_preview import (
     FROZEN_SHA, fetch_saved_upcoming_serie_a_quotes, parse_utc, shadow_preview, _guard_outcome_free,
@@ -51,7 +52,7 @@ ARTIFACT_NAME = "serie-a-v2-current-form-source-capture"
 SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-current-form-source-capture.yml"
 SOURCE_CAPTURE_SCRIPT_PATH = "serie_a_v2_current_form_source_capture.py"
 EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1 = "a7ee690da0ece8d0ba0d0837bee069af6695487f"
-EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "bf9f5a484bb47a5924ce9f7d0b423521e0c254b2"
+EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "b763506c83485cbdc00c1be2943829637b8e6c81"
 SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V1"
 MAX_QUOTE_AGE = timedelta(hours=24)
 MAX_SOURCE_AGE = timedelta(hours=24)
@@ -326,8 +327,38 @@ def verify_and_load_archive(
                 or not isinstance(gate.get("observed_completed_primary_events"), int)
                 or gate["observed_completed_primary_events"] < MIN_COMPLETED_FEATURE_SOURCE_EVENTS
                 or gate.get("score_or_result_fields_selected_for_gate") is not False
-                or gate.get("passed") is not True):
+                or gate.get("passed") is not True
+                or gate.get("event_identity_sets_match") is not True):
             raise ValueError("current-form feature input gate is not authenticated/open")
+        metadata_identity_sha256 = gate.get("metadata_event_identity_sha256")
+        csv_identity_sha256 = gate.get("csv_event_identity_sha256")
+        matched_identity_count = gate.get("matched_event_identity_count")
+        gate_fixture_identities = gate.get("gate_fixture_identities")
+        gate_fixture_identity_sha256 = gate.get("gate_fixture_identity_sha256")
+        if (not isinstance(metadata_identity_sha256, str)
+                or not re.fullmatch(r"[0-9a-f]{64}", metadata_identity_sha256)
+                or not isinstance(csv_identity_sha256, str)
+                or not re.fullmatch(r"[0-9a-f]{64}", csv_identity_sha256)
+                or metadata_identity_sha256 != csv_identity_sha256
+                or type(matched_identity_count) is not int
+                or matched_identity_count != gate.get("observed_completed_primary_events")
+                or matched_identity_count != manifest.get("current_season_completed_prior_day_rows")
+                or type(gate.get("gate_fixture_identity_count")) is not int
+                or gate.get("gate_fixture_identity_count") != matched_identity_count
+                or not isinstance(gate_fixture_identity_sha256, str)
+                or gate_fixture_identity_sha256 != metadata_identity_sha256
+                or not isinstance(gate_fixture_identities, list)
+                or len(gate_fixture_identities) != matched_identity_count):
+            raise ValueError("current-form source fixture identity reconciliation is missing or inconsistent")
+        normalized_gate_identities = set()
+        for identity in gate_fixture_identities:
+            if (not isinstance(identity, list) or len(identity) != 3
+                    or any(not isinstance(value, str) for value in identity)):
+                raise ValueError("current-form source gate fixture identity list is malformed")
+            normalized_gate_identities.add(tuple(identity))
+        if (len(normalized_gate_identities) != matched_identity_count
+                or event_identity_set_sha256(normalized_gate_identities) != metadata_identity_sha256):
+            raise ValueError("current-form source gate fixture identity digest mismatch")
         evaluation_gate = manifest.get("target_outcome_evaluation_gate")
         if (not isinstance(evaluation_gate, dict)
                 or evaluation_gate.get("minimum_completed_eligible_prospective_forecasts") != 30
@@ -390,6 +421,11 @@ def verify_and_load_archive(
         if (len(current_frame) != manifest.get("current_season_completed_prior_day_rows")
                 or current_item.get("completed_source_rows") != len(current_frame)):
             raise ValueError("current-season completed row count mismatch")
+        current_identities = current_season_event_identities(current_frame)
+        if (len(current_identities) != matched_identity_count
+                or event_identity_set_sha256(current_identities) != csv_identity_sha256
+                or current_identities != normalized_gate_identities):
+            raise ValueError("current-season source fixture identity digest mismatch")
         current_dates = pd.to_datetime(current_frame["Date"], dayfirst=True, format="mixed", errors="raise")
         if current_dates.empty or (current_dates < OLD_CUTOFF).any():
             raise ValueError("current-season archive contains pre-2026/27 rows or no usable rows")
@@ -410,7 +446,96 @@ def verify_and_load_archive(
             "parent_run": dict(parent),
             "historical_match_rows": len(history),
             "current_season_history_rows": len(current_frame),
+            "current_source_fixture_identities": current_identities,
+            "feature_source_gate_attestation": {
+                "verified": True,
+                "gate_fixture_identity_count": matched_identity_count,
+                "gate_fixture_identity_sha256": metadata_identity_sha256,
+                "current_source_fixture_identity_count": len(current_identities),
+                "current_source_fixture_identity_sha256": csv_identity_sha256,
+                "gate_fixture_identities_covered_by_current_source": matched_identity_count,
+                "gate_fixture_identities_missing_from_current_source": 0,
+            },
         }
+
+
+
+def _fixture_identity_sha256(identities: set[tuple[str, str, str]]) -> str:
+    return event_identity_set_sha256(identities)
+
+
+def _current_gate_freshness(
+    current_gate_identities: set[tuple[str, str, str]] | None,
+    source_meta: Mapping[str, Any] | None,
+    *,
+    before_date_exclusive: str | None = None,
+) -> dict:
+    """Check that the archived current-season source covers gate fixtures known before a quote."""
+    if current_gate_identities is None or not isinstance(current_gate_identities, set):
+        return {
+            "checked": False, "fresh": False, "reason": "CURRENT_GATE_NOT_SUPPLIED",
+            "metadata_fields_read": ["match_date", "home_team", "away_team"],
+            "target_outcomes_read": False,
+        }
+    if any(
+        not isinstance(identity, tuple) or len(identity) != 3
+        or any(not isinstance(value, str) for value in identity)
+        for identity in current_gate_identities
+    ):
+        return {
+            "checked": True, "fresh": False, "reason": "CURRENT_GATE_IDENTITIES_MALFORMED",
+            "current_gate_identity_count": len(current_gate_identities),
+            "metadata_fields_read": ["match_date", "home_team", "away_team"],
+            "target_outcomes_read": False,
+        }
+    gate = {
+        identity for identity in current_gate_identities
+        if before_date_exclusive is None or identity[0] < before_date_exclusive
+    }
+    source_ids = (
+        source_meta.get("current_source_fixture_identities")
+        if isinstance(source_meta, Mapping) else None
+    )
+    if not isinstance(source_ids, set):
+        source_ids = set()
+    missing = gate - source_ids
+    attestation = (
+        source_meta.get("feature_source_gate_attestation", {})
+        if isinstance(source_meta, Mapping) else {}
+    )
+    captured_gate_count = attestation.get("gate_fixture_identity_count")
+    gate_meets_minimum = len(gate) >= MIN_COMPLETED_FEATURE_SOURCE_EVENTS
+    captured_gate_count_valid = (
+        type(captured_gate_count) is int
+        and captured_gate_count >= MIN_COMPLETED_FEATURE_SOURCE_EVENTS
+        and len(gate) >= captured_gate_count
+    )
+    if not isinstance(source_meta, Mapping):
+        reason = "SOURCE_ARCHIVE_NOT_AVAILABLE"
+    elif not gate_meets_minimum:
+        reason = "CURRENT_GATE_BELOW_MINIMUM"
+    elif not captured_gate_count_valid:
+        reason = "CURRENT_GATE_COUNT_BELOW_CAPTURED_GATE"
+    elif missing:
+        reason = "SOURCE_ARCHIVE_MISSING_CURRENT_GATE_FIXTURES"
+    else:
+        reason = "MATCH"
+    return {
+        "checked": True,
+        "fresh": reason == "MATCH",
+        "reason": reason,
+        "minimum_completed_primary_events": MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
+        "cutoff_date_exclusive_utc": before_date_exclusive,
+        "current_gate_identity_count": len(gate),
+        "current_gate_identity_sha256": _fixture_identity_sha256(gate),
+        "source_current_identity_count": len(source_ids),
+        "source_gate_identity_count_at_capture": captured_gate_count,
+        "source_gate_identity_sha256_at_capture": attestation.get("gate_fixture_identity_sha256"),
+        "missing_identity_count": len(missing),
+        "missing_identity_sha256": _fixture_identity_sha256(missing),
+        "metadata_fields_read": ["match_date", "home_team", "away_team"],
+        "target_outcomes_read": False,
+    }
 
 
 def verify_latest_source_archive(
