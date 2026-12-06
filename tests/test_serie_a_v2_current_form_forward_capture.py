@@ -1045,8 +1045,8 @@ def test_unchecked_current_form_forward_helpers_require_internal_capability_befo
 
 @pytest.mark.parametrize("identity_overrides,message", [
     ({"metadata_event_identity_sha256": "b" * 64}, "identity reconciliation"),
-    ({"metadata_event_identity_sha256": "b" * 64, "csv_event_identity_sha256": "b" * 64},
-     "fixture identity digest mismatch"),
+    ({"metadata_event_identity_sha256": "b" * 64, "csv_event_identity_sha256": "b" * 64,
+      "gate_fixture_identity_sha256": "b" * 64}, "fixture identity digest mismatch"),
     ({"matched_event_identity_count": 29}, "identity reconciliation"),
 ])
 def test_current_form_forward_rejects_unreconciled_source_fixture_identity_manifest(
