@@ -105,11 +105,14 @@ are read. Synthetic tests are not live performance evidence.
 
 ## Exact lazy Supabase outcome reader
 
-For the supplementary market-only path, live callers may use
-`evaluate_live_market_only_from_supabase(client, forecast_rows)`. It obtains
-the same current UTC identity-only gate first, then passes a closure to the
-pure evaluator. Below 30 eligible completed prospective forecasts, the closure
-is never called and no result column is selected.
+For the supplementary market-only path, the live bridge calls
+`evaluate_live_market_only_from_supabase(client, forecast_rows, preflight=...)`.
+It obtains the current UTC identity-only gate first, validates the returned
+identity-bound source-preflight proof against every source archive SHA named by
+the forecast rows, and only then passes a closure to the pure evaluator. A
+no-op callback or incomplete archive map fails before the evaluator. Below 30
+eligible completed prospective forecasts, the outcome closure is never called
+and no result column is selected.
 
 Only after the gate opens does the closure query the exact requested fixture
 identities one at a time, selecting exactly
@@ -161,17 +164,32 @@ helper; all tests use synthetic forecasts/outcomes only.
 
 ## Safe live orchestration entry point
 
-Live callers should use `evaluate_live_prospective_cohort(client, forecast_rows, outcome_loader)`
-from `market_anchor_1x2_v2_prospective_runner.py`. This wrapper obtains the
+The supported live market-only bridge calls
+`evaluate_live_market_only_from_supabase(client, forecast_rows, preflight=...)`
+from `market_anchor_1x2_v2_prospective_runner.py`. The runner obtains the
 completed-fixture identity set and digest-bound attestation itself through the
 production metadata-only gate reader; callers cannot inject a completed set,
-attestation, or cutoff. The pure evaluator receives the lazy outcome callback
-unchanged and remains the only code allowed to invoke it. If the identity gate
-fails, evaluation stops before the evaluator. If 30 eligible completed
-forecasts exist but the separately pinned non-legacy incumbent is still absent,
-the evaluator returns `EVALUATION_BLOCKED_UNPINNED_INCUMBENT` without reading
-any target outcome. The wrapper adds no model loading, network access, result
-query, fitting, selection, or production behavior.
+attestation, or cutoff.
+
+The required source-preflight callback receives the frozen identity set, a
+detached identity-only attestation, and the exact source-artifact ID → SHA-256
+requirements derived from the forecast rows. It must return the versioned
+`MARKET_ANCHOR_V2_SOURCE_PREFLIGHT_PROOF_V1` object containing the same
+completed-fixture identity-set SHA-256 and a verified source-artifact SHA map.
+The runner rejects a missing/no-op proof, a mismatched identity digest, or any
+forecast-referenced archive not covered by the verified map before it calls
+the pure evaluator or lazy outcome loader. The supported bridge supplies this
+proof only after its existing GitHub artifact, parent workflow, embedded ZIP
+SHA-256, source manifest and source-freshness checks succeed.
+
+This proof contract is structural validation, not a cryptographic signature
+over Python callables. The supported bridge is the reviewed producer of the
+verified map; synthetic tests exercise no-op and incomplete-proof rejection.
+If the identity gate fails, evaluation stops before the evaluator. If 30
+eligible completed forecasts exist but the separately pinned non-legacy
+incumbent is still absent, the evaluator returns
+`EVALUATION_BLOCKED_UNPINNED_INCUMBENT` without reading any target outcome.
+No model loading, fitting, selection, or production behavior is added.
 
 
 ## Real forward-artifact bridge and live market-only evaluation
