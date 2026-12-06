@@ -43,6 +43,76 @@ def _require_live_evaluation_access() -> None:
 def _now_utc() -> datetime:
     return datetime.now(timezone.utc)
 
+
+_SOURCE_PREFLIGHT_PROOF_SCHEMA = "MARKET_ANCHOR_V2_SOURCE_PREFLIGHT_PROOF_V1"
+
+
+def _required_source_archive_hashes(
+    forecast_rows: Iterable[Mapping[str, Any]],
+) -> tuple[tuple[Mapping[str, Any], ...], Mapping[int, str]]:
+    """Freeze forecast rows and derive the exact source-artifact requirements."""
+    rows = tuple(forecast_rows)
+    required: dict[int, str] = {}
+    for row in rows:
+        if not isinstance(row, Mapping):
+            raise ValueError("forecast rows must be mappings before source preflight")
+        artifact_id = row.get("source_artifact_id")
+        digest = row.get("source_archive_sha256")
+        if type(artifact_id) is not int or artifact_id <= 0:
+            raise ValueError("forecast row source_artifact_id must be a positive integer")
+        if (
+            not isinstance(digest, str)
+            or len(digest) != 64
+            or any(character not in "0123456789abcdef" for character in digest)
+        ):
+            raise ValueError("forecast row source_archive_sha256 must be lowercase SHA-256")
+        previous = required.get(artifact_id)
+        if previous is not None and previous != digest:
+            raise ValueError("one source artifact ID has conflicting forecast SHA-256 values")
+        required[artifact_id] = digest
+    return rows, MappingProxyType(dict(sorted(required.items())))
+
+
+def _validate_source_preflight_proof(
+    proof: Any,
+    completed_identities: frozenset[tuple[str, str, str]],
+    attestation: Mapping[str, Any],
+    required_archives: Mapping[int, str],
+) -> None:
+    """Reject omitted/no-op source checks and bind their proof to this gate snapshot."""
+    if not isinstance(proof, Mapping) or set(proof) != {
+        "schema_version",
+        "completed_fixture_identity_sha256",
+        "verified_source_archive_sha256",
+    }:
+        raise ValueError("source preflight proof is missing or has unknown fields")
+    if proof.get("schema_version") != _SOURCE_PREFLIGHT_PROOF_SCHEMA:
+        raise ValueError("source preflight proof schema is not the frozen V2 contract")
+    expected_identity_sha = attestation.get("completed_fixture_identity_sha256")
+    if (
+        not isinstance(expected_identity_sha, str)
+        or proof.get("completed_fixture_identity_sha256") != expected_identity_sha
+        or not completed_identities
+    ):
+        raise ValueError("source preflight proof is not bound to the current identity-only gate")
+    verified = proof.get("verified_source_archive_sha256")
+    if not isinstance(verified, Mapping):
+        raise ValueError("source preflight proof has no verified source archive map")
+    normalized: dict[int, str] = {}
+    for artifact_id, digest in verified.items():
+        if type(artifact_id) is not int or artifact_id <= 0:
+            raise ValueError("source preflight proof contains a malformed artifact ID")
+        if (
+            not isinstance(digest, str)
+            or len(digest) != 64
+            or any(character not in "0123456789abcdef" for character in digest)
+        ):
+            raise ValueError("source preflight proof contains a malformed SHA-256")
+        normalized[artifact_id] = digest
+    for artifact_id, expected_digest in required_archives.items():
+        if normalized.get(artifact_id) != expected_digest:
+            raise ValueError("source preflight did not verify every forecast-referenced source archive")
+
 from market_anchor_1x2_v2_completed_fixture_gate import read_completed_fixture_gate
 from market_anchor_1x2_v2_prospective_evaluator import (
     _validate_completed_fixture_gate_attestation,
@@ -56,7 +126,7 @@ def evaluate_live_prospective_cohort(
     forecast_rows: Iterable[Mapping[str, Any]],
     outcome_loader: Callable[[frozenset[tuple[str, str, str]]], Mapping[tuple[str, str, str], str]],
     *,
-    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any]], None],
+    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any], Mapping[int, str]], Mapping[str, Any]],
 ) -> dict[str, Any]:
     """Evaluate only after an explicit source-provenance preflight and frozen gate.
 
@@ -70,15 +140,17 @@ def evaluate_live_prospective_cohort(
         raise ValueError("outcome_loader must be a lazy callable, not preloaded outcomes")
     if not callable(preflight):
         raise ValueError("source preflight is required and must be callable")
+    rows, required_archives = _required_source_archive_hashes(forecast_rows)
 
     completed_identities, attestation = read_completed_fixture_gate(client)
     frozen_identities = frozenset(completed_identities)
     _validate_completed_fixture_gate_attestation(attestation, frozen_identities)
     detached_attestation = MappingProxyType(deepcopy(dict(attestation)))
-    preflight(frozen_identities, detached_attestation)
+    proof = preflight(frozen_identities, detached_attestation, required_archives)
+    _validate_source_preflight_proof(proof, frozen_identities, detached_attestation, required_archives)
 
     return evaluate_after_gate(
-        forecast_rows,
+        rows,
         frozen_identities,
         outcome_loader,
         completed_fixture_gate_attestation=attestation,
@@ -89,7 +161,7 @@ def _evaluate_live_market_only_prospective_cohort(
     forecast_rows: Iterable[Mapping[str, Any]],
     outcome_loader: Callable[[frozenset[tuple[str, str, str]]], Mapping[tuple[str, str, str], str]],
     *,
-    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any]], None],
+    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any], Mapping[int, str]], Mapping[str, Any]],
 ) -> dict[str, Any]:
     """Internal orchestration requiring source-provenance preflight."""
     _require_live_evaluation_access()
@@ -97,16 +169,18 @@ def _evaluate_live_market_only_prospective_cohort(
         raise ValueError("outcome_loader must be a lazy callable, not preloaded outcomes")
     if not callable(preflight):
         raise ValueError("source preflight is required and must be callable")
+    rows, required_archives = _required_source_archive_hashes(forecast_rows)
 
     completed_identities, attestation = read_completed_fixture_gate(client)
     frozen_identities = frozenset(completed_identities)
     _validate_completed_fixture_gate_attestation(attestation, frozen_identities)
 
     detached_attestation = MappingProxyType(deepcopy(dict(attestation)))
-    preflight(frozen_identities, detached_attestation)
+    proof = preflight(frozen_identities, detached_attestation, required_archives)
+    _validate_source_preflight_proof(proof, frozen_identities, detached_attestation, required_archives)
 
     return evaluate_market_only_after_gate(
-        forecast_rows,
+        rows,
         frozen_identities,
         outcome_loader,
         completed_fixture_gate_attestation=attestation,
@@ -117,7 +191,7 @@ def evaluate_live_market_only_prospective_cohort(
     forecast_rows: Iterable[Mapping[str, Any]],
     outcome_loader: Callable[[frozenset[tuple[str, str, str]]], Mapping[tuple[str, str, str], str]],
     *,
-    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any]], None],
+    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any], Mapping[int, str]], Mapping[str, Any]],
 ) -> dict[str, Any]:
     """Run market-vs-shadow evaluation only after required source preflight."""
     if not callable(preflight):
@@ -184,7 +258,7 @@ def evaluate_live_market_only_from_supabase(
     client: Any,
     forecast_rows: Iterable[Mapping[str, Any]],
     *,
-    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any]], None],
+    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any], Mapping[int, str]], Mapping[str, Any]],
     on_outcome_read: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
     """Read exact outcomes only through the guarded lazy 30-forecast evaluator.
