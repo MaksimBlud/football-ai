@@ -714,3 +714,39 @@ def test_access_preflight_checks_provider_rights_before_private_repository(monke
     with pytest.raises(PermissionError, match="provider inference rights unresolved"):
         _REAL_REQUIRE_LIVE_EVALUATION_ACCESS()
     assert calls == ["rights"]
+
+def test_real_live_access_preflight_rejects_non_main_ref_before_rights_or_privacy(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/research/unmerged-v2")
+    calls = []
+
+    monkeypatch.setattr(
+        runner, "require_personal_research_inference_scope",
+        lambda: calls.append("rights"),
+    )
+    monkeypatch.setattr(
+        runner, "require_private_repository_for_source_artifacts",
+        lambda *_args, **_kwargs: calls.append("privacy"),
+    )
+
+    with pytest.raises(PermissionError, match="canonical repository on main"):
+        _REAL_REQUIRE_LIVE_EVALUATION_ACCESS()
+
+    assert calls == []
+
+
+def test_direct_supabase_runner_rejects_non_main_ref_before_identity_gate(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/research/unmerged-v2")
+
+    monkeypatch.setattr(
+        runner, "read_completed_fixture_gate",
+        lambda *_args, **_kwargs: pytest.fail("identity-only Supabase gate must not be read off main"),
+    )
+
+    with pytest.raises(PermissionError, match="canonical repository on main"):
+        _REAL_REQUIRE_LIVE_EVALUATION_ACCESS()
+
+
