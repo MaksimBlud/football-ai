@@ -17,6 +17,7 @@ from serie_a_v2_current_form_forward_capture import (
     EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1,
     EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1,
     prepare_forward_capture,
+    verify_and_load_archive,
     verify_latest_source_archive,
     verify_source_run,
 )
