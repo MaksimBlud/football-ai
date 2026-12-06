@@ -439,3 +439,11 @@ def test_private_repository_gate_supports_injected_read_only_github_client():
             ),
         )
 
+def test_prospective_evaluator_workflow_uses_the_frozen_python_lock():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "python -m pip install -r research/locks/market-anchor-v2-forward-py312.lock" in text
+    assert "python -m pip install pandas numpy scipy scikit-learn requests supabase python-dotenv pytest" not in text
+    assert "workflow_dispatch:" in text
+    assert "schedule:" not in text
+    assert 'MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED: "false"' in text
+
