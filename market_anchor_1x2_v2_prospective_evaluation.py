@@ -21,7 +21,10 @@ from market_anchor_1x2_v2_forward_artifact_adapter import (
     normalize_forward_report,
     select_first_eligible_forecasts,
 )
-from market_anchor_1x2_v2_prospective_runner import evaluate_live_market_only_from_supabase
+from market_anchor_1x2_v2_prospective_runner import (
+    _LIVE_RUNNER_INTERNAL_AUTHORITY,
+    _evaluate_live_market_only_from_supabase_unchecked,
+)
 from market_anchor_v2_source_rights import require_personal_research_inference_scope, write_research_scope_blocked_report
 from market_anchor_v2_artifact_privacy import require_private_repository_for_source_artifacts
 from serie_a_v2_current_form_forward_capture import (
@@ -382,9 +385,10 @@ def run_live_evaluation(client: Any, token: str, *, get=requests.get):
         outcome_state["called"] = True
 
     try:
-        evaluation = evaluate_live_market_only_from_supabase(
+        evaluation = _evaluate_live_market_only_from_supabase_unchecked(
             client,
             selected_rows,
+            _authorization=_LIVE_RUNNER_INTERNAL_AUTHORITY,
             preflight=verify_source_preflight,
             on_outcome_read=mark_outcome_read,
         )
