@@ -350,6 +350,15 @@ def _latest_quotes(quotes: list[dict], *, now: datetime) -> list[dict]:
         snapshot = parse_utc(q["snapshot_time_utc"])
         if snapshot > now or not snapshot < kickoff:
             raise ValueError("invalid current-form quote timing")
+        if "created_at" not in q:
+            raise ValueError("saved quote row is missing created_at")
+        created_at = parse_utc(q["created_at"])
+        if not snapshot < created_at:
+            raise ValueError("saved quote row persisted at or before declared snapshot time")
+        if not created_at < kickoff:
+            raise ValueError("saved quote row persisted at or after kickoff")
+        if created_at > now:
+            raise ValueError("saved quote row persisted after capture clock")
         identity = (event, home, away, kickoff)
         key = (*identity, snapshot)
         if key in seen:
