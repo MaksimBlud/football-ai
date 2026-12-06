@@ -638,8 +638,9 @@ def test_incumbent_evidence_requires_explicit_fixture_identity_fields():
 
 
 class _GateResponse:
-    def __init__(self, data):
+    def __init__(self, data, count):
         self.data = data
+        self.count = count
 
 
 class _GateQuery:
@@ -648,8 +649,9 @@ class _GateQuery:
         self.start = 0
         self.end = 999
 
-    def select(self, columns):
+    def select(self, columns, count=None):
         self.client.select_calls.append(columns)
+        self.client.select_count_calls.append(count)
         return self
 
     def eq(self, field, value):
@@ -664,13 +666,21 @@ class _GateQuery:
         self.client.filters[("lt", field)] = value
         return self
 
+    def order(self, field, desc=False):
+        self.client.order_calls.append((field, desc))
+        return self
+
     def range(self, start, end):
         self.start, self.end = start, end
         self.client.ranges.append((start, end))
         return self
 
     def execute(self):
-        return _GateResponse(self.client.rows[self.start:self.end + 1])
+        data = self.client.page_rows_overrides.get(
+            self.start, self.client.rows[self.start:self.end + 1]
+        )
+        count = self.client.page_count_overrides.get(self.start, len(self.client.rows))
+        return _GateResponse(data, count)
 
 
 class _GateClient:
@@ -678,8 +688,12 @@ class _GateClient:
         self.rows = list(rows)
         self.table_calls = []
         self.select_calls = []
+        self.select_count_calls = []
+        self.order_calls = []
         self.filters = {}
         self.ranges = []
+        self.page_count_overrides = {}
+        self.page_rows_overrides = {}
 
     def table(self, name):
         self.table_calls.append(name)
@@ -706,6 +720,13 @@ def test_supabase_gate_reader_builds_attestation_from_actual_identity_only_rows(
 
     assert client.table_calls == ["league_finished_results"]
     assert client.select_calls == ["match_date,home_team,away_team"]
+    assert client.select_count_calls == ["exact"]
+    assert client.order_calls == [
+        ("match_date", False),
+        ("home_team", False),
+        ("away_team", False),
+    ]
+    assert client.ranges == [(0, 999)]
     assert client.filters == {
         "league": "SERIE_A",
         "season": "2026-2027",
@@ -721,6 +742,77 @@ def test_supabase_gate_reader_builds_attestation_from_actual_identity_only_rows(
     assert evaluator._validate_completed_fixture_gate_attestation(attestation, identities)[
         "cutoff_date_exclusive_utc"
     ] == "2026-10-28"
+
+
+
+def _many_metadata_rows(count):
+    base = date(2026, 7, 1)
+    return [
+        {
+            "match_date": (base + timedelta(days=i // 10)).isoformat(),
+            "home_team": f"Page Home {i}",
+            "away_team": f"Page Away {i}",
+        }
+        for i in range(count)
+    ]
+
+
+def test_supabase_gate_reader_uses_exact_count_and_stable_order_across_pages():
+    rows = _many_metadata_rows(1001)
+    client = _GateClient(rows)
+    identities, attestation = _read_completed_fixture_gate_at(
+        client, captured_at=datetime(2026, 11, 1, 4, 0, tzinfo=timezone.utc)
+    )
+
+    assert len(identities) == 1001
+    assert attestation["completed_fixture_identity_count"] == 1001
+    assert client.ranges == [(0, 999), (1000, 1999)]
+    assert client.select_count_calls == ["exact"]
+    assert client.order_calls == [
+        ("match_date", False),
+        ("home_team", False),
+        ("away_team", False),
+    ]
+
+
+def test_supabase_gate_reader_rejects_total_count_change_between_pages():
+    client = _GateClient(_many_metadata_rows(1001))
+    client.page_count_overrides = {0: 1001, 1000: 1002}
+
+    with pytest.raises(ValueError, match="total row count changed during pagination"):
+        _read_completed_fixture_gate_at(
+            client, captured_at=datetime(2026, 11, 1, 4, 0, tzinfo=timezone.utc)
+        )
+
+
+def test_supabase_gate_reader_rejects_short_page_against_exact_total_count():
+    client = _GateClient(_many_metadata_rows(1001))
+    client.page_rows_overrides = {0: client.rows[:999]}
+
+    with pytest.raises(ValueError, match="incomplete or oversized page"):
+        _read_completed_fixture_gate_at(
+            client, captured_at=datetime(2026, 11, 1, 4, 0, tzinfo=timezone.utc)
+        )
+
+
+def test_supabase_gate_reader_rejects_missing_exact_total_count():
+    client = _GateClient(_metadata_rows(1))
+    client.page_count_overrides = {0: None}
+
+    with pytest.raises(ValueError, match="exact total row count"):
+        _read_completed_fixture_gate_at(
+            client, captured_at=datetime(2026, 10, 28, 4, 0, tzinfo=timezone.utc)
+        )
+
+
+def test_supabase_gate_reader_rejects_total_count_above_frozen_bound():
+    client = _GateClient(_many_metadata_rows(10001))
+    client.page_count_overrides = {0: 10001}
+
+    with pytest.raises(ValueError, match="safety bound"):
+        _read_completed_fixture_gate_at(
+            client, captured_at=datetime(2027, 1, 1, 4, 0, tzinfo=timezone.utc)
+        )
 
 
 def test_public_supabase_gate_reader_samples_runtime_utc_clock(monkeypatch):
