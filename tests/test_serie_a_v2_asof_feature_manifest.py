@@ -5,8 +5,18 @@ from datetime import datetime, timezone
 import pandas as pd
 import pytest
 
+import serie_a_v2_asof_feature_manifest as manifest_module
 from serie_a_v2_asof_feature_manifest import build_manifest
 from serie_a_v2_frozen_shadow_preview import shadow_preview
+
+
+@pytest.fixture(autouse=True)
+def allow_synthetic_v2_inference_access(monkeypatch):
+    import market_anchor_v2_direct_access as direct_access
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
+    )
 
 QUOTE = {
     "event_id": "test-v2-a",
@@ -33,6 +43,26 @@ def history():
         {**base, "Date": "15/10/2026", "HomeTeam": "Beta", "AwayTeam": "Delta",
          "FTHG": 8, "FTAG": 0, "FTR": "H"},
     ])
+
+
+def test_direct_feature_builder_denies_before_history_or_quote_access(monkeypatch):
+    import market_anchor_v2_direct_access as direct_access
+
+    def deny():
+        raise PermissionError("V2 frozen inference scope remains unresolved")
+
+    monkeypatch.setattr(direct_access, "require_v2_inference_access", deny)
+
+    class ForbiddenHistory:
+        def __getattribute__(self, _name):
+            pytest.fail("history must not be inspected before inference rights")
+
+    class ForbiddenQuotes:
+        def __iter__(self):
+            pytest.fail("quotes must not be iterated before inference rights")
+
+    with pytest.raises(PermissionError, match="V2 frozen inference scope remains unresolved"):
+        manifest_module.build_manifest(ForbiddenHistory(), ForbiddenQuotes())
 
 
 def test_exact_frozen_19_features_and_no_same_day_outcome_leakage():
