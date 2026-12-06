@@ -294,14 +294,13 @@ def verify_source_artifacts_for_candidates(
     return verified_shas
 
 
-def run_live_evaluation(client: Any, token: str, *, now: datetime | None = None, get=requests.get):
+def run_live_evaluation(client: Any, token: str, *, get=requests.get):
     if os.environ.get("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED") != "true":
         raise PermissionError("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED is not explicitly true")
-    if now is None:
-        now = datetime.now(timezone.utc)
-    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
-        raise ValueError("evaluation observation clock must have a real UTC offset")
-    now = now.astimezone(timezone.utc)
+    # Direct callers must enforce provider rights before any GitHub artifact
+    # discovery/download, not rely on main() having performed the same check.
+    require_personal_research_inference_scope()
+    now = datetime.now(timezone.utc)
     base = {
         "schema_version": "MARKET_ANCHOR_1X2_V2_PROSPECTIVE_MARKET_EVALUATION_RUN_V1",
         "run_at_utc": now.astimezone(timezone.utc).isoformat(),
@@ -445,7 +444,7 @@ def main() -> int:
     except PermissionError as exc:
         report = {
             "schema_version": "MARKET_ANCHOR_1X2_V2_PROSPECTIVE_MARKET_EVALUATION_RUN_V1",
-            "status": "BLOCKED_PRIVATE_STORAGE", "run_at_utc": datetime.now(timezone.utc).isoformat(),
+            "status": ("BLOCKED_PROVIDER_RIGHTS" if "frozen-inference scope" in str(exc) else "BLOCKED_PRIVATE_STORAGE"), "run_at_utc": datetime.now(timezone.utc).isoformat(),
             "candidate_sha256": evaluator.FROZEN_CANDIDATE_SHA256,
             "private_storage_verified": False,
             "target_outcomes_read": False, "target_outcomes_scored": False,
