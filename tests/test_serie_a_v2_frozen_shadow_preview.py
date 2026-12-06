@@ -198,6 +198,15 @@ def test_fallback_uses_latest_qualified_observation_only():
         v2_preview.shadow_preview([market(),market()], [features()], as_of_utc=NOW)
 
 
+def _authorize_source_first_saved_quote_read(monkeypatch):
+    import serie_a_v2_forward_capture as forward_capture
+
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-token")
+    monkeypatch.setattr(forward_capture, "require_original_forward_rights", lambda: None)
+    monkeypatch.setattr(forward_capture, "require_private_repository", lambda *, token: None)
+    return forward_capture._ORIGINAL_FORWARD_INTERNAL_AUTHORITY
+
+
 def test_read_only_saved_supabase_query_does_not_call_provider(monkeypatch):
     import serie_a_v2_forward_capture as forward_capture
 
@@ -213,18 +222,24 @@ def test_read_only_saved_supabase_query_does_not_call_provider(monkeypatch):
     )
 
     class Result:
-        data = [market()]
+        data = [{"id": 7, **market()}]
     class Q:
         def __init__(self): self.calls = []
         def select(self, v):
             timeline.append(("select", v))
             self.calls.append(("select", v))
-            assert "created_at" in v.split(",")
+            assert v.startswith("id,") and "created_at" in v.split(",")
             return self
         def eq(self, k, v): self.calls.append("eq");assert (k,v)==("league","SERIE_A");return self
         def gt(self, k, v): self.calls.append("gt"); assert k=="commence_time_utc";return self
-        def order(self, *a, **kw): self.calls.append("order");return self
-        def limit(self, n): self.calls.append("limit");assert n==1000;return self
+        def order(self, k, **kw):
+            self.calls.append("order")
+            assert (k, kw)==("id", {"desc": True})
+            return self
+        def limit(self, n):
+            self.calls.append("limit")
+            assert n==v2_preview.SAVED_QUOTE_PAGE_SIZE
+            return self
         def execute(self): self.calls.append("execute");return Result()
     class DB:
         def __init__(self): self.query=Q()
@@ -247,14 +262,10 @@ def test_read_only_saved_supabase_query_does_not_call_provider(monkeypatch):
 
 
 def test_saved_quote_reader_rejects_created_at_equal_to_snapshot(monkeypatch):
-    import serie_a_v2_forward_capture as forward_capture
-
-    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-token")
-    monkeypatch.setattr(forward_capture, "require_original_forward_rights", lambda: None)
-    monkeypatch.setattr(forward_capture, "require_private_repository", lambda *, token: None)
+    authorization = _authorize_source_first_saved_quote_read(monkeypatch)
 
     class Result:
-        data = [market(created_at=QUOTE)]
+        data = [{"id": 7, **market(created_at=QUOTE)}]
 
     class Query:
         def select(self, _value): return self
@@ -269,7 +280,123 @@ def test_saved_quote_reader_rejects_created_at_equal_to_snapshot(monkeypatch):
 
     with pytest.raises(ValueError, match="persisted at or before snapshot time"):
         v2_preview.fetch_saved_upcoming_serie_a_quotes(
-            DB(), now=NOW, _authorization=forward_capture._ORIGINAL_FORWARD_INTERNAL_AUTHORITY
+            DB(), now=NOW, _authorization=authorization
+        )
+
+
+def test_saved_quote_reader_uses_stable_keyset_pages_without_truncation(monkeypatch):
+    authorization = _authorize_source_first_saved_quote_read(monkeypatch)
+    monkeypatch.setattr(v2_preview, "SAVED_QUOTE_PAGE_SIZE", 2)
+    monkeypatch.setattr(v2_preview, "SAVED_QUOTE_MAX_ROWS", 4)
+    pages = {
+        None: [{"id": 9, **market(event_id="event-9")},
+               {"id": 8, **market(event_id="event-8")}],
+        8: [{"id": 7, **market(event_id="event-7")}],
+    }
+    calls = []
+
+    class Result:
+        def __init__(self, data): self.data = data
+
+    class Query:
+        def __init__(self): self.cursor = None
+        def select(self, value):
+            assert value.startswith("id,") and "created_at" in value
+            return self
+        def eq(self, *_args): return self
+        def gt(self, *_args): return self
+        def order(self, key, **kwargs):
+            assert key == "id" and kwargs == {"desc": True}
+            return self
+        def limit(self, value):
+            assert value == 2
+            return self
+        def lt(self, key, value):
+            assert key == "id"
+            self.cursor = value
+            return self
+        def execute(self):
+            calls.append(self.cursor)
+            return Result(pages.get(self.cursor, []))
+
+    class DB:
+        def table(self, _name): return Query()
+
+    rows = v2_preview.fetch_saved_upcoming_serie_a_quotes(
+        DB(), now=NOW, _authorization=authorization
+    )
+    assert [row["event_id"] for row in rows] == ["event-9", "event-8", "event-7"]
+    assert calls == [None, 8]
+    assert all("id" not in row for row in rows)
+
+
+def test_saved_quote_reader_fails_closed_on_duplicate_or_non_monotone_page_ids(monkeypatch):
+    authorization = _authorize_source_first_saved_quote_read(monkeypatch)
+    monkeypatch.setattr(v2_preview, "SAVED_QUOTE_PAGE_SIZE", 2)
+    pages = {
+        None: [{"id": 9, **market()}, {"id": 8, **market(event_id="event-8")}],
+        8: [{"id": 8, **market(event_id="duplicate-id")}],
+    }
+
+    class Result:
+        def __init__(self, data): self.data = data
+
+    class Query:
+        def __init__(self): self.cursor = None
+        def select(self, _value): return self
+        def eq(self, *_args): return self
+        def gt(self, *_args): return self
+        def order(self, *_args, **_kwargs): return self
+        def limit(self, _value): return self
+        def lt(self, _key, value): self.cursor = value; return self
+        def execute(self): return Result(pages.get(self.cursor, []))
+
+    class DB:
+        def table(self, _name): return Query()
+
+    with pytest.raises(ValueError, match="duplicate or non-monotone id"):
+        v2_preview.fetch_saved_upcoming_serie_a_quotes(
+            DB(), now=NOW, _authorization=authorization
+        )
+
+
+def test_saved_quote_reader_enforces_bounded_page_and_row_counts(monkeypatch):
+    authorization = _authorize_source_first_saved_quote_read(monkeypatch)
+    monkeypatch.setattr(v2_preview, "SAVED_QUOTE_PAGE_SIZE", 2)
+    monkeypatch.setattr(v2_preview, "SAVED_QUOTE_MAX_ROWS", 3)
+    pages = {
+        None: [{"id": 9, **market()}, {"id": 8, **market(event_id="event-8")}],
+        8: [{"id": 7, **market(event_id="event-7")},
+            {"id": 6, **market(event_id="event-6")}],
+    }
+
+    class Result:
+        def __init__(self, data): self.data = data
+
+    class Query:
+        def __init__(self): self.cursor = None
+        def select(self, _value): return self
+        def eq(self, *_args): return self
+        def gt(self, *_args): return self
+        def order(self, *_args, **_kwargs): return self
+        def limit(self, _value): return self
+        def lt(self, _key, value): self.cursor = value; return self
+        def execute(self): return Result(pages.get(self.cursor, []))
+
+    class DB:
+        def table(self, _name): return Query()
+
+    with pytest.raises(ValueError, match="pagination safety limit exceeded"):
+        v2_preview.fetch_saved_upcoming_serie_a_quotes(
+            DB(), now=NOW, _authorization=authorization
+        )
+
+
+def test_saved_quote_reader_rejects_naive_capture_clock(monkeypatch):
+    authorization = _authorize_source_first_saved_quote_read(monkeypatch)
+    with pytest.raises(ValueError, match="real UTC offset"):
+        v2_preview.fetch_saved_upcoming_serie_a_quotes(
+            object(), now=datetime(2026, 10, 13, 15, 0), _authorization=authorization
         )
 
 
