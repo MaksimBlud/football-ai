@@ -5,9 +5,13 @@ on:
     branches:
       - main
       - research/v2-live-runtime-lock-restack-on-1089-20261205-run11
+      - research/v2-shadow-validation-runtime-lock-on-1115-20261206-run11
     paths:
       - "research/locks/market-anchor-v2-forward-py312.lock"
       - "tests/test_serie_a_v2_live_runtime_lock.py"
+      - "tests/test_serie_a_v2_frozen_runtime_lock.py"
+      - ".github/workflows/market-anchor-1x2-v2-shadow-validation.yml"
+      - ".github/workflows/serie-a-frozen-v2-shadow-tests.yml"
       - ".github/workflows/serie-a-v2-forward-preview.yml"
       - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
       - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
@@ -17,9 +21,13 @@ on:
     branches:
       - main
       - research/v2-root-hold-provider-rights-preflight-20261204-run11
+      - research/v2-canonical-direct-access-repo-on-1112-20261206-run11
     paths:
       - "research/locks/market-anchor-v2-forward-py312.lock"
       - "tests/test_serie_a_v2_live_runtime_lock.py"
+      - "tests/test_serie_a_v2_frozen_runtime_lock.py"
+      - ".github/workflows/market-anchor-1x2-v2-shadow-validation.yml"
+      - ".github/workflows/serie-a-frozen-v2-shadow-tests.yml"
       - ".github/workflows/serie-a-v2-forward-preview.yml"
       - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
       - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
@@ -56,6 +64,6 @@ jobs:
           python -m pip check
       - name: Verify all V2 runtime consumers and frozen artifacts
         run: |
-          python -m py_compile tests/test_serie_a_v2_live_runtime_lock.py
-          python -m pytest -q tests/test_serie_a_v2_live_runtime_lock.py
+          python -m py_compile tests/test_serie_a_v2_live_runtime_lock.py tests/test_serie_a_v2_frozen_runtime_lock.py
+          python -m pytest -q tests/test_serie_a_v2_live_runtime_lock.py tests/test_serie_a_v2_frozen_runtime_lock.py
           git diff --exit-code origin/main...HEAD -- '*.pkl'
