@@ -745,6 +745,34 @@ def test_supabase_gate_reader_builds_attestation_from_actual_identity_only_rows(
 
 
 
+def test_supabase_gate_reader_rejects_exact_duplicate_raw_fixture_identity():
+    row = _metadata_rows(1)[0]
+    duplicate = dict(row)
+    duplicate["home_team"] = f" {row['home_team'].upper()} "
+    duplicate["away_team"] = row["away_team"].lower()
+    client = _GateClient([row, duplicate])
+
+    with pytest.raises(ValueError, match="exact duplicate source identity"):
+        _read_completed_fixture_gate_at(
+            client,
+            captured_at=datetime(2026, 10, 28, 4, 0, tzinfo=timezone.utc),
+        )
+
+
+def test_supabase_gate_reader_still_collapses_distinct_known_alias_rows():
+    rows = [
+        {"match_date": "2026-10-10", "home_team": "Atalanta BC", "away_team": "Sassuolo"},
+        {"match_date": "2026-10-10", "home_team": "Atalanta", "away_team": "Sassuolo"},
+    ]
+    identities, attestation = _read_completed_fixture_gate_at(
+        _GateClient(rows),
+        captured_at=datetime(2026, 10, 28, 4, 0, tzinfo=timezone.utc),
+    )
+
+    assert identities == {("2026-10-10", "Atalanta", "Sassuolo")}
+    assert attestation["completed_fixture_identity_count"] == 1
+
+
 def _many_metadata_rows(count):
     base = date(2026, 7, 1)
     return [
