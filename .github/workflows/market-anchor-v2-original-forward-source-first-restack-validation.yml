@@ -28,6 +28,8 @@ on:
       - "tests/test_serie_a_v2_current_form_source_capture.py"
       - "tests/test_serie_a_v2_cli_access_inventory.py"
       - "tests/test_serie_a_v2_workflow_external_access_hold.py"
+      - "tests/test_serie_a_v2_workflow_rights_preflight.py"
+      - ".github/workflows/market-anchor-v2-original-forward-source-first-restack-validation.yml"
       - "tests/test_serie_a_v2_atalanta_alias.py"
       - "tests/test_serie_a_v2_attest_real_source.py"
       - "tests/test_serie_a_v2_manual_quote_trigger_contract.py"
@@ -92,6 +94,7 @@ jobs:
             tests/test_serie_a_v2_current_form_source_capture.py \
             tests/test_serie_a_v2_cli_access_inventory.py \
             tests/test_serie_a_v2_workflow_external_access_hold.py \
+            tests/test_serie_a_v2_workflow_rights_preflight.py \
             tests/test_market_anchor_v2_source_capture_rights.py \
             tests/test_market_anchor_v2_source_rights.py
       - name: Enforce no production model artifact changes
