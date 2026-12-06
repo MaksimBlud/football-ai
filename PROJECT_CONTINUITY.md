@@ -1,3 +1,38 @@
+## 2026-12-06 04:47 UTC — Original V2 source-first restack, exact-head test evidence, and fresh pre-match availability
+
+### Fresh main, workflow, and repository privacy
+- Re-read repository metadata, latest commits, main `PROJECT_CONTINUITY.md`, the Original Forward workflow, and the open V2 PR chain. Main is still `40887ebb215730190d7a6c7a1693373ec4afcdfc`; main continuity blob is still `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b` and begins at the 2026-10-18 checkpoint. This update is confined to this existing Draft #985 branch.
+- GitHub repository metadata reports visibility **public**. Root #781 is OPEN / Ready for review at exact HEAD `d8bfd3d4eaf4dbd45619fea95248120e5087c55d`, with its exact-head push plus eight PR validation workflows all SUCCESS (9/9). Child #1089 is OPEN / Ready at `3764dde6ff5161561947d5e53a5953990cfaaa1d`, with exact-head push and PR checks both SUCCESS. #1089 requires the exact repository to be private before source/quote access and artifact upload; that condition is currently false. No repository visibility change was made.
+- Main `.github/workflows/serie-a-v2-forward-preview.yml` blob remains `48ce3b0d8e31c4cf293b94500e9c320047311467`. It retains the daily 08:08 UTC schedule and user-dispatch-only upstream quote workflow trigger. Root hold #781 is not merged, so its branch-only default-deny protections are not active on main.
+
+### Direct Original Forward CLI ordering defect confirmed on main
+- Main `serie_a_v2_forward_capture.py` blob is `5db02cbd1367ed25b994b152acf371421859a014`.
+- Its current `main()` at lines 273–280 checks repository identity, imports `database.supabase`, reads `fetch_saved_upcoming_serie_a_quotes`, and only then calls `discover_archives`. This is a concrete direct-CLI source-before-quote ordering defect; the scheduled workflow's preceding attestation does not protect a standalone CLI invocation.
+- Do not use this main CLI as evidence of safe source-first access. No CLI was run in this audit.
+
+### New original-forward restack and exact test evidence
+- [PR #1098](https://github.com/MaksimBlud/football-ai/pull/1098) is OPEN / Draft, stacked on #1095 at exact base `64a63e984683489d204f9f3eac53d7657e5255de`; its exact HEAD is `02a267e5f96af394cff98b9eaa288332a9aff441`.
+- Exact-head push validation [run #47607007177](https://github.com/MaksimBlud/football-ai/actions/runs/47607007177) completed SUCCESS. Its job log confirms **264 passed in 4.61s**, guarded entrypoint compilation succeeded, and the production-model diff guard passed. This is a push-event validation; the commit-specific PR-event query returned no separate PR workflow run, so do not describe it as a full PR-event matrix.
+- The restack now authenticates the exact successful source-producing `free-diagnostic` job and uses that job's `completed_at`, rather than workflow `updated_at`, as the source-before-quote boundary. It also authenticates the exact one-job `snapshot` job for user-dispatched quote-capture runs, checks workflow YAML blob SHA, binds saved quote rows to a canonical row SHA-256, and delays the Supabase import/read until after source/rights/private-repository preflight.
+- Standalone frozen-shadow, live diagnostic, and as-of feature-manifest CLIs are retired in this restack; live quote access is routed through the guarded original-forward orchestration. The exact branch diff contains no production `.pkl`, frozen candidate, weight, feature-order, scaler, imputer, or protocol change.
+- #1098 remains a child of #1095 → #1089 → #781. It must not be merged out of order. The exact push run is evidence of offline regressions only, not a live source capture or model-quality result.
+
+### Fresh read-only Supabase pre-match availability
+- Queried only aggregate columns from `public.odds_snapshots`; no odds values or score/result/settlement fields were selected. Strict chronology was `snapshot_time_utc < created_at < commence_time_utc`.
+- Across nine leagues: **3,966** rows, **3,915** strictly pre-match rows, **327** events with at least one such row, and **0** future events with a strictly pre-match row.
+- Serie A: 625 total rows, 620 strict pre-match rows, 63 events, 0 future pre-match events; last strict pre-match snapshot 2026-10-13 14:48:53 UTC. EPL's latest is 2026-10-09 15:25:57 UTC; all other league latest observations remain in September 2026.
+- A separate metadata-only query selected only `league, season, match_date, home_team, away_team` identity information from `public.league_finished_results`: Serie A 2026-2027 has 133 rows and 133 unique fixture identities, dated 2026-08-22 through 2026-11-30. These are feature-input identities only; they do not count toward the separate 30-prospective-forecast evaluation gate and no outcome fields were selected.
+- No current future pre-match quote cohort is available for original V2 forward inference. This is a data-availability limitation, not evidence for or against V2 quality.
+
+### Evaluation and safety boundary
+- Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19-feature order and original weights remain frozen. `active_lambda=0` remains the market and `shadow_lambda=1` remains research-only.
+- Prospective evaluation gate remains **0/30**. No target outcomes were read; no Brier/LogLoss or V2-over-market claim is available.
+- Supabase activity was SELECT-only. No provider request, odds-value read, target-outcome read, Supabase write/DDL, model fit/refit, threshold tuning, production `.pkl` change, main update/merge, repository privacy change, schedule change, or other-agent setting change occurred.
+- Existing RLS advisory remains critical for five unrelated tables: `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. No RLS DDL was applied; policies must be designed before any owner-authorized remediation.
+- HUMAN-MERGE only. No PR was merged and no live workflow was dispatched.
+
+---
+
 ## 2026-12-06 02:52 UTC — exact-head V2 CI refresh and pre-match quote ledger
 
 ### Fresh repository and workflow state
