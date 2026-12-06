@@ -106,7 +106,7 @@ LAST_LIVE_STEPS = {
 
 UPLOAD_STEPS = {
     ".github/workflows/serie-a-v2-forward-preview.yml": "Save immutable original V2 predictions and exact older source bytes",
-    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": "Archive diagnostic and exact public CSV bytes for provenance",
+    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": "Archive source-only manifest and exact public CSV bytes for provenance",
     ".github/workflows/serie-a-v2-current-form-forward-preview.yml": "Archive pre-kickoff V2 shadow and exact source ZIPs",
     ".github/workflows/serie-a-v2-current-form-source-capture.yml": "Archive source bytes and gate manifest for future quotes only",
     ".github/workflows/recover-market-anchor-v2-candidate.yml": "Archive recovered frozen V2 research candidate",
