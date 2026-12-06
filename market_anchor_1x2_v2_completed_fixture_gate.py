@@ -104,6 +104,7 @@ def _read_completed_fixture_gate_at(
     )
 
     identities: set[tuple[str, str, str]] = set()
+    raw_identities: set[tuple[str, str, str]] = set()
     team_fixture_by_day: dict[tuple[str, str], tuple[str, str, str]] = {}
     start = 0
     expected_total_rows: int | None = None
@@ -132,8 +133,20 @@ def _read_completed_fixture_gate_at(
                 raise ValueError("completed-fixture metadata contains an identity outside the frozen primary season")
             if match_day >= cutoff:
                 raise ValueError("completed-fixture metadata contains a same-day or future identity")
-            home = _canonical_team(row["home_team"])
-            away = _canonical_team(row["away_team"])
+            raw_home = row["home_team"]
+            raw_away = row["away_team"]
+            home = _canonical_team(raw_home)
+            away = _canonical_team(raw_away)
+            raw_identity = (
+                match_day.isoformat(),
+                raw_home.strip().casefold(),
+                raw_away.strip().casefold(),
+            )
+            if raw_identity in raw_identities:
+                raise ValueError(
+                    "completed-fixture metadata contains an exact duplicate source identity"
+                )
+            raw_identities.add(raw_identity)
             if home.casefold() == away.casefold():
                 raise ValueError("completed-fixture metadata contains identical canonical teams")
             identity = (match_day.isoformat(), home, away)
