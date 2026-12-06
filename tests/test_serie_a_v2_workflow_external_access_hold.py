@@ -101,6 +101,15 @@ WORKFLOWS = {
         ),
         "upload": "Archive pre-kickoff V2 shadow and exact source ZIPs",
     },
+    ".github/workflows/market-anchor-1x2-v2-prospective-evaluation.yml": {
+        "cron": None,
+        "live": (
+            "Verify source-before-quote artifacts and evaluate only after the frozen gate",
+        ),
+        "upload": "Archive metrics-only research report",
+        "live_gate": LIVE_GATE_WITH_MAIN_AND_NO_PUSH,
+        "upload_gate": UPLOAD_GATE_WITH_MAIN_AND_NO_PUSH,
+    },
     ".github/workflows/recover-market-anchor-v2-candidate.yml": {
         "cron": None,
         "live": (
@@ -241,6 +250,13 @@ CREDENTIAL_BINDINGS = {
     },
     ".github/workflows/serie-a-v2-current-form-forward-preview.yml": {
         "Generate read-only current-form V2 shadow from already saved quotes": {
+            "SUPABASE_URL": "${{ secrets.SUPABASE_URL }}",
+            "SUPABASE_KEY": "${{ secrets.SUPABASE_KEY }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
+    },
+    ".github/workflows/market-anchor-1x2-v2-prospective-evaluation.yml": {
+        "Verify source-before-quote artifacts and evaluate only after the frozen gate": {
             "SUPABASE_URL": "${{ secrets.SUPABASE_URL }}",
             "SUPABASE_KEY": "${{ secrets.SUPABASE_KEY }}",
             "GITHUB_TOKEN": "${{ github.token }}",
@@ -764,6 +780,10 @@ run: |
 OFFLINE_PYTHON_STEPS = {
     ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": {
         "Verify source access, no paid credentials",
+    },
+    ".github/workflows/market-anchor-1x2-v2-prospective-evaluation.yml": {
+        "Install read-only original V2 evaluator dependencies",
+        "Compile and test artifact bridge without live outcomes",
     },
 }
 SECRET_BINDING_MARKERS = (
