@@ -134,14 +134,16 @@ def _canonical_team(value: Any) -> str:
     return V2_ONLY_ALIASES.get(known, known)
 
 
-def count_unique_completed_primary_events(
+def completed_primary_event_identities(
     rows: list[Mapping[str, Any]], *, before_date: date
-) -> int:
-    """Count fixture identities only; never request or inspect goal/result fields."""
+) -> set[tuple[str, str, str]]:
+    """Return unique fixture identities only; never inspect goal/result fields."""
     unique: set[tuple[str, str, str]] = set()
     for row in rows:
         match_date = row.get("match_date")
-        if isinstance(match_date, date):
+        if isinstance(match_date, datetime):
+            parsed_date = match_date.date()
+        elif isinstance(match_date, date):
             parsed_date = match_date
         elif isinstance(match_date, str):
             try:
@@ -157,16 +159,48 @@ def count_unique_completed_primary_events(
         if home == away:
             raise ValueError("invalid primary event identity in gate metadata")
         unique.add((parsed_date.isoformat(), home, away))
-    return len(unique)
+    return unique
 
 
-def _read_completed_primary_event_count_unchecked(
-    client: Any, *, now: datetime, _authorization: object | None = None
+def count_unique_completed_primary_events(
+    rows: list[Mapping[str, Any]], *, before_date: date
 ) -> int:
-    """Internal metadata query; requires the capture orchestrator capability."""
+    return len(completed_primary_event_identities(rows, before_date=before_date))
+
+
+def event_identity_set_sha256(identities: set[tuple[str, str, str]]) -> str:
+    """Hash sorted date/home/away identities without storing outcome fields."""
+    payload = json.dumps(sorted(identities), separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(payload.encode("ascii")).hexdigest()
+
+
+def current_season_event_identities(frame: pd.DataFrame) -> set[tuple[str, str, str]]:
+    """Extract only date/team identity from an already validated completed CSV frame."""
+    required = {"Date", "HomeTeam", "AwayTeam"}
+    if not required.issubset(frame.columns):
+        raise ValueError("current-season CSV lacks fixture identity fields")
+    identities: set[tuple[str, str, str]] = set()
+    for _, row in frame.iterrows():
+        parsed_date = pd.to_datetime(
+            row["Date"], dayfirst=True, format="%d/%m/%Y", errors="raise"
+        ).date()
+        home = _canonical_team(row["HomeTeam"])
+        away = _canonical_team(row["AwayTeam"])
+        if home == away:
+            raise ValueError("current-season CSV has identical canonical teams")
+        identities.add((parsed_date.isoformat(), home, away))
+    if len(identities) != len(frame):
+        raise ValueError("current-season CSV identity set is not unique")
+    return identities
+
+
+def _read_completed_primary_event_metadata_unchecked(
+    client: Any, *, now: datetime, _authorization: object | None = None
+) -> list[dict[str, Any]]:
+    """Internal identity-only query; requires the capture orchestrator capability."""
     _require_source_capture_internal_authority(_authorization)
-    if now.tzinfo is None:
-        raise ValueError("feature-source gate clock must be timezone-aware")
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("feature-source gate clock must have a real UTC offset")
     cutoff = now.astimezone(timezone.utc).date().isoformat()
     rows: list[dict[str, Any]] = []
     start = 0
@@ -185,13 +219,25 @@ def _read_completed_primary_event_count_unchecked(
         page = response.data or []
         if not isinstance(page, list):
             raise ValueError("Supabase feature-source gate returned malformed event metadata")
+        if any(not isinstance(row, Mapping) or set(row) != {"match_date", "home_team", "away_team"} for row in page):
+            raise ValueError("Supabase feature-source gate returned fields outside the identity-only allowlist")
         rows.extend(page)
         if len(page) < page_size:
             break
         start += page_size
         if start > 10000:
             raise ValueError("Supabase feature-source gate pagination exceeded safety bound")
-    return count_unique_completed_primary_events(rows, before_date=now.astimezone(timezone.utc).date())
+    return rows
+
+
+def _read_completed_primary_event_count_unchecked(
+    client: Any, *, now: datetime, _authorization: object | None = None
+) -> int:
+    """Compatibility count helper; never selects scores or result fields."""
+    rows = _read_completed_primary_event_metadata_unchecked(
+        client, now=now, _authorization=_authorization
+    )
+    return len(completed_primary_event_identities(rows, before_date=now.astimezone(timezone.utc).date()))
 
 
 def _read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
@@ -202,12 +248,18 @@ def _read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
     )
 
 
-def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
-    """Read only fixture metadata after owner hold and provider source-capture clearance."""
+def read_completed_primary_event_metadata(client: Any, *, now: datetime) -> list[dict[str, Any]]:
+    """Read only fixture identity metadata after owner hold and provider rights checks."""
     _require_current_form_source_capture_access()
-    return _read_completed_primary_event_count_unchecked(
+    return _read_completed_primary_event_metadata_unchecked(
         client, now=now, _authorization=_SOURCE_CAPTURE_INTERNAL_AUTHORITY
     )
+
+
+def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
+    """Read only fixture metadata after owner hold and provider source-capture clearance."""
+    rows = read_completed_primary_event_metadata(client, now=now)
+    return len(completed_primary_event_identities(rows, before_date=now.astimezone(timezone.utc).date()))
 
 
 def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[pd.DataFrame, int]:
@@ -311,9 +363,13 @@ def _capture_source_archive_unchecked(
     ):
         raise FileExistsError("source archive output directory must be absent or empty")
 
-    gate_count = _read_completed_primary_event_count_unchecked(
+    metadata_rows = _read_completed_primary_event_metadata_unchecked(
         client, now=at, _authorization=_SOURCE_CAPTURE_INTERNAL_AUTHORITY
     )
+    metadata_identities = completed_primary_event_identities(
+        metadata_rows, before_date=at.date()
+    )
+    gate_count = len(metadata_identities)
     if not outcome_read_permitted(gate_count):
         raise RuntimeError(
             "current-form feature-source gate closed by preregistered V2 outcome-read gate: "
@@ -322,7 +378,7 @@ def _capture_source_archive_unchecked(
         )
 
     # Stage beside the destination so the final directory rename is atomic.
-    # Any failure after historical files are written discards the whole staging tree.
+    # Current CSV identity equality is checked before any historical CSV download.
     output_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(
         prefix=f".{output_dir.name}.staging-",
@@ -334,6 +390,7 @@ def _capture_source_archive_unchecked(
             at=at,
             preregistered_gate=preregistered_gate,
             gate_count=gate_count,
+            metadata_identities=metadata_identities,
             access=access,
             get=get,
             history_fetch=history_fetch,
@@ -368,6 +425,7 @@ def _capture_source_archive_contents_unchecked(
     at: datetime,
     preregistered_gate: Mapping[str, Any],
     gate_count: int,
+    metadata_identities: set[tuple[str, str, str]],
     access: Mapping[str, Any],
     get=requests.get,
     history_fetch=fetch_public_history,
@@ -376,10 +434,9 @@ def _capture_source_archive_contents_unchecked(
 ) -> dict:
     """Build source bytes only when called with the orchestrator capability."""
     _require_source_capture_internal_authority(_authorization)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    old_history, old_audit = history_fetch(get=get, capture_dir=output_dir)
-    if old_history.empty or len(old_audit) != len(_source_codes()):
-        raise ValueError("original frozen historical source archive incomplete")
+    if len(metadata_identities) != gate_count or gate_count < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:
+        raise ValueError("current-form metadata identity set differs from its frozen gate count")
+
     response = get(CURRENT_URL, timeout=30, allow_redirects=False)
     response.raise_for_status()
     if response.status_code != 200:
@@ -389,10 +446,27 @@ def _capture_source_archive_contents_unchecked(
     raw = response.content
     observed_at = _clock_utc(clock, field="current-season source observation clock")
     current_rows, excluded_rows = validate_current_season_csv(raw, captured_at=observed_at)
+    csv_identities = current_season_event_identities(current_rows)
+    if metadata_identities != csv_identities:
+        missing_from_csv = len(metadata_identities - csv_identities)
+        extra_in_csv = len(csv_identities - metadata_identities)
+        raise RuntimeError(
+            "current-form source fixture identity mismatch: "
+            f"{missing_from_csv} Supabase metadata fixtures absent from CSV; "
+            f"{extra_in_csv} CSV fixtures absent from Supabase metadata"
+        )
     if len(current_rows) < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:
         raise RuntimeError(
             "public current-season source has fewer completed prior-day matches than the feature-source gate"
         )
+    metadata_identity_sha256 = event_identity_set_sha256(metadata_identities)
+    csv_identity_sha256 = event_identity_set_sha256(csv_identities)
+
+    # Historical downloads are deliberately after exact identity reconciliation.
+    output_dir.mkdir(parents=True, exist_ok=True)
+    old_history, old_audit = history_fetch(get=get, capture_dir=output_dir)
+    if old_history.empty or len(old_audit) != len(_source_codes()):
+        raise ValueError("original frozen historical source archive incomplete")
     current_path = output_dir / CURRENT_FILENAME
     current_path.write_bytes(raw)
     audits = list(old_audit) + [{
@@ -457,6 +531,13 @@ def _capture_source_archive_contents_unchecked(
             "checked_at_utc": at.isoformat(),
             "metadata_fields_read": ["match_date", "home_team", "away_team"],
             "score_or_result_fields_selected_for_gate": False,
+            "metadata_event_identity_sha256": metadata_identity_sha256,
+            "csv_event_identity_sha256": csv_identity_sha256,
+            "matched_event_identity_count": len(metadata_identities),
+            "gate_fixture_identity_count": len(metadata_identities),
+            "gate_fixture_identities": [list(identity) for identity in sorted(metadata_identities)],
+            "gate_fixture_identity_sha256": metadata_identity_sha256,
+            "event_identity_sets_match": metadata_identities == csv_identities,
             "uses_exact_preregistered_outcome_read_gate": True,
             "protocol_blob_sha1": preregistered_gate["protocol_blob_sha1"],
             "passed": outcome_read_permitted(gate_count),
