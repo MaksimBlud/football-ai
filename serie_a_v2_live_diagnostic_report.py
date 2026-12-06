@@ -18,6 +18,7 @@ import pandas as pd
 import requests
 
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
+from market_anchor_v2_direct_access import require_v2_source_capture_access
 from serie_a_v2_asof_feature_manifest import build_manifest
 from serie_a_v2_frozen_shadow_preview import (
     fetch_saved_upcoming_serie_a_quotes, parse_utc, shadow_preview,
@@ -40,6 +41,7 @@ def _source_codes() -> list[str]:
 
 def fetch_public_history(*, get=requests.get, capture_dir: Path | None = None) -> tuple[pd.DataFrame, list[dict]]:
     """Explicit, bounded configured public URLs; never odds API, never cache guess."""
+    require_v2_source_capture_access()
     all_frames = []
     audit = []
     if capture_dir is not None:
