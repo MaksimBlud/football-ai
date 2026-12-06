@@ -768,6 +768,47 @@ def test_supabase_gate_reader_rejects_same_day_identity_even_if_query_returns_it
         )
 
 
+@pytest.mark.parametrize(
+    "match_date",
+    [
+        datetime(2026, 10, 10, 12, 0, tzinfo=timezone.utc),
+        datetime(2026, 10, 10, 12, 0),
+    ],
+)
+def test_supabase_gate_reader_rejects_datetime_match_date_metadata(match_date):
+    rows = _metadata_rows(1)
+    rows[0]["match_date"] = match_date
+    with pytest.raises(ValueError, match="match_date must be date-only"):
+        _read_completed_fixture_gate_at(
+            _GateClient(rows),
+            captured_at=datetime(2026, 10, 28, 4, 0, tzinfo=timezone.utc),
+        )
+
+
+def test_supabase_gate_reader_rejects_same_team_in_multiple_fixtures_on_one_day():
+    rows = [
+        {"match_date": "2026-10-10", "home_team": "Roma", "away_team": "Sassuolo"},
+        {"match_date": "2026-10-10", "home_team": "Milan", "away_team": "Sassuolo"},
+    ]
+    with pytest.raises(ValueError, match="team in multiple fixtures on the same day"):
+        _read_completed_fixture_gate_at(
+            _GateClient(rows),
+            captured_at=datetime(2026, 10, 28, 4, 0, tzinfo=timezone.utc),
+        )
+
+
+def test_supabase_gate_reader_canonicalizes_alias_before_same_day_team_uniqueness():
+    rows = [
+        {"match_date": "2026-10-10", "home_team": "Atalanta BC", "away_team": "Sassuolo"},
+        {"match_date": "2026-10-10", "home_team": "Atalanta", "away_team": "Bologna"},
+    ]
+    with pytest.raises(ValueError, match="team in multiple fixtures on the same day"):
+        _read_completed_fixture_gate_at(
+            _GateClient(rows),
+            captured_at=datetime(2026, 10, 28, 4, 0, tzinfo=timezone.utc),
+        )
+
+
 def test_supabase_gate_reader_rejects_reversed_duplicate_identity():
     rows = [
         {"match_date": "2026-10-10", "home_team": "Home", "away_team": "Away"},
