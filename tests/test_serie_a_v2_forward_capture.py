@@ -29,7 +29,7 @@ from serie_a_v2_forward_capture import (
 NOW = datetime(2026, 10, 14, 7, 0, tzinfo=timezone.utc)
 AFTER_CAPTURE = datetime(2026, 10, 14, 6, 0, tzinfo=timezone.utc)
 
-_REAL_SOURCE_CAPTURE_RIGHTS = v2_access.require_v2_source_capture_rights
+_REAL_SOURCE_CAPTURE_RIGHTS = v2_access.require_v2_source_capture_access
 _REAL_INFERENCE_RIGHTS = inference_rights.require_personal_research_inference_scope
 
 
@@ -41,7 +41,7 @@ def _synthetic_original_forward_rights(monkeypatch):
     monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
     monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
     monkeypatch.setattr(
-        v2_access, "require_v2_source_capture_rights",
+        v2_access, "require_v2_source_capture_access",
         lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
     )
     monkeypatch.setattr(
@@ -1799,7 +1799,7 @@ def test_original_forward_metadata_helper_blocks_on_real_provider_hold_before_pr
         calls.append("http")
         raise AssertionError("GitHub metadata HTTP must not run while provider rights are held")
     monkeypatch.setattr(forward_capture, "require_private_repository", forbidden_private)
-    monkeypatch.setattr(v2_access, "require_v2_source_capture_rights", _REAL_SOURCE_CAPTURE_RIGHTS)
+    monkeypatch.setattr(v2_access, "require_v2_source_capture_access", _REAL_SOURCE_CAPTURE_RIGHTS)
     monkeypatch.setattr(inference_rights, "require_personal_research_inference_scope", _REAL_INFERENCE_RIGHTS)
     with pytest.raises(PermissionError, match="automated source capture is not permitted"):
         forward_capture._github_json(
@@ -1812,7 +1812,7 @@ def test_original_forward_metadata_helper_blocks_on_real_provider_hold_before_pr
 def test_original_forward_rights_gate_requires_separate_inference_scope_after_source_capture(monkeypatch):
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     calls = []
-    monkeypatch.setattr(v2_access, "require_v2_source_capture_rights", lambda: calls.append("source") or {"scope_status": "SYNTHETIC"})
+    monkeypatch.setattr(v2_access, "require_v2_source_capture_access", lambda: calls.append("source") or {"scope_status": "SYNTHETIC"})
     def deny_inference():
         calls.append("inference")
         raise PermissionError("frozen inference scope unresolved")
