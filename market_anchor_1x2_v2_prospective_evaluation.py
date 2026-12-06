@@ -297,6 +297,8 @@ def verify_source_artifacts_for_candidates(
 def run_live_evaluation(client: Any, token: str, *, get=requests.get):
     if os.environ.get("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED") != "true":
         raise PermissionError("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED is not explicitly true")
+    if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY or os.environ.get("GITHUB_REF") != "refs/heads/main":
+        raise PermissionError("live evaluation is allowed only in the canonical repository on main")
     # Direct callers must enforce provider rights before any GitHub artifact
     # discovery/download, not rely on main() having performed the same check.
     require_personal_research_inference_scope()
