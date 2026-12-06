@@ -3,6 +3,7 @@ name: Original V2 Source-First Restack Validation
 on:
   push:
     branches:
+      - research/v2-original-forward-source-first-restack-on-1095-20261206-run11
       - research/v2-original-v2-source-only-collector-on-1098-20261206-run11
     paths:
       - "serie_a_v2_forward_capture.py"
