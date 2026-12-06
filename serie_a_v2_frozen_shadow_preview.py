@@ -109,6 +109,8 @@ def shadow_preview(
     if as_of_utc.tzinfo is None:
         raise ValueError("as_of_utc must be timezone-aware")
     now = as_of_utc.astimezone(timezone.utc)
+    from market_anchor_v2_direct_access import require_v2_inference_access
+    require_v2_inference_access()
     original = load_verified_original()
     feature_keys = tuple(original["features"])
     feature_by_key: dict[tuple[str, str, str, datetime], Mapping[str, Any]] = {}
@@ -248,6 +250,8 @@ def shadow_preview(
 
 def fetch_saved_upcoming_serie_a_quotes(client: Any, *, now: datetime) -> list[dict]:
     """Read *existing* observations only. No odds provider call or DB write."""
+    from market_anchor_v2_direct_access import require_v2_inference_access
+    require_v2_inference_access()
     items = (
         client.table("odds_snapshots")
         .select(",".join(MARKET_KEYS))
@@ -268,6 +272,8 @@ def main() -> None:
     parser.add_argument("--saved-supabase-quotes", action="store_true", required=True,
                         help="Read existing odds_snapshots only; never calls Odds API")
     args = parser.parse_args()
+    from market_anchor_v2_direct_access import require_v2_inference_access
+    require_v2_inference_access()
     from database import supabase
     now = datetime.now(timezone.utc)
     features = json.loads(args.features_json.read_text(encoding="utf-8"))
