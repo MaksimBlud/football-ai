@@ -123,6 +123,8 @@ def _assert_original_v2_source_embargo(history: pd.DataFrame, audit: list[dict],
 
 def make_report(quotes: list[dict], history: pd.DataFrame, source_audit: list[dict], *,
                 as_of_utc: datetime) -> dict:
+    from market_anchor_v2_direct_access import require_v2_inference_access
+    require_v2_inference_access()
     if not source_audit:
         raise ValueError("history provenance required")
     if as_of_utc.tzinfo is None:
@@ -195,6 +197,8 @@ def main() -> None:
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--raw-source-dir", type=Path, required=True)
     args = p.parse_args()
+    from market_anchor_v2_direct_access import require_v2_inference_access
+    require_v2_inference_access()
     from database import supabase
     now = datetime.now(timezone.utc)
     quotes = fetch_saved_upcoming_serie_a_quotes(supabase, now=now)
