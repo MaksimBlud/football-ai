@@ -1,3 +1,32 @@
+## 2026-12-06 02:52 UTC — exact-head V2 CI refresh and pre-match quote ledger
+
+### Fresh repository and workflow state
+- Re-read repository metadata, the exact `main` commit, `PROJECT_CONTINUITY.md`, the Original Forward workflow, and the open V2 PR chain. Main remains `40887ebb215730190d7a6c7a1693373ec4afcdfc` (commit time 2026-10-18 08:20:05 UTC); main continuity blob remains `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`. This addendum is on the existing Draft #985 branch only.
+- Main `.github/workflows/serie-a-v2-forward-preview.yml` still has its 08:08 UTC daily schedule, a user-dispatch-only `Serie A Odds Snapshots` workflow_run path, and job-level Supabase credentials. The fail-closed root hold #781 is not merged, so its branch-only flag has no effect on main yet.
+- #781 remains OPEN / Ready for review at exact HEAD `d8bfd3d4eaf4dbd45619fea95248120e5087c55d`. Exact-head push run [#47331768433](https://github.com/MaksimBlud/football-ai/actions/runs/47331768433) and eight exact-head PR validation runs (including frozen V2 shadow tests) are all SUCCESS: 9/9 combined. Its six workflow changes default live access to false, step-scope credentials, gate all live/source/artifact steps, and preserve the existing schedules. HUMAN-MERGE only; no merge was performed.
+- Child provider-rights PR #1089 remains OPEN at `3764dde6ff5161561947d5e53a5953990cfaaa1d`; exact-head push [#47405184626](https://github.com/MaksimBlud/football-ai/actions/runs/47405184626) and PR [#47405193003](https://github.com/MaksimBlud/football-ai/actions/runs/47405193003) both SUCCESS. It remains dependent on #781.
+
+### Exact-head source/quote integrity PRs
+- #1092 remains OPEN / Ready for review at `92212a5ffd1846a6ea014ca74674f992d0dd42d8`; all seven exact-head PR workflows are SUCCESS. It requires real UTC offsets for original source clocks.
+- #1094 remains OPEN / Ready for review at `56fac42ff1da6d8cb9babbae769644d52b7f43ab`; all seven exact-head PR workflows are SUCCESS. It requires persisted quote time strictly after the source snapshot and before kickoff.
+- #1096 remains OPEN / Draft, stacked on #1094 at exact parent `56fac42ff1da6d8cb9babbae769644d52b7f43ab`; exact current HEAD `254747912bbb5be3bf6eb2cb83cd3db3e038025b`. Push run [#47568357051](https://github.com/MaksimBlud/football-ai/actions/runs/47568357051) completed SUCCESS; job log confirms **105 tests passed** and the production-model diff guard passed. Earlier attempt #47568305190 failed on a prior commit; it is superseded by the successful exact-current-HEAD run. This change uses bounded descending primary-key pages to avoid PostgREST's single-response row cap; no odds provider or write path is added.
+- #1097 remains OPEN / Draft, stacked on #1092 at exact parent `92212a5ffd1846a6ea014ca74674f992d0dd42d8`; exact current HEAD `98251446103ae23b3838fc0b471f7df0d0f2a310`. Push run [#47573888063](https://github.com/MaksimBlud/football-ai/actions/runs/47573888063) completed SUCCESS; job log confirms **101 tests passed** and the production-model diff guard passed. It compares the complete set of completed-event identities from the allowed metadata fields with the current CSV identity set and fails closed on any mismatch. Its exact-head validation is a push run; no separate PR-event run was returned for this head.
+- #1093 remains OPEN / Draft, stacked on the prospective artifact-persistence branch; its evaluator workflow defaults live access to false and scopes Supabase/GitHub credentials only to the gated evaluation step. #1040 → #1041 → #1042 and #1083 remain separate source-first/canonical-date chains; do not duplicate or reorder their ancestry.
+
+### Fresh read-only pre-match odds ledger check
+- Queried only aggregate metadata from `public.odds_snapshots`; selected no odds values, score/result/settlement fields, or target outcomes. Strict pre-match condition: `snapshot_time_utc < commence_time_utc`, `created_at < commence_time_utc`, and `snapshot_time_utc <= created_at`.
+- Across nine leagues: **3,966** rows, **3,915** strictly pre-kickoff rows, **327** events with at least one strictly pre-kickoff row, and **0** future events with a strictly pre-kickoff row.
+- By league (strict rows / all rows; strict events): Bundesliga 394/404; 35 events. EPL 1,135/1,151; 70. Eredivisie 410/412; 39. La Liga 798/806; 52. Ligue 1 387/394; 35. Primeira Liga 9/9; 9. RPL 153/156; 15. Serie A 620/625; 63. Turkey Super Lig 9/9; 9.
+- Latest strict pre-match snapshot by league: Bundesliga 2026-09-11 15:49:52 UTC; EPL 2026-10-09 15:25:57 UTC; Eredivisie 2026-09-11 15:50:20 UTC; La Liga 2026-09-11 15:45:28 UTC; Ligue 1 2026-09-11 15:49:24 UTC; Primeira Liga 2026-09-11 16:06:24 UTC; RPL 2026-09-05 15:07:55 UTC; Serie A 2026-10-13 14:48:53 UTC; Turkey Super Lig 2026-09-11 16:06:26 UTC.
+- This confirms no currently stored future pre-kickoff quote cohort is available for original V2 prospective inference. It is an availability limitation, not evidence for or against V2 quality.
+
+### Research boundary
+- Original candidate, 19-feature order, frozen weights/scaler/imputer, `active_lambda=0`, and `shadow_lambda=1` were not changed. No target outcomes were read. No forecast, Brier, or LogLoss result is claimed from this query.
+- Supabase activity was SELECT-only. No Supabase write/DDL, paid provider request, production `.pkl` change, model refit, threshold tuning, main write/merge, schedule change, or other-agent setting change occurred.
+- This update records CI and pre-match availability evidence only; it does not open the 30-primary-completed-event evaluation gate or authorize provider capture.
+  
+---
+
 ## 2026-12-04 19:10 UTC — exact main V2 runs, no future quotes, and rights-preflight PR
 
 ### Fresh main and frozen candidate
