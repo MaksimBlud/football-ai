@@ -1,4 +1,5 @@
 from datetime import datetime
+import inspect
 from pathlib import Path
 
 import ast
@@ -208,6 +209,7 @@ def test_live_market_only_bridge_uses_guarded_runner_and_lazy_outcome_callback(m
     import market_anchor_1x2_v2_prospective_evaluation as live
 
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setattr(live, "require_personal_research_inference_scope", lambda: None)
     monkeypatch.setattr(
         live,
         "require_private_repository_for_source_artifacts",
@@ -287,7 +289,6 @@ def test_live_market_only_bridge_uses_guarded_runner_and_lazy_outcome_callback(m
     report = live.run_live_evaluation(
         client,
         "read-only-test-token",
-        now=datetime.fromisoformat("2026-11-05T12:00:00+00:00"),
         get=lambda *_args, **_kwargs: None,
     )
 
@@ -320,6 +321,7 @@ def test_public_repository_blocks_before_forward_artifact_listing_or_supabase_re
     import market_anchor_1x2_v2_prospective_evaluation as live
 
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setattr(live, "require_personal_research_inference_scope", lambda: None)
     monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
     calls = []
 
@@ -340,7 +342,6 @@ def test_public_repository_blocks_before_forward_artifact_listing_or_supabase_re
         live.run_live_evaluation(
             Client(),
             "synthetic-read-only-token",
-            now=datetime.fromisoformat("2026-11-08T03:00:00+00:00"),
             get=fake_get,
         )
 
@@ -369,7 +370,6 @@ def test_private_repository_gate_precedes_forward_artifact_listing(monkeypatch):
     report = live.run_live_evaluation(
         object(),
         "synthetic-read-only-token",
-        now=datetime.fromisoformat("2026-11-08T03:00:00+00:00"),
         get=fake_get,
     )
 
@@ -443,6 +443,46 @@ def test_prospective_evaluator_workflow_uses_the_frozen_python_lock():
     assert "schedule:" not in text
     assert 'MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED: "false"' in text
 
+
+
+
+def test_direct_live_runner_requires_provider_inference_rights_before_private_or_artifact_reads(monkeypatch):
+    import market_anchor_1x2_v2_prospective_evaluation as live
+
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    calls = []
+
+    def deny_rights():
+        calls.append("provider_rights")
+        raise PermissionError("frozen-inference scope remains unresolved")
+
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("provider rights must be checked before private storage or artifact reads")
+
+    monkeypatch.setattr(live, "require_personal_research_inference_scope", deny_rights)
+    monkeypatch.setattr(live, "require_private_repository_for_source_artifacts", forbidden)
+    monkeypatch.setattr(live, "discover_forward_artifacts", forbidden)
+
+    with pytest.raises(PermissionError, match="frozen-inference scope remains unresolved"):
+        live.run_live_evaluation(object(), "read-only-test-token")
+
+    assert calls == ["provider_rights"]
+
+
+def test_direct_live_runner_provider_rights_precede_privacy_and_artifact_reads_in_source():
+    source = (ROOT / "market_anchor_1x2_v2_prospective_evaluation.py").read_text(encoding="utf-8")
+    live = source[source.index("def run_live_evaluation"):source.index("def main()")]
+    rights = live.find("require_personal_research_inference_scope()")
+    privacy = live.find("require_private_repository_for_source_artifacts(")
+    artifacts = live.find("discover_forward_artifacts(")
+    assert rights >= 0 and privacy >= 0 and artifacts >= 0
+    assert rights < privacy < artifacts
+
+
+def test_direct_live_runner_does_not_accept_a_caller_supplied_observation_clock():
+    import market_anchor_1x2_v2_prospective_evaluation as live
+
+    assert "now" not in inspect.signature(live.run_live_evaluation).parameters
 
 
 def test_run_live_evaluation_default_deny_precedes_private_lookup_and_artifact_reads(monkeypatch):
