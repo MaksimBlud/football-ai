@@ -217,6 +217,11 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["feature_source_gate"]["passed"] is True
     assert report["feature_source_gate"]["observed_completed_primary_events"] == 30
     assert report["feature_source_gate"]["score_or_result_fields_selected_for_gate"] is False
+    assert report["feature_source_gate"]["event_identity_sets_match"] is True
+    assert report["feature_source_gate"]["matched_event_identity_count"] == 30
+    assert report["feature_source_gate"]["metadata_event_identity_sha256"] == report["feature_source_gate"]["csv_event_identity_sha256"]
+    assert report["feature_source_gate"]["gate_fixture_identity_count"] == 30
+    assert len(report["feature_source_gate"]["gate_fixture_identities"]) == 30
     assert report["historical_old_season_file_count"] == 10
     assert report["source_file_count"] == 11
     assert report["current_season_code"] == CURRENT_CODE == "2627"
@@ -230,3 +235,69 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["target_outcome_evaluation_gate"]["outcome_gate_open"] is False
     assert report["paid_provider_calls"] == report["supabase_writes"] == 0
     assert report["model_refit_or_promotion"] is False
+
+@pytest.mark.parametrize("metadata_count,csv_count", [(31, 30), (30, 31)])
+def test_source_capture_rejects_metadata_csv_identity_mismatch_before_old_history_download(
+    tmp_path, metadata_count, csv_count
+):
+    calls = []
+
+    class Response:
+        status_code = 200
+        url = CURRENT_URL
+        content = current_csv(n=csv_count)
+
+        def raise_for_status(self):
+            return None
+
+    def forbidden_history(**_kwargs):
+        calls.append("old-history")
+        raise AssertionError("historical source must not be fetched after an identity mismatch")
+
+    with pytest.raises(RuntimeError, match="fixture identity mismatch"):
+        capture_source_archive(
+            output_dir=tmp_path / "not-published",
+            client=FakeQuery(event_rows(metadata_count)),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=lambda *_args, **_kwargs: calls.append("current-csv") or Response(),
+            history_fetch=forbidden_history,
+            clock=lambda: datetime(2026, 10, 18, 8, 1, tzinfo=timezone.utc),
+        )
+
+    assert calls == ["current-csv"]
+    assert not (tmp_path / "not-published").exists()
+
+
+def test_source_capture_rejects_same_count_but_different_fixture_identity_before_old_history_download(
+    tmp_path,
+):
+    # Equal counts must not conceal a different fixture set.
+    raw = current_csv(n=30).replace(b"Home 29", b"Unexpected Home 29", 1)
+    calls = []
+
+    class Response:
+        status_code = 200
+        url = CURRENT_URL
+        content = raw
+
+        def raise_for_status(self):
+            return None
+
+    def forbidden_history(**_kwargs):
+        calls.append("old-history")
+        raise AssertionError("historical source must not be fetched after an identity mismatch")
+
+    output_dir = tmp_path / "same-count-different-identities"
+    with pytest.raises(RuntimeError, match="fixture identity mismatch"):
+        capture_source_archive(
+            output_dir=output_dir,
+            client=FakeQuery(event_rows(30)),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=lambda *_args, **_kwargs: calls.append("current-csv") or Response(),
+            history_fetch=forbidden_history,
+            clock=lambda: datetime(2026, 10, 18, 8, 1, tzinfo=timezone.utc),
+        )
+
+    assert calls == ["current-csv"]
+    assert not output_dir.exists()
+
