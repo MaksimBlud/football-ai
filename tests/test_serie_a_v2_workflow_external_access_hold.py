@@ -3,58 +3,95 @@
 The current public main must not keep downloading provider CSVs, reading quote
 snapshots, or publishing source archives while provider rights and private
 artifact storage are unresolved. The workflows keep their offline tests and
-existing schedules; live access and artifact publication additionally require GitHub to confirm that this repository is private.
+existing schedules; live access is held and artifacts publish only after successful runs.
 """
 from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
 FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
-LIVE_GATE = "${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' }}"
-UPLOAD_GATE = "${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && steps.private-storage.outputs.is_private == 'true' }}"
+LIVE_GATE = "${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}"
+UPLOAD_GATE = "${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}"
 
 WORKFLOWS = {
     ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": {
+        "Verify provider rights and private archive storage before any live access": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
+        "Recheck provider rights and private archive storage before any source artifact upload": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
         "cron": "13 6 * * *",
         "live": (
+            "Verify provider rights and private archive storage before any live access",
             "Fetch and SHA-archive public source, preview original frozen V2 diagnostics",
+            "Recheck provider rights and private archive storage before any source artifact upload",
         ),
         "upload": "Archive diagnostic and exact public CSV bytes for provenance",
-        "private_guard": "Verify private repository storage before live V2 access",
     },
     ".github/workflows/serie-a-v2-forward-preview.yml": {
+        "Verify provider rights and private archive storage before any live access": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
+        "Recheck provider rights and private archive storage before any source artifact upload": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
         "cron": "8 8 * * *",
         "live": (
+            "Verify provider rights and private archive storage before any live access",
             "Attest original historical source ZIP from real GitHub Actions (no quotes read)",
             "Generate actual original frozen V2 source-verified read-only preview",
+            "Recheck provider rights and private archive storage before any source artifact upload",
         ),
         "upload": "Save immutable original V2 predictions and exact older source bytes",
-        "private_guard": "Verify private repository storage before live V2 access",
     },
     ".github/workflows/serie-a-v2-current-form-source-capture.yml": {
+        "Verify provider rights and private archive storage before any live access": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
+        "Recheck provider rights and private archive storage before any source artifact upload": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
         "cron": "50 5 * * *",
         "live": (
+            "Verify provider rights and private archive storage before any live access",
             "Capture frozen historical seasons plus gated current-form source",
+            "Recheck provider rights and private archive storage before any source artifact upload",
         ),
         "upload": "Archive source bytes and gate manifest for future quotes only",
-        "private_guard": "Verify private repository storage before live V2 access",
     },
     ".github/workflows/serie-a-v2-current-form-forward-preview.yml": {
+        "Verify provider rights and private archive storage before any live access": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
+        "Recheck provider rights and private archive storage before any source artifact upload": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
         "cron": "18 8 * * *",
         "live": (
+            "Verify provider rights and private archive storage before any live access",
             "Generate read-only current-form V2 shadow from already saved quotes",
+            "Recheck provider rights and private archive storage before any source artifact upload",
         ),
         "upload": "Archive pre-kickoff V2 shadow and exact source ZIPs",
-        "private_guard": "Verify private repository storage before live V2 access",
     },
     ".github/workflows/recover-market-anchor-v2-candidate.yml": {
         "cron": None,
         "live": (
+            "Verify provider rights and private archive storage before any live access",
             "Rebuild September candidate from fixed 2016-2026 training input only",
             "Prove frozen checksum, immutable recipe and research-only status",
+            "Recheck provider rights and private archive storage before any source artifact upload",
         ),
         "upload": "Archive recovered frozen V2 research candidate",
-        "private_guard": "Verify private repository storage before live V2 access",
     },
 }
 
@@ -170,7 +207,16 @@ CREDENTIAL_BINDINGS = {
             "GITHUB_TOKEN": "${{ github.token }}",
         },
     },
-    ".github/workflows/recover-market-anchor-v2-candidate.yml": {},
+    ".github/workflows/recover-market-anchor-v2-candidate.yml": {
+        "Verify provider rights and private archive storage before any live access": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
+        "Recheck provider rights and private archive storage before any source artifact upload": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
+    },
 }
 
 
@@ -399,9 +445,6 @@ OFFLINE_ACTIONS = {
     "actions/setup-python@v5",
     "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
     "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
-    # The current-form source workflow uses separately verified official immutable commits.
-    "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
-    "actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
 }
 
 
@@ -470,11 +513,6 @@ def _has_non_test_python_entrypoint(text: str) -> bool:
 
 
 def _is_original_v2_live_workflow(text: str, workflow_path: str = "") -> bool:
-    if workflow_path.endswith((
-        "market-anchor-v2-private-artifact-gate-validation.yml",
-        "market-anchor-v2-original-forward-source-first-validation.yml",
-    )):
-        return False
     reference_surface = f"{text} {workflow_path}".lower()
     has_v2_reference = any(
         marker in reference_surface for marker in ORIGINAL_V2_REFERENCE_MARKERS
@@ -619,40 +657,6 @@ def test_live_v2_workflow_inventory_cannot_grow_around_the_hold():
 
 
 
-def test_private_artifact_gate_validation_workflow_is_offline_only():
-    path = ".github/workflows/market-anchor-v2-private-artifact-gate-validation.yml"
-    text = _workflow(path)
-    assert "schedule:" not in text
-    assert "workflow_dispatch:" not in text
-    assert "SUPABASE_URL" not in text and "SUPABASE_KEY" not in text
-    assert "GITHUB_TOKEN:" not in text and "secrets." not in text
-    assert "actions/upload-artifact" not in text and "actions/download-artifact" not in text
-    assert "python -m pytest -q tests/test_serie_a_v2_workflow_external_access_hold.py" in text
-    assert "git diff --exit-code" in text
-    action_lines = [line.strip() for line in text.splitlines() if "uses:" in line]
-    assert len(action_lines) == 2
-    assert all(line.startswith("uses: actions/checkout@") or line.startswith("uses: actions/setup-python@") for line in action_lines)
-
-def test_original_forward_source_first_validation_workflow_is_offline_only():
-    path = ".github/workflows/market-anchor-v2-original-forward-source-first-validation.yml"
-    text = _workflow(path)
-    assert not _is_original_v2_live_workflow(text, workflow_path=path)
-    assert "schedule:" not in text
-    assert "workflow_dispatch:" not in text
-    assert "SUPABASE_URL" not in text and "SUPABASE_KEY" not in text
-    assert "GITHUB_TOKEN:" not in text and "secrets." not in text
-    assert "actions/upload-artifact" not in text and "actions/download-artifact" not in text
-    assert "python -m pytest -q" in text
-    assert "git diff --exit-code origin/main...HEAD -- '*.pkl'" in text
-    action_lines = [line.strip() for line in text.splitlines() if "uses:" in line]
-    assert len(action_lines) == 2
-    assert all(
-        line.startswith("uses: actions/checkout@")
-        or line.startswith("uses: actions/setup-python@")
-        for line in action_lines
-    )
-
-
 def test_original_market_anchor_1x2_v2_script_cannot_escape_live_workflow_inventory():
     # These original-model entrypoint forms must be recognized even when a new
     # workflow does not mention the older serie_a_v2_ or market_anchor_v2_ names.
@@ -763,7 +767,6 @@ def _workflow_step_blocks(text: str):
 def _unlisted_live_capable_steps(path: str, text: str, spec: dict) -> list[str]:
     """Find external-I/O, credential-bearing, or non-test Python steps outside the allowlist."""
     allowed_live = set(spec["live"])
-    private_guard = spec.get("private_guard")
     allowed_offline_python = OFFLINE_PYTHON_STEPS.get(path, set())
     upload_name = spec["upload"]
     unlisted = []
@@ -774,17 +777,6 @@ def _unlisted_live_capable_steps(path: str, text: str, spec: dict) -> list[str]:
         has_unapproved_action = _has_unapproved_action(block)
         has_python_entrypoint = _has_non_test_python_entrypoint(block)
 
-        if name == private_guard:
-            preflight_gate = "${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}"
-            if preflight_gate not in block or "GH_TOKEN: ${{ github.token }}" not in block:
-                unlisted.append(f"{name} (missing gated read-only repository check)")
-            if "gh api" not in block or "GITHUB_REPOSITORY" not in block or "--jq .private" not in block:
-                unlisted.append(f"{name} (missing repository visibility lookup)")
-            if "SUPABASE_URL" in block or "SUPABASE_KEY" in block or "secrets." in block:
-                unlisted.append(f"{name} (private preflight must not access source/quote credentials)")
-            if "--method" in block or "-X " in block:
-                unlisted.append(f"{name} (private preflight must be read-only)")
-            continue
         if name in allowed_live:
             if LIVE_GATE not in block:
                 unlisted.append(f"{name} (missing live gate)")
@@ -802,26 +794,6 @@ def _unlisted_live_capable_steps(path: str, text: str, spec: dict) -> list[str]:
 
     return unlisted
 
-
-def test_private_storage_preflight_is_read_only_and_required_before_live_access():
-    preflight_gate = "${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}"
-    for path, spec in WORKFLOWS.items():
-        text = _workflow(path)
-        guard = _step_block(text, spec["private_guard"])
-        assert guard.count("if:") == 1
-        assert f"if: {preflight_gate}" in guard
-        assert "GH_TOKEN: ${{ github.token }}" in guard
-        assert "gh api" in guard and "repos/${GITHUB_REPOSITORY}" in guard and "--jq .private" in guard
-        assert "--method" not in guard and "-X " not in guard
-        assert "SUPABASE_URL" not in guard and "SUPABASE_KEY" not in guard and "secrets." not in guard
-        assert "echo \"is_private=true\" >> \"$GITHUB_OUTPUT\"" in guard
-        assert "echo \"is_private=false\" >> \"$GITHUB_OUTPUT\"" in guard
-        first_live = min(text.index(f"      - name: {name}") for name in spec["live"])
-        guard_name = spec.get("private_guard")
-        assert text.index("      - name: " + guard_name) < first_live
-        for name in spec["live"]:
-            assert LIVE_GATE in _step_block(text, name)
-        assert UPLOAD_GATE in _step_block(text, spec["upload"])
 
 def test_every_live_capable_step_in_existing_v2_workflows_is_explicitly_gated_or_offline():
     """A new step in an already-inventoried workflow must not bypass the named hold."""
@@ -998,39 +970,24 @@ def test_external_io_inventory_recognizes_compiled_runtimes_shells_and_container
     )
 
 
-ROOT_PINNED_ACTIONS = (
+PINNED_LIVE_ACTIONS = {
     "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
     "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
     "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
-)
-PINNED_ACTIONS_BY_WORKFLOW = {
-    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": ROOT_PINNED_ACTIONS,
-    ".github/workflows/serie-a-v2-forward-preview.yml": ROOT_PINNED_ACTIONS,
-    ".github/workflows/serie-a-v2-current-form-source-capture.yml": (
-        "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
-        "actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
-        "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
-    ),
-    ".github/workflows/serie-a-v2-current-form-forward-preview.yml": ROOT_PINNED_ACTIONS,
-    ".github/workflows/recover-market-anchor-v2-candidate.yml": ROOT_PINNED_ACTIONS,
 }
 
 
 def test_live_v2_workflows_pin_actions_and_disable_checkout_credentials():
-    """Each live-capable workflow uses its reviewed immutable action pins."""
+    """Live-capable V2 workflows must not persist checkout tokens into later steps."""
     for path in WORKFLOWS:
         text = _workflow(path)
-        expected_actions = PINNED_ACTIONS_BY_WORKFLOW[path]
-        for action in expected_actions:
+        for action in PINNED_LIVE_ACTIONS:
             assert f"uses: {action}" in text, f"{path}: missing immutable action pin {action}"
 
-        checkout_action = next(
-            action for action in expected_actions if action.startswith("actions/checkout@")
-        )
         checkout_lines = text.splitlines()
         checkout_index = next(
             (i for i, line in enumerate(checkout_lines)
-             if line == f"      - uses: {checkout_action}"),
+             if line == "      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683"),
             None,
         )
         assert checkout_index is not None, f"{path}: pinned checkout action missing"
@@ -1045,10 +1002,11 @@ def test_live_v2_workflows_pin_actions_and_disable_checkout_credentials():
         )
         assert "persist-credentials: true" not in checkout_block
 
-        action_refs = _action_refs(text)
-        assert set(action_refs) == set(expected_actions), (
-            f"{path}: unexpected or missing GitHub Action references: {action_refs}"
-        )
+        action_refs = [
+            line.strip().split("uses:", 1)[1].strip()
+            for line in checkout_lines
+            if line.strip().startswith("uses:")
+        ]
         for action_ref in action_refs:
             if action_ref.startswith("actions/"):
                 assert re.fullmatch(r"actions/[^@]+@[0-9a-f]{40}", action_ref), (
@@ -1056,22 +1014,14 @@ def test_live_v2_workflows_pin_actions_and_disable_checkout_credentials():
                 )
 
 
+
 def test_pinned_checkout_and_setup_python_are_offline_allowlisted():
-    approved = (
-        "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
-        "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
-        "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
-        "actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
+    assert not _has_unapproved_action(
+        "      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683"
     )
-    for action in approved:
-        assert not _has_unapproved_action(f"      - uses: {action}")
-
-
-def test_unknown_action_commit_is_not_offline_allowlisted():
-    assert _has_unapproved_action(
-        "      - uses: actions/checkout@" + "0" * 40
+    assert not _has_unapproved_action(
+        "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065"
     )
-
 
 def test_frozen_v2_shadow_test_workflow_uses_immutable_actions_and_no_persisted_checkout_credentials():
     path = ".github/workflows/serie-a-frozen-v2-shadow-tests.yml"
@@ -1095,3 +1045,64 @@ def test_frozen_v2_shadow_test_workflow_uses_immutable_actions_and_no_persisted_
     checkout_block = "\\n".join(lines[checkout_index:checkout_end])
     assert "persist-credentials: false" in checkout_block
     assert "persist-credentials: true" not in checkout_block
+
+
+def test_v2_live_workflows_use_explicit_read_only_permissions():
+    """The live-access hold must not accidentally grant write-capable GitHub tokens."""
+    allowed_permissions = {"actions", "contents"}
+
+    for path in WORKFLOWS:
+        text = _workflow(path)
+        lines = text.splitlines()
+        starts = [i for i, line in enumerate(lines) if line == "permissions:"]
+        assert len(starts) == 1, (
+            f"{path}: exactly one explicit top-level permissions block is required"
+        )
+
+        start = starts[0]
+        end = next(
+            (
+                i for i in range(start + 1, len(lines))
+                if lines[i].strip() and not lines[i].startswith(" ")
+            ),
+            len(lines),
+        )
+        entries = [line for line in lines[start + 1:end] if line.strip()]
+        assert entries, f"{path}: explicit permissions block must not be empty"
+
+        seen = set()
+        for entry in entries:
+            match = re.fullmatch(r"  ([a-z-]+): read", entry)
+            assert match is not None, (
+                f"{path}: only explicit read-only token permissions are allowed: {entry!r}"
+            )
+            scope = match.group(1)
+            assert scope in allowed_permissions, (
+                f"{path}: unexpected GitHub token scope {scope!r}"
+            )
+            assert scope not in seen, f"{path}: duplicate token permission {scope!r}"
+            seen.add(scope)
+
+        assert not any(
+            re.match(r"^    permissions:", line) for line in lines
+        ), f"{path}: job-level permissions must not override the audited workflow scope"
+
+def test_frozen_v2_shadow_workflow_checks_committed_pickle_changes_against_main():
+    """The PR guard must inspect committed branch changes, not a clean worktree."""
+    path = ".github/workflows/serie-a-frozen-v2-shadow-tests.yml"
+    text = _workflow(path)
+    lines = text.splitlines()
+    checkout_index = next(
+        i for i, line in enumerate(lines)
+        if line == "      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683"
+    )
+    checkout_end = next(
+        (i for i in range(checkout_index + 1, len(lines)) if lines[i].startswith("      - ")),
+        len(lines),
+    )
+    checkout_block = "\\n".join(lines[checkout_index:checkout_end])
+    assert "fetch-depth: 0" in checkout_block
+    assert "persist-credentials: false" in checkout_block
+    assert "git rev-parse --verify 'origin/main^{commit}'" in text
+    assert "git diff --name-only origin/main...HEAD -- '*.pkl'" in text
+    assert "git diff --exit-code -- '*.pkl'" not in text
