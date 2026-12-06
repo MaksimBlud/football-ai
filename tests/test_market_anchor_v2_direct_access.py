@@ -69,9 +69,10 @@ def test_direct_access_binds_private_storage_check_to_canonical_repository(
         lambda: calls.append("rights") or {"scope_status": "SYNTHETIC_TEST_ONLY"},
     )
 
-    def private_check(*, repository=None, token=None):
-        calls.append(("privacy", repository))
-        assert repository == direct_access.EXPECTED_SOURCE_REPOSITORY
+    def private_check():
+        import os
+        calls.append(("privacy", os.environ.get("GITHUB_REPOSITORY")))
+        assert os.environ.get("GITHUB_REPOSITORY") == direct_access.EXPECTED_SOURCE_REPOSITORY
         return {"private": True, "storage_policy": "SYNTHETIC_TEST_ONLY"}
 
     monkeypatch.setattr(privacy, "require_private_repository_for_source_artifacts", private_check)
