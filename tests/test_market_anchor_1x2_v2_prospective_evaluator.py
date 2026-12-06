@@ -785,16 +785,16 @@ def _many_metadata_rows(count):
     ]
 
 
-def test_supabase_gate_reader_uses_exact_count_and_stable_order_across_pages():
-    rows = _many_metadata_rows(1001)
+def test_supabase_gate_reader_uses_one_bounded_response_and_exact_count():
+    rows = _many_metadata_rows(1000)
     client = _GateClient(rows)
     identities, attestation = _read_completed_fixture_gate_at(
         client, captured_at=datetime(2026, 11, 1, 4, 0, tzinfo=timezone.utc)
     )
 
-    assert len(identities) == 1001
-    assert attestation["completed_fixture_identity_count"] == 1001
-    assert client.ranges == [(0, 999), (1000, 1999)]
+    assert len(identities) == 1000
+    assert attestation["completed_fixture_identity_count"] == 1000
+    assert client.ranges == [(0, 999)]
     assert client.select_count_calls == ["exact"]
     assert client.order_calls == [
         ("match_date", False),
@@ -803,24 +803,27 @@ def test_supabase_gate_reader_uses_exact_count_and_stable_order_across_pages():
     ]
 
 
-def test_supabase_gate_reader_rejects_total_count_change_between_pages():
+def test_supabase_gate_reader_rejects_sets_above_single_response_bound():
     client = _GateClient(_many_metadata_rows(1001))
-    client.page_count_overrides = {0: 1001, 1000: 1002}
 
-    with pytest.raises(ValueError, match="total row count changed during pagination"):
+    with pytest.raises(ValueError, match="single-response safety bound"):
         _read_completed_fixture_gate_at(
             client, captured_at=datetime(2026, 11, 1, 4, 0, tzinfo=timezone.utc)
         )
 
+    assert client.ranges == [(0, 999)]
 
-def test_supabase_gate_reader_rejects_short_page_against_exact_total_count():
-    client = _GateClient(_many_metadata_rows(1001))
-    client.page_rows_overrides = {0: client.rows[:999]}
 
-    with pytest.raises(ValueError, match="incomplete or oversized page"):
+def test_supabase_gate_reader_rejects_incomplete_single_response():
+    client = _GateClient(_metadata_rows(30))
+    client.page_rows_overrides = {0: client.rows[:29]}
+
+    with pytest.raises(ValueError, match="incomplete or oversized single response"):
         _read_completed_fixture_gate_at(
             client, captured_at=datetime(2026, 11, 1, 4, 0, tzinfo=timezone.utc)
         )
+
+    assert client.ranges == [(0, 999)]
 
 
 def test_supabase_gate_reader_rejects_missing_exact_total_count():
