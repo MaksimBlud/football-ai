@@ -22,6 +22,7 @@ from serie_a_v2_current_form_forward_capture import (
 )
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL, REQUIRED_COLUMNS,
+    current_season_event_identities, event_identity_set_sha256, validate_current_season_csv,
 )
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_forward_capture import (
@@ -110,7 +111,7 @@ def valid_quote_capture_runs(item=None):
     }]
 
 
-def make_archive():
+def make_archive(*, identity_overrides=None):
     files = {}
     source_files = []
     for code in _source_codes():
@@ -129,6 +130,11 @@ def make_archive():
             "completed_source_rows": 1,
         })
     current = make_current_csv()
+    current_frame, _excluded = validate_current_season_csv(
+        current, captured_at=datetime.fromisoformat(SOURCE_OBSERVED)
+    )
+    identities = current_season_event_identities(current_frame)
+    identity_sha256 = event_identity_set_sha256(identities)
     files[CURRENT_FILENAME] = current
     source_files.append({
         "season_code": CURRENT_CODE,
@@ -137,10 +143,30 @@ def make_archive():
         "archived_source_name": CURRENT_FILENAME,
         "csv_sha256": hashlib.sha256(current).hexdigest(),
         "source_observed_at_utc": SOURCE_OBSERVED,
-        "completed_source_rows": 30,
-        "total_source_rows": 30,
+        "completed_source_rows": len(current_frame),
+        "total_source_rows": len(current_frame),
         "excluded_incomplete_or_same_day_rows": 0,
     })
+    feature_gate = {
+        "type": "CURRENT_FORM_FEATURE_INPUT_ONLY",
+        "primary_league": "SERIE_A",
+        "season": CURRENT_SEASON,
+        "minimum_completed_primary_events": 30,
+        "observed_completed_primary_events": len(identities),
+        "checked_at_utc": "2026-10-18T06:00:00+00:00",
+        "metadata_fields_read": ["match_date", "home_team", "away_team"],
+        "score_or_result_fields_selected_for_gate": False,
+        "metadata_event_identity_sha256": identity_sha256,
+        "csv_event_identity_sha256": identity_sha256,
+        "matched_event_identity_count": len(identities),
+        "gate_fixture_identity_count": len(identities),
+        "gate_fixture_identities": [list(identity) for identity in sorted(identities)],
+        "gate_fixture_identity_sha256": identity_sha256,
+        "event_identity_sets_match": True,
+        "passed": True,
+    }
+    if identity_overrides:
+        feature_gate.update(identity_overrides)
     manifest = {
         "schema_version": "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V1",
         "experiment_id": "MARKET_ANCHOR_1X2_V2_CURRENT_FORM_FORWARD_ONLY",
@@ -159,20 +185,10 @@ def make_archive():
         "current_season_source_url": CURRENT_URL,
         "current_season_source_sha256": hashlib.sha256(current).hexdigest(),
         "current_season_source_observed_at_utc": SOURCE_OBSERVED,
-        "current_season_completed_prior_day_rows": 30,
-        "current_season_total_csv_rows": 30,
+        "current_season_completed_prior_day_rows": len(current_frame),
+        "current_season_total_csv_rows": len(current_frame),
         "current_season_excluded_incomplete_or_same_day_rows": 0,
-        "feature_source_gate": {
-            "type": "CURRENT_FORM_FEATURE_INPUT_ONLY",
-            "primary_league": "SERIE_A",
-            "season": CURRENT_SEASON,
-            "minimum_completed_primary_events": 30,
-            "observed_completed_primary_events": 30,
-            "checked_at_utc": "2026-10-18T06:00:00+00:00",
-            "metadata_fields_read": ["match_date", "home_team", "away_team"],
-            "score_or_result_fields_selected_for_gate": False,
-            "passed": True,
-        },
+        "feature_source_gate": feature_gate,
         "feature_policy": {
             "use_current_season_matches_only_as_lagged_features": True,
             "same_calendar_day_matches_excluded": True,
@@ -1026,3 +1042,20 @@ def test_unchecked_current_form_forward_helpers_require_internal_capability_befo
 
     assert network_calls == []
     assert cache_calls == []
+
+@pytest.mark.parametrize("identity_overrides,message", [
+    ({"metadata_event_identity_sha256": "b" * 64}, "identity reconciliation"),
+    ({"metadata_event_identity_sha256": "b" * 64, "csv_event_identity_sha256": "b" * 64},
+     "fixture identity digest mismatch"),
+    ({"matched_event_identity_count": 29}, "identity reconciliation"),
+])
+def test_current_form_forward_rejects_unreconciled_source_fixture_identity_manifest(
+    identity_overrides, message
+):
+    raw, archives = make_archive(identity_overrides=identity_overrides)
+    with pytest.raises(ValueError, match=message):
+        verify_and_load_archive(
+            raw, archives[0],
+            valid_parent(archives[0], quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)),
+        )
+
