@@ -122,6 +122,10 @@ def test_every_live_v2_workflow_has_rights_and_private_storage_preflight_before_
         preflight_at = text.index(f"- name: {expected_step}")
         live_at = text.index(f"- name: {first_live_step}")
         assert preflight_at < live_at, path
+        recheck_at = text.index("- name: Recheck provider rights and private archive storage before any source artifact upload")
+        if path == ".github/workflows/serie-a-v2-current-form-source-capture.yml":
+            live_block = text[live_at:recheck_at]
+            assert "GITHUB_TOKEN: ${{ github.token }}" in live_block, path
         preflight_block = text[preflight_at:live_at]
         assert expected_condition in preflight_block, path
         assert "GITHUB_REPOSITORY: ${{ github.repository }}" in preflight_block, path
