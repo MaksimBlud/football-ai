@@ -13,6 +13,7 @@ on:
       - research/v2-completed-gate-stable-pagination-on-1109-20261206-run11
       - research/v2-reject-exact-duplicate-fixture-rows-on-1110-20261206-run11
       - research/v2-prospective-runner-capability-on-1111-20261206-run11
+      - research/v2-single-response-completed-gate-on-1116-20261206-run11
     paths:
       - "market_anchor_1x2_v2_*.py"
       - "market_anchor_v2_artifact_privacy.py"
