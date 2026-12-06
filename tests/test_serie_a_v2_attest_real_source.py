@@ -7,7 +7,22 @@ import zipfile
 
 import pytest
 
+import serie_a_v2_attest_real_source as attest_module
 from serie_a_v2_attest_real_source import attest_latest_source
+
+
+@pytest.fixture(autouse=True)
+def allow_synthetic_v2_inference_access(monkeypatch):
+    import market_anchor_v2_direct_access as direct_access
+    import market_anchor_v2_artifact_privacy as privacy
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        privacy, "require_private_repository_for_source_artifacts",
+        lambda: {"private": True, "storage_policy": "SYNTHETIC_TEST_ONLY"},
+    )
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_forward_capture import SOURCE_WORKFLOW_PATH
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes
@@ -15,6 +30,23 @@ from serie_a_v2_prequote_source_archive_gate import ARCHIVE_REPORT, SOURCE_DIR
 
 
 NOW = datetime(2026, 10, 14, 16, tzinfo=timezone.utc)
+
+
+def test_direct_source_attestation_denies_before_callbacks(monkeypatch):
+    import market_anchor_v2_direct_access as direct_access
+
+    def deny():
+        raise PermissionError("V2 frozen inference scope remains unresolved")
+
+    monkeypatch.setattr(direct_access, "require_v2_inference_access", deny)
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("archive callbacks must not run before inference rights")
+
+    with pytest.raises(PermissionError, match="V2 frozen inference scope remains unresolved"):
+        attest_module.attest_latest_source(
+            token="synthetic", now=NOW, discover=forbidden, load=forbidden, verify_run=forbidden,
+        )
+
 
 
 def source_fixture():
