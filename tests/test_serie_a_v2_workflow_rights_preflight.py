@@ -133,7 +133,6 @@ def test_every_live_v2_workflow_has_rights_and_private_storage_preflight_before_
         assert "python market_anchor_v2_workflow_access_preflight.py" in preflight_block, path
         assert "continue-on-error" not in preflight_block, path
         last_live_at = text.index(f"- name: {LAST_LIVE_STEPS[path]}")
-        recheck_at = text.index("- name: Recheck provider rights and private archive storage before any source artifact upload")
         upload_at = text.index(f"- name: {UPLOAD_STEPS[path]}")
         assert preflight_at < live_at <= last_live_at < recheck_at < upload_at, path
         recheck_block = text[recheck_at:upload_at]
