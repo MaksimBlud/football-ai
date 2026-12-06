@@ -9,6 +9,7 @@ on:
       - research/v2-prospective-main-context-guard-on-1105-20261206-run11
       - research/v2-required-source-preflight-on-1106-20261206-run11
       - research/v2-validated-source-proof-on-1107-20261206-run11
+      - research/v2-completed-gate-date-integrity-on-1108-20261206-run11
     paths:
       - "market_anchor_1x2_v2_*.py"
       - "market_anchor_v2_artifact_privacy.py"
