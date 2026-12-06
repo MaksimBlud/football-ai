@@ -672,14 +672,16 @@ def test_market_only_preflight_and_evaluator_share_one_immutable_gate_snapshot(m
         gate_calls.append(received_client)
         return set(identities), attestation
 
-    def preflight(received_identities, received_attestation):
+    def preflight(received_identities, received_attestation, required_archives):
         call_order.append("preflight")
         preflight_seen.append((received_identities, received_attestation))
         assert isinstance(received_identities, frozenset)
         assert received_identities == frozenset(identities)
+        assert dict(required_archives) == {20001: "a" * 64}
         # Mutating this detached nested list must not alter the attestation
         # later supplied to the evaluator.
         received_attestation["selected_columns"].append("result")
+        return _source_preflight(received_identities, received_attestation, required_archives)
 
     def fake_evaluate(received_rows, received_identities, outcome_loader, *, completed_fixture_gate_attestation):
         call_order.append("evaluate")
@@ -729,7 +731,7 @@ def test_market_only_preflight_failure_stops_before_evaluator_or_outcomes(monkey
     evaluator_calls = []
     outcome_calls = []
 
-    def preflight(_identities, _attestation):
+    def preflight(_identities, _attestation, _required_archives):
         raise RuntimeError("source identity SHA mismatch")
 
     def fake_evaluate(*args, **kwargs):
