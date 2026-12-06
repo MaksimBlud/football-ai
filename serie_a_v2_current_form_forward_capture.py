@@ -62,7 +62,7 @@ OLD_CUTOFF = pd.Timestamp("2026-07-01")
 def _require_current_form_forward_rights() -> dict:
     """Require owner live hold, distinct provider scopes, and private artifact storage."""
     require_v2_live_access()
-    source_capture = direct_access.require_v2_source_capture_rights()
+    source_capture = direct_access.require_v2_source_capture_access()
     inference = direct_access.require_v2_inference_access()
     return {"source_capture": source_capture, "inference": inference}
 
