@@ -55,50 +55,55 @@ def evaluate_live_prospective_cohort(
     client: Any,
     forecast_rows: Iterable[Mapping[str, Any]],
     outcome_loader: Callable[[frozenset[tuple[str, str, str]]], Mapping[tuple[str, str, str], str]],
+    *,
+    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any]], None],
 ) -> dict[str, Any]:
-    """Evaluate using a fresh identity-only gate read and a lazy outcome loader.
+    """Evaluate only after an explicit source-provenance preflight and frozen gate.
 
-    This is the supported live orchestration path. It deliberately has no
-    parameters for caller-supplied completed identities, attestation, cutoff,
-    or preloaded outcomes. The gate reader samples its own current UTC clock
-    and selects only match_date/home_team/away_team. The pure evaluator then
-    enforces the 30 eligible completed primary-event gate and the separately
-    pinned non-legacy incumbent requirement before it can invoke outcome_loader.
+    The caller cannot supply completed identities, gate attestation, cutoff, or
+    preloaded outcomes. The required preflight receives only the identity-only
+    metadata snapshot and must verify the source archive/parent SHA chronology
+    before the evaluator is allowed to invoke the lazy outcome loader.
     """
     _require_live_evaluation_access()
     if not callable(outcome_loader):
         raise ValueError("outcome_loader must be a lazy callable, not preloaded outcomes")
+    if not callable(preflight):
+        raise ValueError("source preflight is required and must be callable")
 
     completed_identities, attestation = read_completed_fixture_gate(client)
+    frozen_identities = frozenset(completed_identities)
+    _validate_completed_fixture_gate_attestation(attestation, frozen_identities)
+    detached_attestation = MappingProxyType(deepcopy(dict(attestation)))
+    preflight(frozen_identities, detached_attestation)
+
     return evaluate_after_gate(
         forecast_rows,
-        completed_identities,
+        frozen_identities,
         outcome_loader,
         completed_fixture_gate_attestation=attestation,
     )
-
 
 def _evaluate_live_market_only_prospective_cohort(
     client: Any,
     forecast_rows: Iterable[Mapping[str, Any]],
     outcome_loader: Callable[[frozenset[tuple[str, str, str]]], Mapping[tuple[str, str, str], str]],
     *,
-    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any]], None] | None = None,
+    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any]], None],
 ) -> dict[str, Any]:
-    """Internal orchestration with its own rights/privacy/default-deny preflight."""
+    """Internal orchestration requiring source-provenance preflight."""
     _require_live_evaluation_access()
     if not callable(outcome_loader):
         raise ValueError("outcome_loader must be a lazy callable, not preloaded outcomes")
-    if preflight is not None and not callable(preflight):
-        raise ValueError("preflight must be a callable receiving identity metadata only")
+    if not callable(preflight):
+        raise ValueError("source preflight is required and must be callable")
 
     completed_identities, attestation = read_completed_fixture_gate(client)
     frozen_identities = frozenset(completed_identities)
     _validate_completed_fixture_gate_attestation(attestation, frozen_identities)
 
-    if preflight is not None:
-        detached_attestation = MappingProxyType(deepcopy(dict(attestation)))
-        preflight(frozen_identities, detached_attestation)
+    detached_attestation = MappingProxyType(deepcopy(dict(attestation)))
+    preflight(frozen_identities, detached_attestation)
 
     return evaluate_market_only_after_gate(
         forecast_rows,
@@ -107,19 +112,19 @@ def _evaluate_live_market_only_prospective_cohort(
         completed_fixture_gate_attestation=attestation,
     )
 
-
 def evaluate_live_market_only_prospective_cohort(
     client: Any,
     forecast_rows: Iterable[Mapping[str, Any]],
     outcome_loader: Callable[[frozenset[tuple[str, str, str]]], Mapping[tuple[str, str, str], str]],
     *,
-    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any]], None] | None = None,
+    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any]], None],
 ) -> dict[str, Any]:
-    """Run market-vs-shadow evaluation after access, source and frozen-gate checks."""
+    """Run market-vs-shadow evaluation only after required source preflight."""
+    if not callable(preflight):
+        raise ValueError("source preflight is required and must be callable")
     return _evaluate_live_market_only_prospective_cohort(
         client, forecast_rows, outcome_loader, preflight=preflight
     )
-
 
 # These aliases are the exact Serie A identity normalization used by the
 # original V2 current-form source and the frozen prospective evaluator.
@@ -179,7 +184,7 @@ def evaluate_live_market_only_from_supabase(
     client: Any,
     forecast_rows: Iterable[Mapping[str, Any]],
     *,
-    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any]], None] | None = None,
+    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any]], None],
     on_outcome_read: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
     """Read exact outcomes only through the guarded lazy 30-forecast evaluator.
@@ -188,8 +193,8 @@ def evaluate_live_market_only_from_supabase(
     callable. Direct imports therefore cannot bypass the access/source/identity
     gates. Its observation clock is sampled internally after the gate opens.
     """
-    if preflight is not None and not callable(preflight):
-        raise ValueError("preflight must be a callable receiving identity metadata only")
+    if not callable(preflight):
+        raise ValueError("source preflight is required and must be callable")
     if on_outcome_read is not None and not callable(on_outcome_read):
         raise ValueError("on_outcome_read must be a callable")
 
