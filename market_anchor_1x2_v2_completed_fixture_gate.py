@@ -37,8 +37,7 @@ def _canonical_team(value: Any) -> str:
         raise ValueError("completed-fixture metadata team identity contains control characters")
     return canonical
 
-PAGE_SIZE = 1000
-MAX_ROWS = 10000
+MAX_ROWS = 1000
 
 
 def _capture_utc(value: datetime) -> datetime:
@@ -106,65 +105,58 @@ def _read_completed_fixture_gate_at(
     identities: set[tuple[str, str, str]] = set()
     raw_identities: set[tuple[str, str, str]] = set()
     team_fixture_by_day: dict[tuple[str, str], tuple[str, str, str]] = {}
-    start = 0
-    expected_total_rows: int | None = None
-    while True:
-        response = query.range(start, start + PAGE_SIZE - 1).execute()
-        rows = getattr(response, "data", None)
-        if not isinstance(rows, list):
-            raise ValueError("completed-fixture metadata query returned a malformed row page")
-        page_total = getattr(response, "count", None)
-        if type(page_total) is not int or page_total < 0:
-            raise ValueError("completed-fixture metadata query did not return an exact total row count")
-        if expected_total_rows is None:
-            expected_total_rows = page_total
-            if expected_total_rows > MAX_ROWS:
-                raise ValueError("completed-fixture metadata pagination exceeded the frozen safety bound")
-        elif page_total != expected_total_rows:
-            raise ValueError("completed-fixture metadata total row count changed during pagination")
-        expected_page_rows = min(PAGE_SIZE, expected_total_rows - start)
-        if len(rows) != expected_page_rows:
-            raise ValueError("completed-fixture metadata pagination returned an incomplete or oversized page")
-        for row in rows:
-            if not isinstance(row, Mapping) or set(row) != set(COMPLETED_FIXTURE_GATE_COLUMNS):
-                raise ValueError("completed-fixture query returned fields outside the frozen identity-only allowlist")
-            match_day = _match_date(row["match_date"])
-            if not (PRIMARY_SEASON_START <= match_day <= PRIMARY_SEASON_END):
-                raise ValueError("completed-fixture metadata contains an identity outside the frozen primary season")
-            if match_day >= cutoff:
-                raise ValueError("completed-fixture metadata contains a same-day or future identity")
-            raw_home = row["home_team"]
-            raw_away = row["away_team"]
-            home = _canonical_team(raw_home)
-            away = _canonical_team(raw_away)
-            raw_identity = (
-                match_day.isoformat(),
-                raw_home.strip().casefold(),
-                raw_away.strip().casefold(),
+
+    # One bounded response only: never assemble the frozen identity set from
+    # multiple HTTP requests that could observe different database states.
+    response = query.range(0, MAX_ROWS - 1).execute()
+    rows = getattr(response, "data", None)
+    if not isinstance(rows, list):
+        raise ValueError("completed-fixture metadata query returned a malformed row response")
+    total_rows = getattr(response, "count", None)
+    if type(total_rows) is not int or total_rows < 0:
+        raise ValueError("completed-fixture metadata query did not return an exact total row count")
+    if total_rows > MAX_ROWS:
+        raise ValueError("completed-fixture metadata query exceeded the frozen single-response safety bound")
+    if len(rows) != total_rows:
+        raise ValueError("completed-fixture metadata query returned an incomplete or oversized single response")
+
+    for row in rows:
+        if not isinstance(row, Mapping) or set(row) != set(COMPLETED_FIXTURE_GATE_COLUMNS):
+            raise ValueError("completed-fixture query returned fields outside the frozen identity-only allowlist")
+        match_day = _match_date(row["match_date"])
+        if not (PRIMARY_SEASON_START <= match_day <= PRIMARY_SEASON_END):
+            raise ValueError("completed-fixture metadata contains an identity outside the frozen primary season")
+        if match_day >= cutoff:
+            raise ValueError("completed-fixture metadata contains a same-day or future identity")
+        raw_home = row["home_team"]
+        raw_away = row["away_team"]
+        home = _canonical_team(raw_home)
+        away = _canonical_team(raw_away)
+        raw_identity = (
+            match_day.isoformat(),
+            raw_home.strip().casefold(),
+            raw_away.strip().casefold(),
+        )
+        if raw_identity in raw_identities:
+            raise ValueError(
+                "completed-fixture metadata contains an exact duplicate source identity"
             )
-            if raw_identity in raw_identities:
+        raw_identities.add(raw_identity)
+        if home.casefold() == away.casefold():
+            raise ValueError("completed-fixture metadata contains identical canonical teams")
+        identity = (match_day.isoformat(), home, away)
+        reversed_identity = (identity[0], away, home)
+        if reversed_identity in identities and reversed_identity != identity:
+            raise ValueError("completed-fixture metadata contains a reversed duplicate identity")
+        for team in (home, away):
+            team_key = (identity[0], team.casefold())
+            previous_fixture = team_fixture_by_day.get(team_key)
+            if previous_fixture is not None and previous_fixture != identity:
                 raise ValueError(
-                    "completed-fixture metadata contains an exact duplicate source identity"
+                    "completed-fixture metadata contains a team in multiple fixtures on the same day"
                 )
-            raw_identities.add(raw_identity)
-            if home.casefold() == away.casefold():
-                raise ValueError("completed-fixture metadata contains identical canonical teams")
-            identity = (match_day.isoformat(), home, away)
-            reversed_identity = (identity[0], away, home)
-            if reversed_identity in identities and reversed_identity != identity:
-                raise ValueError("completed-fixture metadata contains a reversed duplicate identity")
-            for team in (home, away):
-                team_key = (identity[0], team.casefold())
-                previous_fixture = team_fixture_by_day.get(team_key)
-                if previous_fixture is not None and previous_fixture != identity:
-                    raise ValueError(
-                        "completed-fixture metadata contains a team in multiple fixtures on the same day"
-                    )
-                team_fixture_by_day[team_key] = identity
-            identities.add(identity)
-        start += len(rows)
-        if start >= expected_total_rows:
-            break
+            team_fixture_by_day[team_key] = identity
+        identities.add(identity)
 
     if not identities:
         raise ValueError("completed-fixture metadata query returned no eligible primary identities")
