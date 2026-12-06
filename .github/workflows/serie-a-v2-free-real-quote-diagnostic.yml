@@ -65,25 +65,25 @@ jobs:
           print("PASS: public-only source; no paid provider key in workflow")
           PY
       - name: Verify provider rights and private archive storage before any live access
-        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' }}
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python market_anchor_v2_workflow_access_preflight.py
       - name: Fetch and SHA-archive pre-freeze public source only (no quotes or inference)
-        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' }}
         run: |
           python serie_a_v2_historical_source_capture.py \
             --output artifacts/serie_a_v2_real_quote_diagnostic.json \
             --raw-source-dir artifacts/serie_a_v2_source_capture
       - name: Recheck provider rights and private archive storage before any source artifact upload
-        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' }}
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python market_anchor_v2_workflow_access_preflight.py
       - name: Archive diagnostic and exact public CSV bytes for provenance
-        if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
+        if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: serie-a-v2-free-real-quote-diagnostic
