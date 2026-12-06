@@ -37,6 +37,7 @@ def _fake_fetch(*, capture_dir: Path, corrupt: bool = False, future: bool = Fals
 def _env(monkeypatch):
     monkeypatch.setenv("GITHUB_REPOSITORY", capture.REPOSITORY)
     monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
 
 
 def test_source_only_capture_writes_exact_historical_bytes_and_no_forecasts(tmp_path, monkeypatch):
@@ -79,6 +80,7 @@ def test_source_only_capture_writes_exact_historical_bytes_and_no_forecasts(tmp_
     [
         ("GITHUB_REPOSITORY", "someone/else", "canonical GitHub repository"),
         ("GITHUB_REF", "refs/heads/research", "canonical main ref"),
+        ("GITHUB_EVENT_NAME", "push", "forbidden on push"),
     ],
 )
 def test_wrong_repository_or_ref_stops_before_rights_or_io(
