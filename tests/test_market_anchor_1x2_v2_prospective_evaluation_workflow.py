@@ -319,6 +319,7 @@ class _PrivateRepositoryResponse:
 def test_public_repository_blocks_before_forward_artifact_listing_or_supabase_reads(monkeypatch):
     import market_anchor_1x2_v2_prospective_evaluation as live
 
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
     calls = []
 
@@ -351,6 +352,7 @@ def test_public_repository_blocks_before_forward_artifact_listing_or_supabase_re
 def test_private_repository_gate_precedes_forward_artifact_listing(monkeypatch):
     import market_anchor_1x2_v2_prospective_evaluation as live
 
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
     calls = []
 
