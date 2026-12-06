@@ -19,7 +19,33 @@ from serie_a_v2_current_form_source_capture import (
     read_completed_primary_event_count,
     validate_current_season_csv,
 )
+import serie_a_v2_current_form_source_capture as source_capture
 from serie_a_v2_live_diagnostic_report import _source_codes
+
+def _synthetic_source_capture_access():
+    return {
+        "access_scope": "SOURCE_CAPTURE_ONLY",
+        "rights": {
+            "provider": "Football-Data.co.uk",
+            "scope_status": "SYNTHETIC_TEST_ONLY",
+            "rights_manifest_sha256": "a" * 64,
+            "authorization_evidence_sha256": "b" * 64,
+        },
+        "artifact_privacy": {
+            "repository": "MaksimBlud/football-ai",
+            "private": True,
+            "storage_policy": "PRIVATE_GITHUB_ACTIONS_ARTIFACTS",
+        },
+    }
+
+@pytest.fixture(autouse=True)
+def allow_synthetic_source_capture_access(monkeypatch):
+    """Keep live rights fail-closed while exercising only synthetic fixtures."""
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setattr(
+        source_capture, "require_v2_source_capture_access",
+        _synthetic_source_capture_access,
+    )
 
 
 def event_rows(n=30):
