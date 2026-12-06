@@ -265,11 +265,13 @@ def _evaluate_live_market_only_from_supabase_unchecked(
     preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any], Mapping[int, str]], Mapping[str, Any]],
     on_outcome_read: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
-    """Read exact outcomes only through the guarded lazy 30-forecast evaluator.
+    """Read exact outcomes only through the private, capability-gated 30-event path.
 
     The exact Supabase result reader is a local closure, not a module-level
-    callable. Direct imports therefore cannot bypass the access/source/identity
-    gates. Its observation clock is sampled internally after the gate opens.
+    callable. The reviewed source bridge invokes this helper only after it has
+    verified the actual forward/source artifacts. The capability prevents
+    accidental direct use; it is not cryptographic against arbitrary code in
+    this process. The observation clock is sampled internally after the gate.
     """
     _require_live_runner_internal_authority(_authorization)
     if not callable(preflight):
