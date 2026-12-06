@@ -7985,3 +7985,59 @@ No saved future quote is currently available for a new original-V2 shadow captur
 - No new Brier or LogLoss result exists. No superiority over market is claimed. No protected 2026/27 target outcomes were read or scored.
 
 HUMAN-MERGE only. No PR was merged; main, Supabase data/schema, production `.pkl`, schedules, other-agent settings, original V2 weights/features, or evaluation gates were changed. No provider request/download, paid The Odds API call, inference, training/refit, bet, publication, or promotion occurred.
+
+## 2026-12-06 — original MARKET_ANCHOR_1X2_V2 source-first and evaluator restack
+
+### Current main and continuity state
+
+- Main remains `40887ebb215730190d7a6c7a1693373ec4afcdfc`.
+- Main's `PROJECT_CONTINUITY.md` remains the older blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`; this update is on the existing continuity PR only, not main.
+- Root live-access hold #781 is open, non-Draft, mergeable, exact HEAD `d8bfd3d4eaf4dbd45619fea95248120e5087c55d`; push CI plus eight PR checks are SUCCESS (9/9).
+- Provider-rights/private-storage PR #1089 is open, non-Draft, mergeable, exact HEAD `3764dde6ff5161561947d5e53a5953990cfaaa1d`; exact push and PR checks SUCCESS (2/2). It depends on #781.
+- Neither PR has been merged. Main still contains the prior live-capable scheduled source workflows until the owner manually integrates #781.
+
+### Current source-first dependency chain
+
+The latest #1100 head moved to `e6a04d965bf122f554dc83d2f0586c295f2f081d`. All downstream restacks were updated to include it; no PR was merged.
+
+| PR | Current exact HEAD | Exact-head CI evidence | State |
+|---|---|---|---|
+| #1095 | `64a63e98...` | 2/2 | Draft |
+| #1098 | `02a267e5...` | 264 tests | Draft |
+| #1099 | `33cadb66...` | 273 tests | Draft |
+| #1100 | `e6a04d96...` | Source-first 304 tests; shadow 259 + 42 rights tests; .pkl guard PASS | Draft |
+| #1101 | `5ff44f87bd97ec624696f87484aded49d3160ee1` | Source-first 313; shadow 268 + 42 rights; .pkl guard PASS | Draft |
+| #1102 | `5d03fe5bbac578c1632afd8a82ac198c7b2db1c5` | Source-first 319; shadow 274 + 42 rights; .pkl guard PASS | Draft |
+| #1103 | `f571e5a07d8913df20651a0673595de8d2db1e22` | Prospective evaluator restack 278 tests; .pkl guard PASS | Draft |
+
+Dependency order: #781 → #1089 → #1095 → #1098 → #1099 → #1100 → #1101 → #1102 → #1103. All child PRs are mergeable but must be integrated in order. HUMAN-MERGE only.
+
+### What the restacks now enforce
+
+- #1100 pins the latest original source workflow/script and carries the shared source-only budget guard.
+- #1101 replaces a single capped odds_snapshots query with descending primary-key keyset pages (500 rows; 10,000-row fail-closed bound), preserving #1098's internal source-first capability, provider-rights, private-repository and strict snapshot < persisted < kickoff checks.
+- #1102 reads only match_date/home_team/away_team metadata, requires exact identity-set equality with the current-season CSV, and fails before downloading historical CSVs when the sets differ. It records sorted identity-only fixtures plus count/SHA and re-verifies them on archive load. The verified source identity set is exposed in memory for evaluator freshness checks.
+- #1103 restacks the 30-primary-completed-prospective-event evaluator onto that source identity contract. Its completed-fixture preflight reads only identity metadata; the lazy target-outcome loader is called only after the 30-event gate and source preflight pass. The workflow is default-denied, main-only, non-push, has no schedule, uses the pinned Python lock, and scopes Supabase/GitHub credentials only to the gated step.
+- Original #1096 pagination, #1097 identity reconciliation, and #1093 evaluator branches should not be merged standalone; their compatible functionality is restacked in #1101, #1102 and #1103 respectively.
+
+### Current evidence and scientific status
+
+- Original frozen candidate SHA-256 remains `a9d5abc2...626ade6`; 19-feature order and original 20×2 weights remain unchanged; `active_lambda=0` remains the market and `shadow_lambda=1` remains research-only.
+- Historical stability gate remains FAILED. No refit, threshold tuning, incumbent substitution or production promotion.
+- The last read-only odds_snapshots aggregate: 3,966 rows, 3,915 satisfying snapshot_time_utc < created_at < commence_time_utc, 327 distinct events, zero future events with eligible quotes. Latest eligible persisted quote remains 2026-10-13 14:48:53 UTC.
+- The last metadata-only current-form comparison observed 133 finished-result identities versus 130 current CSV rows. No fresh CSV comparison was made because provider rights remain unresolved. #1102 now fails closed on any exact-set mismatch before historical source downloads.
+- The Football-Data rights manifest still denies automated source capture and frozen inference; provider-issued AI inference authorization is absent. The source capture and evaluator therefore remain blocked. No live source request or live inference was performed.
+- Prospective evaluation gate remains 0/30. Brier and LogLoss are not calculated; no superiority claim versus market is supported. The full incumbent comparison remains blocked while `FROZEN_INCUMBENT_REFERENCE` is unpinned; the market-only diagnostic remains research-only after the 30-event gate.
+- No protected 2026/27 target outcomes were read.
+
+### Supabase and security
+
+- Read-only odds_snapshots aggregate only; no quote values, scores or settlement fields selected.
+- No Supabase writes or DDL.
+- Security Advisor still reports RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. These are separate application-security remediation items; do not enable RLS without designing policies first.
+- RLS remains enabled on the odds_snapshots and league_finished_results tables used by the V2 metadata/quote checks.
+
+### Safety confirmation
+
+No main change, PR merge, production .pkl change, Supabase write/DDL, paid provider request, The Odds API call, schedule modification, bet, auto-promotion, target-outcome read, or other-agent setting change occurred in this iteration. All new CI evidence is synthetic/offline.
+
