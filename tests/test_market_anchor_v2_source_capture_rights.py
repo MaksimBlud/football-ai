@@ -151,10 +151,13 @@ def test_malformed_authorization_scope_fails_closed_without_type_error(tmp_path)
 
 
 def test_direct_source_capture_checks_rights_before_private_storage(monkeypatch):
+    import os
+    monkeypatch.setenv("GITHUB_REPOSITORY", direct_access.EXPECTED_SOURCE_REPOSITORY)
+
     def deny():
         raise PermissionError("source-capture scope unresolved")
 
-    def forbidden():
+    def forbidden(**_kwargs):
         pytest.fail("private-storage lookup must not run before source-capture rights")
 
     monkeypatch.setattr(capture_rights, "require_personal_research_source_capture_scope", deny)
@@ -164,7 +167,11 @@ def test_direct_source_capture_checks_rights_before_private_storage(monkeypatch)
 
 
 def test_direct_source_capture_checks_private_storage_after_rights(monkeypatch):
-    def deny_privacy():
+    import os
+    monkeypatch.setenv("GITHUB_REPOSITORY", direct_access.EXPECTED_SOURCE_REPOSITORY)
+
+    def deny_privacy(*, repository=None):
+        assert repository == direct_access.EXPECTED_SOURCE_REPOSITORY
         raise PermissionError("private storage is not approved")
 
     monkeypatch.setattr(
