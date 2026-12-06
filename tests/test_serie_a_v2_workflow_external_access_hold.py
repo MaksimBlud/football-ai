@@ -12,6 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
 LIVE_GATE = "${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}"
 UPLOAD_GATE = "${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}"
+LIVE_GATE_WITHOUT_PUSH = "${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' }}"
+UPLOAD_GATE_WITHOUT_PUSH = "${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' }}"
 
 WORKFLOWS = {
     ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": {
@@ -24,12 +26,14 @@ WORKFLOWS = {
             "GITHUB_TOKEN": "${{ github.token }}",
         },
         "cron": "13 6 * * *",
+        "live_gate": LIVE_GATE_WITHOUT_PUSH,
+        "upload_gate": UPLOAD_GATE_WITHOUT_PUSH,
         "live": (
             "Verify provider rights and private archive storage before any live access",
-            "Fetch and SHA-archive public source, preview original frozen V2 diagnostics",
+            "Fetch and SHA-archive pre-freeze public source only (no quotes or inference)",
             "Recheck provider rights and private archive storage before any source artifact upload",
         ),
-        "upload": "Archive diagnostic and exact public CSV bytes for provenance",
+        "upload": "Archive source-only manifest and exact public CSV bytes for provenance",
     },
     ".github/workflows/serie-a-v2-forward-preview.yml": {
         "Verify provider rights and private archive storage before any live access": {
@@ -130,13 +134,15 @@ def test_all_live_v2_workflows_default_to_external_access_disabled():
 def test_live_steps_and_public_artifact_uploads_are_gated():
     for path, spec in WORKFLOWS.items():
         text = _workflow(path)
+        live_gate = spec.get("live_gate", LIVE_GATE)
+        upload_gate = spec.get("upload_gate", UPLOAD_GATE)
         for name in spec["live"]:
             block = _step_block(text, name)
-            assert block.count("if:") == 1 and f"if: {LIVE_GATE}" in block, (
+            assert block.count("if:") == 1 and f"if: {live_gate}" in block, (
                 f"{path}: live step must have exactly one fail-closed condition: {name}"
             )
         upload = _step_block(text, spec["upload"])
-        assert upload.count("if:") == 1 and f"if: {UPLOAD_GATE}" in upload, (
+        assert upload.count("if:") == 1 and f"if: {upload_gate}" in upload, (
             f"{path}: artifact publication must have exactly one fail-closed condition"
         )
 
@@ -178,12 +184,7 @@ def _job_env_block(text: str) -> str:
 
 
 CREDENTIAL_BINDINGS = {
-    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": {
-        "Fetch and SHA-archive public source, preview original frozen V2 diagnostics": {
-            "SUPABASE_URL": "${{ secrets.SUPABASE_URL }}",
-            "SUPABASE_KEY": "${{ secrets.SUPABASE_KEY }}",
-        },
-    },
+
     ".github/workflows/serie-a-v2-forward-preview.yml": {
         "Attest original historical source ZIP from real GitHub Actions (no quotes read)": {
             "GITHUB_TOKEN": "${{ github.token }}",
@@ -236,7 +237,8 @@ def test_live_credentials_are_not_exposed_to_offline_steps():
             )
         for step_name, bindings in step_bindings.items():
             block = _step_block(text, step_name)
-            assert f"if: {LIVE_GATE}" in block, (
+            live_gate = WORKFLOWS[path].get("live_gate", LIVE_GATE)
+            assert f"if: {live_gate}" in block, (
                 f"{path}: credential-bearing step must remain fail-closed: {step_name}"
             )
             assert "        env:" in block, (
@@ -271,8 +273,9 @@ def test_every_artifact_upload_in_live_workflows_is_gated():
             if line.strip().startswith("uses: actions/upload-artifact@")
         ]
         assert upload_indices, f"{path}: expected at least one artifact upload"
+        upload_gate = WORKFLOWS[path].get("upload_gate", UPLOAD_GATE)
         for index in upload_indices:
-            assert index > 0 and lines[index - 1].strip() == f"if: {UPLOAD_GATE}", (
+            assert index > 0 and lines[index - 1].strip() == f"if: {upload_gate}", (
                 f"{path}: every artifact upload must be gated, not only a named upload step"
             )
 
@@ -768,6 +771,8 @@ def _unlisted_live_capable_steps(path: str, text: str, spec: dict) -> list[str]:
     """Find external-I/O, credential-bearing, or non-test Python steps outside the allowlist."""
     allowed_live = set(spec["live"])
     allowed_offline_python = OFFLINE_PYTHON_STEPS.get(path, set())
+    live_gate = spec.get("live_gate", LIVE_GATE)
+    upload_gate = spec.get("upload_gate", UPLOAD_GATE)
     upload_name = spec["upload"]
     unlisted = []
 
@@ -778,11 +783,11 @@ def _unlisted_live_capable_steps(path: str, text: str, spec: dict) -> list[str]:
         has_python_entrypoint = _has_non_test_python_entrypoint(block)
 
         if name in allowed_live:
-            if LIVE_GATE not in block:
+            if live_gate not in block:
                 unlisted.append(f"{name} (missing live gate)")
             continue
         if name == upload_name:
-            if UPLOAD_GATE not in block:
+            if upload_gate not in block:
                 unlisted.append(f"{name} (missing upload gate)")
             continue
         if name in allowed_offline_python:
