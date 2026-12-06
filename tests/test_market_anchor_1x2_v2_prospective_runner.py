@@ -3,10 +3,17 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
+import inspect
+
 import pytest
 
 import market_anchor_1x2_v2_prospective_evaluator as evaluator
 import market_anchor_1x2_v2_prospective_runner as runner
+
+
+@pytest.fixture(autouse=True)
+def _allow_synthetic_live_evaluation(monkeypatch):
+    monkeypatch.setattr(runner, "_require_live_evaluation_access", lambda: None)
 
 
 def _forecast_rows(count: int = 30) -> list[dict]:
@@ -244,9 +251,13 @@ def test_live_supabase_market_only_runner_does_not_read_results_below_30(monkeyp
         lambda _client: (identities, _gate_attestation(identities)),
     )
     client = _ExactOutcomeClient([])
+    outcome_read_calls = []
 
-    report = runner.evaluate_live_market_only_from_supabase(client, rows)
+    report = runner.evaluate_live_market_only_from_supabase(
+        client, rows, on_outcome_read=lambda: outcome_read_calls.append(True)
+    )
 
+    assert outcome_read_calls == []
     assert report["status"] == "OUTCOME_READ_GATE_CLOSED"
     assert report["eligible_completed_forecasts"] == 29
     assert report["target_outcomes_read"] is False
@@ -297,9 +308,13 @@ def test_live_supabase_market_only_runner_reads_only_exact_identity_and_result_a
                 "persisted_at_utc": _persisted_after_kickoff(row),
             })
     client = _ExactOutcomeClient(outcome_rows)
+    outcome_read_calls = []
 
-    report = runner.evaluate_live_market_only_from_supabase(client, rows)
+    report = runner.evaluate_live_market_only_from_supabase(
+        client, rows, on_outcome_read=lambda: outcome_read_calls.append(True)
+    )
 
+    assert outcome_read_calls == [True]
     assert report["status"] == "EVALUATED_MARKET_ONLY_DIAGNOSTIC"
     assert report["scored_forecasts"] == 30
     assert report["target_outcomes_read"] is True
@@ -345,7 +360,7 @@ def test_live_supabase_market_only_runner_rejects_outcome_persisted_at_or_before
 
 
 
-def test_live_supabase_market_only_runner_rejects_outcome_persisted_after_evaluation_observation_time(monkeypatch):
+def test_live_supabase_market_only_runner_rejects_outcome_persisted_after_internal_observation_time(monkeypatch):
     rows = _forecast_rows(30)
     for row in rows:
         row.pop("incumbent_1x2")
@@ -357,6 +372,10 @@ def test_live_supabase_market_only_runner_rejects_outcome_persisted_after_evalua
     monkeypatch.setattr(
         runner, "read_completed_fixture_gate",
         lambda _client: (identities, _gate_attestation(identities)),
+    )
+    monkeypatch.setattr(
+        runner, "_now_utc",
+        lambda: datetime.fromisoformat("2026-12-01T19:00:00+00:00"),
     )
     outcome_rows = [
         {
@@ -370,44 +389,24 @@ def test_live_supabase_market_only_runner_rejects_outcome_persisted_after_evalua
         }
         for row in rows
     ]
-    # This timestamp is after kickoff but after the evaluator's frozen
-    # observation clock; it must not be treated as already persisted evidence.
     outcome_rows[0]["persisted_at_utc"] = "2026-12-01T20:00:00Z"
     client = _ExactOutcomeClient(outcome_rows)
 
     with pytest.raises(ValueError, match="cannot be later than evaluation observation time"):
-        runner.evaluate_live_market_only_from_supabase(
-            client, rows, observed_at_utc="2026-12-01T19:00:00Z"
-        )
+        runner.evaluate_live_market_only_from_supabase(client, rows)
 
     assert client.result_query_count == 1
     assert client.select_calls == ["match_date,home_team,away_team,result,persisted_at_utc"]
 
 
-def test_live_supabase_market_only_runner_rejects_offsetless_evaluation_observation_clock(monkeypatch):
-    rows = _forecast_rows(30)
-    for row in rows:
-        row.pop("incumbent_1x2")
-        row.pop("incumbent_evidence")
-    identities = {
-        (row["match_date"], row["home_team"], row["away_team"])
-        for row in rows
-    }
-    gate_calls = []
-    monkeypatch.setattr(
-        runner, "read_completed_fixture_gate",
-        lambda _client: gate_calls.append(True) or (identities, _gate_attestation(identities)),
-    )
-    client = _ExactOutcomeClient([])
+def test_live_supabase_market_only_runner_does_not_accept_caller_observation_clock():
+    assert "observed_at_utc" not in inspect.signature(
+        runner.evaluate_live_market_only_from_supabase
+    ).parameters
 
-    with pytest.raises(ValueError, match="evaluation observed_at_utc must have a real UTC offset"):
-        runner.evaluate_live_market_only_from_supabase(
-            client, rows, observed_at_utc="2026-11-06T12:00:00"
-        )
 
-    assert gate_calls == []
-    assert client.result_query_count == 0
-    assert client.select_calls == []
+def test_exact_supabase_outcome_reader_is_not_exposed_as_a_direct_module_entrypoint():
+    assert not hasattr(runner, "_read_exact_completed_outcomes")
 
 
 def test_live_supabase_market_only_runner_rejects_offsetless_outcome_persistence_timestamp(monkeypatch):
@@ -642,3 +641,73 @@ def test_market_only_preflight_failure_stops_before_evaluator_or_outcomes(monkey
 
     assert evaluator_calls == []
     assert outcome_calls == []
+
+
+
+@pytest.mark.parametrize(
+    "entrypoint",
+    [
+        "evaluate_live_prospective_cohort",
+        "evaluate_live_market_only_prospective_cohort",
+        "evaluate_live_market_only_from_supabase",
+    ],
+)
+def test_live_runner_entrypoints_require_access_before_any_supabase_read(monkeypatch, entrypoint):
+    rows = _forecast_rows(30)
+    for row in rows:
+        row.pop("incumbent_1x2")
+        row.pop("incumbent_evidence")
+    client = _ExactOutcomeClient([])
+
+    def denied():
+        raise PermissionError("synthetic live access denied")
+
+    monkeypatch.setattr(runner, "_require_live_evaluation_access", denied)
+    monkeypatch.setattr(
+        runner, "read_completed_fixture_gate",
+        lambda _client: pytest.fail("identity metadata must not be read before access clearance"),
+    )
+    with pytest.raises(PermissionError, match="synthetic live access denied"):
+        if entrypoint == "evaluate_live_prospective_cohort":
+            runner.evaluate_live_prospective_cohort(client, rows, lambda _ids: {})
+        elif entrypoint == "evaluate_live_market_only_prospective_cohort":
+            runner.evaluate_live_market_only_prospective_cohort(client, rows, lambda _ids: {})
+        else:
+            runner.evaluate_live_market_only_from_supabase(client, rows)
+
+    assert client.result_query_count == 0
+    assert client.select_calls == []
+
+
+def test_default_deny_access_preflight_stops_before_rights_or_repository_lookup(monkeypatch):
+    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+    calls = []
+    monkeypatch.setattr(
+        runner, "require_personal_research_inference_scope",
+        lambda: calls.append("rights"),
+    )
+    monkeypatch.setattr(
+        runner, "require_private_repository_for_source_artifacts",
+        lambda *_args, **_kwargs: calls.append("privacy"),
+    )
+    with pytest.raises(PermissionError, match="default-denied"):
+        runner._require_live_evaluation_access()
+    assert calls == []
+
+
+def test_access_preflight_checks_provider_rights_before_private_repository(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    calls = []
+
+    def denied_rights():
+        calls.append("rights")
+        raise PermissionError("provider inference rights unresolved")
+
+    monkeypatch.setattr(runner, "require_personal_research_inference_scope", denied_rights)
+    monkeypatch.setattr(
+        runner, "require_private_repository_for_source_artifacts",
+        lambda *_args, **_kwargs: calls.append("privacy"),
+    )
+    with pytest.raises(PermissionError, match="provider inference rights unresolved"):
+        runner._require_live_evaluation_access()
+    assert calls == ["rights"]
