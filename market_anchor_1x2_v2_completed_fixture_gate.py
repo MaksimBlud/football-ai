@@ -49,7 +49,7 @@ def _capture_utc(value: datetime) -> datetime:
 
 def _match_date(value: Any) -> date:
     if isinstance(value, datetime):
-        return value.date()
+        raise ValueError("completed-fixture metadata match_date must be date-only, not datetime")
     if isinstance(value, date):
         return value
     if isinstance(value, str):
@@ -101,6 +101,7 @@ def _read_completed_fixture_gate_at(
     )
 
     identities: set[tuple[str, str, str]] = set()
+    team_fixture_by_day: dict[tuple[str, str], tuple[str, str, str]] = {}
     start = 0
     while True:
         response = query.range(start, start + PAGE_SIZE - 1).execute()
@@ -123,6 +124,14 @@ def _read_completed_fixture_gate_at(
             reversed_identity = (identity[0], away, home)
             if reversed_identity in identities and reversed_identity != identity:
                 raise ValueError("completed-fixture metadata contains a reversed duplicate identity")
+            for team in (home, away):
+                team_key = (identity[0], team.casefold())
+                previous_fixture = team_fixture_by_day.get(team_key)
+                if previous_fixture is not None and previous_fixture != identity:
+                    raise ValueError(
+                        "completed-fixture metadata contains a team in multiple fixtures on the same day"
+                    )
+                team_fixture_by_day[team_key] = identity
             identities.add(identity)
         if len(rows) < PAGE_SIZE:
             break
