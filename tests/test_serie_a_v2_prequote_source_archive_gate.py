@@ -10,11 +10,39 @@ import pytest
 
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes
+import serie_a_v2_prequote_source_archive_gate as gate_module
 from serie_a_v2_prequote_source_archive_gate import (
     ARCHIVE_REPORT, SOURCE_DIR, verify_archive,
 )
 
+
+@pytest.fixture(autouse=True)
+def allow_synthetic_v2_inference_access(monkeypatch):
+    import market_anchor_v2_direct_access as direct_access
+    import market_anchor_v2_artifact_privacy as privacy
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        privacy, "require_private_repository_for_source_artifacts",
+        lambda: {"private": True, "storage_policy": "SYNTHETIC_TEST_ONLY"},
+    )
+
 AFTER = datetime(2026, 10, 15, 12, tzinfo=timezone.utc)
+
+
+def test_direct_archive_verifier_denies_before_archive_io(monkeypatch, tmp_path):
+    import market_anchor_v2_direct_access as direct_access
+
+    def deny():
+        raise PermissionError("V2 frozen inference scope remains unresolved")
+
+    monkeypatch.setattr(direct_access, "require_v2_inference_access", deny)
+    missing_archive = tmp_path / "must-not-be-statted.zip"
+    with pytest.raises(PermissionError, match="V2 frozen inference scope remains unresolved"):
+        gate_module.verify_archive(missing_archive, [], as_of_utc=AFTER)
+
 OBSERVED = datetime(2026, 10, 13, 15, 22, tzinfo=timezone.utc)
 UPLOADED = "2026-10-13T15:22:55Z"
 
