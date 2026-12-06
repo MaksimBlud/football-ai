@@ -15,6 +15,15 @@ BASE = {"HC": 5, "AC": 4, "HY": 2, "AY": 1, "HR": 0, "AR": 0}
 ASOF = datetime(2026, 10, 13, 15, 1, tzinfo=timezone.utc)
 
 
+@pytest.fixture(autouse=True)
+def allow_synthetic_v2_inference_access(monkeypatch):
+    import market_anchor_v2_direct_access as direct_access
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
+    )
+
+
 def history():
     games = [
         ("03/10/2025", "Atalanta", "Juventus", 2, 1, "H"),
