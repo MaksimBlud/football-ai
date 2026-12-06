@@ -1,9 +1,9 @@
-"""Single safe orchestration entry point for original V2 prospective evaluation.
+"""Private capability-gated orchestration helpers for original V2 evaluation.
 
-The live caller cannot supply its own completed-fixture identities or gate
-attestation. This wrapper obtains both from the read-only identity-only
-Supabase gate, then delegates to the pure evaluator. The outcome loader remains
-lazy and is invoked only by the evaluator after every frozen gate is satisfied.
+The reviewed live bridge is the only supported caller. It must first verify the
+actual forward artifacts, source archives, parent runs and SHA chronology. The
+module-internal capability below guards against accidental direct imports; it
+is not a cryptographic boundary against arbitrary code in this Python process.
 """
 from __future__ import annotations
 
@@ -22,6 +22,16 @@ from market_anchor_v2_source_rights import require_personal_research_inference_s
 
 CANONICAL_REPOSITORY = "MaksimBlud/football-ai"
 CANONICAL_REF = "refs/heads/main"
+
+_LIVE_RUNNER_INTERNAL_AUTHORITY = object()
+
+
+def _require_live_runner_internal_authority(authority: Any) -> None:
+    """Reject direct use outside the reviewed source-verifying bridge."""
+    if authority is not _LIVE_RUNNER_INTERNAL_AUTHORITY:
+        raise PermissionError(
+            "prospective runner helper is internal to the verified source bridge"
+        )
 
 
 def _require_live_evaluation_access() -> None:
@@ -121,11 +131,12 @@ from market_anchor_1x2_v2_prospective_evaluator import (
 )
 
 
-def evaluate_live_prospective_cohort(
+def _evaluate_live_prospective_cohort_unchecked(
     client: Any,
     forecast_rows: Iterable[Mapping[str, Any]],
     outcome_loader: Callable[[frozenset[tuple[str, str, str]]], Mapping[tuple[str, str, str], str]],
     *,
+    _authorization: Any,
     preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any], Mapping[int, str]], Mapping[str, Any]],
 ) -> dict[str, Any]:
     """Evaluate only after an explicit source-provenance preflight and frozen gate.
@@ -135,6 +146,7 @@ def evaluate_live_prospective_cohort(
     metadata snapshot and must verify the source archive/parent SHA chronology
     before the evaluator is allowed to invoke the lazy outcome loader.
     """
+    _require_live_runner_internal_authority(_authorization)
     _require_live_evaluation_access()
     if not callable(outcome_loader):
         raise ValueError("outcome_loader must be a lazy callable, not preloaded outcomes")
@@ -156,14 +168,16 @@ def evaluate_live_prospective_cohort(
         completed_fixture_gate_attestation=attestation,
     )
 
-def _evaluate_live_market_only_prospective_cohort(
+def _evaluate_live_market_only_prospective_cohort_unchecked(
     client: Any,
     forecast_rows: Iterable[Mapping[str, Any]],
     outcome_loader: Callable[[frozenset[tuple[str, str, str]]], Mapping[tuple[str, str, str], str]],
     *,
+    _authorization: Any,
     preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any], Mapping[int, str]], Mapping[str, Any]],
 ) -> dict[str, Any]:
     """Internal orchestration requiring source-provenance preflight."""
+    _require_live_runner_internal_authority(_authorization)
     _require_live_evaluation_access()
     if not callable(outcome_loader):
         raise ValueError("outcome_loader must be a lazy callable, not preloaded outcomes")
@@ -186,19 +200,8 @@ def _evaluate_live_market_only_prospective_cohort(
         completed_fixture_gate_attestation=attestation,
     )
 
-def evaluate_live_market_only_prospective_cohort(
-    client: Any,
-    forecast_rows: Iterable[Mapping[str, Any]],
-    outcome_loader: Callable[[frozenset[tuple[str, str, str]]], Mapping[tuple[str, str, str], str]],
-    *,
-    preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any], Mapping[int, str]], Mapping[str, Any]],
-) -> dict[str, Any]:
-    """Run market-vs-shadow evaluation only after required source preflight."""
-    if not callable(preflight):
-        raise ValueError("source preflight is required and must be callable")
-    return _evaluate_live_market_only_prospective_cohort(
-        client, forecast_rows, outcome_loader, preflight=preflight
-    )
+# No public market-only cohort wrapper is exposed. The reviewed source bridge
+# must use the capability-gated Supabase helper below after artifact verification.
 
 # These aliases are the exact Serie A identity normalization used by the
 # original V2 current-form source and the frozen prospective evaluator.
@@ -254,19 +257,23 @@ def _forecast_kickoff_lookup(
     return rows, kickoff_by_identity
 
 
-def evaluate_live_market_only_from_supabase(
+def _evaluate_live_market_only_from_supabase_unchecked(
     client: Any,
     forecast_rows: Iterable[Mapping[str, Any]],
     *,
+    _authorization: Any,
     preflight: Callable[[frozenset[tuple[str, str, str]], Mapping[str, Any], Mapping[int, str]], Mapping[str, Any]],
     on_outcome_read: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
-    """Read exact outcomes only through the guarded lazy 30-forecast evaluator.
+    """Read exact outcomes only through the private, capability-gated 30-event path.
 
     The exact Supabase result reader is a local closure, not a module-level
-    callable. Direct imports therefore cannot bypass the access/source/identity
-    gates. Its observation clock is sampled internally after the gate opens.
+    callable. The reviewed source bridge invokes this helper only after it has
+    verified the actual forward/source artifacts. The capability prevents
+    accidental direct use; it is not cryptographic against arbitrary code in
+    this process. The observation clock is sampled internally after the gate.
     """
+    _require_live_runner_internal_authority(_authorization)
     if not callable(preflight):
         raise ValueError("source preflight is required and must be callable")
     if on_outcome_read is not None and not callable(on_outcome_read):
@@ -359,6 +366,10 @@ def evaluate_live_market_only_from_supabase(
             outcomes[identity] = next(iter(labels))
         return outcomes
 
-    return _evaluate_live_market_only_prospective_cohort(
-        client, rows, load_exact_completed_outcomes, preflight=preflight
+    return _evaluate_live_market_only_prospective_cohort_unchecked(
+        client,
+        rows,
+        load_exact_completed_outcomes,
+        _authorization=_authorization,
+        preflight=preflight,
     )

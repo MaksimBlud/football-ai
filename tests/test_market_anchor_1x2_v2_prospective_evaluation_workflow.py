@@ -268,7 +268,10 @@ def test_live_market_only_bridge_uses_guarded_runner_and_lazy_outcome_callback(m
         lambda items, token, current_gate_identities, get: {999: verified_source_sha},
     )
 
-    def evaluate_market_only(client, selected_rows, *, preflight, on_outcome_read):
+    def evaluate_market_only(
+        client, selected_rows, *, _authorization, preflight, on_outcome_read
+    ):
+        assert _authorization is live._LIVE_RUNNER_INTERNAL_AUTHORITY
         captured["client"] = client
         captured["selected_rows"] = list(selected_rows)
         identities = {
@@ -294,7 +297,9 @@ def test_live_market_only_bridge_uses_guarded_runner_and_lazy_outcome_callback(m
             "scored_forecasts": len(identities),
         }
 
-    monkeypatch.setattr(live, "evaluate_live_market_only_from_supabase", evaluate_market_only)
+    monkeypatch.setattr(
+        live, "_evaluate_live_market_only_from_supabase_unchecked", evaluate_market_only
+    )
 
     client = object()
     report = live.run_live_evaluation(
