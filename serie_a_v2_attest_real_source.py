@@ -23,6 +23,8 @@ def attest_latest_source(*, token: str, now: datetime, discover=discover_archive
                          load=get_archive, verify_run=verify_source_run) -> dict:
     if now.tzinfo is None:
         raise ValueError("source attestation needs an aware UTC clock")
+    from market_anchor_v2_direct_access import require_v2_inference_access
+    require_v2_inference_access()
     at = now.astimezone(timezone.utc)
     archives = discover(token=token)
     eligible = [x for x in archives if x["created_at"] < at]
