@@ -202,11 +202,12 @@ def test_prospective_github_api_json_accepts_exact_http_200_without_redirects():
     assert response.json_called is True
 
 
-def test_live_market_only_bridge_binds_forecast_kickoff_to_lazy_outcome_reader(monkeypatch):
+def test_live_market_only_bridge_uses_guarded_runner_and_lazy_outcome_callback(monkeypatch):
     import hashlib
 
     import market_anchor_1x2_v2_prospective_evaluation as live
 
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     monkeypatch.setattr(
         live,
         "require_private_repository_for_source_artifacts",
@@ -243,6 +244,7 @@ def test_live_market_only_bridge_binds_forecast_kickoff_to_lazy_outcome_reader(m
     embedded_source = {999: b"synthetic-source-archive"}
     verified_source_sha = "b" * 64
     captured = {}
+    call_order = []
 
     monkeypatch.setattr(live, "discover_forward_artifacts", lambda token, get: [artifact])
     monkeypatch.setattr(live, "verify_forward_run", lambda item, token, get: forward_run)
@@ -261,23 +263,17 @@ def test_live_market_only_bridge_binds_forecast_kickoff_to_lazy_outcome_reader(m
         lambda items, token, current_gate_identities, get: {999: verified_source_sha},
     )
 
-    def read_exact(client, identities, kickoff_by_identity, *, observed_at_utc):
+    def evaluate_market_only(client, selected_rows, *, preflight, on_outcome_read):
         captured["client"] = client
-        captured["identities"] = identities
-        captured["kickoff_by_identity"] = dict(kickoff_by_identity)
-        captured["observed_at_utc"] = observed_at_utc
-        return {identity: "H" for identity in identities}
-
-    monkeypatch.setattr(live, "_read_exact_completed_outcomes", read_exact)
-
-    def evaluate_market_only(client, selected_rows, outcome_loader, *, preflight):
+        captured["selected_rows"] = list(selected_rows)
         identities = {
             (row["match_date"], row["home_team"], row["away_team"])
             for row in selected_rows
         }
         preflight(identities, {"selected_columns": ["match_date", "home_team", "away_team"]})
-        outcomes = outcome_loader(frozenset(identities))
-        assert set(outcomes) == identities
+        call_order.append("source_preflight")
+        on_outcome_read()
+        call_order.append("lazy_outcome_read")
         return {
             "status": "EVALUATED_MARKET_ONLY_DIAGNOSTIC",
             "target_outcomes_read": True,
@@ -285,7 +281,7 @@ def test_live_market_only_bridge_binds_forecast_kickoff_to_lazy_outcome_reader(m
             "scored_forecasts": len(identities),
         }
 
-    monkeypatch.setattr(live, "evaluate_live_market_only_prospective_cohort", evaluate_market_only)
+    monkeypatch.setattr(live, "evaluate_live_market_only_from_supabase", evaluate_market_only)
 
     client = object()
     report = live.run_live_evaluation(
@@ -295,20 +291,18 @@ def test_live_market_only_bridge_binds_forecast_kickoff_to_lazy_outcome_reader(m
         get=lambda *_args, **_kwargs: None,
     )
 
-    expected_identities = frozenset(
+    expected_identities = {
         (row["match_date"], row["home_team"], row["away_team"])
-        for row in rows
-    )
-    expected_kickoffs = {
-        (row["match_date"], row["home_team"], row["away_team"]): row["kickoff_utc"]
         for row in rows
     }
     assert report["status"] == "EVALUATED_MARKET_ONLY_DIAGNOSTIC"
     assert report["target_outcomes_read"] is True
     assert captured["client"] is client
-    assert captured["identities"] == expected_identities
-    assert captured["kickoff_by_identity"] == expected_kickoffs
-    assert captured["observed_at_utc"] == "2026-11-05T12:00:00Z"
+    assert captured["selected_rows"] == rows
+    assert call_order == ["source_preflight", "lazy_outcome_read"]
+    assert report["source_archives_reverified"] == 1
+    assert report["source_archive_sha256"] == {"999": verified_source_sha}
+    assert report["selected_unique_fixture_forecasts"] == len(expected_identities)
 
 
 
@@ -447,3 +441,17 @@ def test_prospective_evaluator_workflow_uses_the_frozen_python_lock():
     assert "schedule:" not in text
     assert 'MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED: "false"' in text
 
+
+
+def test_run_live_evaluation_default_deny_precedes_private_lookup_and_artifact_reads(monkeypatch):
+    import market_anchor_1x2_v2_prospective_evaluation as live
+
+    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("default-denied evaluator must stop before any external read")
+
+    monkeypatch.setattr(live, "require_private_repository_for_source_artifacts", forbidden)
+    monkeypatch.setattr(live, "discover_forward_artifacts", forbidden)
+    with pytest.raises(PermissionError, match="not explicitly true"):
+        live.run_live_evaluation(object(), "read-only-test-token")
