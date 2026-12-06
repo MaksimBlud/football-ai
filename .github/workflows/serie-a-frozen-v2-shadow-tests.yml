@@ -7,6 +7,7 @@ on:
     branches:
       - research/v2-workflow-live-access-hold-20261110-run11
       - research/v2-root-hold-provider-rights-preflight-20261204-run11
+      - research/v2-direct-source-capture-rights-on-1089-20261206-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
@@ -56,6 +57,7 @@ on:
     branches:
       - main
       - research/v2-workflow-live-access-hold-20261110-run11
+      - research/v2-direct-source-capture-rights-on-1089-20261206-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
