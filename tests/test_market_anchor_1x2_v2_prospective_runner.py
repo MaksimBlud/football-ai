@@ -700,6 +700,8 @@ def test_default_deny_access_preflight_stops_before_rights_or_repository_lookup(
 
 def test_access_preflight_checks_provider_rights_before_private_repository(monkeypatch):
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
     calls = []
 
     def denied_rights():
