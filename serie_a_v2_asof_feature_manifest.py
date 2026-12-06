@@ -79,6 +79,19 @@ def _validate_history(history: pd.DataFrame) -> pd.DataFrame:
     frame["_away"] = frame["AwayTeam"].map(_canonical)
     if (frame["_home"] == frame["_away"]).any() or frame.duplicated(["_match_date", "_home", "_away"]).any():
         raise ValueError("historical fixture identity collision")
+    # Date-only historical rows have no reliable intra-day kickoff ordering.
+    # A canonical team may therefore appear in at most one Serie A fixture
+    # per calendar date; otherwise rolling 30-match state would depend on the
+    # arbitrary stable-sort order of two same-day observations.
+    appearances = pd.concat(
+        [
+            frame[["_match_date", "_home"]].rename(columns={"_home": "_team"}),
+            frame[["_match_date", "_away"]].rename(columns={"_away": "_team"}),
+        ],
+        ignore_index=True,
+    )
+    if appearances.duplicated(["_match_date", "_team"]).any():
+        raise ValueError("historical team appears in multiple fixtures on same date")
     return frame.sort_values(["_match_date", "_home", "_away"], kind="stable")
 
 
