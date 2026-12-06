@@ -740,6 +740,7 @@ def test_direct_supabase_runner_rejects_non_main_ref_before_identity_gate(monkey
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
     monkeypatch.setenv("GITHUB_REF", "refs/heads/research/unmerged-v2")
+    monkeypatch.setattr(runner, "_require_live_evaluation_access", _REAL_REQUIRE_LIVE_EVALUATION_ACCESS)
 
     monkeypatch.setattr(
         runner, "read_completed_fixture_gate",
@@ -747,6 +748,6 @@ def test_direct_supabase_runner_rejects_non_main_ref_before_identity_gate(monkey
     )
 
     with pytest.raises(PermissionError, match="canonical repository on main"):
-        _REAL_REQUIRE_LIVE_EVALUATION_ACCESS()
+        runner.evaluate_live_market_only_from_supabase(_ExactOutcomeClient([]), [])
 
 
