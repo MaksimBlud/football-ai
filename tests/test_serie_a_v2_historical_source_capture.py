@@ -168,3 +168,19 @@ def test_source_only_collector_never_imports_database_or_supabase(tmp_path, monk
         fetch_history=_fake_fetch,
         access_check=lambda: None,
     )
+
+
+def test_source_workflow_keeps_schedule_default_deny_and_push_guard():
+    workflow_path = (
+        Path(__file__).resolve().parents[1]
+        / ".github" / "workflows" / "serie-a-v2-free-real-quote-diagnostic.yml"
+    )
+    workflow = workflow_path.read_text(encoding="utf-8")
+    assert 'cron: "13 6 * * *"' in workflow
+    assert 'MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED: "false"' in workflow
+    assert "github.event_name != 'push'" in workflow
+    assert "python serie_a_v2_historical_source_capture.py" in workflow
+    assert "python serie_a_v2_live_diagnostic_report.py" not in workflow
+    assert "SUPABASE_URL" not in workflow
+    assert "SUPABASE_KEY" not in workflow
+    assert "serie_a_v2_real_quote_diagnostic.json" in workflow
