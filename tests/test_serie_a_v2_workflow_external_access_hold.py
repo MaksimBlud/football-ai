@@ -14,6 +14,8 @@ LIVE_GATE = "${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}"
 UPLOAD_GATE = "${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}"
 LIVE_GATE_WITHOUT_PUSH = "${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' }}"
 UPLOAD_GATE_WITHOUT_PUSH = "${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' }}"
+LIVE_GATE_WITH_MAIN_AND_NO_PUSH = "env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' && github.ref == 'refs/heads/main'"
+UPLOAD_GATE_WITH_MAIN_AND_NO_PUSH = "success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' && github.ref == 'refs/heads/main'"
 
 WORKFLOWS = {
     ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": {
@@ -21,15 +23,20 @@ WORKFLOWS = {
             "GITHUB_REPOSITORY": "${{ github.repository }}",
             "GITHUB_TOKEN": "${{ github.token }}",
         },
+        "Check shared public-source download budget": {
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
         "Recheck provider rights and private archive storage before any source artifact upload": {
             "GITHUB_REPOSITORY": "${{ github.repository }}",
             "GITHUB_TOKEN": "${{ github.token }}",
         },
         "cron": "13 6 * * *",
-        "live_gate": LIVE_GATE_WITHOUT_PUSH,
-        "upload_gate": UPLOAD_GATE_WITHOUT_PUSH,
+        "live_gate": LIVE_GATE_WITH_MAIN_AND_NO_PUSH,
+        "upload_gate": UPLOAD_GATE_WITH_MAIN_AND_NO_PUSH,
         "live": (
             "Verify provider rights and private archive storage before any live access",
+            "Check shared public-source download budget",
+            "Upload shared public-source download attempt marker",
             "Fetch and SHA-archive pre-freeze public source only (no quotes or inference)",
             "Recheck provider rights and private archive storage before any source artifact upload",
         ),
@@ -58,13 +65,20 @@ WORKFLOWS = {
             "GITHUB_REPOSITORY": "${{ github.repository }}",
             "GITHUB_TOKEN": "${{ github.token }}",
         },
+        "Check shared public-source download budget": {
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
         "Recheck provider rights and private archive storage before any source artifact upload": {
             "GITHUB_REPOSITORY": "${{ github.repository }}",
             "GITHUB_TOKEN": "${{ github.token }}",
         },
         "cron": "50 5 * * *",
+        "live_gate": LIVE_GATE_WITH_MAIN_AND_NO_PUSH,
+        "upload_gate": UPLOAD_GATE_WITH_MAIN_AND_NO_PUSH,
         "live": (
             "Verify provider rights and private archive storage before any live access",
+            "Check shared public-source download budget",
+            "Upload shared public-source download attempt marker",
             "Capture frozen historical seasons plus gated current-form source",
             "Recheck provider rights and private archive storage before any source artifact upload",
         ),
@@ -138,11 +152,11 @@ def test_live_steps_and_public_artifact_uploads_are_gated():
         upload_gate = spec.get("upload_gate", UPLOAD_GATE)
         for name in spec["live"]:
             block = _step_block(text, name)
-            assert block.count("if:") == 1 and f"if: {live_gate}" in block, (
-                f"{path}: live step must have exactly one fail-closed condition: {name}"
+            assert block.count("if:") == 1 and live_gate in block, (
+                f"{path}: live step must include its fail-closed condition: {name}"
             )
         upload = _step_block(text, spec["upload"])
-        assert upload.count("if:") == 1 and f"if: {upload_gate}" in upload, (
+        assert upload.count("if:") == 1 and upload_gate in upload, (
             f"{path}: artifact publication must have exactly one fail-closed condition"
         )
 
@@ -195,10 +209,34 @@ CREDENTIAL_BINDINGS = {
             "GITHUB_TOKEN": "${{ github.token }}",
         },
     },
+    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": {
+        "Verify provider rights and private archive storage before any live access": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
+        "Check shared public-source download budget": {
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
+        "Recheck provider rights and private archive storage before any source artifact upload": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
+    },
     ".github/workflows/serie-a-v2-current-form-source-capture.yml": {
+        "Verify provider rights and private archive storage before any live access": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
+        "Check shared public-source download budget": {
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
         "Capture frozen historical seasons plus gated current-form source": {
             "SUPABASE_URL": "${{ secrets.SUPABASE_URL }}",
             "SUPABASE_KEY": "${{ secrets.SUPABASE_KEY }}",
+        },
+        "Recheck provider rights and private archive storage before any source artifact upload": {
+            "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
         },
     },
     ".github/workflows/serie-a-v2-current-form-forward-preview.yml": {
@@ -238,7 +276,7 @@ def test_live_credentials_are_not_exposed_to_offline_steps():
         for step_name, bindings in step_bindings.items():
             block = _step_block(text, step_name)
             live_gate = WORKFLOWS[path].get("live_gate", LIVE_GATE)
-            assert f"if: {live_gate}" in block, (
+            assert live_gate in block, (
                 f"{path}: credential-bearing step must remain fail-closed: {step_name}"
             )
             assert "        env:" in block, (
@@ -275,7 +313,7 @@ def test_every_artifact_upload_in_live_workflows_is_gated():
         assert upload_indices, f"{path}: expected at least one artifact upload"
         upload_gate = WORKFLOWS[path].get("upload_gate", UPLOAD_GATE)
         for index in upload_indices:
-            assert index > 0 and lines[index - 1].strip() == f"if: {upload_gate}", (
+            assert index > 0 and upload_gate in lines[index - 1], (
                 f"{path}: every artifact upload must be gated, not only a named upload step"
             )
 

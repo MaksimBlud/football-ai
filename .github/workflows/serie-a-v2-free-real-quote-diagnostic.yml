@@ -11,6 +11,8 @@ on:
       - "serie_a_v2_live_diagnostic_report.py"
       - "serie_a_v2_historical_source_capture.py"
       - "tests/test_serie_a_v2_historical_source_capture.py"
+      - "serie_a_v2_public_source_download_budget.py"
+      - "tests/test_serie_a_v2_public_source_download_budget.py"
       - "serie_a_v2_asof_feature_manifest.py"
       - "serie_a_v2_frozen_shadow_preview.py"
       - "tests/test_serie_a_v2_live_diagnostic_report.py"
@@ -22,10 +24,11 @@ on:
       - ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
 
 concurrency:
-  group: serie-a-v2-free-diagnostic
+  group: serie-a-v2-public-source-download-budget
   cancel-in-progress: false
 
 permissions:
+  actions: read
   contents: read
 
 env:
@@ -54,8 +57,8 @@ jobs:
           python -m pip check
       - name: Offline regression tests
         run: |
-          python -m py_compile serie_a_v2_live_diagnostic_report.py serie_a_v2_historical_source_capture.py serie_a_v2_prequote_source_archive_gate.py
-          python -m pytest -q tests/test_serie_a_v2_historical_source_capture.py tests/test_serie_a_v2_live_diagnostic_report.py tests/test_serie_a_v2_asof_feature_manifest.py tests/test_serie_a_v2_atalanta_alias.py tests/test_serie_a_v2_frozen_shadow_preview.py tests/test_serie_a_v2_prequote_source_archive_gate.py tests/test_serie_a_v2_live_runtime_lock.py
+          python -m py_compile serie_a_v2_live_diagnostic_report.py serie_a_v2_historical_source_capture.py serie_a_v2_public_source_download_budget.py serie_a_v2_prequote_source_archive_gate.py
+          python -m pytest -q tests/test_serie_a_v2_historical_source_capture.py tests/test_serie_a_v2_live_diagnostic_report.py tests/test_serie_a_v2_public_source_download_budget.py tests/test_serie_a_v2_asof_feature_manifest.py tests/test_serie_a_v2_atalanta_alias.py tests/test_serie_a_v2_frozen_shadow_preview.py tests/test_serie_a_v2_prequote_source_archive_gate.py tests/test_serie_a_v2_live_runtime_lock.py
       - name: Verify source access, no paid credentials
         run: |
           python - <<'PY'
@@ -64,31 +67,69 @@ jobs:
           assert PAID_PROVIDER_REQUESTS == 0
           print("PASS: public-only source; no paid provider key in workflow")
           PY
+
       - name: Verify provider rights and private archive storage before any live access
-        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' }}
+        id: rights_preflight
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' && github.ref == 'refs/heads/main' }}
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: python market_anchor_v2_workflow_access_preflight.py
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from market_anchor_v2_direct_access import require_v2_source_capture_access
+
+          try:
+              access = require_v2_source_capture_access()
+          except PermissionError as exc:
+              allowed = "false"
+              report = {"source_capture_rights": "BLOCKED", "reason": str(exc)}
+          else:
+              allowed = "true"
+              report = {
+                  "source_capture_rights": "PASS",
+                  "provider_rights_status": access["rights"]["scope_status"],
+                  "private_artifact_storage": access["artifact_privacy"]["storage_policy"],
+              }
+          print(json.dumps(report, sort_keys=True))
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"allowed={allowed}\n")
+          PY
+      - name: Check shared public-source download budget
+        id: public_source_budget
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' && github.ref == 'refs/heads/main' && steps.rights_preflight.outputs.allowed == 'true' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python serie_a_v2_public_source_download_budget.py --workflow-path ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml" --output artifacts/public_source_download_budget/attempt.json
+      - name: Upload shared public-source download attempt marker
+        id: upload_public_source_budget
+        if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' && github.ref == 'refs/heads/main' && steps.rights_preflight.outputs.allowed == 'true' && steps.public_source_budget.outputs.allowed == 'true' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: serie-a-v2-public-source-download-attempt
+          path: artifacts/public_source_download_budget/attempt.json
+          if-no-files-found: error
+          retention-days: 90
       - name: Fetch and SHA-archive pre-freeze public source only (no quotes or inference)
-        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' }}
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' && github.ref == 'refs/heads/main' && steps.rights_preflight.outputs.allowed == 'true' && steps.public_source_budget.outputs.allowed == 'true' && steps.upload_public_source_budget.outcome == 'success' }}
         run: |
           python serie_a_v2_historical_source_capture.py \
-            --output artifacts/serie_a_v2_real_quote_diagnostic.json \
+            --output artifacts/serie_a_v2_historical_source_manifest.json \
             --raw-source-dir artifacts/serie_a_v2_source_capture
       - name: Recheck provider rights and private archive storage before any source artifact upload
-        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' }}
+        if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' && github.ref == 'refs/heads/main' && steps.rights_preflight.outputs.allowed == 'true' }}
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python market_anchor_v2_workflow_access_preflight.py
       - name: Archive source-only manifest and exact public CSV bytes for provenance
-        if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' }}
+        if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' && github.ref == 'refs/heads/main' && steps.rights_preflight.outputs.allowed == 'true' && steps.public_source_budget.outputs.allowed == 'true' && steps.upload_public_source_budget.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: serie-a-v2-free-real-quote-diagnostic
           path: |
             artifacts/serie_a_v2_historical_source_manifest.json
             artifacts/serie_a_v2_source_capture/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 90
