@@ -164,12 +164,20 @@ helper; all tests use synthetic forecasts/outcomes only.
 
 ## Safe live orchestration entry point
 
-The supported live market-only bridge calls
-`evaluate_live_market_only_from_supabase(client, forecast_rows, preflight=...)`
-from `market_anchor_1x2_v2_prospective_runner.py`. The runner obtains the
-completed-fixture identity set and digest-bound attestation itself through the
-production metadata-only gate reader; callers cannot inject a completed set,
-attestation, or cutoff.
+The supported live market-only bridge is `run_live_evaluation` in
+`market_anchor_1x2_v2_prospective_evaluation.py`. The runner module no longer
+exposes public live evaluator functions. The bridge imports the private
+`_evaluate_live_market_only_from_supabase_unchecked` helper and supplies the
+module-internal `_LIVE_RUNNER_INTERNAL_AUTHORITY` only after it has loaded and
+verified the actual GitHub forward artifacts and source archives. A direct call
+without the exact capability is rejected before caller inputs, the Supabase
+identity gate, or outcome reads are touched. This capability is an accidental-
+misuse guard, not a cryptographic boundary against arbitrary code executing in
+the same Python process.
+
+The runner obtains the completed-fixture identity set and digest-bound
+attestation itself through the production metadata-only gate reader; callers
+cannot inject a completed set, attestation, or cutoff.
 
 The required source-preflight callback receives the frozen identity set, a
 detached identity-only attestation, and the exact source-artifact ID → SHA-256
