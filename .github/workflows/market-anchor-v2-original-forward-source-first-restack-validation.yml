@@ -8,6 +8,7 @@ on:
       - research/v2-shared-source-budget-restack-on-1099-20261206-run11
       - research/v2-quote-pagination-source-first-restack-on-1100-20261206-run11
       - research/v2-current-form-identity-restack-on-1101-20261206-run11
+      - research/v2-canonical-direct-access-repo-on-1112-20261206-run11
     paths:
       - "serie_a_v2_forward_capture.py"
       - "serie_a_v2_frozen_shadow_preview.py"
@@ -38,6 +39,8 @@ on:
       - "tests/test_serie_a_v2_prequote_source_archive_gate.py"
       - "tests/test_market_anchor_v2_source_capture_rights.py"
       - "tests/test_market_anchor_v2_source_rights.py"
+      - "market_anchor_v2_direct_access.py"
+      - "tests/test_market_anchor_v2_direct_access.py"
       - ".github/workflows/market-anchor-v2-original-forward-source-first-restack-validation.yml"
 
 permissions:
@@ -78,7 +81,8 @@ jobs:
             serie_a_v2_public_source_download_budget.py \
             serie_a_v2_asof_feature_manifest.py \
             serie_a_v2_current_form_forward_capture.py \
-            serie_a_v2_current_form_source_capture.py
+            serie_a_v2_current_form_source_capture.py \
+            market_anchor_v2_direct_access.py
       - name: Run source-first and frozen-contract regressions
         run: |
           python -m pytest -q \
@@ -98,6 +102,7 @@ jobs:
             tests/test_serie_a_v2_workflow_external_access_hold.py \
             tests/test_serie_a_v2_workflow_rights_preflight.py \
             tests/test_market_anchor_v2_source_capture_rights.py \
-            tests/test_market_anchor_v2_source_rights.py
+            tests/test_market_anchor_v2_source_rights.py \
+            tests/test_market_anchor_v2_direct_access.py
       - name: Enforce no production model artifact changes
         run: git diff --exit-code origin/main...HEAD -- '*.pkl'
