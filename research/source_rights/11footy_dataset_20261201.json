@@ -1,0 +1,109 @@
+{
+  "schema_version": "MARKET_ANCHOR_1X2_V2_PROVIDER_AUDIT_V1",
+  "provider": "11footy dataset",
+  "repository": "fm-devlab/11footy-dataset",
+  "reviewed_at_utc": "2026-12-01T12:40:00Z",
+  "decision": "HOLD_UNATTRIBUTED_UPSTREAMS_NONCOMMERCIAL_LICENSE_AND_NO_SEASON_SLICE",
+  "integration_allowed": false,
+  "automated_capture_authorized": false,
+  "frozen_inference_authorized": false,
+  "ai_ml_training_explicitly_granted": false,
+  "rights": {
+    "dataset_license": "CC BY-NC 4.0",
+    "attribution_required": true,
+    "commercial_use_permitted": false,
+    "upstream_provider_names_disclosed": false,
+    "upstream_rights_cleared": false,
+    "private_raw_archive_retention_explicitly_granted": false,
+    "internal_ai_ml_research_scope_explicitly_granted": false
+  },
+  "coverage": {
+    "competition": "Italy Serie A",
+    "documented_match_team_statistics_fields": [
+      "shots",
+      "shots_on_target",
+      "corners",
+      "fouls",
+      "yellow_cards",
+      "red_cards"
+    ],
+    "documented_layers": [
+      "report",
+      "feed"
+    ],
+    "unknown_values_are_null": true,
+    "exact_original_19_feature_coverage_verified": false,
+    "frozen_feature_substitution_permitted": false
+  },
+  "provenance": {
+    "provider_names_documented": false,
+    "release_build_timestamp_documented": true,
+    "per_match_first_observed_timestamp_documented": false,
+    "per_field_correction_timestamp_documented": false,
+    "correction_application_timestamp_is_first_observed": false,
+    "publisher_sha256_manifest_present": true,
+    "release_signature_asset_listed": true,
+    "signature_verification_key_location_documented_in_reviewed_root_docs": false,
+    "source_before_quote_proven": false
+  },
+  "release": {
+    "latest_release_tag": "11footy-2026-11-10",
+    "latest_release_published_at_utc": "2026-11-11T00:13:37Z",
+    "latest_release_age_days_at_review": 20,
+    "serie_a_csv_asset": "italy.serie-a.csv.zip",
+    "serie_a_csv_asset_size_bytes": 37458938,
+    "serie_a_sqlite_asset": "italy.serie-a.db.xz",
+    "serie_a_sqlite_asset_size_bytes": 35841640,
+    "season_sliced_release": false,
+    "current_2026_27_rows_inspected": false,
+    "current_2026_27_presence_independently_verified": false,
+    "data_assets_downloaded": false,
+    "publisher_declared_serie_a_csv_sha256": "58f473c1eba5bd7c291a6380dadd3aba8ae67a47d17b92828e6f9b5a3b50b0c6"
+  },
+  "source_refs": [
+    {
+      "path": "README.md",
+      "git_blob_sha": "25bd2f50a0ebe9ad370c299ce90634e613f0e1f0"
+    },
+    {
+      "path": "LICENSE",
+      "git_blob_sha": "aa6e256e9aa538925ad2dc33709370f3d7fd2ae5"
+    },
+    {
+      "path": "docs/VESTA_DATA_FORMAT.md",
+      "git_blob_sha": "9e91c517774f8e9ceb45ea803bd50e8e057db31a"
+    },
+    {
+      "path": "SECURITY.md",
+      "git_blob_sha": "93dfd5ba040e3263a21594553291883357d583bb"
+    },
+    {
+      "path": "SHA256SUMS",
+      "git_blob_sha": "52cfcbe376b2c571622b6a990b72fe0ffe218535"
+    }
+  ],
+  "frozen_model": {
+    "candidate_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "weight_matrix_shape": [
+      20,
+      2
+    ],
+    "active_lambda": 0,
+    "shadow_lambda": 1,
+    "historical_stability_gate": "FAILED",
+    "prospective_outcome_gate": "CLOSED_0_OF_30"
+  },
+  "safety": {
+    "provider_api_calls": 0,
+    "dataset_downloads": 0,
+    "supabase_reads": 0,
+    "supabase_writes": 0,
+    "protected_2026_27_outcomes_read": false,
+    "feature_calculation": false,
+    "inference": false,
+    "training": false,
+    "production_pickle_changed": false,
+    "main_changed": false
+  }
+}

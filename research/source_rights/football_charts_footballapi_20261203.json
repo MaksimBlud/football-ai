@@ -1,0 +1,163 @@
+{
+  "schema_version": "MARKET_ANCHOR_1X2_V2_PROVIDER_AUDIT_V1",
+  "reviewed_at_utc": "2026-12-04T01:51:50Z",
+  "decision": "NO_FREE_SOURCE_APPROVED_FOR_ORIGINAL_SERIE_A_V2",
+  "documentation_only": true,
+  "integration_allowed": false,
+  "automated_capture_authorized": false,
+  "frozen_inference_authorized": false,
+  "ai_ml_training_explicitly_granted": false,
+  "providers": [
+    {
+      "provider": "Football API",
+      "website": "https://footballapi.org",
+      "official_sources": [
+        "https://footballapi.org/terms",
+        "https://footballapi.org/documentation/match-stats",
+        "https://footballapi.org/key"
+      ],
+      "terms_last_updated": "2026-10-21",
+      "complimentary_plan": {
+        "price": 0,
+        "requests_per_day": 50,
+        "requests_per_minute": 10,
+        "coverage": "current-season Premier League only",
+        "serie_a_2026_2027": false
+      },
+      "paid_membership": {
+        "monthly_usd": 29,
+        "annual_usd": 299,
+        "coverage": "all 68 competitions"
+      },
+      "documented_match_statistics": [
+        "shots",
+        "shots_on_target",
+        "possession",
+        "passes",
+        "corners",
+        "fouls",
+        "offsides",
+        "yellow_cards",
+        "red_cards",
+        "expected_goals"
+      ],
+      "free_serie_a_statistics_available": false,
+      "per_match_first_observed_timestamp_documented": false,
+      "per_field_correction_timestamp_documented": false,
+      "source_before_quote_proven": false,
+      "decision": "HOLD_NO_FREE_SERIE_A_ENTITLEMENT",
+      "integration_allowed": false
+    },
+    {
+      "provider": "Football-Charts",
+      "website": "https://www.football-charts.com",
+      "official_sources": [
+        "https://www.football-charts.com/developers"
+      ],
+      "free_plan": {
+        "requests_per_day": 200,
+        "seasons": "current and previous",
+        "intended_use": "personal projects",
+        "documented_data": [
+          "probabilities",
+          "projections",
+          "results",
+          "tables"
+        ],
+        "odds_included": false,
+        "per_match_statistics_included": false,
+        "attribution_required": true,
+        "public_app_site_bot_allowed": false
+      },
+      "paid_plans_excluded": [
+        {
+          "name": "Personal",
+          "monthly_eur": 19,
+          "intended_use": "models and research",
+          "added_statistics": [
+            "xG",
+            "shots",
+            "passes",
+            "possession"
+          ]
+        },
+        {
+          "name": "Commercial",
+          "monthly_eur": 39,
+          "intended_use": "apps, sites, bots and channels"
+        }
+      ],
+      "public_dataset": {
+        "license": "CC BY 4.0",
+        "matches": 76991,
+        "leagues": 92,
+        "years": "2023-2026",
+        "documented_fields": [
+          "results",
+          "goal minutes"
+        ],
+        "complete_original_19_feature_coverage_verified": false
+      },
+      "per_match_first_observed_timestamp_documented": false,
+      "per_field_correction_timestamp_documented": false,
+      "source_before_quote_proven": false,
+      "decision": "HOLD_FREE_TIER_NO_MATCH_STATISTICS_AND_PUBLIC_APP_RIGHTS",
+      "integration_allowed": false
+    }
+  ],
+  "frozen_model": {
+    "candidate_git_blob_sha1": "ac1303f6b096664983fbf52443bd0a381b23ba21",
+    "candidate_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "original_feature_builder_git_blob_sha1": "401b3a0893371bfa4a488ec92a4a54af2678c8f7",
+    "feature_names": [
+      "diff_points_5",
+      "diff_points_10",
+      "diff_points_venue5",
+      "diff_goals_for_5",
+      "diff_goals_for_10",
+      "diff_goals_against_5",
+      "diff_goals_against_10",
+      "diff_corners_for_5",
+      "diff_corners_for_10",
+      "diff_corners_against_5",
+      "diff_corners_against_10",
+      "diff_yellow_5",
+      "diff_yellow_10",
+      "diff_red_5",
+      "diff_red_10",
+      "diff_goals_for_venue5",
+      "diff_goals_against_venue5",
+      "diff_corners_for_venue5",
+      "diff_corners_against_venue5"
+    ],
+    "feature_count": 19,
+    "weight_matrix_shape": [
+      20,
+      2
+    ],
+    "training_rows": 3799,
+    "training_data_through_utc": "2026-06-30T23:59:59+00:00",
+    "training_fingerprint_sha256": "f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098",
+    "active_lambda": 0,
+    "shadow_lambda": 1,
+    "historical_stability_gate": "FAILED",
+    "prospective_outcome_gate": "CLOSED_0_OF_30"
+  },
+  "safety": {
+    "provider_api_calls": 0,
+    "accounts_or_keys_created": 0,
+    "dataset_downloads": 0,
+    "supabase_reads": 0,
+    "supabase_writes": 0,
+    "supabase_ddl": 0,
+    "saved_quote_reads": 0,
+    "protected_2026_27_target_outcomes_read": false,
+    "feature_calculation": false,
+    "inference": false,
+    "training": false,
+    "production_pickle_changed": false,
+    "main_changed": false,
+    "schedules_changed": false,
+    "merges": 0
+  }
+}
