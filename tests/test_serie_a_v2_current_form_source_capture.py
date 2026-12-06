@@ -16,6 +16,7 @@ from serie_a_v2_current_form_source_capture import (
     REQUIRED_COLUMNS,
     capture_source_archive,
     count_unique_completed_primary_events,
+    completed_primary_event_identities,
     read_completed_primary_event_count,
     validate_current_season_csv,
 )
@@ -62,14 +63,22 @@ def event_rows(n=30):
 
 class FakeQuery:
     def __init__(self, rows):
-        self.rows = rows
+        self.rows = list(rows)
         self.selected = None
+        self.count_option = None
+        self.count_override = len(self.rows)
+        self.data_override = None
+        self.ranges = []
+        self.orders = []
+        self.start = 0
+        self.end = 999
 
     def table(self, _name):
         return self
 
-    def select(self, columns):
+    def select(self, columns, count=None):
         self.selected = columns
+        self.count_option = count
         return self
 
     def eq(self, *_args):
@@ -78,15 +87,28 @@ class FakeQuery:
     def gte(self, *_args):
         return self
 
+    def lte(self, *_args):
+        return self
+
     def lt(self, *_args):
         return self
 
-    def range(self, *_args):
+    def order(self, field, desc=False):
+        self.orders.append((field, desc))
+        return self
+
+    def range(self, start, end):
+        self.start, self.end = start, end
+        self.ranges.append((start, end))
         return self
 
     def execute(self):
-        return SimpleNamespace(data=self.rows)
-
+        data = (
+            self.data_override
+            if self.data_override is not None
+            else self.rows[self.start:self.end + 1]
+        )
+        return SimpleNamespace(data=data, count=self.count_override)
 
 def current_csv(n=30, *, same_day=False, future_unplayed=False, future_completed=False):
     header = ",".join(REQUIRED_COLUMNS)
@@ -125,7 +147,76 @@ def test_live_feature_gate_query_selects_only_fixture_metadata_not_scores():
     )
     assert count == 30
     assert client.selected == "match_date,home_team,away_team"
+    assert client.count_option == "exact"
+    assert client.ranges == [(0, 999)]
+    assert client.orders == [
+        ("match_date", False),
+        ("home_team", False),
+        ("away_team", False),
+    ]
 
+
+def test_live_feature_gate_rejects_missing_exact_total_count():
+    client = FakeQuery(event_rows(30))
+    client.count_override = None
+
+    with pytest.raises(ValueError, match="exact total row count"):
+        read_completed_primary_event_count(
+            client, now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
+    assert client.ranges == [(0, 999)]
+
+
+def test_live_feature_gate_rejects_sets_above_single_response_bound():
+    client = FakeQuery(event_rows(1001))
+
+    with pytest.raises(ValueError, match="single-response safety bound"):
+        read_completed_primary_event_count(
+            client, now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
+    assert client.ranges == [(0, 999)]
+
+
+def test_live_feature_gate_rejects_incomplete_single_response():
+    client = FakeQuery(event_rows(30))
+    client.data_override = client.rows[:29]
+
+    with pytest.raises(ValueError, match="incomplete or oversized single response"):
+        read_completed_primary_event_count(
+            client, now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
+    assert client.ranges == [(0, 999)]
+
+
+def test_completed_primary_identity_parser_rejects_datetime_and_noncanonical_date_tokens():
+    rows = event_rows(1)
+    rows[0]["match_date"] = datetime(2026, 8, 1, tzinfo=timezone.utc)
+    with pytest.raises(ValueError, match="date-only"):
+        completed_primary_event_identities(rows, before_date=date(2026, 10, 18))
+
+    rows = event_rows(1)
+    rows[0]["match_date"] = "2026-08-01T00:00:00Z"
+    with pytest.raises(ValueError, match="canonical YYYY-MM-DD"):
+        completed_primary_event_identities(rows, before_date=date(2026, 10, 18))
+
+
+def test_completed_primary_identity_parser_rejects_duplicate_raw_rows_but_allows_known_aliases():
+    row = event_rows(1)[0]
+    with pytest.raises(ValueError, match="exact duplicate source identity"):
+        completed_primary_event_identities(
+            [row, dict(row)], before_date=date(2026, 10, 18)
+        )
+
+    aliases = [
+        {"match_date": "2026-10-01", "home_team": "Atalanta", "away_team": "Juventus"},
+        {"match_date": "2026-10-01", "home_team": "Atalanta BC", "away_team": "Juventus"},
+    ]
+    assert completed_primary_event_identities(
+        aliases, before_date=date(2026, 10, 18)
+    ) == {("2026-10-01", "Atalanta", "Juventus")}
 
 def test_current_csv_uses_only_completed_rows_strictly_before_capture_day():
     raw = current_csv(n=30, same_day=True, future_unplayed=True)
