@@ -183,4 +183,21 @@ def test_source_workflow_keeps_schedule_default_deny_and_push_guard():
     assert "python serie_a_v2_live_diagnostic_report.py" not in workflow
     assert "SUPABASE_URL" not in workflow
     assert "SUPABASE_KEY" not in workflow
-    assert "serie_a_v2_real_quote_diagnostic.json" in workflow
+    source_step = workflow.split(
+        "      - name: Fetch and SHA-archive pre-freeze public source only (no quotes or inference)",
+        1,
+    )[1].split(
+        "      - name: Recheck provider rights and private archive storage before any source artifact upload",
+        1,
+    )[0]
+    upload_step = workflow.split(
+        "      - name: Archive source-only manifest and exact public CSV bytes for provenance",
+        1,
+    )[1]
+    output_path = next(
+        line.strip().split()[1]
+        for line in source_step.splitlines()
+        if "--output " in line
+    )
+    assert output_path == "artifacts/serie_a_v2_historical_source_manifest.json"
+    assert output_path in upload_step
