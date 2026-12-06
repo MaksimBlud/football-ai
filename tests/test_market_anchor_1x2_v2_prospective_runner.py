@@ -156,7 +156,8 @@ def test_live_runner_stops_if_identity_gate_fails_before_evaluator_or_outcomes(m
             object(),
             [],
             lambda keys: outcome_calls.append(keys) or {},
-         preflight=_source_preflight)
+            preflight=_source_preflight,
+        )
 
     assert outcome_calls == []
 
@@ -185,8 +186,11 @@ def test_live_market_only_runner_uses_identity_gate_and_scores_only_after_30(mon
         return {key: "H" for key in keys}
 
     report = runner.evaluate_live_market_only_prospective_cohort(
-        client, rows, load_outcomes
-    , preflight=_source_preflight)
+        client,
+        rows,
+        load_outcomes,
+        preflight=_source_preflight,
+    )
 
     assert gate_calls == [client]
     assert len(outcome_calls) == 1
@@ -262,8 +266,11 @@ def test_live_supabase_market_only_runner_does_not_read_results_below_30(monkeyp
     outcome_read_calls = []
 
     report = runner.evaluate_live_market_only_from_supabase(
-        client, rows, on_outcome_read=lambda: outcome_read_calls.append(True)
-    , preflight=_source_preflight)
+        client,
+        rows,
+        on_outcome_read=lambda: outcome_read_calls.append(True),
+        preflight=_source_preflight,
+    )
 
     assert outcome_read_calls == []
     assert report["status"] == "OUTCOME_READ_GATE_CLOSED"
@@ -319,8 +326,11 @@ def test_live_supabase_market_only_runner_reads_only_exact_identity_and_result_a
     outcome_read_calls = []
 
     report = runner.evaluate_live_market_only_from_supabase(
-        client, rows, on_outcome_read=lambda: outcome_read_calls.append(True)
-    , preflight=_source_preflight)
+        client,
+        rows,
+        on_outcome_read=lambda: outcome_read_calls.append(True),
+        preflight=_source_preflight,
+    )
 
     assert outcome_read_calls == [True]
     assert report["status"] == "EVALUATED_MARKET_ONLY_DIAGNOSTIC"
