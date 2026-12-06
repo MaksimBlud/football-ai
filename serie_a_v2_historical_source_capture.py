@@ -46,6 +46,8 @@ def capture_source_archive(
         raise RuntimeError("source capture is restricted to the canonical GitHub repository")
     if os.environ.get("GITHUB_REF") != "refs/heads/main":
         raise RuntimeError("source capture is restricted to the canonical main ref")
+    if os.environ.get("GITHUB_EVENT_NAME") == "push":
+        raise RuntimeError("live source capture is forbidden on push events")
     capture_started_at = now or datetime.now(timezone.utc)
     if capture_started_at.tzinfo is None or capture_started_at.utcoffset() is None:
         raise ValueError("source capture clock must be timezone-aware")
