@@ -13,12 +13,67 @@ from serie_a_v2_live_diagnostic_report import _source_codes, PUBLIC_BASE
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_forward_capture import (
     ARTIFACT_NAME, ARCHIVE_REPORT, SOURCE_DIR,
-    discover_archives, prepare_forward_capture, verify_source_run,
+    discover_archives, get_archive, prepare_forward_capture, verify_source_run,
     SOURCE_WORKFLOW_PATH,
 )
 
+
+@pytest.fixture(autouse=True)
+def allow_synthetic_v2_inference_access(monkeypatch):
+    import market_anchor_v2_direct_access as direct_access
+    import market_anchor_v2_artifact_privacy as privacy
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        privacy, "require_private_repository_for_source_artifacts",
+        lambda: {"private": True, "storage_policy": "SYNTHETIC_TEST_ONLY"},
+    )
+
 NOW = datetime(2026, 10, 14, 7, 0, tzinfo=timezone.utc)
 AFTER_CAPTURE = datetime(2026, 10, 14, 6, 0, tzinfo=timezone.utc)
+
+
+def test_direct_forward_preparation_denies_before_rows_callbacks_or_output(monkeypatch, tmp_path):
+    import market_anchor_v2_direct_access as direct_access
+
+    def deny():
+        raise PermissionError("V2 frozen inference scope remains unresolved")
+
+    monkeypatch.setattr(direct_access, "require_v2_inference_access", deny)
+
+    class ForbiddenRows:
+        def __iter__(self):
+            pytest.fail("quotes/archive metadata must not be iterated before inference rights")
+
+    output_dir = tmp_path / "must-not-be-created"
+    with pytest.raises(PermissionError, match="V2 frozen inference scope remains unresolved"):
+        prepare_forward_capture(
+            ForbiddenRows(), ForbiddenRows(), as_of_utc=NOW,
+            load_archive=lambda *_args: pytest.fail("archive must not load before inference rights"),
+            verify_parent_run=lambda *_args, **_kwargs: pytest.fail("parent must not be read before inference rights"),
+            write_archives_to=output_dir,
+        )
+    assert not output_dir.exists()
+
+
+def test_direct_archive_helpers_deny_before_github_requests(monkeypatch):
+    import market_anchor_v2_direct_access as direct_access
+
+    def deny():
+        raise PermissionError("V2 frozen inference scope remains unresolved")
+
+    monkeypatch.setattr(direct_access, "require_v2_inference_access", deny)
+    def forbidden_get(*_args, **_kwargs):
+        pytest.fail("GitHub API must not be called before inference rights")
+
+    with pytest.raises(PermissionError, match="V2 frozen inference scope remains unresolved"):
+        discover_archives(token="synthetic", get=forbidden_get)
+    with pytest.raises(PermissionError, match="V2 frozen inference scope remains unresolved"):
+        get_archive(123, token="synthetic", get=forbidden_get)
+    with pytest.raises(PermissionError, match="V2 frozen inference scope remains unresolved"):
+        verify_source_run({}, quote_time=NOW, token="synthetic", get=forbidden_get)
 
 
 def quote(ts="2026-10-14T06:00:00Z"):
