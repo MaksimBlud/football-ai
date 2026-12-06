@@ -45,6 +45,11 @@ MAX_ARCHIVE_BYTES = 16_000_000
 OLD_CUTOFF = pd.Timestamp("2026-07-01")
 
 
+def _require_private_source_archive_read_scope() -> dict:
+    from market_anchor_v2_direct_access import require_v2_inference_access
+    return require_v2_inference_access()
+
+
 def _github_json(url: str, *, token: str, get=requests.get) -> dict:
     if not token:
         raise ValueError("GitHub Actions actions:read token missing")
@@ -63,6 +68,7 @@ def _github_json(url: str, *, token: str, get=requests.get) -> dict:
 
 
 def discover_archives(*, token: str, get=requests.get) -> list[dict]:
+    _require_private_source_archive_read_scope()
     out, seen_ids = [], set()
     for page in range(1, 4):
         data = _github_json(
@@ -101,6 +107,7 @@ def discover_archives(*, token: str, get=requests.get) -> list[dict]:
 def verify_source_run(
     archive: Mapping[str, Any], *, quote_time: datetime, token: str, get=requests.get
 ) -> dict:
+    _require_private_source_archive_read_scope()
     run_id = archive.get("run_id")
     if type(run_id) is not int or run_id <= 0:
         raise ValueError("source artifact lacks parent workflow run")
@@ -127,6 +134,7 @@ def verify_source_run(
 
 
 def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
+    _require_private_source_archive_read_scope()
     if type(artifact_id) is not int or artifact_id <= 0:
         raise ValueError("invalid source artifact id")
     response = get(
@@ -148,6 +156,7 @@ def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
 def verify_and_load_archive(
     raw: bytes, archive: Mapping[str, Any], parent: Mapping[str, Any]
 ) -> tuple[pd.DataFrame, dict]:
+    _require_private_source_archive_read_scope()
     if not raw or len(raw) > MAX_ARCHIVE_BYTES:
         raise ValueError("current-form source archive is empty or too large")
     digest = hashlib.sha256(raw).hexdigest()
@@ -282,6 +291,7 @@ def verify_latest_source_archive(
     if as_of_utc.tzinfo is None:
         raise ValueError("source verification clock must be timezone-aware")
     now = as_of_utc.astimezone(timezone.utc)
+    _require_private_source_archive_read_scope()
     candidates = sorted(
         (item for item in archive_metadata if item["created_at"] < now),
         key=lambda item: (item["created_at"], item["artifact_id"]),
@@ -373,6 +383,7 @@ def prepare_forward_capture(
     if as_of_utc.tzinfo is None:
         raise ValueError("current-form forward clock must be timezone-aware")
     now = as_of_utc.astimezone(timezone.utc)
+    _require_private_source_archive_read_scope()
     if write_sources_to is not None:
         write_sources_to.mkdir(parents=True, exist_ok=True)
     latest_quotes = _latest_quotes(quotes, now=now)
@@ -549,6 +560,7 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--sources-output-dir", type=Path, required=True)
     args = parser.parse_args()
+    _require_private_source_archive_read_scope()
     if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
         raise RuntimeError("current-form forward capture must run in the original GitHub repository")
     if os.environ.get("GITHUB_REF") != "refs/heads/main":
