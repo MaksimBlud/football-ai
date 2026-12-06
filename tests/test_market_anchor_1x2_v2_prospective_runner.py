@@ -11,6 +11,9 @@ import market_anchor_1x2_v2_prospective_evaluator as evaluator
 import market_anchor_1x2_v2_prospective_runner as runner
 
 
+_REAL_REQUIRE_LIVE_EVALUATION_ACCESS = runner._require_live_evaluation_access
+
+
 @pytest.fixture(autouse=True)
 def _allow_synthetic_live_evaluation(monkeypatch):
     monkeypatch.setattr(runner, "_require_live_evaluation_access", lambda: None)
@@ -691,7 +694,7 @@ def test_default_deny_access_preflight_stops_before_rights_or_repository_lookup(
         lambda *_args, **_kwargs: calls.append("privacy"),
     )
     with pytest.raises(PermissionError, match="default-denied"):
-        runner._require_live_evaluation_access()
+        _REAL_REQUIRE_LIVE_EVALUATION_ACCESS()
     assert calls == []
 
 
@@ -709,5 +712,5 @@ def test_access_preflight_checks_provider_rights_before_private_repository(monke
         lambda *_args, **_kwargs: calls.append("privacy"),
     )
     with pytest.raises(PermissionError, match="provider inference rights unresolved"):
-        runner._require_live_evaluation_access()
+        _REAL_REQUIRE_LIVE_EVALUATION_ACCESS()
     assert calls == ["rights"]
