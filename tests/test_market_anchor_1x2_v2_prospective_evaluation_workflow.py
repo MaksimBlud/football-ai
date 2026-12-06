@@ -390,3 +390,50 @@ def test_private_storage_gate_is_before_artifact_listing_in_live_evaluator_sourc
     assert privacy >= 0
     assert artifact_listing >= 0
     assert privacy < artifact_listing
+
+def test_private_repository_gate_supports_injected_read_only_github_client():
+    from market_anchor_v2_artifact_privacy import require_private_repository_for_source_artifacts
+
+    repository = "MaksimBlud/football-ai"
+    url = f"https://api.github.com/repos/{repository}"
+    calls = []
+
+    class Response:
+        status_code = 200
+
+        def __init__(self, response_url, payload):
+            self.url = response_url
+            self.payload = payload
+
+        def json(self):
+            return self.payload
+
+    def fake_get(requested_url, **kwargs):
+        calls.append((requested_url, kwargs))
+        return Response(url, {"full_name": repository, "private": True})
+
+    result = require_private_repository_for_source_artifacts(
+        repository, "synthetic-token", get=fake_get
+    )
+    assert result["private"] is True
+    assert result["storage_policy"] == "PRIVATE_GITHUB_ACTIONS_ARTIFACTS"
+    assert len(calls) == 1
+    assert calls[0][0] == url
+    assert calls[0][1]["allow_redirects"] is False
+
+    with pytest.raises(PermissionError, match="public GitHub repository"):
+        require_private_repository_for_source_artifacts(
+            repository, "synthetic-token",
+            get=lambda requested_url, **kwargs: Response(
+                requested_url, {"full_name": repository, "private": False}
+            ),
+        )
+
+    with pytest.raises(PermissionError, match="privacy lookup failed"):
+        require_private_repository_for_source_artifacts(
+            repository, "synthetic-token",
+            get=lambda *_args, **_kwargs: Response(
+                "https://attacker.example/redirect", {"full_name": repository, "private": True}
+            ),
+        )
+
