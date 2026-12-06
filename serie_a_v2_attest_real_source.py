@@ -16,14 +16,15 @@ from tempfile import TemporaryDirectory
 from serie_a_v2_forward_capture import (
     REPOSITORY, discover_archives, get_archive, verify_source_run,
 )
-from serie_a_v2_prequote_source_archive_gate import verify_archive
+from serie_a_v2_prequote_source_archive_gate import _normalize_utc_clock, verify_archive
 
 
 def attest_latest_source(*, token: str, now: datetime, discover=discover_archives,
                          load=get_archive, verify_run=verify_source_run) -> dict:
-    if now.tzinfo is None:
-        raise ValueError("source attestation needs an aware UTC clock")
-    at = now.astimezone(timezone.utc)
+    at = _normalize_utc_clock(
+        now,
+        error_message="source attestation needs an aware UTC clock with a real UTC offset",
+    )
     archives = discover(token=token)
     eligible = [x for x in archives if x["created_at"] < at]
     if not eligible:

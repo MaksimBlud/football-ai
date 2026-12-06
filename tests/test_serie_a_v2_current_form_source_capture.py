@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 from types import SimpleNamespace
 import hashlib
@@ -6,6 +6,7 @@ import hashlib
 import pandas as pd
 import pytest
 
+import serie_a_v2_current_form_source_capture as source_capture
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE,
     CURRENT_FILENAME,
@@ -204,3 +205,134 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["target_outcome_evaluation_gate"]["outcome_gate_open"] is False
     assert report["paid_provider_calls"] == report["supabase_writes"] == 0
     assert report["model_refit_or_promotion"] is False
+
+
+class _NoOffsetTZ(tzinfo):
+    def utcoffset(self, dt):
+        return None
+
+    def dst(self, dt):
+        return None
+
+
+def test_feature_source_gate_rejects_tzinfo_without_real_offset_before_supabase_access():
+    calls = []
+
+    class ForbiddenClient:
+        def table(self, *_args, **_kwargs):
+            calls.append("table")
+            raise AssertionError("Supabase must not be accessed with an invalid clock")
+
+    invalid_clock = datetime(2026, 10, 18, 8, tzinfo=_NoOffsetTZ())
+    with pytest.raises(ValueError, match="real UTC offset"):
+        read_completed_primary_event_count(ForbiddenClient(), now=invalid_clock)
+
+    assert calls == []
+
+
+def test_current_season_csv_rejects_tzinfo_without_real_offset_before_parsing(monkeypatch):
+    monkeypatch.setattr(
+        source_capture.pd,
+        "read_csv",
+        lambda *_args, **_kwargs: pytest.fail("CSV parsing must not run with an invalid capture clock"),
+    )
+    invalid_clock = datetime(2026, 10, 18, 8, tzinfo=_NoOffsetTZ())
+    with pytest.raises(ValueError, match="real UTC offset"):
+        validate_current_season_csv(current_csv(n=30), captured_at=invalid_clock)
+
+
+def test_source_capture_rejects_tzinfo_without_real_offset_before_supabase_or_io(tmp_path):
+    output_dir = tmp_path / "must-not-exist"
+
+    class ForbiddenClient:
+        def table(self, *_args, **_kwargs):
+            pytest.fail("Supabase must not be accessed with an invalid source clock")
+
+    with pytest.raises(ValueError, match="real UTC offset"):
+        capture_source_archive(
+            output_dir=output_dir,
+            client=ForbiddenClient(),
+            now=datetime(2026, 10, 18, 8, tzinfo=_NoOffsetTZ()),
+            get=lambda *_args, **_kwargs: pytest.fail("HTTP must not run with an invalid source clock"),
+            history_fetch=lambda **_kwargs: pytest.fail("history fetch must not run with an invalid source clock"),
+        )
+
+    assert not output_dir.exists()
+
+
+def test_source_capture_rejects_invalid_observation_clock_before_current_source_publish(tmp_path):
+    raw = current_csv(n=30)
+
+    class Response:
+        status_code = 200
+        url = CURRENT_URL
+        content = raw
+
+        def raise_for_status(self):
+            return None
+
+    def fake_history(*, get, capture_dir):
+        return pd.DataFrame([{"historical": 1}]), [
+            {"season_code": code} for code in _source_codes()
+        ]
+
+    output_dir = tmp_path / "archive"
+    with pytest.raises(ValueError, match="real UTC offset"):
+        capture_source_archive(
+            output_dir=output_dir,
+            client=FakeQuery(event_rows(30)),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=lambda *_args, **_kwargs: Response(),
+            history_fetch=fake_history,
+            clock=lambda: datetime(2026, 10, 18, 8, tzinfo=_NoOffsetTZ()),
+        )
+
+    assert not (output_dir / CURRENT_FILENAME).exists()
+    assert not (output_dir / MANIFEST_FILENAME).exists()
+
+
+def test_source_capture_rejects_archive_clock_rollback_before_current_source_publish(tmp_path):
+    raw = current_csv(n=30)
+    clocks = iter([
+        datetime(2026, 10, 18, 8, 2, tzinfo=timezone.utc),
+        datetime(2026, 10, 18, 8, 1, tzinfo=timezone.utc),
+    ])
+
+    class Response:
+        status_code = 200
+        url = CURRENT_URL
+        content = raw
+
+        def raise_for_status(self):
+            return None
+
+    def fake_history(*, get, capture_dir):
+        return pd.DataFrame([{"historical": 1}]), [
+            {"season_code": code} for code in _source_codes()
+        ]
+
+    output_dir = tmp_path / "archive"
+    with pytest.raises(ValueError, match="precedes current-season source observation"):
+        capture_source_archive(
+            output_dir=output_dir,
+            client=FakeQuery(event_rows(30)),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=lambda *_args, **_kwargs: Response(),
+            history_fetch=fake_history,
+            clock=lambda: next(clocks),
+        )
+
+    assert not (output_dir / CURRENT_FILENAME).exists()
+    assert not (output_dir / MANIFEST_FILENAME).exists()
+
+
+def test_feature_source_gate_normalizes_valid_non_utc_offset_to_utc_day():
+    rows = event_rows(30) + [{
+        "match_date": "2026-10-18",
+        "home_team": "UTC-day-boundary home",
+        "away_team": "UTC-day-boundary away",
+    }]
+    client = FakeQuery(rows)
+    local_clock = datetime(2026, 10, 19, 1, tzinfo=timezone(timedelta(hours=3)))
+
+    assert read_completed_primary_event_count(client, now=local_clock) == 30

@@ -1,5 +1,5 @@
 """Free actual-source attestation behavior with synthetic pre-2026 history only."""
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta, tzinfo
 import hashlib
 from io import BytesIO
 import json
@@ -134,3 +134,39 @@ def test_invalid_datetime_is_not_silently_assumed_utc():
             discover=lambda **kwargs:meta,
             load=lambda *a,**kw:raw,verify_run=valid_parent,
         )
+
+
+class _NoOffsetTZ(tzinfo):
+    def utcoffset(self, dt):
+        return None
+
+    def dst(self, dt):
+        return None
+
+
+def test_attestation_rejects_tzinfo_without_real_offset_before_source_discovery():
+    calls = []
+    invalid_clock = datetime(2026, 10, 14, 16, tzinfo=_NoOffsetTZ())
+    with pytest.raises(ValueError, match="real UTC offset"):
+        attest_latest_source(
+            token="test-token",
+            now=invalid_clock,
+            discover=lambda **kwargs: calls.append("discover") or [],
+            load=lambda *args, **kwargs: calls.append("load"),
+            verify_run=lambda *args, **kwargs: calls.append("verify"),
+        )
+    assert calls == []
+
+
+def test_attestation_normalizes_valid_non_utc_offset_before_parent_verification():
+    raw, meta = source_fixture()
+    local_clock = datetime(2026, 10, 14, 19, tzinfo=timezone(timedelta(hours=3)))
+    proof = attest_latest_source(
+        token="test-token",
+        now=local_clock,
+        discover=lambda **kwargs: meta,
+        load=lambda artifact_id, token: raw,
+        verify_run=valid_parent,
+    )
+    assert proof["source_run_provenance"]["run_completed_at_utc"] == "2026-10-13T15:05:30+00:00"
+    assert proof["source_archive_sha256_verified"] is True
