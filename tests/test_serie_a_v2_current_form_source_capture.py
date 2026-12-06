@@ -6,6 +6,7 @@ import hashlib
 import pandas as pd
 import pytest
 
+import serie_a_v2_current_form_source_capture as source_capture
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE,
     CURRENT_FILENAME,
@@ -20,6 +21,15 @@ from serie_a_v2_current_form_source_capture import (
     validate_current_season_csv,
 )
 from serie_a_v2_live_diagnostic_report import _source_codes
+
+
+@pytest.fixture(autouse=True)
+def allow_synthetic_source_capture_rights(monkeypatch):
+    monkeypatch.setattr(
+        source_capture,
+        "require_v2_source_capture_access",
+        lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
+    )
 
 
 def event_rows(n=30):
@@ -204,3 +214,49 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["target_outcome_evaluation_gate"]["outcome_gate_open"] is False
     assert report["paid_provider_calls"] == report["supabase_writes"] == 0
     assert report["model_refit_or_promotion"] is False
+
+
+
+def test_source_capture_requires_provider_rights_before_supabase_or_download(tmp_path, monkeypatch):
+    calls = []
+
+    def denied():
+        raise PermissionError("source-capture scope unresolved")
+
+    class ForbiddenClient:
+        def table(self, *_args, **_kwargs):
+            calls.append("supabase")
+            pytest.fail("Supabase must not be touched before source-capture rights pass")
+
+    def forbidden_get(*_args, **_kwargs):
+        calls.append("http")
+        pytest.fail("public source must not be downloaded before source-capture rights pass")
+
+    def forbidden_history(**_kwargs):
+        calls.append("history")
+        pytest.fail("historical source must not be fetched before source-capture rights pass")
+
+    monkeypatch.setattr(source_capture, "require_v2_source_capture_access", denied)
+    with pytest.raises(PermissionError, match="source-capture scope unresolved"):
+        source_capture.capture_source_archive(
+            output_dir=tmp_path,
+            client=ForbiddenClient(),
+            now=datetime(2026, 12, 6, 12, tzinfo=timezone.utc),
+            get=forbidden_get,
+            history_fetch=forbidden_history,
+        )
+    assert calls == []
+
+
+def test_source_capture_cli_requires_provider_rights_before_client_creation(monkeypatch):
+    def denied():
+        raise PermissionError("source-capture scope unresolved")
+
+    monkeypatch.setattr(source_capture, "require_v2_source_capture_access", denied)
+    monkeypatch.setattr(
+        source_capture,
+        "create_client",
+        lambda *_args, **_kwargs: pytest.fail("Supabase client must not be created before rights pass"),
+    )
+    with pytest.raises(PermissionError, match="source-capture scope unresolved"):
+        source_capture.main()
