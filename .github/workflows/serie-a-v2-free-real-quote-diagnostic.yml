@@ -93,7 +93,7 @@ jobs:
               }
           print(json.dumps(report, sort_keys=True))
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"allowed={allowed}\\n")
+              output.write(f"allowed={allowed}\n")
           PY
       - name: Check shared public-source download budget
         id: public_source_budget
