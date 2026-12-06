@@ -1,0 +1,95 @@
+{
+  "schema_version": "MARKET_ANCHOR_1X2_V2_PROVIDER_RIGHTS_AUDIT_V1",
+  "provider": "API_FOOTBALL",
+  "reviewed_at_utc": "2026-12-05T23:47:45Z",
+  "decision": "HOLD_INCOMPLETE_SEASON_COVERAGE_AND_UPSTREAM_RIGHTS",
+  "source_urls": {
+    "pricing": "https://www.api-football.com/pricing/",
+    "documentation": "https://www.api-football.com/documentation-v3",
+    "coverage": "https://www.api-football.com/coverage",
+    "terms": "https://www.api-football.com/terms",
+    "rate_limit": "https://www.api-football.com/news/post/how-ratelimit-works"
+  },
+  "source_review": {
+    "coverage_page_last_update": "2026-12-05",
+    "terms_last_update": "2025-05-21",
+    "rate_limit_article_date": "2026-06-12",
+    "reviewed_at_utc": "2026-12-05T23:47:45Z",
+    "official_betting_license_clause_rechecked": true,
+    "no_api_request_or_account_created": true
+  },
+  "free_plan": {
+    "monthly_price_usd": 0,
+    "requests_per_day": 100,
+    "requests_per_minute": 10,
+    "documented_endpoint_categories": ["statistics", "pre-match-odds"],
+    "season_access": "LIMITED_BUT_UNSPECIFIED_ON_REVIEWED_PRICING_PAGE",
+    "free_plan_data_limits_may_change_without_prior_notice": true
+  },
+  "feature_surface": {
+    "statistics_endpoint_documented_fields": ["shots_on_goal", "shots_off_goal", "total_shots", "corner_kicks", "yellow_cards", "red_cards", "goals_from_fixture_events_or_scores"],
+    "corner_statistics_documented": true,
+    "yellow_and_red_cards_documented": true,
+    "shots_on_goal_documented": true,
+    "coverage_varies_by_competition_and_season": true,
+    "true_coverage_does_not_guarantee_every_fixture_has_data": true,
+    "italy_serie_a_listed": true,
+    "serie_a_2026_2027_field_level_coverage_authenticated": false,
+    "serie_a_2016_2026_historical_season_entitlement_authenticated": false,
+    "exact_19_feature_semantic_parity_authenticated": false
+  },
+  "provenance": {
+    "upstream_first_observed_timestamp_documented": false,
+    "per_field_correction_timestamp_documented": false,
+    "immutable_historical_response_versioning_documented": false,
+    "source_before_quote_can_be_proven_from_published_metadata": false
+  },
+  "rights": {
+    "provider_says_data_is_obtained_from_partners": true,
+    "raw_data_resale_permitted": false,
+    "underlying_competition_data_license_granted_by_api_provider": false,
+    "user_must_obtain_necessary_third_party_authorizations": true,
+    "betting_platform_use_may_require_additional_licenses": true,
+    "written_permission_for_betting_related_ml_confirmed": false,
+    "internal_ml_training_right_explicitly_granted": false,
+    "internal_ml_inference_right_explicitly_granted": false,
+    "private_raw_archive_retention_right_explicitly_granted": false,
+    "commercial_use_right_explicitly_granted": false
+  },
+  "intended_use": {
+    "candidate_source_role": "LAGGED_MATCH_STATISTICS_ONLY",
+    "api_football_odds_endpoint_used": false,
+    "existing_multibook_market_anchor_unchanged": true,
+    "feature_contract_substitution_permitted": false
+  },
+  "frozen_v2_contract": {
+    "experiment_id": "MARKET_ANCHOR_1X2_V2",
+    "candidate_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "corner_derived_feature_count": 6,
+    "weight_matrix_shape": [20, 2],
+    "active_lambda": 0.0,
+    "shadow_residual_lambda": 1.0,
+    "stability_gate_passed": false,
+    "automatic_promotion": false,
+    "outcome_read_gate_completed_primary_events": 30,
+    "outcome_read_gate_open": false
+  },
+  "operations": {
+    "api_requests": 0,
+    "accounts_created": 0,
+    "keys_created": 0,
+    "downloads": 0,
+    "supabase_reads": 0,
+    "supabase_writes": 0,
+    "protected_outcomes_read": false,
+    "features_calculated": false,
+    "inference_run": false,
+    "training_or_refit": false,
+    "paid_provider_calls": 0,
+    "schedule_added": false,
+    "production_pickle_changed": false,
+    "main_changed": false,
+    "integration_authorized": false
+  }
+}
