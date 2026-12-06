@@ -38,7 +38,7 @@ def _allow_synthetic_current_form_forward_rights(monkeypatch):
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     monkeypatch.setenv("GITHUB_TOKEN", "synthetic-read-only-token")
     monkeypatch.setattr(
-        direct_access, "require_v2_source_capture_rights",
+        direct_access, "require_v2_source_capture_access",
         lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
     )
     monkeypatch.setattr(
@@ -816,7 +816,7 @@ class _UntouchableForwardInput:
 def test_current_form_forward_direct_helpers_require_owner_hold_before_rights_or_inputs(monkeypatch):
     monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
     monkeypatch.setattr(
-        direct_access, "require_v2_source_capture_rights",
+        direct_access, "require_v2_source_capture_access",
         lambda: pytest.fail("provider source rights must not be read while owner live-access is held"),
     )
     monkeypatch.setattr(
@@ -857,7 +857,7 @@ def test_current_form_prepare_requires_both_provider_scopes_before_quotes_or_cal
             raise PermissionError("frozen inference rights unresolved")
         return {"scope_status": "SYNTHETIC_TEST_ONLY"}
 
-    monkeypatch.setattr(direct_access, "require_v2_source_capture_rights", source_rights)
+    monkeypatch.setattr(direct_access, "require_v2_source_capture_access", source_rights)
     monkeypatch.setattr(direct_access, "require_v2_inference_access", inference_rights)
     output_dir = tmp_path / "must-not-be-created"
 
@@ -883,7 +883,7 @@ def test_current_form_artifact_discovery_and_download_require_provider_rights_be
         calls.append("source_capture")
         raise PermissionError("source capture rights unresolved")
 
-    monkeypatch.setattr(direct_access, "require_v2_source_capture_rights", denied_source_rights)
+    monkeypatch.setattr(direct_access, "require_v2_source_capture_access", denied_source_rights)
     monkeypatch.setattr(
         direct_access, "require_v2_inference_access",
         lambda: pytest.fail("inference rights checked after source rights were denied"),
@@ -909,7 +909,7 @@ def test_current_form_archive_parsing_and_parent_verification_require_rights_bef
     def denied_source_rights():
         raise PermissionError("source capture rights unresolved")
 
-    monkeypatch.setattr(direct_access, "require_v2_source_capture_rights", denied_source_rights)
+    monkeypatch.setattr(direct_access, "require_v2_source_capture_access", denied_source_rights)
     monkeypatch.setattr(
         direct_access, "require_v2_inference_access",
         lambda: pytest.fail("inference rights checked after source rights were denied"),
@@ -938,7 +938,7 @@ def test_current_form_forward_cli_requires_provider_rights_before_argument_or_cr
     def denied_source_rights():
         raise PermissionError("source capture rights unresolved")
 
-    monkeypatch.setattr(direct_access, "require_v2_source_capture_rights", denied_source_rights)
+    monkeypatch.setattr(direct_access, "require_v2_source_capture_access", denied_source_rights)
     monkeypatch.setattr(
         direct_access, "require_v2_inference_access",
         lambda: pytest.fail("inference rights checked after source rights were denied"),
@@ -966,7 +966,7 @@ def test_current_form_github_json_and_component_blob_helpers_require_rights_befo
             cache_calls.append(True)
             raise AssertionError("source-component cache was inspected before provider-rights preflight")
 
-    monkeypatch.setattr(direct_access, "require_v2_source_capture_rights", denied_source_rights)
+    monkeypatch.setattr(direct_access, "require_v2_source_capture_access", denied_source_rights)
     monkeypatch.setattr(
         direct_access, "require_v2_inference_access",
         lambda: pytest.fail("inference rights must not be checked after source rights are denied"),
