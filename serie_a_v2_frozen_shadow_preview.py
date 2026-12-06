@@ -267,10 +267,20 @@ def shadow_preview(
     }
 
 
+SAVED_QUOTE_PAGE_SIZE = 500
+SAVED_QUOTE_MAX_ROWS = 10_000
+
+
 def fetch_saved_upcoming_serie_a_quotes(
     client: Any, *, now: datetime, _authorization: object | None = None
 ) -> list[dict]:
-    """Read saved quotes only inside the verified original source-first pipeline."""
+    """Read every saved upcoming quote with bounded keyset pages after source-first gates.
+
+    The capability, provider-rights, and private-repository checks remain ahead
+    of the first database access. A single PostgREST response can be capped at
+    1,000 rows, so descending immutable primary-key pages avoid silent
+    truncation. No odds provider call or database write is performed.
+    """
     # Import lazily to avoid the forward-capture module cycle. The capability is
     # issued only by the guarded original-forward orchestrator after source-parent,
     # exact workflow, archive SHA, provider-rights and private-repository checks.
@@ -287,36 +297,69 @@ def fetch_saved_upcoming_serie_a_quotes(
     require_private_repository(token=token)
 
     now_utc = now.astimezone(timezone.utc)
-    items = (
-        client.table("odds_snapshots")
-        .select(",".join(SAVED_QUOTE_KEYS))
-        .eq("league", "SERIE_A")
-        .gt("commence_time_utc", now_utc.isoformat())
-        .order("snapshot_time_utc", desc=True)
-        .limit(1000).execute().data or []
-    )
-    if not isinstance(items, list):
-        raise ValueError("saved quote query returned a non-list payload")
-    validated = []
-    for row in items:
-        if not isinstance(row, Mapping):
-            raise ValueError("saved quote row must be a mapping")
-        _guard_outcome_free(row)
-        if not all(key in row for key in SAVED_QUOTE_KEYS):
-            raise ValueError("saved quote row is missing required market or created_at fields")
-        snapshot = parse_utc(row["snapshot_time_utc"])
-        created_at = parse_utc(row["created_at"])
-        kickoff = parse_utc(row["commence_time_utc"])
-        if not snapshot < kickoff:
-            raise ValueError("saved quote snapshot is at or after kickoff")
-        if not snapshot < created_at:
-            raise ValueError("saved quote row persisted at or before snapshot time")
-        if not created_at < kickoff:
-            raise ValueError("saved quote row persisted at or after kickoff")
-        if snapshot > now_utc or created_at > now_utc:
-            raise ValueError("saved quote row is future-dated relative to capture clock")
-        validated.append(dict(row))
-    return validated
+    rows: list[dict] = []
+    seen_ids: set[int] = set()
+    last_id: int | None = None
+
+    while True:
+        query = (
+            client.table("odds_snapshots")
+            .select("id," + ",".join(SAVED_QUOTE_KEYS))
+            .eq("league", "SERIE_A")
+            .gt("commence_time_utc", now_utc.isoformat())
+            .order("id", desc=True)
+            .limit(SAVED_QUOTE_PAGE_SIZE)
+        )
+        if last_id is not None:
+            query = query.lt("id", last_id)
+        response = query.execute()
+        items = response.data or []
+        if not isinstance(items, list):
+            raise ValueError("saved quote query returned a malformed page")
+        if len(items) > SAVED_QUOTE_PAGE_SIZE:
+            raise ValueError("saved quote query exceeded its requested page size")
+        if not items:
+            break
+        if len(rows) + len(items) > SAVED_QUOTE_MAX_ROWS:
+            raise ValueError("saved quote pagination safety limit exceeded")
+
+        page_ids: list[int] = []
+        for raw in items:
+            if not isinstance(raw, Mapping):
+                raise ValueError("saved quote row is not an object")
+            row_id = raw.get("id")
+            if type(row_id) is not int or row_id <= 0:
+                raise ValueError("saved quote row has an invalid primary key")
+            if row_id in seen_ids or (last_id is not None and row_id >= last_id):
+                raise ValueError("saved quote pagination returned a duplicate or non-monotone id")
+            if page_ids and row_id >= page_ids[-1]:
+                raise ValueError("saved quote page is not strictly ordered by descending id")
+            page_ids.append(row_id)
+            seen_ids.add(row_id)
+
+            row = dict(raw)
+            row.pop("id", None)
+            _guard_outcome_free(row)
+            if not all(key in row for key in SAVED_QUOTE_KEYS):
+                raise ValueError("saved quote row is missing required market or created_at fields")
+            snapshot = parse_utc(row["snapshot_time_utc"])
+            created_at = parse_utc(row["created_at"])
+            kickoff = parse_utc(row["commence_time_utc"])
+            if not snapshot < kickoff:
+                raise ValueError("saved quote snapshot is at or after kickoff")
+            if not snapshot < created_at:
+                raise ValueError("saved quote row persisted at or before snapshot time")
+            if not created_at < kickoff:
+                raise ValueError("saved quote row persisted at or after kickoff")
+            if snapshot > now_utc or created_at > now_utc:
+                raise ValueError("saved quote row is future-dated relative to capture clock")
+            rows.append(row)
+
+        last_id = page_ids[-1]
+        if len(items) < SAVED_QUOTE_PAGE_SIZE:
+            break
+
+    return rows
 
 
 def main() -> None:
