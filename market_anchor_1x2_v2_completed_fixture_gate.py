@@ -93,21 +93,37 @@ def _read_completed_fixture_gate_at(
     cutoff = captured.date()
     query = (
         client.table("league_finished_results")
-        .select(",".join(COMPLETED_FIXTURE_GATE_COLUMNS))
+        .select(",".join(COMPLETED_FIXTURE_GATE_COLUMNS), count="exact")
         .eq("league", PRIMARY_LEAGUE)
         .eq("season", "2026-2027")
         .gte("match_date", PRIMARY_SEASON_START.isoformat())
         .lt("match_date", cutoff.isoformat())
+        .order("match_date")
+        .order("home_team")
+        .order("away_team")
     )
 
     identities: set[tuple[str, str, str]] = set()
     team_fixture_by_day: dict[tuple[str, str], tuple[str, str, str]] = {}
     start = 0
+    expected_total_rows: int | None = None
     while True:
         response = query.range(start, start + PAGE_SIZE - 1).execute()
         rows = getattr(response, "data", None)
         if not isinstance(rows, list):
             raise ValueError("completed-fixture metadata query returned a malformed row page")
+        page_total = getattr(response, "count", None)
+        if type(page_total) is not int or page_total < 0:
+            raise ValueError("completed-fixture metadata query did not return an exact total row count")
+        if expected_total_rows is None:
+            expected_total_rows = page_total
+            if expected_total_rows > MAX_ROWS:
+                raise ValueError("completed-fixture metadata pagination exceeded the frozen safety bound")
+        elif page_total != expected_total_rows:
+            raise ValueError("completed-fixture metadata total row count changed during pagination")
+        expected_page_rows = min(PAGE_SIZE, expected_total_rows - start)
+        if len(rows) != expected_page_rows:
+            raise ValueError("completed-fixture metadata pagination returned an incomplete or oversized page")
         for row in rows:
             if not isinstance(row, Mapping) or set(row) != set(COMPLETED_FIXTURE_GATE_COLUMNS):
                 raise ValueError("completed-fixture query returned fields outside the frozen identity-only allowlist")
@@ -133,11 +149,9 @@ def _read_completed_fixture_gate_at(
                     )
                 team_fixture_by_day[team_key] = identity
             identities.add(identity)
-        if len(rows) < PAGE_SIZE:
+        start += len(rows)
+        if start >= expected_total_rows:
             break
-        start += PAGE_SIZE
-        if start >= MAX_ROWS:
-            raise ValueError("completed-fixture metadata pagination exceeded the frozen safety bound")
 
     if not identities:
         raise ValueError("completed-fixture metadata query returned no eligible primary identities")
