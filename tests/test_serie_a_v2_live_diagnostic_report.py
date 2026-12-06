@@ -4,11 +4,21 @@ from datetime import datetime, timezone
 import pandas as pd
 import pytest
 
+import serie_a_v2_live_diagnostic_report as diagnostic
 from serie_a_v2_live_diagnostic_report import (
     PUBLIC_BASE, _source_codes, fetch_public_history, make_report,
 )
 
 NOW = datetime(2026,10,13,15,1,tzinfo=timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def allow_synthetic_source_capture_rights(monkeypatch):
+    monkeypatch.setattr(
+        diagnostic,
+        "require_v2_source_capture_access",
+        lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
+    )
 
 
 def history_fixture():
@@ -169,3 +179,20 @@ def test_real_quote_diagnostic_refuses_both_teams_without_prior_match_history():
     assert report["per_fixture_feature_coverage"][0]["observed_frozen_feature_count"] == 0
     assert report["no_bet"] is True
     assert report["supabase_writes"] == report["paid_provider_requests"] == 0
+
+
+
+def test_public_history_download_requires_provider_rights_before_http(monkeypatch, tmp_path):
+    calls = []
+
+    def denied():
+        raise PermissionError("source-capture scope unresolved")
+
+    def forbidden_get(*_args, **_kwargs):
+        calls.append("http")
+        pytest.fail("public source must not be downloaded before source-capture rights pass")
+
+    monkeypatch.setattr(diagnostic, "require_v2_source_capture_access", denied)
+    with pytest.raises(PermissionError, match="source-capture scope unresolved"):
+        diagnostic.fetch_public_history(get=forbidden_get, capture_dir=tmp_path)
+    assert calls == []
