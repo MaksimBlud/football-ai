@@ -101,13 +101,14 @@ def test_live_evaluation_checks_ai_usage_rights_before_external_reads():
         assert guard < position
 
 
-def test_current_policy_limits_live_v2_evaluation_to_noncommercial_research_scope():
-    scope = require_personal_research_inference_scope(DEFAULT_RIGHTS_MANIFEST_PATH)
-    assert scope["scope_status"] == "CONDITIONAL_RESEARCH_ONLY"
-    assert scope["research_inference_scope"] == "PERSONAL_BETTING_OR_ACADEMIC_RESEARCH_ONLY"
-    assert scope["provider_issued_ai_inference_license"] is False
-    assert scope["commercial_use_permitted"] is False
-    assert scope["public_product_use_permitted"] is False
+def test_current_policy_blocks_live_v2_evaluation_without_provider_issued_inference_scope():
+    manifest = json.loads(DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
+    assert manifest["research_inference_permitted"] is False
+    assert manifest["provider_issued_ai_inference_license"] is False
+    assert manifest["commercial_use_permitted"] is False
+    assert manifest["public_product_use_permitted"] is False
+    with pytest.raises(PermissionError, match="frozen-inference scope remains unresolved"):
+        require_personal_research_inference_scope(DEFAULT_RIGHTS_MANIFEST_PATH)
 
 
 class _ProspectiveGithubJsonResponse:
@@ -421,7 +422,7 @@ def test_private_repository_gate_supports_injected_read_only_github_client():
     assert calls[0][0] == url
     assert calls[0][1]["allow_redirects"] is False
 
-    with pytest.raises(PermissionError, match="public GitHub repository"):
+    with pytest.raises(PermissionError, match="private GitHub repository"):
         require_private_repository_for_source_artifacts(
             repository, "synthetic-token",
             get=lambda requested_url, **kwargs: Response(
