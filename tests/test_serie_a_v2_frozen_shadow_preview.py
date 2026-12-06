@@ -360,6 +360,30 @@ def test_saved_quote_reader_fails_closed_on_duplicate_or_non_monotone_page_ids(m
         )
 
 
+@pytest.mark.parametrize("bad_id", [None, 0, -1, True, "7"])
+def test_saved_quote_reader_rejects_missing_or_invalid_primary_key(monkeypatch, bad_id):
+    authorization = _authorize_source_first_saved_quote_read(monkeypatch)
+
+    class Result:
+        data = [{"id": bad_id, **market()}]
+
+    class Query:
+        def select(self, _value): return self
+        def eq(self, *_args): return self
+        def gt(self, *_args): return self
+        def order(self, *_args, **_kwargs): return self
+        def limit(self, _value): return self
+        def execute(self): return Result()
+
+    class DB:
+        def table(self, _name): return Query()
+
+    with pytest.raises(ValueError, match="invalid primary key"):
+        v2_preview.fetch_saved_upcoming_serie_a_quotes(
+            DB(), now=NOW, _authorization=authorization
+        )
+
+
 def test_saved_quote_reader_enforces_bounded_page_and_row_counts(monkeypatch):
     authorization = _authorize_source_first_saved_quote_read(monkeypatch)
     monkeypatch.setattr(v2_preview, "SAVED_QUOTE_PAGE_SIZE", 2)
