@@ -82,7 +82,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python market_anchor_v2_workflow_access_preflight.py
-      - name: Archive diagnostic and exact public CSV bytes for provenance
+      - name: Archive source-only manifest and exact public CSV bytes for provenance
         if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
