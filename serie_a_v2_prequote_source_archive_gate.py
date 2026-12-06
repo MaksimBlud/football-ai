@@ -41,6 +41,8 @@ def verify_archive(archive_path: Path, quotes: list[Mapping[str, Any]], *,
     """
     if as_of_utc.tzinfo is None:
         raise ValueError("as_of_utc requires timezone")
+    from market_anchor_v2_direct_access import require_v2_inference_access
+    require_v2_inference_access()
     now = as_of_utc.astimezone(timezone.utc)
     expected_names = {SOURCE_DIR + f"serie_a_{code}.csv" for code in _source_codes()}
     required_paths = expected_names | {ARCHIVE_REPORT}
@@ -177,6 +179,8 @@ def main() -> None:
     parser.add_argument("--github-artifact-created-at-utc", default=None)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    from market_anchor_v2_direct_access import require_v2_inference_access
+    require_v2_inference_access()
     quotes = json.loads(args.quotes_json.read_text(encoding="utf-8"))
     if not isinstance(quotes, list):
         raise ValueError("quotes JSON must be a list")
