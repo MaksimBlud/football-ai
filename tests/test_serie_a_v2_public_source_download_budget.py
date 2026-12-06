@@ -407,8 +407,8 @@ def test_original_v2_source_workflows_share_fail_closed_download_budget():
         assert "ODDS_API_KEY" not in workflow
         marker_pos = workflow.index("Upload shared public-source download attempt marker")
         capture_name = (
-            "Capture pre-freeze historical source only"
-            if "Capture pre-freeze historical source only" in workflow
+            "Fetch and SHA-archive pre-freeze public source only (no quotes or inference)"
+            if "Fetch and SHA-archive pre-freeze public source only (no quotes or inference)" in workflow
             else "Capture frozen historical seasons plus gated current-form source"
         )
         capture_pos = workflow.index(capture_name)
