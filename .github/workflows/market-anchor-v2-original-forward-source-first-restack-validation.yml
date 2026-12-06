@@ -4,16 +4,19 @@ on:
   push:
     branches:
       - research/v2-original-forward-source-first-restack-on-1095-20261206-run11
+      - research/v2-original-v2-source-only-collector-on-1098-20261206-run11
     paths:
       - "serie_a_v2_forward_capture.py"
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_live_diagnostic_report.py"
+      - "serie_a_v2_historical_source_capture.py"
       - "serie_a_v2_asof_feature_manifest.py"
       - "serie_a_v2_current_form_forward_capture.py"
       - "serie_a_v2_current_form_source_capture.py"
       - "tests/test_serie_a_v2_forward_capture.py"
       - "tests/test_serie_a_v2_frozen_shadow_preview.py"
       - "tests/test_serie_a_v2_live_diagnostic_report.py"
+      - "tests/test_serie_a_v2_historical_source_capture.py"
       - "tests/test_serie_a_v2_asof_feature_manifest.py"
       - "tests/test_serie_a_v2_current_form_forward_capture.py"
       - "tests/test_serie_a_v2_current_form_source_capture.py"
@@ -61,6 +64,7 @@ jobs:
             serie_a_v2_forward_capture.py \
             serie_a_v2_frozen_shadow_preview.py \
             serie_a_v2_live_diagnostic_report.py \
+            serie_a_v2_historical_source_capture.py \
             serie_a_v2_asof_feature_manifest.py \
             serie_a_v2_current_form_forward_capture.py \
             serie_a_v2_current_form_source_capture.py
@@ -72,6 +76,7 @@ jobs:
             tests/test_serie_a_v2_manual_quote_trigger_contract.py \
             tests/test_serie_a_v2_prequote_source_archive_gate.py \
             tests/test_serie_a_v2_live_diagnostic_report.py \
+            tests/test_serie_a_v2_historical_source_capture.py \
             tests/test_serie_a_v2_asof_feature_manifest.py \
             tests/test_serie_a_v2_atalanta_alias.py \
             tests/test_serie_a_v2_frozen_shadow_preview.py \
