@@ -19,6 +19,7 @@ from serie_a_v2_current_form_forward_capture import (
     prepare_forward_capture,
     verify_and_load_archive,
     verify_latest_source_archive,
+    _current_gate_freshness,
     verify_source_run,
 )
 from serie_a_v2_current_form_source_capture import (
@@ -1059,4 +1060,49 @@ def test_current_form_forward_rejects_unreconciled_source_fixture_identity_manif
             raw, archives[0],
             valid_parent(archives[0], quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)),
         )
+
+def test_current_gate_freshness_requires_30_exact_pre_quote_source_identities():
+    from serie_a_v2_current_form_source_capture import event_identity_set_sha256
+
+    source_identities = {
+        (f"2026-07-{day:02d}", f"HOME {day}", f"AWAY {day}")
+        for day in range(1, 31)
+    }
+    same_day_identity = ("2026-08-31", "SAME DAY HOME", "SAME DAY AWAY")
+    source_meta = {
+        "current_source_fixture_identities": source_identities,
+        "feature_source_gate_attestation": {
+            "gate_fixture_identity_count": 30,
+            "gate_fixture_identity_sha256": event_identity_set_sha256(source_identities),
+        },
+    }
+
+    fresh = _current_gate_freshness(
+        source_identities | {same_day_identity},
+        source_meta,
+        before_date_exclusive="2026-08-31",
+    )
+    assert fresh["fresh"] is True
+    assert fresh["current_gate_identity_count"] == 30
+    assert fresh["target_outcomes_read"] is False
+
+    missing_meta = {
+        "current_source_fixture_identities": source_identities - {
+            ("2026-07-30", "HOME 30", "AWAY 30")
+        },
+        "feature_source_gate_attestation": source_meta["feature_source_gate_attestation"],
+    }
+    missing = _current_gate_freshness(
+        source_identities, missing_meta, before_date_exclusive="2026-08-31"
+    )
+    assert missing["fresh"] is False
+    assert missing["reason"] == "SOURCE_ARCHIVE_MISSING_CURRENT_GATE_FIXTURES"
+    assert missing["target_outcomes_read"] is False
+
+    below_gate = _current_gate_freshness(
+        set(list(source_identities)[:29]), source_meta, before_date_exclusive="2026-08-31"
+    )
+    assert below_gate["fresh"] is False
+    assert below_gate["reason"] == "CURRENT_GATE_BELOW_MINIMUM"
+    assert below_gate["target_outcomes_read"] is False
 
