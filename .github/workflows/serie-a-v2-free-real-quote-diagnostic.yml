@@ -74,7 +74,7 @@ jobs:
         if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
         run: |
           python serie_a_v2_historical_source_capture.py \
-            --output artifacts/serie_a_v2_historical_source_manifest.json \
+            --output artifacts/serie_a_v2_real_quote_diagnostic.json \
             --raw-source-dir artifacts/serie_a_v2_source_capture
       - name: Recheck provider rights and private archive storage before any source artifact upload
         if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
