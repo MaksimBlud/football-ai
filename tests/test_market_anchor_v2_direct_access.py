@@ -69,9 +69,10 @@ def test_direct_access_binds_private_storage_check_to_canonical_repository(
         lambda: calls.append("rights") or {"scope_status": "SYNTHETIC_TEST_ONLY"},
     )
 
-    def private_check():
+    def private_check(*, repository=None):
         import os
-        calls.append(("privacy", os.environ.get("GITHUB_REPOSITORY")))
+        calls.append(("privacy", repository, os.environ.get("GITHUB_REPOSITORY")))
+        assert repository == direct_access.EXPECTED_SOURCE_REPOSITORY
         assert os.environ.get("GITHUB_REPOSITORY") == direct_access.EXPECTED_SOURCE_REPOSITORY
         return {"private": True, "storage_policy": "SYNTHETIC_TEST_ONLY"}
 
@@ -80,6 +81,10 @@ def test_direct_access_binds_private_storage_check_to_canonical_repository(
 
     assert calls == [
         "rights",
-        ("privacy", direct_access.EXPECTED_SOURCE_REPOSITORY),
+        (
+            "privacy",
+            direct_access.EXPECTED_SOURCE_REPOSITORY,
+            direct_access.EXPECTED_SOURCE_REPOSITORY,
+        ),
     ]
     assert result["artifact_privacy"]["private"] is True
