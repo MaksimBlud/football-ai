@@ -21,6 +21,37 @@ def allow_synthetic_source_capture_rights(monkeypatch):
     )
 
 
+@pytest.fixture(autouse=True)
+def allow_synthetic_v2_inference_access(monkeypatch):
+    import market_anchor_v2_direct_access as direct_access
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
+    )
+
+
+def test_direct_report_builder_denies_before_history_or_source_audit_access(monkeypatch):
+    import market_anchor_v2_direct_access as direct_access
+
+    def deny():
+        raise PermissionError("V2 frozen inference scope remains unresolved")
+
+    monkeypatch.setattr(direct_access, "require_v2_inference_access", deny)
+    monkeypatch.setattr(
+        diagnostic, "_assert_original_v2_source_embargo",
+        lambda *_args, **_kwargs: pytest.fail("source data must not be inspected before inference rights"),
+    )
+
+    class ForbiddenRows:
+        def __bool__(self):
+            return True
+        def __iter__(self):
+            pytest.fail("quote/source rows must not be iterated before inference rights")
+
+    with pytest.raises(PermissionError, match="V2 frozen inference scope remains unresolved"):
+        make_report(ForbiddenRows(), object(), ForbiddenRows(), as_of_utc=NOW)
+
+
 def history_fixture():
     rows = []
     for date, home, away, home_goals, away_goals, result in [
