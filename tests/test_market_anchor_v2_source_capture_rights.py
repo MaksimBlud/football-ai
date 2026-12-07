@@ -54,7 +54,7 @@ def _synthetic_capture_grant(
         "policy_evidence_sha256": hashlib.sha256(data_policy_evidence_bytes).hexdigest(),
         "fair_use_policy_url": "https://football-data.co.uk/contact.php",
         "fair_use_policy_checked_at_utc": "2026-12-07T11:52:28Z",
-        "fair_use_policy_page_updated_date": "2026-11-24",
+        "fair_use_policy_page_updated_date": "2026-12-04",
         "fair_use_policy_evidence_file": policy_evidence.name,
         "fair_use_policy_evidence_kind": "LOCAL_PARAPHRASE_NOTE_NOT_PROVIDER_PAGE_BYTES",
         "fair_use_policy_evidence_sha256": hashlib.sha256(policy_evidence_bytes).hexdigest(),
