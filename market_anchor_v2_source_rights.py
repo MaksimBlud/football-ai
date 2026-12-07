@@ -195,8 +195,8 @@ def require_personal_research_inference_scope(
 ) -> dict:
     """Require the project's conservative clearance for frozen V2 inference.
 
-    The official data page was reviewed on 2026-12-03 and the fair-use contact page
-    displays an update dated 2026-12-04. The published terms limit automated downloads
+    The official data page and fair-use contact page both display an update dated
+    2026-12-04; both were reviewed on 2026-12-07. The published terms limit automated downloads
     and exclude commercial or AI data-training projects
     involving automated bots or scrapers. The project therefore keeps
     automated source capture and frozen-model inference fail-closed pending

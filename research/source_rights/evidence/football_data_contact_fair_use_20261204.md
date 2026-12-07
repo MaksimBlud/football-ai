@@ -2,7 +2,7 @@
 
 - Provider fair-use/contact page: https://football-data.co.uk/contact.php
 - Displayed page-header update date: 2026-12-04 (the page displays `Updated: 04/12/26`).
-- Retrieved and reviewed: 2026-12-07T11:52:28Z
+- Retrieved and reviewed: 2026-12-07T16:56:35Z
 - Evidence type: local paraphrase of the official provider page, not byte-for-byte provider page content.
 - Review scope: fair-use terms only. No CSV download, API request, or provider contact was made.
 
