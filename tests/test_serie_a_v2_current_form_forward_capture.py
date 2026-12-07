@@ -1026,3 +1026,33 @@ def test_unchecked_current_form_forward_helpers_require_internal_capability_befo
 
     assert network_calls == []
     assert cache_calls == []
+
+
+
+def test_current_form_quote_reader_receives_original_forward_capability(monkeypatch):
+    from serie_a_v2_forward_capture import _ORIGINAL_FORWARD_INTERNAL_AUTHORITY
+
+    calls = []
+    client = object()
+    now = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
+
+    def fake_reader(received_client, *, now, _authorization=None):
+        calls.append((received_client, now, _authorization))
+        return []
+
+    monkeypatch.setattr(
+        forward_module, "fetch_saved_upcoming_serie_a_quotes", fake_reader
+    )
+    assert forward_module._fetch_saved_quotes_after_source_preflight(
+        client, now=now
+    ) == []
+    assert calls == [(client, now, _ORIGINAL_FORWARD_INTERNAL_AUTHORITY)]
+
+
+def test_current_form_main_calls_capability_reader_only_after_source_preflight():
+    source = Path(forward_module.__file__).read_text(encoding="utf-8")
+    main = source[source.index("def main()"):]
+    assert "quotes = _fetch_saved_quotes_after_source_preflight(client, now=now)" in main
+    assert main.index("verify_latest_source_archive(") < main.index(
+        "_fetch_saved_quotes_after_source_preflight(client, now=now)"
+    )
