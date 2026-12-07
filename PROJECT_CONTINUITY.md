@@ -72,6 +72,19 @@
 ---
 
 
+
+### 2026-12-07 12:10 UTC — SHA-pinned provider policy evidence restack, PR #1128
+
+- [PR #1128](https://github.com/MaksimBlud/football-ai/pull/1128) is Draft and HUMAN-MERGE only. It is stacked on #1127's exact HEAD `7824d5a6989a58a5ace2d64b1d387a10331e0ad2`; its exact HEAD is `aa4982e9369efbf66d0993d7c5f0f6e3630523bc`.
+- Adds an offline verifier for the exact official Football-Data data and fair-use page URLs, review/update dates, local evidence-note paths, and SHA-256. The evidence kind is explicitly `LOCAL_PARAPHRASE_NOTE_NOT_PROVIDER_PAGE_BYTES`: the SHA pins the repository's paraphrase, not the provider's page bytes and not a provider-issued licence.
+- The rights manifest still sets automated source capture=false, frozen inference=false, AI training=false, provider-issued licence=false, and authorization=null. The new verifier grants no rights and performs no network request.
+- Exact pushed-HEAD validation: [run #47817252472](https://github.com/MaksimBlud/football-ai/actions/runs/47817252472) SUCCESS. The job explicitly asserted `git rev-parse HEAD == GITHUB_SHA`, installed the Python 3.12 lock, compiled the guarded original V2 entrypoints, ran **349 tests PASS**, and passed the production `.pkl` diff guard. This is an exact branch-push run; no pull-request-event run for #1128 was present in the checked run list.
+- Clarification of the preceding #1127 evidence: exact source-first restack push [#47806347010](https://github.com/MaksimBlud/football-ai/actions/runs/47806347010) ran **325 tests PASS** on the exact pushed HEAD; the separate Current-Form Source Capture PR check [#47806357292](https://github.com/MaksimBlud/football-ai/actions/runs/47806357292) ran **29 tests PASS**, while its provider-rights, download-budget, source-capture, and upload steps were skipped because the live flag remained false. Neither run performed live capture.
+- No provider API, data download, Supabase operation, quote read, feature inference, protected-outcome read, training, production artifact change, schedule change, main update, or merge occurred in this update.
+- Existing independent source audits remain HOLD: #868 (OpenLigaDB/Soccer Data and other free candidates), #952 (Big Balls upstream rights and timestamp semantics), #973 (PitchAPI upstream rights/feature parity), and #1016 (API-Football free-season/upstream rights). No candidate is currently cleared for the unchanged 19-feature V2 contract.
+- Next safe step: continue an offline source-rights/provenance feasibility review or harden the original V2 evaluator/source chain; do not activate Football-Data capture or inference without written compatible permission and private artifact storage.
+
+
 ## 2026-10-18 — Original V2: preregistered current-form forward-only source and quote pipeline (runtime proof pending)
 
 PRs #668 and #669 are now merged to main: exact original feature-builder parity is pinned to `historical_football_signal_lab.py` Git blob `401b3a0893371bfa4a488ec92a4a54af2678c8f7`, and the original lambda-1 shadow vector is pinned to an exact 1e-12 reference; stale SHA weight tampering fails closed. Latest main before this new branch: `a3db1325f9ad29d2cbf412e0f8e1d7a43642acbf`.
