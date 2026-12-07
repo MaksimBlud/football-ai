@@ -5,6 +5,7 @@ budget contract. The V2 trigger observes a successful *already manual* run;
 it MUST NOT schedule or dispatch a new paid odds workflow.
 """
 from pathlib import Path
+import re
 
 PAID = Path(".github/workflows/serie-a-odds-snapshots.yml")
 FREE = Path(".github/workflows/serie-a-v2-forward-preview.yml")
@@ -50,7 +51,7 @@ def test_free_original_v2_still_preserves_archive_proof_and_no_bet():
     assert "tests/test_serie_a_v2_asof_feature_manifest.py" in free
     assert "serie_a_v2_forward_capture.py" in free
     assert "--sources-output-dir" in free
-    assert "actions/upload-artifact@v4" in free
+    assert "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02" in free
     assert "verify_archive(" in runner
     assert "github_artifact_sha256=" in runner
     assert '"eligible_for_frozen_prospective_cohort": False' in runner
@@ -96,3 +97,144 @@ def test_current_form_source_capture_and_forward_preview_never_trigger_paid_odds
     assert 'workflow_dispatch:' in forward
     assert 'push:' in forward
     assert '"serie_a_v2_current_form_forward_capture.py"' in forward
+
+
+def _workflow_step_block(workflow: str, step_name: str) -> str:
+    marker = f"      - name: {step_name}\n"
+    assert marker in workflow
+    return workflow.split(marker, 1)[1].split("\n      - name:", 1)[0]
+
+
+def test_original_forward_preview_is_default_denied_and_credentials_are_step_scoped():
+    free = FREE.read_text(encoding="utf-8")
+    workflow_header = free.split("jobs:", 1)[0]
+    assert 'MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED: "false"' in workflow_header
+
+    job_environment = free.split("jobs:", 1)[1].split("steps:", 1)[0]
+    assert "SUPABASE_URL:" not in job_environment
+    assert "SUPABASE_KEY:" not in job_environment
+    assert "GITHUB_TOKEN:" not in job_environment
+
+    source_step = _workflow_step_block(
+        free, "Attest original historical source ZIP from real GitHub Actions (no quotes read)"
+    )
+    assert "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}" in source_step
+    assert "GITHUB_TOKEN: ${{ github.token }}" in source_step
+
+    capture_step = _workflow_step_block(
+        free, "Generate actual original frozen V2 source-verified read-only preview"
+    )
+    assert "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}" in capture_step
+    assert "SUPABASE_URL: ${{ secrets.SUPABASE_URL }}" in capture_step
+    assert "SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}" in capture_step
+    assert "GITHUB_TOKEN: ${{ github.token }}" in capture_step
+
+    upload_step = _workflow_step_block(
+        free, "Save immutable original V2 predictions and exact older source bytes"
+    )
+    assert "if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}" in upload_step
+    assert "always()" not in upload_step
+    assert "if: always()" not in free
+
+
+CURRENT_FORM_SOURCE = Path(".github/workflows/serie-a-v2-current-form-source-capture.yml")
+CURRENT_FORM_FORWARD = Path(".github/workflows/serie-a-v2-current-form-forward-preview.yml")
+FREE_DIAGNOSTIC = Path(".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml")
+
+
+def _assert_default_denied_live_steps(
+    workflow: str,
+    *,
+    live_step_name: str,
+    upload_step_name: str,
+    step_credentials: tuple[str, ...],
+):
+    workflow_header = workflow.split("jobs:", 1)[0]
+    assert 'MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED: "false"' in workflow_header
+
+    job_environment = workflow.split("jobs:", 1)[1].split("steps:", 1)[0]
+    for credential in ("SUPABASE_URL:", "SUPABASE_KEY:", "GITHUB_TOKEN:"):
+        assert credential not in job_environment
+
+    live_step = _workflow_step_block(workflow, live_step_name)
+    assert "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}" in live_step
+    for credential in step_credentials:
+        assert credential in live_step
+
+    upload_step = _workflow_step_block(workflow, upload_step_name)
+    assert "if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}" in upload_step
+    assert "always()" not in upload_step
+    assert "if: always()" not in workflow
+
+
+def test_all_original_v2_source_workflows_are_default_denied_and_keep_their_schedules():
+    cases = (
+        (
+            FREE,
+            "Attest original historical source ZIP from real GitHub Actions (no quotes read)",
+            "Save immutable original V2 predictions and exact older source bytes",
+            ("GITHUB_TOKEN: ${{ github.token }}",),
+            'cron: "8 8 * * *"',
+        ),
+        (
+            CURRENT_FORM_SOURCE,
+            "Capture frozen historical seasons plus gated current-form source",
+            "Archive source bytes and gate manifest for future quotes only",
+            ("SUPABASE_URL: ${{ secrets.SUPABASE_URL }}", "SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}"),
+            'cron: "50 5 * * *"',
+        ),
+        (
+            CURRENT_FORM_FORWARD,
+            "Generate read-only current-form V2 shadow from already saved quotes",
+            "Archive pre-kickoff V2 shadow and exact source ZIPs",
+            ("SUPABASE_URL: ${{ secrets.SUPABASE_URL }}", "SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}", "GITHUB_TOKEN: ${{ github.token }}"),
+            'cron: "18 8 * * *"',
+        ),
+        (
+            FREE_DIAGNOSTIC,
+            "Fetch and SHA-archive public source, preview original frozen V2 diagnostics",
+            "Archive diagnostic and exact public CSV bytes for provenance",
+            ("SUPABASE_URL: ${{ secrets.SUPABASE_URL }}", "SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}"),
+            'cron: "13 6 * * *"',
+        ),
+    )
+    for path, live_step, upload_step, credentials, cron in cases:
+        workflow = path.read_text(encoding="utf-8")
+        _assert_default_denied_live_steps(
+            workflow,
+            live_step_name=live_step,
+            upload_step_name=upload_step,
+            step_credentials=credentials,
+        )
+        assert cron in workflow
+
+
+IMMUTABLE_ACTION_PINS = {
+    "actions/checkout": "11bd71901bbe5b1630ceea73d27597364c9af683",
+    "actions/setup-python": "a26af69be951a213d495a4c3e4e4022e16d87065",
+    "actions/upload-artifact": "ea165f8d65b6e75b540449e92b4886f43607fa02",
+}
+
+ORIGINAL_V2_LIVE_WORKFLOWS = (
+    FREE,
+    CURRENT_FORM_SOURCE,
+    CURRENT_FORM_FORWARD,
+    FREE_DIAGNOSTIC,
+)
+
+
+def test_all_original_v2_live_workflows_use_immutable_action_pins():
+    for path in ORIGINAL_V2_LIVE_WORKFLOWS:
+        workflow = path.read_text(encoding="utf-8")
+        action_refs = re.findall(r"^\s*(?:-\s*)?uses:\s*([^\s]+)", workflow, re.MULTILINE)
+        expected = [
+            f"actions/checkout@{IMMUTABLE_ACTION_PINS['actions/checkout']}",
+            f"actions/setup-python@{IMMUTABLE_ACTION_PINS['actions/setup-python']}",
+            f"actions/upload-artifact@{IMMUTABLE_ACTION_PINS['actions/upload-artifact']}",
+        ]
+        assert action_refs == expected, (str(path), action_refs)
+        assert (
+            f"uses: actions/checkout@{IMMUTABLE_ACTION_PINS['actions/checkout']}\n"
+            "        with:\n"
+            "          persist-credentials: false"
+        ) in workflow
