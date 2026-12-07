@@ -1,23 +1,50 @@
 from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
+from pathlib import Path
 import hashlib
 import json
 import zipfile
 
 import pytest
+import market_anchor_v2_direct_access as direct_access
+import serie_a_v2_current_form_forward_capture as forward_module
 
 from serie_a_v2_current_form_forward_capture import (
     ARTIFACT_NAME,
     MANIFEST_FILENAME,
     SOURCE_WORKFLOW_PATH,
+    SOURCE_CAPTURE_SCRIPT_PATH,
+    EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1,
+    EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1,
     prepare_forward_capture,
     verify_latest_source_archive,
+    verify_source_run,
 )
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL, REQUIRED_COLUMNS,
 )
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
+from serie_a_v2_forward_capture import (
+    EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
+    QUOTE_CAPTURE_JOB_NAME,
+    QUOTE_CAPTURE_WORKFLOW_NAME,
+    QUOTE_CAPTURE_WORKFLOW_PATH,
+)
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes
+
+
+@pytest.fixture(autouse=True)
+def _allow_synthetic_current_form_forward_rights(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-read-only-token")
+    monkeypatch.setattr(
+        direct_access, "require_v2_source_capture_access",
+        lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
+    )
 
 
 SOURCE_OBSERVED = "2026-10-18T06:25:00+00:00"
@@ -38,6 +65,9 @@ def quote(
         "home_team": "Juventus",
         "away_team": "Napoli",
         "snapshot_time_utc": snapshot,
+        "created_at": (
+            datetime.fromisoformat(snapshot.replace("Z", "+00:00")) + timedelta(seconds=1)
+        ).isoformat(),
         "commence_time_utc": kickoff,
         "home_odds": 2.2,
         "draw_odds": 3.4,
@@ -55,6 +85,29 @@ def make_current_csv():
             f"{day.strftime('%d/%m/%Y')},Juventus,Napoli,1,0,H,5,3,2,1,0,0"
         )
     return (header + "\n" + "\n".join(rows) + "\n").encode()
+
+
+
+def valid_quote_capture_runs(item=None):
+    item = item or quote()
+    snapshot = datetime.fromisoformat(item["snapshot_time_utc"].replace("Z", "+00:00"))
+    persisted = datetime.fromisoformat(item["created_at"].replace("Z", "+00:00"))
+    job_started = snapshot - timedelta(seconds=10)
+    job_completed = persisted + timedelta(seconds=10)
+    return [{
+        "run_id": 456, "run_attempt": 1, "head_sha": "b" * 40,
+        "workflow_path": QUOTE_CAPTURE_WORKFLOW_PATH,
+        "workflow_name": QUOTE_CAPTURE_WORKFLOW_NAME,
+        "workflow_blob_sha1": EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
+        "head_branch": "main", "event": "workflow_dispatch",
+        "status": "completed", "conclusion": "success",
+        "run_created_at": job_started - timedelta(seconds=20),
+        "run_started_at": job_started - timedelta(seconds=10),
+        "job_id": 789, "job_name": QUOTE_CAPTURE_JOB_NAME,
+        "job_run_attempt": 1, "job_head_sha": "b" * 40,
+        "job_created_at": job_started - timedelta(seconds=5),
+        "job_started_at": job_started, "job_completed_at": job_completed,
+    }]
 
 
 def make_archive():
@@ -176,6 +229,121 @@ def valid_parent(archive, *, quote_time):
     }
 
 
+def _github_response(payload):
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return payload
+
+    return Response()
+
+
+def _source_run_payload():
+    return {
+        "id": 123,
+        "path": SOURCE_WORKFLOW_PATH,
+        "head_branch": "main",
+        "head_sha": HEAD,
+        "status": "completed",
+        "conclusion": "success",
+        "event": "schedule",
+        "created_at": PARENT_CREATED,
+        "updated_at": PARENT_COMPLETED,
+    }
+
+
+def _source_component_metadata(component_path, **altered):
+    expected = (
+        EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1
+        if component_path == SOURCE_WORKFLOW_PATH
+        else EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1
+    )
+    return {"path": component_path, "type": "file", "sha": expected, **altered}
+
+
+def test_verify_source_run_pins_exact_workflow_and_capture_script_at_parent_commit():
+    archive = {"run_id": 123, "head_sha": HEAD, "created_at": ARTIFACT_CREATED}
+    responses = {
+        f"https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/123":
+            _source_run_payload(),
+        f"https://api.github.com/repos/MaksimBlud/football-ai/contents/{SOURCE_WORKFLOW_PATH}?ref={HEAD}":
+            _source_component_metadata(SOURCE_WORKFLOW_PATH),
+        f"https://api.github.com/repos/MaksimBlud/football-ai/contents/{SOURCE_CAPTURE_SCRIPT_PATH}?ref={HEAD}":
+            _source_component_metadata(SOURCE_CAPTURE_SCRIPT_PATH),
+    }
+    calls = []
+
+    def get(url, headers, timeout):
+        calls.append(url)
+        assert headers["Accept"] == "application/vnd.github+json"
+        assert timeout == 30
+        return _github_response(responses[url])
+
+    quote_time = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
+    cache = {}
+    proof = verify_source_run(
+        archive, quote_time=quote_time, token="synthetic-github-token",
+        get=get, blob_cache=cache,
+    )
+    assert proof["source_workflow_blob_sha1"] == EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1
+    assert proof["source_capture_script_path"] == SOURCE_CAPTURE_SCRIPT_PATH
+    assert proof["source_capture_script_blob_sha1"] == EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1
+    assert calls == list(responses)
+    assert cache == {
+        (HEAD, SOURCE_WORKFLOW_PATH): EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1,
+        (HEAD, SOURCE_CAPTURE_SCRIPT_PATH): EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1,
+    }
+
+
+@pytest.mark.parametrize(
+    ("path", "altered", "message"),
+    [
+        (SOURCE_WORKFLOW_PATH, {"path": ".github/workflows/other.yml"}, "source workflow blob"),
+        (SOURCE_WORKFLOW_PATH, {"type": "dir"}, "source workflow blob"),
+        (SOURCE_WORKFLOW_PATH, {"sha": "0" * 40}, "source workflow blob"),
+        (SOURCE_CAPTURE_SCRIPT_PATH, {"path": "other.py"}, "source capture script blob"),
+        (SOURCE_CAPTURE_SCRIPT_PATH, {"type": "dir"}, "source capture script blob"),
+        (SOURCE_CAPTURE_SCRIPT_PATH, {"sha": "0" * 40}, "source capture script blob"),
+    ],
+)
+def test_verify_source_run_rejects_changed_source_workflow_or_capture_script(path, altered, message):
+    archive = {"run_id": 123, "head_sha": HEAD, "created_at": ARTIFACT_CREATED}
+    responses = [
+        _source_run_payload(),
+        _source_component_metadata(SOURCE_WORKFLOW_PATH, **(
+            altered if path == SOURCE_WORKFLOW_PATH else {}
+        )),
+    ]
+    if path == SOURCE_CAPTURE_SCRIPT_PATH:
+        responses.append(_source_component_metadata(SOURCE_CAPTURE_SCRIPT_PATH, **altered))
+
+    def get(_url, headers, timeout):
+        return _github_response(responses.pop(0))
+
+    quote_time = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
+    with pytest.raises(ValueError, match=message):
+        verify_source_run(
+            archive, quote_time=quote_time, token="synthetic-github-token", get=get
+        )
+
+
+def test_current_form_source_workflow_and_capture_script_constants_match_git_blobs():
+    root = Path(__file__).resolve().parents[1]
+
+    def git_blob_sha1(path):
+        data = (root / path).read_bytes()
+        header = b"blob " + str(len(data)).encode("ascii") + bytes([0])
+        return hashlib.sha1(header + data).hexdigest()
+
+    assert git_blob_sha1(SOURCE_WORKFLOW_PATH) == EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1
+    assert (
+        git_blob_sha1(SOURCE_CAPTURE_SCRIPT_PATH)
+        == EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1
+    )
+
+
 def test_current_form_v2_scores_only_future_quote_with_prequote_source_and_stays_no_bet(tmp_path):
     raw, archives = make_archive()
     report = prepare_forward_capture(
@@ -183,12 +351,14 @@ def test_current_form_v2_scores_only_future_quote_with_prequote_source_and_stays
         as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
         load_archive=lambda artifact_id: raw,
         verify_parent_run=valid_parent,
+        quote_capture_runs=valid_quote_capture_runs(quote()),
         write_sources_to=tmp_path,
     )
     assert report["quotes_seen"] == 1
     assert report["v2_current_form_shadow_captured"] == 1
     row = report["rows"][0]
     assert row["status"] == "CURRENT_FORM_V2_SHADOW_CAPTURED_PREKICKOFF"
+    assert row["quote_row_created_at_utc"] == quote()["created_at"]
     preview = row["v2_preview"]
     assert preview["model_candidate_sha256"] == FROZEN_SHA
     assert preview["eligible_for_current_form_forward_shadow"] is True
@@ -206,6 +376,142 @@ def test_current_form_v2_scores_only_future_quote_with_prequote_source_and_stays
     assert report["production_or_supabase_writes"] == 0
     assert report["paid_provider_calls"] == 0
     assert len(list(tmp_path.glob("current-form-source-artifact-*.zip"))) == 1
+
+
+@pytest.mark.parametrize(
+    ("created_at", "message"),
+    [
+        (None, "missing created_at"),
+        ("2026-10-19T05:29:59Z", "persisted at or before declared snapshot time"),
+        ("2026-10-19T05:30:00Z", "persisted at or before declared snapshot time"),
+        ("2026-10-19T05:40:01Z", "persisted after capture clock"),
+        ("2026-10-19T18:00:00Z", "persisted at or after kickoff"),
+    ],
+)
+def test_current_form_rejects_bad_persistence_before_any_source_io_or_output(
+    created_at, message, tmp_path
+):
+    raw, archives = make_archive()
+    item = quote()
+    if created_at is None:
+        del item["created_at"]
+    else:
+        item["created_at"] = created_at
+    calls = []
+    output_dir = tmp_path / "must-not-be-created"
+    with pytest.raises(ValueError, match=message):
+        prepare_forward_capture(
+            [item], archives,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda _artifact_id: calls.append("load") or raw,
+            verify_parent_run=lambda archive, *, quote_time: (
+                calls.append("parent") or valid_parent(archive, quote_time=quote_time)
+            ),
+            write_sources_to=output_dir,
+        )
+    assert calls == []
+    assert not output_dir.exists()
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("away_team", "Roma"),
+        ("commence_time_utc", "2026-10-19T20:00:00Z"),
+    ],
+)
+def test_current_form_rejects_conflicting_event_id_fixture_before_source_io_or_output(
+    field, value, tmp_path
+):
+    raw, archives = make_archive()
+    first = quote()
+    conflicting = quote()
+    conflicting[field] = value
+    calls = []
+    output_dir = tmp_path / "must-not-be-created"
+    with pytest.raises(ValueError, match="conflicting current-form fixture identity for event_id"):
+        prepare_forward_capture(
+            [first, conflicting], archives,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda _artifact_id: calls.append("load") or raw,
+            verify_parent_run=lambda archive, *, quote_time: (
+                calls.append("parent") or valid_parent(archive, quote_time=quote_time)
+            ),
+            write_sources_to=output_dir,
+        )
+    assert calls == []
+    assert not output_dir.exists()
+
+
+def test_current_form_rejects_identical_home_away_before_source_io():
+    raw, archives = make_archive()
+    item = quote()
+    item["away_team"] = item["home_team"]
+    calls = []
+    with pytest.raises(ValueError, match="identical home/away team identities"):
+        prepare_forward_capture(
+            [item], archives,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda _artifact_id: calls.append("load") or raw,
+            verify_parent_run=lambda archive, *, quote_time: (
+                calls.append("parent") or valid_parent(archive, quote_time=quote_time)
+            ),
+        )
+    assert calls == []
+
+
+
+def test_current_form_quote_requires_a_successful_pinned_collector_run_after_source_parent():
+    raw, archives = make_archive()
+    calls = []
+    report = prepare_forward_capture(
+        [quote()], archives,
+        as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+        load_archive=lambda _artifact_id: calls.append("load") or raw,
+        verify_parent_run=lambda archive, *, quote_time: (
+            calls.append("parent") or valid_parent(archive, quote_time=quote_time)
+        ),
+        quote_capture_runs=[],
+    )
+    assert report["v2_current_form_shadow_captured"] == 0
+    assert report["blocked"]["QUOTE_CAPTURE_RUN_UNVERIFIED"] == 1
+    assert report["rows"][0]["status"] == "QUOTE_CAPTURE_RUN_UNVERIFIED"
+    assert calls == ["parent"]
+
+
+def test_current_form_rejects_quote_collector_workflow_yaml_sha_tampering():
+    raw, archives = make_archive()
+    run = valid_quote_capture_runs(quote())[0]
+    run["workflow_blob_sha1"] = "0" * 40
+    with pytest.raises(ValueError, match="frozen YAML SHA"):
+        prepare_forward_capture(
+            [quote()], archives,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda _artifact_id: raw,
+            verify_parent_run=valid_parent,
+            quote_capture_runs=[run],
+        )
+
+
+def test_current_form_collector_job_must_start_after_source_parent_completion():
+    raw, archives = make_archive()
+    run = valid_quote_capture_runs(quote())[0]
+    source_completed = datetime.fromisoformat(PARENT_COMPLETED)
+    run["run_created_at"] = source_completed - timedelta(minutes=2)
+    run["run_started_at"] = source_completed - timedelta(minutes=1)
+    run["job_created_at"] = source_completed - timedelta(seconds=30)
+    run["job_started_at"] = source_completed - timedelta(seconds=10)
+    run["job_completed_at"] = datetime(2026, 10, 19, 5, 31, tzinfo=timezone.utc)
+    report = prepare_forward_capture(
+        [quote()], archives,
+        as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=valid_parent,
+        quote_capture_runs=[run],
+    )
+    assert report["v2_current_form_shadow_captured"] == 0
+    assert report["blocked"]["QUOTE_CAPTURE_RUN_UNVERIFIED"] == 1
+    assert report["rows"][0]["status"] == "QUOTE_CAPTURE_RUN_UNVERIFIED"
 
 
 def test_real_archive_verification_is_reported_even_without_any_fresh_quote(tmp_path):
@@ -274,6 +580,7 @@ def test_source_archive_digest_tampering_fails_closed():
             as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
             load_archive=lambda _artifact_id: raw + b"tampered",
             verify_parent_run=valid_parent,
+            quote_capture_runs=valid_quote_capture_runs(quote()),
         )
 
 
@@ -298,6 +605,7 @@ def test_current_form_source_older_than_24h_at_quote_is_blocked():
         as_of_utc=datetime(2026, 10, 19, 7, 5, tzinfo=timezone.utc),
         load_archive=lambda _artifact_id: raw,
         verify_parent_run=valid_parent,
+        quote_capture_runs=valid_quote_capture_runs(stale_quote),
     )
     assert report["v2_current_form_shadow_captured"] == 0
     assert report["blocked"]["SOURCE_ARCHIVE_TOO_OLD"] == 1
@@ -317,3 +625,404 @@ def test_unverified_parent_cannot_admit_quote():
     assert report["v2_current_form_shadow_captured"] == 0
     assert report["blocked"]["SOURCE_PARENT_UNVERIFIED"] == 1
     assert report["rows"][0]["status"] == "SOURCE_PARENT_UNVERIFIED"
+
+
+
+
+def test_current_form_forward_cli_skips_supabase_when_no_pinned_collector_run_follows_source(
+    monkeypatch, tmp_path
+):
+    import builtins
+    import sys
+    import serie_a_v2_current_form_forward_capture as forward_module
+
+    output = tmp_path / "forward.json"
+    sources = tmp_path / "sources"
+    raw, archives = make_archive()
+    archive = archives[0]
+    parent = valid_parent(archive, quote_time=datetime.now(timezone.utc))
+    monkeypatch.setenv("GITHUB_REPOSITORY", forward_module.REPOSITORY)
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-read-only-token")
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "synthetic")
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setattr(
+        sys, "argv",
+        ["serie_a_v2_current_form_forward_capture.py", "--output", str(output),
+         "--sources-output-dir", str(sources)],
+    )
+    monkeypatch.setattr(forward_module, "discover_archives", lambda **_kwargs: archives)
+    monkeypatch.setattr(
+        forward_module, "verify_latest_source_archive",
+        lambda *_args, **_kwargs: {
+            "status": "VERIFIED", "verified": True, "fresh_for_new_quote": True,
+            "artifact_id": archive["artifact_id"], "parent_run": parent,
+        },
+    )
+    monkeypatch.setattr(forward_module, "discover_quote_capture_runs", lambda **_kwargs: [])
+    monkeypatch.setattr(
+        forward_module, "fetch_saved_upcoming_serie_a_quotes",
+        lambda *_args, **_kwargs: pytest.fail("saved quotes must not be read without a post-source collector run"),
+    )
+    original_import = builtins.__import__
+
+    def guarded_import(name, *args, **kwargs):
+        if name == "supabase":
+            raise AssertionError("Supabase must not be imported without a post-source collector run")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    forward_module.main()
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["quote_read_skipped"] is True
+    assert report["quote_read_skip_reason"] == "NO_POST_SOURCE_COLLECTOR_RUN"
+    assert report["quotes_read_from_supabase"] == 0
+    assert report["quote_capture_runs_verified_after_source"] == 0
+    assert report["quotes_seen"] == 0
+    assert report["target_outcomes_read"] is False
+    assert report["target_outcomes_scored"] is False
+
+
+
+def test_current_form_forward_cli_skips_collector_discovery_and_supabase_when_source_is_stale(
+    monkeypatch, tmp_path
+):
+    import builtins
+    import sys
+    import serie_a_v2_current_form_forward_capture as forward_module
+
+    output = tmp_path / "forward.json"
+    sources = tmp_path / "sources"
+    raw, archives = make_archive()
+    archive = archives[0]
+    parent = valid_parent(archive, quote_time=datetime.now(timezone.utc))
+    monkeypatch.setenv("GITHUB_REPOSITORY", forward_module.REPOSITORY)
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-read-only-token")
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "synthetic")
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setattr(
+        sys, "argv",
+        ["serie_a_v2_current_form_forward_capture.py", "--output", str(output),
+         "--sources-output-dir", str(sources)],
+    )
+    monkeypatch.setattr(forward_module, "discover_archives", lambda **_kwargs: archives)
+    monkeypatch.setattr(
+        forward_module, "verify_latest_source_archive",
+        lambda *_args, **_kwargs: {
+            "status": "VERIFIED", "verified": True, "fresh_for_new_quote": False,
+            "artifact_id": archive["artifact_id"], "parent_run": parent,
+        },
+    )
+    monkeypatch.setattr(
+        forward_module, "discover_quote_capture_runs",
+        lambda **_kwargs: pytest.fail("collector catalog must not be queried for a stale source"),
+    )
+    monkeypatch.setattr(
+        forward_module, "fetch_saved_upcoming_serie_a_quotes",
+        lambda *_args, **_kwargs: pytest.fail("saved quotes must not be read for a stale source"),
+    )
+    original_import = builtins.__import__
+
+    def guarded_import(name, *args, **kwargs):
+        if name == "supabase":
+            raise AssertionError("Supabase must not be imported for a stale source archive")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    forward_module.main()
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["quote_read_skipped"] is True
+    assert report["quote_read_skip_reason"] == "SOURCE_ARCHIVE_NOT_FRESH"
+    assert report["quotes_read_from_supabase"] == 0
+    assert report["quote_capture_runs_verified_after_source"] == 0
+    assert report["quotes_seen"] == 0
+    assert report["target_outcomes_read"] is False
+    assert report["target_outcomes_scored"] is False
+
+
+def test_current_form_forward_cli_holds_before_archive_or_supabase_access(monkeypatch, tmp_path):
+    import builtins
+    import sys
+    import serie_a_v2_current_form_forward_capture as forward_module
+
+    output = tmp_path / "forward.json"
+    sources = tmp_path / "sources"
+    monkeypatch.setenv("GITHUB_REPOSITORY", forward_module.REPOSITORY)
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-read-only-token")
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "synthetic")
+    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+    monkeypatch.setattr(
+        sys, "argv",
+        ["serie_a_v2_current_form_forward_capture.py", "--output", str(output),
+         "--sources-output-dir", str(sources)],
+    )
+    monkeypatch.setattr(
+        forward_module, "discover_archives",
+        lambda **_kwargs: pytest.fail("archive discovery must not run while live access is held"),
+    )
+    monkeypatch.setattr(
+        forward_module, "verify_latest_source_archive",
+        lambda *_args, **_kwargs: pytest.fail("source verification must not run while live access is held"),
+    )
+    original_import = builtins.__import__
+
+    def guarded_import(name, *args, **kwargs):
+        if name == "supabase":
+            raise AssertionError("Supabase must not be imported while current-form access is held")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    with pytest.raises(PermissionError, match="MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"):
+        forward_module.main()
+    assert not output.exists()
+    assert not sources.exists()
+
+    # Even an explicitly enabled flag must pass the exact private-repository
+    # preflight before source artifacts, Supabase, or saved quotes are touched.
+    events = []
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+
+    def reject_public_repository():
+        events.append("inference_private_preflight")
+        raise PermissionError("exact repository is public")
+
+    monkeypatch.setattr(direct_access, "require_v2_inference_access", reject_public_repository)
+    with pytest.raises(PermissionError, match="exact repository is public"):
+        forward_module.main()
+    assert events == ["inference_private_preflight"]
+    assert not output.exists()
+    assert not sources.exists()
+
+
+class _UntouchableForwardInput:
+    def __iter__(self):
+        raise AssertionError("caller input was inspected before provider-rights preflight")
+
+    def __bool__(self):
+        raise AssertionError("caller input truthiness was inspected before provider-rights preflight")
+
+    def __len__(self):
+        raise AssertionError("caller input length was inspected before provider-rights preflight")
+
+    def get(self, *_args, **_kwargs):
+        raise AssertionError("caller mapping was inspected before provider-rights preflight")
+
+
+def test_current_form_forward_direct_helpers_require_owner_hold_before_rights_or_inputs(monkeypatch):
+    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+    monkeypatch.setattr(
+        direct_access, "require_v2_source_capture_access",
+        lambda: pytest.fail("provider source rights must not be read while owner live-access is held"),
+    )
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: pytest.fail("provider inference rights must not be read while owner live-access is held"),
+    )
+    untouched = _UntouchableForwardInput()
+    with pytest.raises(PermissionError, match="MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"):
+        forward_module.prepare_forward_capture(
+            untouched, untouched,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda *_args, **_kwargs: pytest.fail("archive callback ran while live access was held"),
+            verify_parent_run=lambda *_args, **_kwargs: pytest.fail("parent callback ran while live access was held"),
+        )
+
+
+@pytest.mark.parametrize(
+    ("blocked_scope", "expected_calls"),
+    [
+        ("source_capture", ["source_capture"]),
+        ("inference", ["source_capture", "inference"]),
+    ],
+)
+def test_current_form_prepare_requires_both_provider_scopes_before_quotes_or_callbacks(
+    monkeypatch, tmp_path, blocked_scope, expected_calls
+):
+    calls = []
+
+    def source_rights():
+        calls.append("source_capture")
+        if blocked_scope == "source_capture":
+            raise PermissionError("source capture rights unresolved")
+        return {"scope_status": "SYNTHETIC_TEST_ONLY"}
+
+    def inference_rights():
+        calls.append("inference")
+        if blocked_scope == "inference":
+            raise PermissionError("frozen inference rights unresolved")
+        return {"scope_status": "SYNTHETIC_TEST_ONLY"}
+
+    monkeypatch.setattr(direct_access, "require_v2_source_capture_access", source_rights)
+    monkeypatch.setattr(direct_access, "require_v2_inference_access", inference_rights)
+    output_dir = tmp_path / "must-not-be-created"
+
+    with pytest.raises(PermissionError, match="rights unresolved"):
+        forward_module.prepare_forward_capture(
+            _UntouchableForwardInput(),
+            _UntouchableForwardInput(),
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda *_args, **_kwargs: pytest.fail("archive callback ran before rights"),
+            verify_parent_run=lambda *_args, **_kwargs: pytest.fail("parent callback ran before rights"),
+            write_sources_to=output_dir,
+        )
+
+    assert calls == expected_calls
+    assert not output_dir.exists()
+
+
+def test_current_form_artifact_discovery_and_download_require_provider_rights_before_network(monkeypatch):
+    calls = []
+    network_calls = []
+
+    def denied_source_rights():
+        calls.append("source_capture")
+        raise PermissionError("source capture rights unresolved")
+
+    monkeypatch.setattr(direct_access, "require_v2_source_capture_access", denied_source_rights)
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: pytest.fail("inference rights checked after source rights were denied"),
+    )
+
+    with pytest.raises(PermissionError, match="source capture rights unresolved"):
+        forward_module.discover_archives(
+            token="synthetic-token",
+            get=lambda *args, **kwargs: network_calls.append((args, kwargs)),
+        )
+    with pytest.raises(PermissionError, match="source capture rights unresolved"):
+        forward_module.get_archive(
+            123,
+            token="synthetic-token",
+            get=lambda *args, **kwargs: network_calls.append((args, kwargs)),
+        )
+
+    assert calls == ["source_capture", "source_capture"]
+    assert network_calls == []
+
+
+def test_current_form_archive_parsing_and_parent_verification_require_rights_before_inputs(monkeypatch):
+    def denied_source_rights():
+        raise PermissionError("source capture rights unresolved")
+
+    monkeypatch.setattr(direct_access, "require_v2_source_capture_access", denied_source_rights)
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: pytest.fail("inference rights checked after source rights were denied"),
+    )
+    untouched = _UntouchableForwardInput()
+
+    with pytest.raises(PermissionError, match="source capture rights unresolved"):
+        forward_module.verify_and_load_archive(untouched, untouched, untouched)
+    with pytest.raises(PermissionError, match="source capture rights unresolved"):
+        forward_module.verify_source_run(
+            untouched,
+            quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            token="synthetic-token",
+            get=lambda *_args, **_kwargs: pytest.fail("GitHub API was called before rights"),
+        )
+    with pytest.raises(PermissionError, match="source capture rights unresolved"):
+        forward_module.verify_latest_source_archive(
+            untouched,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda *_args, **_kwargs: pytest.fail("archive callback ran before rights"),
+            verify_parent_run=lambda *_args, **_kwargs: pytest.fail("parent callback ran before rights"),
+        )
+
+
+def test_current_form_forward_cli_requires_provider_rights_before_argument_or_credential_access(monkeypatch):
+    def denied_source_rights():
+        raise PermissionError("source capture rights unresolved")
+
+    monkeypatch.setattr(direct_access, "require_v2_source_capture_access", denied_source_rights)
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: pytest.fail("inference rights checked after source rights were denied"),
+    )
+
+    with pytest.raises(PermissionError, match="source capture rights unresolved"):
+        forward_module.main()
+
+
+def test_current_form_github_json_and_component_blob_helpers_require_rights_before_network_or_cache(monkeypatch):
+    calls = []
+    network_calls = []
+    cache_calls = []
+
+    def denied_source_rights():
+        calls.append("source_capture")
+        raise PermissionError("source capture rights unresolved")
+
+    def forbidden_get(*_args, **_kwargs):
+        network_calls.append(True)
+        raise AssertionError("GitHub metadata HTTP ran before provider-rights preflight")
+
+    class ForbiddenCache:
+        def __contains__(self, _key):
+            cache_calls.append(True)
+            raise AssertionError("source-component cache was inspected before provider-rights preflight")
+
+    monkeypatch.setattr(direct_access, "require_v2_source_capture_access", denied_source_rights)
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: pytest.fail("inference rights must not be checked after source rights are denied"),
+    )
+
+    with pytest.raises(PermissionError, match="source capture rights unresolved"):
+        forward_module._github_json(
+            "https://api.github.com/repos/MaksimBlud/football-ai/actions/artifacts",
+            token="synthetic-token",
+            get=forbidden_get,
+        )
+    with pytest.raises(PermissionError, match="source capture rights unresolved"):
+        forward_module._verify_source_component_blob(
+            "workflow.yml",
+            "a" * 40,
+            head_sha=HEAD,
+            token="synthetic-token",
+            get=forbidden_get,
+            blob_cache=ForbiddenCache(),
+            component="test component",
+        )
+
+    assert calls == ["source_capture", "source_capture"]
+    assert network_calls == []
+    assert cache_calls == []
+
+
+def test_unchecked_current_form_forward_helpers_require_internal_capability_before_http_or_cache():
+    network_calls = []
+    cache_calls = []
+
+    def forbidden_get(*_args, **_kwargs):
+        network_calls.append(True)
+        raise AssertionError("GitHub metadata HTTP ran without the forward orchestrator capability")
+
+    class ForbiddenCache:
+        def __contains__(self, _key):
+            cache_calls.append(True)
+            raise AssertionError("source-component cache was inspected without the forward capability")
+
+    with pytest.raises(PermissionError, match="unchecked current-form forward helper is internal"):
+        forward_module._github_json_unchecked(
+            "https://api.github.com/repos/MaksimBlud/football-ai/actions/artifacts",
+            token="synthetic-token",
+            get=forbidden_get,
+        )
+    with pytest.raises(PermissionError, match="unchecked current-form forward helper is internal"):
+        forward_module._verify_source_component_blob_unchecked(
+            "workflow.yml",
+            "a" * 40,
+            head_sha=HEAD,
+            token="synthetic-token",
+            get=forbidden_get,
+            blob_cache=ForbiddenCache(),
+            component="test component",
+        )
+
+    assert network_calls == []
+    assert cache_calls == []

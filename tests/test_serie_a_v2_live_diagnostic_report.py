@@ -4,9 +4,27 @@ from datetime import datetime, timezone
 import pandas as pd
 import pytest
 
+import serie_a_v2_live_diagnostic_report as diagnostic
 from serie_a_v2_live_diagnostic_report import (
     PUBLIC_BASE, _source_codes, fetch_public_history, make_report,
 )
+
+@pytest.fixture(autouse=True)
+def allow_synthetic_diagnostic_rights(monkeypatch):
+    """Use synthetic grants only in offline tests; the repository manifest stays HOLD."""
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setattr(
+        diagnostic, "require_v2_source_capture_access",
+        lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        diagnostic, "require_v2_inference_access",
+        lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        diagnostic, "_require_original_forward_source_first_authority",
+        lambda _authorization=None: None,
+    )
 
 NOW = datetime(2026,10,13,15,1,tzinfo=timezone.utc)
 
@@ -32,6 +50,7 @@ def quote():
         "home_team":"Inter Milan","away_team":"Napoli",
         "commence_time_utc":"2026-10-19T19:00:00Z",
         "snapshot_time_utc":"2026-10-13T14:00:00Z",
+        "created_at":"2026-10-13T14:00:01Z",
         "home_odds":1.8,"draw_odds":3.9,"away_odds":5.0,
     }
 
