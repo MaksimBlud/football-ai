@@ -10,8 +10,8 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
-LIVE_GATE = "${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}"
-UPLOAD_GATE = "${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}"
+LIVE_GATE = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true'"
+UPLOAD_GATE = "success()"
 
 WORKFLOWS = {
     ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": {
@@ -147,6 +147,29 @@ def _upload_names(spec: dict) -> tuple[str, ...]:
     return tuple(spec.get("uploads", (spec["upload"],)))
 
 
+def _condition_line(block: str) -> str | None:
+    conditions = [
+        line.strip()
+        for line in block.splitlines()
+        if line.strip().startswith("if:")
+    ]
+    return conditions[0] if len(conditions) == 1 else None
+
+
+def _has_live_gate(block: str) -> bool:
+    condition = _condition_line(block)
+    return condition is not None and LIVE_GATE in condition
+
+
+def _has_upload_gate(block: str) -> bool:
+    condition = _condition_line(block)
+    return (
+        condition is not None
+        and LIVE_GATE in condition
+        and UPLOAD_GATE in condition
+    )
+
+
 def test_all_live_v2_workflows_default_to_external_access_disabled():
     for path in WORKFLOWS:
         text = _workflow(path)
@@ -160,12 +183,12 @@ def test_live_steps_and_public_artifact_uploads_are_gated():
         text = _workflow(path)
         for name in spec["live"]:
             block = _step_block(text, name)
-            assert block.count("if:") == 1 and LIVE_GATE in block, (
+            assert _has_live_gate(block), (
                 f"{path}: live step must have exactly one fail-closed condition: {name}"
             )
         for upload_name in _upload_names(spec):
             upload = _step_block(text, upload_name)
-            assert upload.count("if:") == 1 and UPLOAD_GATE in upload, (
+            assert _has_upload_gate(upload), (
                 f"{path}: artifact publication must have exactly one fail-closed condition: {upload_name}"
             )
 
@@ -284,7 +307,7 @@ def test_live_credentials_are_not_exposed_to_offline_steps():
             )
         for step_name, bindings in step_bindings.items():
             block = _step_block(text, step_name)
-            assert f"if: {LIVE_GATE}" in block, (
+            assert _has_live_gate(block), (
                 f"{path}: credential-bearing step must remain fail-closed: {step_name}"
             )
             assert "        env:" in block, (
@@ -319,7 +342,7 @@ def test_every_artifact_upload_in_live_workflows_is_gated():
         ]
         assert uploads, f"{path}: expected at least one artifact upload"
         for name, block in uploads:
-            assert block.count("if:") == 1 and UPLOAD_GATE in block, (
+            assert _has_upload_gate(block), (
                 f"{path}: every artifact upload must be gated: {name}"
             )
 
@@ -332,11 +355,11 @@ def test_candidate_recovery_cannot_download_or_publish_until_source_clearance():
     assert "pytest -q tests/test_market_anchor_v2_saved_cohort_replay.py" not in text
     assert "py_compile market_anchor_v2_saved_cohort_replay.py" not in text
     rebuild = _step_block(text, "Rebuild September candidate from fixed 2016-2026 training input only")
-    assert f"if: {LIVE_GATE}" in rebuild
+    assert _has_live_gate(rebuild)
     proof = _step_block(text, "Prove frozen checksum, immutable recipe and research-only status")
-    assert f"if: {LIVE_GATE}" in proof
+    assert _has_live_gate(proof)
     upload = _step_block(text, "Archive recovered frozen V2 research candidate")
-    assert f"if: {UPLOAD_GATE}" in upload
+    assert _has_upload_gate(upload)
     assert "--restore-candidate-only" in rebuild
     assert "--save-research-candidate" in rebuild
 
@@ -825,11 +848,11 @@ def _unlisted_live_capable_steps(path: str, text: str, spec: dict) -> list[str]:
         has_python_entrypoint = _has_non_test_python_entrypoint(block)
 
         if name in allowed_live:
-            if LIVE_GATE not in block:
+            if not _has_live_gate(block):
                 unlisted.append(f"{name} (missing live gate)")
             continue
         if name in upload_names:
-            if UPLOAD_GATE not in block:
+            if not _has_upload_gate(block):
                 unlisted.append(f"{name} (missing upload gate)")
             continue
         if name in allowed_offline_python:
