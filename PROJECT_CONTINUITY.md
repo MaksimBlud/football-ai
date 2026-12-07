@@ -6533,3 +6533,59 @@ The main revert and #1129's replacement test file were compared by exact Git blo
 
 This is consistent with an updated version of the previously reverted suite, not a wholly new test suite. It may be justified by the new private-capability implementation in #1129, but the high overlap and explicit main revert make it a required human-review item. Do not treat the file's reintroduction as automatically approved. The #1129 evaluator/code is separate from the model candidate: the frozen candidate JSON is byte-identical to main (Git blob `ac1303f6b096664983fbf52443bd0a381b23ba21`) and the frozen protocol JSON is byte-identical to main (Git blob `65729e9639720e67624c1481190aa22ae606f151`). Candidate artifact SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, with exactly 19 features, 20×2 weights, `active_lambda=0`, `shadow_residual_lambda=1`, 3,799 training rows through 2026-06-30, and `opened_2026_27_outcomes_used=false`.
 
+
+
+## 2026-12-07 14:57 UTC — correction: #1119 already guards all four original forward/source workflows; #1130 is overlapping and weaker
+
+A second exact branch-content audit compared the four active original-V2 workflow files at main, #1119, and #1130. This supersedes the earlier sentence in this checkpoint that described #1119 as covering only candidate recovery.
+
+### Exact overlap
+
+PR #1119 (HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`, base main `84c9f61e0750e73d052a600b201c04a912edb5ae`) changes eight files, including all four active source/forward entrypoints:
+
+- `.github/workflows/serie-a-v2-forward-preview.yml`;
+- `.github/workflows/serie-a-v2-current-form-source-capture.yml`;
+- `.github/workflows/serie-a-v2-current-form-forward-preview.yml`;
+- `.github/workflows/serie-a-v2-free-real-quote-diagnostic.yml`;
+- plus the candidate-recovery workflow, frozen-shadow validation workflow, and two regression files.
+
+The exact #1119 branch content already sets the workflow-level live flag to false on all four source/forward workflows, gates every live step, scopes Supabase/GitHub credentials to those gated steps, and gates every artifact upload on successful execution plus the false-by-default live flag. The recovery workflow is also held. The 32-function external-access test suite explicitly checks the workflow inventory, every live step/upload, preserved cron expressions, credential scope, immutable action pins, and the production artifact guard.
+
+### Exact CI for #1119
+
+- Eight PR validation workflows completed SUCCESS on exact HEAD: [#47703315336](https://github.com/MaksimBlud/football-ai/actions/runs/47703315336), [#47703315277](https://github.com/MaksimBlud/football-ai/actions/runs/47703315277), [#47703315329](https://github.com/MaksimBlud/football-ai/actions/runs/47703315329), [#47703315324](https://github.com/MaksimBlud/football-ai/actions/runs/47703315324), [#47703315333](https://github.com/MaksimBlud/football-ai/actions/runs/47703315333), [#47703315440](https://github.com/MaksimBlud/football-ai/actions/runs/47703315440), [#47703315303](https://github.com/MaksimBlud/football-ai/actions/runs/47703315303), and [#47703315294](https://github.com/MaksimBlud/football-ai/actions/runs/47703315294).
+- Exact branch-push run [#47703292966](https://github.com/MaksimBlud/football-ai/actions/runs/47703292966) completed SUCCESS: 118 tests passed; the production `.pkl` diff guard passed.
+- The four workflow schedules remain unchanged: 06:13, 05:50, 08:18, and 08:08 UTC.
+
+### Why #1130 should not be merged independently
+
+PR #1130 (HEAD `66f4f408a133d3593bd703aaea53e834d5c809e6`, same base main) changes the same four workflow files plus its own validation workflow and contract-test file. Its claim that #1119 did not cover those four entrypoints is contradicted by the exact #1119 branch contents and test inventory.
+
+The two branches are not identical. In particular, #1119 pins `actions/upload-artifact` to immutable SHA `ea165f8d65b6e75b540449e92b4886f43607fa02` in the four workflows, while #1130 uses the mutable major tag `actions/upload-artifact@v4`. #1119 also has the broader workflow-inventory / unknown-entrypoint tests. #1130's own dedicated contract job passed 7/7 and its repository PR validations passed, but that does not make its duplicate workflow edits a separate required safety layer.
+
+**Review recommendation:** prefer #1119 as the single root default-deny PR. Do not merge #1130 independently or merge both overlapping histories. If a unique test from #1130 is desired, restack only that non-duplicate value on top of #1119 and retain immutable action pins. HUMAN-MERGE only; neither PR was merged by this audit.
+
+### Source-first code remains a separate dependency
+
+The main-branch `serie_a_v2_frozen_shadow_preview.py` still has a direct saved-quote reader selecting market fields without `created_at`, using a single 1,000-row limit, and without the internal source-first capability. The restacked #1126 branch adds the capability check, provider-rights/private-storage preflight, mandatory `created_at`, strict `snapshot < created_at < kickoff` checks, and bounded keyset pagination. The #1124 source-first orchestrator verifies the source archive and successful parent run before invoking its quote callback. These code changes are separate from the workflow-level hold in #1119 and remain unmerged; the live workflow hold must not be mistaken for proof that every direct Python entrypoint has already been repaired on main.
+
+### Fresh read-only Supabase metadata — 2026-12-07 14:57 UTC
+
+Only fixture identity and timestamp metadata were selected; no score, goal, result, price, or protected 2026/27 outcome columns were queried.
+
+- Serie A 2026/27 `league_finished_results`: 133 rows; 130 canonical identities after the frozen V2 alias `Atalanta BC → Atalanta`; all 133 lack `source_updated_at_utc`; date range 2026-08-22 through 2026-11-30; latest persistence 2026-12-02 10:41:35 UTC.
+- Serie A `odds_snapshots`: 625 rows; 620 satisfy strict `snapshot_time_utc < created_at < commence_time_utc`; 63 distinct events have at least one such quote; zero future events have an eligible saved quote; latest snapshot 2026-10-13 14:48:53 UTC.
+- A first query using display label `Serie A` returned zero because the stored enum is `SERIE_A`; the corrected query above is authoritative. Do not interpret the first empty result as missing table data.
+- The separate prospective evaluation gate remains 0/30 eligible completed forecasts. No target outcomes were read.
+
+### Scheduled execution and automation audit
+
+The fresh scheduled-run list for current main SHA contains no 2026-12-07 run of Original Forward-Only, Current-Form Source Capture, Current-Form Forward-Only, or Free Real-Quote Diagnostic. The last confirmed runs remain on 2026-12-06: Original Forward [#47676209307](https://github.com/MaksimBlud/football-ai/actions/runs/47676209307), Current-Form Source [#47662591697](https://github.com/MaksimBlud/football-ai/actions/runs/47662591697), Current-Form Forward [#47677503675](https://github.com/MaksimBlud/football-ai/actions/runs/47677503675), and Free Diagnostic [#47667713960](https://github.com/MaksimBlud/football-ai/actions/runs/47667713960). These prior runs produced zero new eligible V2 forecasts.
+
+Safe Engineering Agent Auto-Merge run [#47841627753](https://github.com/MaksimBlud/football-ai/actions/runs/47841627753) completed with `SAFE_AUTO_MERGE_HEALTHY_NOOP: no eligible bot PR with verified six-check CI`; it did not merge a PR. No automation, schedule, or other-agent setting was changed.
+
+### Supabase security advisory (separate owner decision)
+
+The current Supabase security advisory still reports RLS disabled on five public tables: `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. It also reports four RLS-enabled tables with no policies. No schema or policy change was made. Do not enable RLS blindly without designing the intended policies first.
+
+No main merge, Supabase write/DDL, paid API request, source download, quote read, target-outcome read, model inference, training, production artifact change, schedule change, or other-agent configuration change occurred. Frozen candidate, 19-feature order, weights, `active_lambda=0`, `shadow_lambda=1`, and both separate 30-event gates remain unchanged.
