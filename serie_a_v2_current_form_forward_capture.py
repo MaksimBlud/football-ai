@@ -446,7 +446,95 @@ def verify_and_load_archive(
             "parent_run": dict(parent),
             "historical_match_rows": len(history),
             "current_season_history_rows": len(current_frame),
+            "current_source_fixture_identities": current_identities,
+            "feature_source_gate_attestation": {
+                "verified": True,
+                "gate_fixture_identity_count": gate_identity_count,
+                "gate_fixture_identity_sha256": gate_identity_sha,
+                "current_source_fixture_identity_count": len(current_identities),
+                "current_source_fixture_identity_sha256": current_identity_sha256,
+                "gate_fixture_identities_covered_by_current_source": gate_identity_count,
+                "gate_fixture_identities_missing_from_current_source": 0,
+            },
         }
+
+
+def _fixture_identity_sha256(identities: set[tuple[str, str, str]]) -> str:
+    return event_identity_set_sha256(identities)
+
+
+def _current_gate_freshness(
+    current_gate_identities: set[tuple[str, str, str]] | None,
+    source_meta: Mapping[str, Any] | None,
+    *,
+    before_date_exclusive: str | None = None,
+) -> dict:
+    """Check that the archived current-season source covers gate fixtures known before a quote."""
+    if current_gate_identities is None or not isinstance(current_gate_identities, set):
+        return {
+            "checked": False, "fresh": False, "reason": "CURRENT_GATE_NOT_SUPPLIED",
+            "metadata_fields_read": ["match_date", "home_team", "away_team"],
+            "target_outcomes_read": False,
+        }
+    if any(
+        not isinstance(identity, tuple) or len(identity) != 3
+        or any(not isinstance(value, str) for value in identity)
+        for identity in current_gate_identities
+    ):
+        return {
+            "checked": True, "fresh": False, "reason": "CURRENT_GATE_IDENTITIES_MALFORMED",
+            "current_gate_identity_count": len(current_gate_identities),
+            "metadata_fields_read": ["match_date", "home_team", "away_team"],
+            "target_outcomes_read": False,
+        }
+    gate = {
+        identity for identity in current_gate_identities
+        if before_date_exclusive is None or identity[0] < before_date_exclusive
+    }
+    source_ids = (
+        source_meta.get("current_source_fixture_identities")
+        if isinstance(source_meta, Mapping) else None
+    )
+    if not isinstance(source_ids, set):
+        source_ids = set()
+    missing = gate - source_ids
+    attestation = (
+        source_meta.get("feature_source_gate_attestation", {})
+        if isinstance(source_meta, Mapping) else {}
+    )
+    captured_gate_count = attestation.get("gate_fixture_identity_count")
+    gate_meets_minimum = len(gate) >= MIN_COMPLETED_FEATURE_SOURCE_EVENTS
+    captured_gate_count_valid = (
+        type(captured_gate_count) is int
+        and captured_gate_count >= MIN_COMPLETED_FEATURE_SOURCE_EVENTS
+        and len(gate) >= captured_gate_count
+    )
+    if not isinstance(source_meta, Mapping):
+        reason = "SOURCE_ARCHIVE_NOT_AVAILABLE"
+    elif not gate_meets_minimum:
+        reason = "CURRENT_GATE_BELOW_MINIMUM"
+    elif not captured_gate_count_valid:
+        reason = "CURRENT_GATE_COUNT_BELOW_CAPTURED_GATE"
+    elif missing:
+        reason = "SOURCE_ARCHIVE_MISSING_CURRENT_GATE_FIXTURES"
+    else:
+        reason = "MATCH"
+    return {
+        "checked": True,
+        "fresh": reason == "MATCH",
+        "reason": reason,
+        "minimum_completed_primary_events": MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
+        "cutoff_date_exclusive_utc": before_date_exclusive,
+        "current_gate_identity_count": len(gate),
+        "current_gate_identity_sha256": _fixture_identity_sha256(gate),
+        "source_current_identity_count": len(source_ids),
+        "source_gate_identity_count_at_capture": captured_gate_count,
+        "source_gate_identity_sha256_at_capture": attestation.get("gate_fixture_identity_sha256"),
+        "missing_identity_count": len(missing),
+        "missing_identity_sha256": _fixture_identity_sha256(missing),
+        "metadata_fields_read": ["match_date", "home_team", "away_team"],
+        "target_outcomes_read": False,
+    }
 
 
 def verify_latest_source_archive(
