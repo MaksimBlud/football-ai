@@ -1,5 +1,47 @@
 # Football AI — Project Continuity
 
+## 2026-12-07 — Original MARKET_ANCHOR_1X2_V2 recovery checkpoint (read-only audit)
+
+**Source of truth at this checkpoint:** `main` = `84c9f61e0750e73d052a600b201c04a912edb5ae`. This entry records a read-only audit; it does not change the frozen candidate, feature contract, weights, workflows, schedules, Supabase, or production artifacts.
+
+### Repository and open PR state
+
+- Repository visibility is **public**. The GitHub branch API reports `main` as unprotected, with required status checks disabled. This is a governance limitation; do not change branch settings in this research task.
+- `PROJECT_CONTINUITY.md` on main was still the 2026-10-18 snapshot (blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`) before this documentation-only update.
+- [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119): root default-deny workflow hold; exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; 9/9 exact-HEAD check runs SUCCESS; Ready for review; not merged.
+- [PR #1120](https://github.com/MaksimBlud/football-ai/pull/1120): provider-rights/private-storage preflight child of #1119; exact HEAD `5a38cd338f4b89db4735374835d84b6d6eaaf84b`; 2/2 exact-HEAD check runs SUCCESS; Draft; not merged. Current manifest deliberately denies automated source capture and inference; the repository is public, so private-artifact eligibility is also false.
+- [PR #1118](https://github.com/MaksimBlud/football-ai/pull/1118) remains Draft at `e9c8e8dc1faa791bb99be9443c6ee90b5d9e153e`; its visible exact-head `offline-regression` check is SUCCESS. Comparing it with #1120 reports `diverged` (253 ahead, 13 behind; 50 changed files). Do not merge or merely retarget it; it needs a controlled restack and full exact-head validation.
+- Older direct-main PRs #1091, #1092, and #1094 remain open and are based on `40887ebb215730190d7a6c7a1693373ec4afcdfc`, not current main. Their visible head checks passed, but they require current-base integration review; do not treat them as already merged.
+
+### Actual original V2 forward-only evidence
+
+- [Original Forward-Only run #47676209307](https://github.com/MaksimBlud/football-ai/actions/runs/47676209307), main SHA `84c9f61e0750e73d052a600b201c04a912edb5ae`, SUCCESS. Its artifact `15998846865` has GitHub digest `sha256:9d30f0f9758fba64b6473a9b977f13df3a35341348ed608fbb8c98cc41a3280a`. The extracted report states: `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `paid_provider_calls=0`, `supabase_writes=0`, `uses_2026_27_results=false`, and no frozen-prospective eligibility. The separate source attestation verifies 10 old-season CSVs / 3,800 historical results and the exact source artifact `15995815187` with SHA-256 `fe70051743359648047ae70567c40d3b8342d6f06c9ad9c4b17161bdab95f708`; it records zero quote reads and zero protected 2026/27 outcome reads.
+- [Current-Form Forward-Only run #47677503675](https://github.com/MaksimBlud/football-ai/actions/runs/47677503675), same main SHA, SUCCESS. Artifact `15999537237` has digest `sha256:eec9a5c3eb9a6d8d596f0415ed7535e472d14924bc1321a6fd58b1cfebf1815b`. Its preview JSON (not the embedded source CSV) states: 130 current-season feature-input rows, 3,930 historical match rows, 10 old-season CSVs / 11 total source files, verified source artifact `15993725822` SHA-256 `92a3985074fc9b2605f6fd7ed3b4dcaa65f860824ffcd25e92002639b2c070e9`, `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, `target_outcome_evaluation_gate_open=false`, `paid_provider_calls=0`, and `production_or_supabase_writes=0`. Protected source CSV contents were not opened.
+- The current main workflow YAML still uses `actions/checkout@v4`, `actions/setup-python@v5`, and unpinned pip dependencies. The source-capture and forward jobs expose Supabase credentials in job-level environment. Root hold #1119 is intended to change these controls, but it is not on main until human merge.
+- Scheduled main workflow times remain unchanged: current-form source capture 05:50 UTC, free real-quote diagnostic 06:13 UTC, original forward-only 08:08 UTC, current-form forward-only 08:18 UTC. These workflows are not root-held on main yet.
+
+### Read-only Supabase pre-match metadata
+
+- `league_finished_results`, filtered to `SERIE_A` / `2026-2027`, returned 133 rows and 133 distinct fixture metadata keys, all 133 with `source_updated_at_utc IS NULL`; dates span 2026-08-22 to 2026-11-30; latest `persisted_at_utc` is 2026-12-02 10:41:35 UTC. The query selected no goals or result columns.
+- `odds_snapshots`, filtered to `SERIE_A`, returned 625 rows; 620 satisfy `snapshot_time_utc < created_at < commence_time_utc`; 0 snapshots belong to a future event with that strict ordering; latest snapshot is 2026-10-13 14:48:53 UTC. The query selected only timestamps and counts, not odds values.
+- Thus there are no currently available strictly pre-match future Serie A quotes in the saved table, and the result-source timestamp provenance remains incomplete. Supabase operations in this checkpoint were SELECT-only.
+
+### Frozen model and evaluation boundary
+
+- Original candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; the original 19-feature contract and frozen weights must not be changed.
+- `active_lambda=0` remains the market baseline; `shadow_lambda=1` remains research-only. No model refit, threshold tuning, production `.pkl` change, promotion, or betting is permitted.
+- The independent prospective outcome gate remains closed at 0/30. No protected target outcomes were read or scored in the audited forward artifacts. Brier/LogLoss comparison on an admissible independent cohort is not yet available; no V2-over-market claim is justified.
+
+### Next safe sequence
+
+1. Human-merge #1119 only after reviewing its exact SHA and 9/9 checks; do not merge it automatically.
+2. Revalidate #1120 on the resulting main and keep it fail-closed until rights and private storage are genuinely authorized.
+3. Restack the #1095–#1118 source-first/direct-access/runtime/evaluation chain onto the accepted root without bulk-merging a diverged history; preserve every regression and rerun full exact-head CI.
+4. Reconcile source identity and independent source timestamps before any new capture; do not use stale October 13 quotes or read protected target outcomes before the preregistered 30-event gate.
+5. Only after permitted source capture and fresh pre-kickoff quotes, calculate the unchanged original 19 features and shadow probabilities; evaluate Brier/LogLoss only after the independent gate opens.
+
+---
+
 
 ## 2026-10-18 — Original V2: preregistered current-form forward-only source and quote pipeline (runtime proof pending)
 
