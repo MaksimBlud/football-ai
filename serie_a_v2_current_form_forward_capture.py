@@ -28,6 +28,7 @@ from serie_a_v2_forward_capture import (
     QUOTE_CAPTURE_WORKFLOW_NAME,
     QUOTE_CAPTURE_WORKFLOW_PATH,
     _quote_row_sha256,
+    _ORIGINAL_FORWARD_INTERNAL_AUTHORITY,
     discover_quote_capture_runs,
     require_v2_live_access,
 )
@@ -65,6 +66,18 @@ def _require_current_form_forward_rights() -> dict:
     source_capture = direct_access.require_v2_source_capture_access()
     inference = direct_access.require_v2_inference_access()
     return {"source_capture": source_capture, "inference": inference}
+
+
+def _fetch_saved_quotes_after_source_preflight(
+    client: Any, *, now: datetime, _authorization: object | None = None
+) -> list[dict]:
+    """Read saved quotes only for the guarded current-form source-first orchestrator."""
+    _require_forward_internal_authority(_authorization)
+    return fetch_saved_upcoming_serie_a_quotes(
+        client,
+        now=now,
+        _authorization=_ORIGINAL_FORWARD_INTERNAL_AUTHORITY,
+    )
 
 
 _FORWARD_INTERNAL_AUTHORITY = object()
@@ -879,7 +892,9 @@ def main() -> None:
             if quote_capture_runs:
                 from supabase import create_client
                 client = create_client(url, key)
-                quotes = fetch_saved_upcoming_serie_a_quotes(client, now=now)
+                quotes = _fetch_saved_quotes_after_source_preflight(
+                    client, now=now, _authorization=_FORWARD_INTERNAL_AUTHORITY
+                )
                 quote_read_skipped = False
                 quote_read_skip_reason = None
             else:
