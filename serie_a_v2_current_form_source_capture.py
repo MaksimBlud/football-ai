@@ -20,6 +20,8 @@ import pandas as pd
 import requests
 from supabase import create_client
 
+from market_anchor_v2_direct_access import require_v2_live_source_capture_access
+
 from historical_football_signal_lab import FEATURE_SETS
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
@@ -34,6 +36,9 @@ CURRENT_URL = f"{PUBLIC_BASE}/{CURRENT_CODE}/{SERIE_A_RUNTIME_CONFIG.finished_re
 CURRENT_FILENAME = f"serie_a_{CURRENT_CODE}.csv"
 MANIFEST_FILENAME = "serie_a_v2_current_form_source_manifest.json"
 MIN_COMPLETED_FEATURE_SOURCE_EVENTS = 30
+CURRENT_SEASON_START = date(2026, 7, 1)
+CURRENT_SEASON_END = date(2027, 6, 30)
+MAX_COMPLETED_METADATA_ROWS = 1000
 MAX_CURRENT_CSV_BYTES = 2_000_000
 REQUIRED_COLUMNS = (
     "Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "FTR",
@@ -47,65 +52,142 @@ def _canonical_team(value: Any) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError("completed primary event has an empty team identity")
     value = value.strip()
+    if any(ord(char) < 32 or 127 <= ord(char) <= 159 for char in value):
+        raise ValueError("completed primary event team identity contains control characters")
     known = SERIE_A_RUNTIME_CONFIG.aliases.get(value, value)
-    return V2_ONLY_ALIASES.get(known, known)
+    canonical = V2_ONLY_ALIASES.get(known, known)
+    if any(ord(char) < 32 or 127 <= ord(char) <= 159 for char in canonical):
+        raise ValueError("completed primary event team identity contains control characters")
+    return canonical
+
+
+def _metadata_match_date(value: Any) -> date:
+    if isinstance(value, datetime):
+        raise ValueError("completed primary event match_date must be date-only, not datetime")
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        try:
+            parsed = date.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError("completed primary event date must be canonical YYYY-MM-DD") from exc
+        if parsed.isoformat() != value:
+            raise ValueError("completed primary event date must be canonical YYYY-MM-DD")
+        return parsed
+    raise ValueError("completed primary event metadata lacks a valid date")
+
+
+def completed_primary_event_identities(
+    rows: list[Mapping[str, Any]], *, before_date: date
+) -> set[tuple[str, str, str]]:
+    """Return unique fixture identities only; never inspect goal/result fields."""
+    unique: set[tuple[str, str, str]] = set()
+    raw_identities: set[tuple[str, str, str]] = set()
+    team_fixture_by_day: dict[tuple[str, str], tuple[str, str, str]] = {}
+    allowed_fields = {"match_date", "home_team", "away_team"}
+    for row in rows:
+        if not isinstance(row, Mapping) or set(row) != allowed_fields:
+            raise ValueError("completed primary event metadata is outside the identity-only allowlist")
+        parsed_date = _metadata_match_date(row["match_date"])
+        if parsed_date >= before_date:
+            continue
+        raw_home = row["home_team"]
+        raw_away = row["away_team"]
+        home = _canonical_team(raw_home)
+        away = _canonical_team(raw_away)
+        raw_identity = (
+            parsed_date.isoformat(),
+            raw_home.strip().casefold(),
+            raw_away.strip().casefold(),
+        )
+        if raw_identity in raw_identities:
+            raise ValueError("completed primary event metadata contains an exact duplicate source identity")
+        raw_identities.add(raw_identity)
+        if home.casefold() == away.casefold():
+            raise ValueError("invalid primary event identity in gate metadata")
+        identity = (parsed_date.isoformat(), home, away)
+        reversed_identity = (identity[0], away, home)
+        if reversed_identity in unique and reversed_identity != identity:
+            raise ValueError("completed primary event metadata contains a reversed duplicate identity")
+        for team in (home, away):
+            team_key = (identity[0], team.casefold())
+            previous = team_fixture_by_day.get(team_key)
+            if previous is not None and previous != identity:
+                raise ValueError("completed primary event metadata contains a team in multiple fixtures on one day")
+            team_fixture_by_day[team_key] = identity
+        unique.add(identity)
+    return unique
 
 
 def count_unique_completed_primary_events(
     rows: list[Mapping[str, Any]], *, before_date: date
 ) -> int:
-    """Count fixture identities only; never request or inspect goal/result fields."""
-    unique: set[tuple[str, str, str]] = set()
-    for row in rows:
-        match_date = row.get("match_date")
-        if isinstance(match_date, date):
-            parsed_date = match_date
-        elif isinstance(match_date, str):
-            try:
-                parsed_date = date.fromisoformat(match_date[:10])
-            except ValueError as exc:
-                raise ValueError("invalid primary event date in gate metadata") from exc
-        else:
-            raise ValueError("missing primary event date in gate metadata")
-        if parsed_date >= before_date:
-            continue
-        home = _canonical_team(row.get("home_team"))
-        away = _canonical_team(row.get("away_team"))
-        if home == away:
-            raise ValueError("invalid primary event identity in gate metadata")
-        unique.add((parsed_date.isoformat(), home, away))
-    return len(unique)
+    return len(completed_primary_event_identities(rows, before_date=before_date))
+
+
+_SOURCE_CAPTURE_INTERNAL_AUTHORITY = object()
+
+
+def _read_completed_primary_event_metadata_unchecked(
+    client: Any, *, now: datetime, _authorization: object | None = None
+) -> list[dict[str, Any]]:
+    if _authorization is not _SOURCE_CAPTURE_INTERNAL_AUTHORITY:
+        raise PermissionError("unchecked current-form metadata helper is internal")
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("feature-source gate clock must have a real UTC offset")
+    captured = now.astimezone(timezone.utc)
+    cutoff = captured.date()
+
+    response = (
+        client.table("league_finished_results")
+        .select("match_date,home_team,away_team", count="exact")
+        .eq("league", "SERIE_A")
+        .eq("season", CURRENT_SEASON)
+        .gte("match_date", CURRENT_SEASON_START.isoformat())
+        .lte("match_date", CURRENT_SEASON_END.isoformat())
+        .lt("match_date", cutoff.isoformat())
+        .order("match_date")
+        .order("home_team")
+        .order("away_team")
+        .range(0, MAX_COMPLETED_METADATA_ROWS - 1)
+        .execute()
+    )
+    page = getattr(response, "data", None)
+    if not isinstance(page, list):
+        raise ValueError("Supabase feature-source gate returned malformed event metadata")
+    total_rows = getattr(response, "count", None)
+    if type(total_rows) is not int or total_rows < 0:
+        raise ValueError("Supabase feature-source gate did not return an exact total row count")
+    if total_rows > MAX_COMPLETED_METADATA_ROWS:
+        raise ValueError("Supabase feature-source gate exceeded the frozen single-response safety bound")
+    if len(page) != total_rows:
+        raise ValueError("Supabase feature-source gate returned an incomplete or oversized single response")
+
+    allowed_fields = {"match_date", "home_team", "away_team"}
+    for row in page:
+        if not isinstance(row, Mapping) or set(row) != allowed_fields:
+            raise ValueError("Supabase feature-source gate returned fields outside the identity-only allowlist")
+        match_day = _metadata_match_date(row["match_date"])
+        if not (CURRENT_SEASON_START <= match_day <= CURRENT_SEASON_END) or match_day >= cutoff:
+            raise ValueError("Supabase feature-source gate returned a same-day, future, or out-of-season identity")
+    completed_primary_event_identities(page, before_date=cutoff)
+    return page
+
+
+def read_completed_primary_event_metadata(client: Any, *, now: datetime) -> list[dict[str, Any]]:
+    """Read only fixture identity metadata after owner flag, provider rights and privacy checks."""
+    require_v2_live_source_capture_access()
+    return _read_completed_primary_event_metadata_unchecked(
+        client, now=now, _authorization=_SOURCE_CAPTURE_INTERNAL_AUTHORITY
+    )
 
 
 def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
-    """Read only event date/team metadata; no goals, result or settlement columns."""
-    if now.tzinfo is None:
-        raise ValueError("feature-source gate clock must be timezone-aware")
-    cutoff = now.astimezone(timezone.utc).date().isoformat()
-    rows: list[dict[str, Any]] = []
-    start = 0
-    page_size = 1000
-    while True:
-        response = (
-            client.table("league_finished_results")
-            .select("match_date,home_team,away_team")
-            .eq("league", "SERIE_A")
-            .eq("season", CURRENT_SEASON)
-            .gte("match_date", "2026-07-01")
-            .lt("match_date", cutoff)
-            .range(start, start + page_size - 1)
-            .execute()
-        )
-        page = response.data or []
-        if not isinstance(page, list):
-            raise ValueError("Supabase feature-source gate returned malformed event metadata")
-        rows.extend(page)
-        if len(page) < page_size:
-            break
-        start += page_size
-        if start > 10000:
-            raise ValueError("Supabase feature-source gate pagination exceeded safety bound")
-    return count_unique_completed_primary_events(rows, before_date=now.astimezone(timezone.utc).date())
+    """Read only fixture metadata after source-capture clearance; no outcomes selected."""
+    rows = read_completed_primary_event_metadata(client, now=now)
+    return len(completed_primary_event_identities(
+        rows, before_date=now.astimezone(timezone.utc).date()
+    ))
 
 
 def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[pd.DataFrame, int]:
@@ -289,6 +371,7 @@ def main() -> None:
         raise RuntimeError("current-form source capture must run in the original GitHub repository")
     if os.environ.get("GITHUB_REF") != "refs/heads/main":
         raise RuntimeError("current-form V2 source/forecast workflow must run from main")
+    require_v2_live_source_capture_access()
     url, key = os.environ.get("SUPABASE_URL", ""), os.environ.get("SUPABASE_KEY", "")
     if not url or not key:
         raise RuntimeError("Supabase read-only source gate credentials are missing")

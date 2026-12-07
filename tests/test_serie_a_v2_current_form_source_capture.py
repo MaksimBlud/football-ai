@@ -6,6 +6,8 @@ import hashlib
 import pandas as pd
 import pytest
 
+import market_anchor_v2_direct_access as direct_access
+import serie_a_v2_current_form_source_capture as source_capture
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE,
     CURRENT_FILENAME,
@@ -20,6 +22,13 @@ from serie_a_v2_current_form_source_capture import (
     validate_current_season_csv,
 )
 from serie_a_v2_live_diagnostic_report import _source_codes
+
+_REAL_SOURCE_ACCESS = source_capture.require_v2_live_source_capture_access
+
+
+@pytest.fixture(autouse=True)
+def allow_synthetic_source_access(monkeypatch):
+    monkeypatch.setattr(source_capture, "require_v2_live_source_capture_access", lambda: {})
 
 
 def event_rows(n=30):
@@ -36,14 +45,22 @@ def event_rows(n=30):
 
 class FakeQuery:
     def __init__(self, rows):
-        self.rows = rows
+        self.rows = list(rows)
         self.selected = None
+        self.count_option = None
+        self.count_override = len(self.rows)
+        self.data_override = None
+        self.ranges = []
+        self.orders = []
+        self.start = 0
+        self.end = 999
 
     def table(self, _name):
         return self
 
-    def select(self, columns):
+    def select(self, columns, count=None):
         self.selected = columns
+        self.count_option = count
         return self
 
     def eq(self, *_args):
@@ -52,14 +69,24 @@ class FakeQuery:
     def gte(self, *_args):
         return self
 
+    def lte(self, *_args):
+        return self
+
     def lt(self, *_args):
         return self
 
-    def range(self, *_args):
+    def order(self, field, desc=False):
+        self.orders.append((field, desc))
+        return self
+
+    def range(self, start, end):
+        self.start, self.end = start, end
+        self.ranges.append((start, end))
         return self
 
     def execute(self):
-        return SimpleNamespace(data=self.rows)
+        data = self.data_override if self.data_override is not None else self.rows[self.start:self.end + 1]
+        return SimpleNamespace(data=data, count=self.count_override)
 
 
 def current_csv(n=30, *, same_day=False, future_unplayed=False, future_completed=False):
@@ -99,6 +126,9 @@ def test_live_feature_gate_query_selects_only_fixture_metadata_not_scores():
     )
     assert count == 30
     assert client.selected == "match_date,home_team,away_team"
+    assert client.count_option == "exact"
+    assert client.ranges == [(0, 999)]
+    assert client.orders == [("match_date", False), ("home_team", False), ("away_team", False)]
 
 
 def test_current_csv_uses_only_completed_rows_strictly_before_capture_day():
@@ -204,3 +234,118 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["target_outcome_evaluation_gate"]["outcome_gate_open"] is False
     assert report["paid_provider_calls"] == report["supabase_writes"] == 0
     assert report["model_refit_or_promotion"] is False
+
+
+
+def test_live_access_flag_is_default_denied_before_provider_or_privacy_checks(monkeypatch):
+    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+    calls = []
+    monkeypatch.setattr(
+        direct_access, "require_v2_source_capture_access",
+        lambda: calls.append("source-rights") or {},
+    )
+    monkeypatch.setattr(
+        direct_access, "require_v2_inference_access",
+        lambda: calls.append("inference-rights") or {},
+    )
+
+    with pytest.raises(PermissionError, match="default-denied"):
+        direct_access.require_v2_live_source_capture_access()
+    with pytest.raises(PermissionError, match="default-denied"):
+        direct_access.require_v2_live_inference_access()
+
+    assert calls == []
+
+
+def test_source_metadata_entrypoint_denies_before_touching_supabase(monkeypatch):
+    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+    monkeypatch.setattr(
+        source_capture, "require_v2_live_source_capture_access",
+        direct_access.require_v2_live_source_capture_access,
+    )
+
+    class NeverRead:
+        def table(self, _name):
+            pytest.fail("Supabase must not be touched before live source-capture clearance")
+
+    with pytest.raises(PermissionError, match="default-denied"):
+        source_capture.read_completed_primary_event_count(
+            NeverRead(), now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
+
+def test_live_feature_gate_rejects_missing_exact_total_count():
+    client = FakeQuery(event_rows(30))
+    client.count_override = None
+
+    with pytest.raises(ValueError, match="exact total row count"):
+        read_completed_primary_event_count(
+            client, now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
+    assert client.ranges == [(0, 999)]
+
+
+def test_live_feature_gate_rejects_sets_above_single_response_bound():
+    client = FakeQuery(event_rows(1001))
+
+    with pytest.raises(ValueError, match="single-response safety bound"):
+        read_completed_primary_event_count(
+            client, now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
+    assert client.ranges == [(0, 999)]
+
+
+def test_live_feature_gate_rejects_incomplete_single_response():
+    client = FakeQuery(event_rows(30))
+    client.data_override = client.rows[:29]
+
+    with pytest.raises(ValueError, match="incomplete or oversized single response"):
+        read_completed_primary_event_count(
+            client, now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
+    assert client.ranges == [(0, 999)]
+
+
+def test_completed_identity_parser_rejects_noncanonical_dates_and_datetimes():
+    rows = event_rows(1)
+    rows[0]["match_date"] = datetime(2026, 8, 1, tzinfo=timezone.utc)
+    with pytest.raises(ValueError, match="date-only"):
+        source_capture.completed_primary_event_identities(
+            rows, before_date=date(2026, 10, 18)
+        )
+
+    rows = event_rows(1)
+    rows[0]["match_date"] = "2026-08-01T00:00:00Z"
+    with pytest.raises(ValueError, match="canonical YYYY-MM-DD"):
+        source_capture.completed_primary_event_identities(
+            rows, before_date=date(2026, 10, 18)
+        )
+
+
+def test_completed_identity_parser_rejects_duplicate_and_conflicting_fixture_rows():
+    row = event_rows(1)[0]
+    with pytest.raises(ValueError, match="exact duplicate source identity"):
+        source_capture.completed_primary_event_identities(
+            [row, dict(row)], before_date=date(2026, 10, 18)
+        )
+
+    reversed_rows = [
+        {"match_date": "2026-10-01", "home_team": "Atalanta", "away_team": "Juventus"},
+        {"match_date": "2026-10-01", "home_team": "Juventus", "away_team": "Atalanta"},
+    ]
+    with pytest.raises(ValueError, match="reversed duplicate"):
+        source_capture.completed_primary_event_identities(
+            reversed_rows, before_date=date(2026, 10, 18)
+        )
+
+    same_team_twice = [
+        {"match_date": "2026-10-01", "home_team": "Atalanta", "away_team": "Juventus"},
+        {"match_date": "2026-10-01", "home_team": "Atalanta", "away_team": "Milan"},
+    ]
+    with pytest.raises(ValueError, match="multiple fixtures on one day"):
+        source_capture.completed_primary_event_identities(
+            same_team_twice, before_date=date(2026, 10, 18)
+        )
