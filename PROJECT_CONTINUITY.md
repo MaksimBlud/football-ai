@@ -1,3 +1,33 @@
+## 2026-12-07 21:02 UTC — provider-evidence timestamp repair and exact evaluator restack
+
+This checkpoint supersedes the earlier #1128/#1129 head references below. Main and all protected model state remain unchanged.
+
+### Exact new CI-confirmed work
+
+- PR [#1128](https://github.com/MaksimBlud/football-ai/pull/1128) now has exact HEAD `e78fc31c31b9796ad23dcaa4c89da16f652be625`. The provider-policy report's two unresolved literal `${checked}` placeholders were replaced with the exact manifest review timestamp `2026-12-07T16:56:35Z`. A regression now requires both manifest review timestamps and both page-update dates to appear in the report, with no unresolved template marker. Exact source-first validation [#47917724655](https://github.com/MaksimBlud/football-ai/actions/runs/47917724655): SUCCESS, **350 tests passed**, compile passed, production `.pkl` diff guard passed.
+- PR [#1129](https://github.com/MaksimBlud/football-ai/pull/1129) was restacked on that exact #1128 HEAD using a two-parent commit that preserves both branch histories. Exact base: `e78fc31c31b9796ad23dcaa4c89da16f652be625`; exact HEAD: `0c3508dc13780199da9b726312254c26e4ffd033`; compare is **34 ahead / 0 behind**. Exact PR validation [#47917763027](https://github.com/MaksimBlud/football-ai/actions/runs/47917763027): SUCCESS; prospective/source-first regression suite **324 passed**, original shadow/runtime suite **12 passed**, production `.pkl` diff guard passed.
+- The report correction changes documentation/tests only. Candidate SHA, original 19-feature order, 20×2 weights, scalers/medians, `active_lambda=0`, `shadow_lambda=1`, cohort protocol, and both frozen gates are unchanged.
+- PR #1124 remains Draft and superseded by #1125. The #1125 head contains the #1124 source-first commit plus CI repair; #1126–#1129 continue from the repaired #1125 chain. Do not merge #1124 separately.
+
+### Fresh read-only Supabase metadata and security advisory
+
+Project `besxwboamipygwvrsblz`; only aggregate counts, fixture identities and pre-match quote timestamps were selected. No score/result/outcome columns were queried.
+
+- Serie A 2026/27 `league_finished_results`: **133 rows / 133 raw identities**, latest match date `2026-11-30`; all 133 have `source_updated_at_utc IS NULL`. V2's existing alias normalization accounts for the previously documented 130 canonical identities; no count-only substitution was used.
+- Serie A `odds_snapshots`: **625 rows**, **620** strictly pre-match rows, **63** distinct events, **0** future events with a strictly pre-match quote; latest eligible pre-match snapshot `2026-10-13 14:48:53 UTC`.
+- Supabase security advisor (2026-12-07 20:56 UTC): RLS disabled on `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, and `epl_ai_market_pair_ledger`; RLS enabled but no policies on `competitions`, `match_stats`, `matches`, and `standings`. No DDL or data mutation was performed. These findings need a separate policy design; do not blindly enable RLS without application-safe policies.
+
+### Remaining blockers
+
+- Main is still `84c9f61e0750e73d052a600b201c04a912edb5ae`; the default-deny root [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) is not merged. #1130 overlaps the same four live workflows and must not be merged as a second independent root.
+- The current rights manifest still denies automated source capture and frozen inference; provider authorization is `null`. Public Actions artifacts remain a privacy concern until the root hold and private-storage requirements are resolved.
+- The prospective target-outcome gate remains **0/30** eligible completed primary forecasts. No target outcomes were read; no Brier/LogLoss comparison exists.
+- The 133 identity rows lack `source_updated_at_utc`; the frozen identity-only gate remains metadata-only and does not infer a provider update timestamp from persistence time.
+
+No PR was merged, main was not changed, no source/odds provider was called, no protected outcomes were opened, no Supabase writes/DDL occurred, and no schedule, production `.pkl`, original weights, or other agent settings changed.
+
+---
+
 ## 2026-12-07 17:50 UTC — fresh main live source/forward proof and corrected workflow map
 
 This checkpoint supersedes contradictory earlier #1119/#1130 descriptions and the stale statement that no 2026-12-07 source/forward runs existed.
