@@ -410,7 +410,8 @@ def test_private_storage_gate_is_before_artifact_listing_in_live_evaluator_sourc
     assert artifact_listing >= 0
     assert privacy < artifact_listing
 
-def test_private_repository_gate_supports_injected_read_only_github_client():
+def test_private_repository_gate_uses_non_injectable_read_only_github_lookup(monkeypatch):
+    import market_anchor_v2_artifact_privacy as privacy
     from market_anchor_v2_artifact_privacy import require_private_repository_for_source_artifacts
 
     repository = "MaksimBlud/football-ai"
@@ -431,30 +432,34 @@ def test_private_repository_gate_supports_injected_read_only_github_client():
         calls.append((requested_url, kwargs))
         return Response(url, {"full_name": repository, "private": True})
 
-    result = require_private_repository_for_source_artifacts(
-        repository, "synthetic-token", get=fake_get
-    )
+    monkeypatch.setattr(privacy.requests, "get", fake_get)
+    assert "get" not in inspect.signature(require_private_repository_for_source_artifacts).parameters
+    result = require_private_repository_for_source_artifacts(repository, "synthetic-token")
     assert result["private"] is True
     assert result["storage_policy"] == "PRIVATE_GITHUB_ACTIONS_ARTIFACTS"
     assert len(calls) == 1
     assert calls[0][0] == url
     assert calls[0][1]["allow_redirects"] is False
 
+    monkeypatch.setattr(
+        privacy.requests,
+        "get",
+        lambda requested_url, **kwargs: Response(
+            requested_url, {"full_name": repository, "private": False}
+        ),
+    )
     with pytest.raises(PermissionError, match="private GitHub repository"):
-        require_private_repository_for_source_artifacts(
-            repository, "synthetic-token",
-            get=lambda requested_url, **kwargs: Response(
-                requested_url, {"full_name": repository, "private": False}
-            ),
-        )
+        require_private_repository_for_source_artifacts(repository, "synthetic-token")
 
+    monkeypatch.setattr(
+        privacy.requests,
+        "get",
+        lambda *_args, **_kwargs: Response(
+            "https://attacker.example/redirect", {"full_name": repository, "private": True}
+        ),
+    )
     with pytest.raises(PermissionError, match="privacy lookup failed"):
-        require_private_repository_for_source_artifacts(
-            repository, "synthetic-token",
-            get=lambda *_args, **_kwargs: Response(
-                "https://attacker.example/redirect", {"full_name": repository, "private": True}
-            ),
-        )
+        require_private_repository_for_source_artifacts(repository, "synthetic-token")
 
 def test_prospective_evaluator_workflow_uses_the_frozen_python_lock():
     text = WORKFLOW.read_text(encoding="utf-8")
