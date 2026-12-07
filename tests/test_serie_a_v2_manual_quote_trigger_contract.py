@@ -96,3 +96,41 @@ def test_current_form_source_capture_and_forward_preview_never_trigger_paid_odds
     assert 'workflow_dispatch:' in forward
     assert 'push:' in forward
     assert '"serie_a_v2_current_form_forward_capture.py"' in forward
+
+
+def _workflow_step_block(workflow: str, step_name: str) -> str:
+    marker = f"      - name: {step_name}\n"
+    assert marker in workflow
+    return workflow.split(marker, 1)[1].split("\n      - name:", 1)[0]
+
+
+def test_original_forward_preview_is_default_denied_and_credentials_are_step_scoped():
+    free = FREE.read_text(encoding="utf-8")
+    workflow_header = free.split("jobs:", 1)[0]
+    assert 'MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED: "false"' in workflow_header
+
+    job_environment = free.split("jobs:", 1)[1].split("steps:", 1)[0]
+    assert "SUPABASE_URL:" not in job_environment
+    assert "SUPABASE_KEY:" not in job_environment
+    assert "GITHUB_TOKEN:" not in job_environment
+
+    source_step = _workflow_step_block(
+        free, "Attest original historical source ZIP from real GitHub Actions (no quotes read)"
+    )
+    assert "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}" in source_step
+    assert "GITHUB_TOKEN: ${{ github.token }}" in source_step
+
+    capture_step = _workflow_step_block(
+        free, "Generate actual original frozen V2 source-verified read-only preview"
+    )
+    assert "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}" in capture_step
+    assert "SUPABASE_URL: ${{ secrets.SUPABASE_URL }}" in capture_step
+    assert "SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}" in capture_step
+    assert "GITHUB_TOKEN: ${{ github.token }}" in capture_step
+
+    upload_step = _workflow_step_block(
+        free, "Save immutable original V2 predictions and exact older source bytes"
+    )
+    assert "if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}" in upload_step
+    assert "always()" not in upload_step
+    assert "if: always()" not in free
