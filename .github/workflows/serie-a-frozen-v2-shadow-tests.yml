@@ -8,6 +8,7 @@ on:
       - research/v2-workflow-live-access-hold-20261110-run11
       - research/v2-root-hold-provider-rights-preflight-20261204-run11
       - research/v2-provider-rights-preflight-restack-on-1119-20261206-run11
+      - research/v2-runtime-lock-restack-on-1120-20261207-run11
     paths:
       - "research/locks/market-anchor-v2-forward-py312.lock"
       - "tests/test_serie_a_v2_frozen_runtime_lock.py"
@@ -60,6 +61,7 @@ on:
       - main
       - research/v2-workflow-live-access-hold-20261110-run11
       - research/v2-root-hold-restack-main-20261206-run11
+      - research/v2-provider-rights-preflight-restack-on-1119-20261206-run11
     paths:
       - "research/locks/market-anchor-v2-forward-py312.lock"
       - "tests/test_serie_a_v2_frozen_runtime_lock.py"
