@@ -847,6 +847,7 @@ def test_supabase_gate_reader_rejects_total_count_above_frozen_bound():
 
 
 def test_public_supabase_gate_reader_samples_runtime_utc_clock(monkeypatch):
+    monkeypatch.setattr(gate_module, "_require_completed_gate_access", lambda: None)
     captured_at = datetime(2026, 10, 28, 4, 0, tzinfo=timezone.utc)
     monkeypatch.setattr(gate_module, "_now_utc", lambda: captured_at)
     client = _GateClient(_metadata_rows())
