@@ -15,6 +15,8 @@ import requests
 def require_private_repository_for_source_artifacts(
     repository: str | None = None,
     token: str | None = None,
+    *,
+    get=requests.get,
 ) -> dict:
     """Require the exact source-artifact repository to be private.
 
@@ -31,7 +33,7 @@ def require_private_repository_for_source_artifacts(
 
     url = f"https://api.github.com/repos/{repo}"
     try:
-        response = requests.get(
+        response = get(
             url,
             headers={
                 "Authorization": f"Bearer {credential}",
