@@ -18,6 +18,8 @@ from serie_a_v2_current_form_source_capture import (
     REQUIRED_COLUMNS,
     capture_source_archive,
     count_unique_completed_primary_events,
+    current_season_event_identities,
+    event_identity_set_sha256,
     read_completed_primary_event_count,
     validate_current_season_csv,
 )
@@ -198,7 +200,7 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
                 "source_url": f"https://www.football-data.co.uk/mmz4281/{code}/I1.csv",
                 "archived_source_name": filename,
                 "csv_sha256": hashlib.sha256(body).hexdigest(),
-                "source_observed_at_utc": "2026-10-18T08:00:00+00:00",
+                "source_observed_at_utc": "2026-10-18T08:01:30+00:00",
                 "completed_source_rows": 1,
             })
         return pd.DataFrame([{"historical": 1}]), audits
@@ -214,13 +216,16 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
         output_dir=tmp_path,
         client=FakeQuery(event_rows(30)),
         now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
-        get=lambda url, timeout: Response(),
+        get=lambda url, timeout, **_kwargs: Response(),
         history_fetch=fake_history,
         clock=lambda: next(source_times),
     )
     assert report["feature_source_gate"]["passed"] is True
     assert report["feature_source_gate"]["observed_completed_primary_events"] == 30
     assert report["feature_source_gate"]["score_or_result_fields_selected_for_gate"] is False
+    assert report["feature_source_gate"]["metadata_event_identity_sha256"] == report["feature_source_gate"]["csv_event_identity_sha256"]
+    assert report["feature_source_gate"]["gate_fixture_identity_count"] == 30
+    assert report["feature_source_gate"]["event_identity_sets_match"] is True
     assert report["historical_old_season_file_count"] == 10
     assert report["source_file_count"] == 11
     assert report["current_season_code"] == CURRENT_CODE == "2627"
@@ -349,3 +354,44 @@ def test_completed_identity_parser_rejects_duplicate_and_conflicting_fixture_row
         source_capture.completed_primary_event_identities(
             same_team_twice, before_date=date(2026, 10, 18)
         )
+
+
+
+def test_current_season_identity_hash_is_canonical_and_order_independent():
+    frame, _ = validate_current_season_csv(
+        current_csv(n=30),
+        captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+    )
+    identities = current_season_event_identities(frame)
+    assert len(identities) == 30
+    assert event_identity_set_sha256(identities) == event_identity_set_sha256(set(reversed(sorted(identities))))
+
+
+def test_source_capture_rejects_same_count_different_fixture_identity_before_history_download(tmp_path):
+    raw = current_csv(n=30).replace(b"Home 29", b"Unexpected Home 29", 1)
+    calls = []
+
+    class Response:
+        status_code = 200
+        url = CURRENT_URL
+        content = raw
+
+        def raise_for_status(self):
+            return None
+
+    def forbidden_history(**_kwargs):
+        calls.append("history")
+        raise AssertionError("historical CSV download must not run after identity mismatch")
+
+    output_dir = tmp_path / "identity-mismatch"
+    with pytest.raises(RuntimeError, match="fixture identity mismatch"):
+        capture_source_archive(
+            output_dir=output_dir,
+            client=FakeQuery(event_rows(30)),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=lambda url, timeout, **_kwargs: calls.append("current-csv") or Response(),
+            history_fetch=forbidden_history,
+        )
+
+    assert calls == ["current-csv"]
+    assert not output_dir.exists()

@@ -22,6 +22,8 @@ from serie_a_v2_current_form_forward_capture import (
 )
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL, REQUIRED_COLUMNS,
+    current_season_event_identities, event_identity_set_sha256,
+    validate_current_season_csv,
 )
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_forward_capture import (
@@ -125,10 +127,15 @@ def make_archive():
             "source_url": f"{PUBLIC_BASE}/{code}/I1.csv",
             "archived_source_name": filename,
             "csv_sha256": hashlib.sha256(body).hexdigest(),
-            "source_observed_at_utc": "2026-10-18T06:10:00+00:00",
+            "source_observed_at_utc": "2026-10-18T06:27:00+00:00",
             "completed_source_rows": 1,
         })
     current = make_current_csv()
+    current_frame, _ = validate_current_season_csv(
+        current, captured_at=datetime.fromisoformat(SOURCE_OBSERVED)
+    )
+    current_identities = current_season_event_identities(current_frame)
+    current_identity_sha256 = event_identity_set_sha256(current_identities)
     files[CURRENT_FILENAME] = current
     source_files.append({
         "season_code": CURRENT_CODE,
@@ -171,6 +178,11 @@ def make_archive():
             "checked_at_utc": "2026-10-18T06:00:00+00:00",
             "metadata_fields_read": ["match_date", "home_team", "away_team"],
             "score_or_result_fields_selected_for_gate": False,
+            "metadata_event_identity_sha256": current_identity_sha256,
+            "csv_event_identity_sha256": current_identity_sha256,
+            "gate_fixture_identity_count": len(current_identities),
+            "gate_fixture_identity_sha256": current_identity_sha256,
+            "event_identity_sets_match": True,
             "passed": True,
         },
         "feature_policy": {
@@ -1062,3 +1074,27 @@ def test_current_form_main_calls_capability_reader_only_after_source_preflight()
     assert main.index("verify_latest_source_archive(") < main.index(
         "_fetch_saved_quotes_after_source_preflight("
     )
+
+
+
+def test_current_form_archive_rejects_inconsistent_metadata_identity_attestation():
+    raw, archives = make_archive()
+    files = {}
+    with zipfile.ZipFile(BytesIO(raw), "r") as archive:
+        files = {name: archive.read(name) for name in archive.namelist()}
+    manifest = json.loads(files[MANIFEST_FILENAME])
+    manifest["feature_source_gate"]["metadata_event_identity_sha256"] = "0" * 64
+    files[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\n").encode()
+    bio = BytesIO()
+    with zipfile.ZipFile(bio, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, body in files.items():
+            archive.writestr(name, body)
+    altered = bio.getvalue()
+    metadata = {**archives[0], "sha256": hashlib.sha256(altered).hexdigest()}
+
+    with pytest.raises(ValueError, match="fixture identity attestation"):
+        forward_module.verify_and_load_archive(
+            altered,
+            metadata,
+            valid_parent(metadata, quote_time=datetime(2026, 10, 19, 5, 30, tzinfo=timezone.utc)),
+        )
