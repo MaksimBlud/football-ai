@@ -215,7 +215,7 @@ def test_live_market_only_bridge_uses_guarded_runner_and_lazy_outcome_callback(m
     monkeypatch.setattr(
         live,
         "require_private_repository_for_source_artifacts",
-        lambda repository, token, get: {
+        lambda repository, token: {
             "repository": repository,
             "private": True,
             "storage_policy": "PRIVATE_GITHUB_ACTIONS_ARTIFACTS",
@@ -335,6 +335,7 @@ class _PrivateRepositoryResponse:
 
 def test_public_repository_blocks_before_forward_artifact_listing_or_supabase_reads(monkeypatch):
     import market_anchor_1x2_v2_prospective_evaluation as live
+    import market_anchor_v2_artifact_privacy as privacy
 
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
@@ -355,8 +356,9 @@ def test_public_repository_blocks_before_forward_artifact_listing_or_supabase_re
             pytest.fail("public repository must be rejected before any Supabase read")
 
     monkeypatch.setattr(live, "discover_forward_artifacts", forbidden_artifact_listing)
+    monkeypatch.setattr(privacy.requests, "get", fake_get)
 
-    with pytest.raises(PermissionError, match="require a private GitHub repository"):
+    with pytest.raises(PermissionError, match="private GitHub repository"):
         live.run_live_evaluation(
             Client(),
             "synthetic-read-only-token",
@@ -370,6 +372,7 @@ def test_public_repository_blocks_before_forward_artifact_listing_or_supabase_re
 
 def test_private_repository_gate_precedes_forward_artifact_listing(monkeypatch):
     import market_anchor_1x2_v2_prospective_evaluation as live
+    import market_anchor_v2_artifact_privacy as privacy
 
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
@@ -387,6 +390,7 @@ def test_private_repository_gate_precedes_forward_artifact_listing(monkeypatch):
         return []
 
     monkeypatch.setattr(live, "discover_forward_artifacts", empty_artifact_listing)
+    monkeypatch.setattr(privacy.requests, "get", fake_get)
 
     report = live.run_live_evaluation(
         object(),
