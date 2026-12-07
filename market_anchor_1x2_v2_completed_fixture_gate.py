@@ -7,6 +7,7 @@ callers can pass this result to it after collecting eligible forecast records.
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
+import os
 from typing import Any, Mapping
 
 from market_anchor_1x2_v2_prospective_evaluator import (
@@ -67,14 +68,36 @@ def _now_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
+CANONICAL_REPOSITORY = "MaksimBlud/football-ai"
+CANONICAL_REF = "refs/heads/main"
+
+
+def _require_completed_gate_access() -> None:
+    """Fail closed before direct identity-gate reads, not only via the runner."""
+    if os.environ.get("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED") != "true":
+        raise PermissionError("original V2 completed-fixture gate is default-denied")
+    if (
+        os.environ.get("GITHUB_REPOSITORY") != CANONICAL_REPOSITORY
+        or os.environ.get("GITHUB_REF") != CANONICAL_REF
+    ):
+        raise PermissionError(
+            "original V2 completed-fixture gate is allowed only in the canonical repository on main"
+        )
+    from market_anchor_v2_direct_access import require_v2_live_inference_access
+    require_v2_live_inference_access()
+
+
 def read_completed_fixture_gate(
     client: Any,
 ) -> tuple[set[tuple[str, str, str]], dict[str, Any]]:
-    """Read the identity-only gate using the actual current UTC clock.
+    """Read identity-only metadata after owner, rights, and private-storage preflight.
 
     The public runtime API intentionally does not accept a caller-supplied
     timestamp, so a stale or future cutoff cannot be injected by its caller.
+    Direct calls are independently guarded; the runner's access check is not
+    the only protection around this Supabase reader.
     """
+    _require_completed_gate_access()
     return _read_completed_fixture_gate_at(client, captured_at=_now_utc())
 
 
