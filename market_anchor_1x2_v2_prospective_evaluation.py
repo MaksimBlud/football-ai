@@ -31,6 +31,7 @@ from serie_a_v2_current_form_forward_capture import (
     GITHUB_API,
     REPOSITORY,
     _current_gate_freshness,
+    _fixture_identity_sha256,
     discover_archives,
     get_archive,
     verify_and_load_archive,
@@ -259,25 +260,41 @@ def verify_source_artifacts_for_candidates(
             raise ValueError("source parent-run provenance differs from live GitHub run")
         _, verified = verify_and_load_archive(raw, archive_meta, parent)
         manifest = verified.get("manifest")
-        gate = manifest.get("feature_source_gate") if isinstance(manifest, Mapping) else None
+        gate = manifest.get("feature_source_gate")
         attestation = verified.get("feature_source_gate_attestation")
-        if not isinstance(gate, Mapping) or not isinstance(attestation, Mapping) or attestation.get("verified") is not True:
-            raise ValueError("source archive lacks the post-integration fixture-identity attestation")
-        gate_count = attestation.get("gate_fixture_identity_count")
-        current_count = attestation.get("current_source_fixture_identity_count")
+        gate_count = gate.get("gate_fixture_identity_count") if isinstance(gate, Mapping) else None
+        current_count = (
+            attestation.get("current_source_fixture_identity_count")
+            if isinstance(attestation, Mapping) else None
+        )
+        current_ids = verified.get("current_source_fixture_identities")
+        gate_sha = gate.get("gate_fixture_identity_sha256") if isinstance(gate, Mapping) else None
+        metadata_sha = gate.get("metadata_event_identity_sha256") if isinstance(gate, Mapping) else None
+        csv_sha = gate.get("csv_event_identity_sha256") if isinstance(gate, Mapping) else None
+        current_sha = (
+            attestation.get("current_source_fixture_identity_sha256")
+            if isinstance(attestation, Mapping) else None
+        )
         if (
-            type(gate_count) is not int or gate_count < 30
-            or gate.get("gate_fixture_identity_count") != gate_count
-            or not isinstance(gate.get("gate_fixture_identities"), list)
-            or len(gate["gate_fixture_identities"]) != gate_count
-            or gate.get("gate_fixture_identity_sha256") != attestation.get("gate_fixture_identity_sha256")
+            not isinstance(gate, Mapping)
+            or not isinstance(attestation, Mapping)
+            or attestation.get("verified") is not True
+            or type(gate_count) is not int or gate_count < 30
+            or gate.get("observed_completed_primary_events") != gate_count
+            or gate.get("event_identity_sets_match") is not True
+            or not isinstance(metadata_sha, str) or SHA256_RE.fullmatch(metadata_sha) is None
+            or not isinstance(csv_sha, str) or SHA256_RE.fullmatch(csv_sha) is None
+            or not isinstance(gate_sha, str) or SHA256_RE.fullmatch(gate_sha) is None
+            or metadata_sha != csv_sha or metadata_sha != gate_sha
+            or attestation.get("gate_fixture_identity_count") != gate_count
+            or attestation.get("gate_fixture_identity_sha256") != gate_sha
             or attestation.get("gate_fixture_identities_covered_by_current_source") != gate_count
             or attestation.get("gate_fixture_identities_missing_from_current_source") != 0
-            or type(current_count) is not int or current_count < gate_count
-            or not isinstance(attestation.get("gate_fixture_identity_sha256"), str)
-            or SHA256_RE.fullmatch(attestation["gate_fixture_identity_sha256"]) is None
-            or not isinstance(attestation.get("current_source_fixture_identity_sha256"), str)
-            or SHA256_RE.fullmatch(attestation["current_source_fixture_identity_sha256"]) is None
+            or type(current_count) is not int or current_count != gate_count
+            or not isinstance(current_ids, set) or len(current_ids) != current_count
+            or not isinstance(current_sha, str) or SHA256_RE.fullmatch(current_sha) is None
+            or current_sha != csv_sha
+            or _fixture_identity_sha256(current_ids) != current_sha
         ):
             raise ValueError("source archive fixture-identity attestation is missing or inconsistent")
         if (
