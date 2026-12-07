@@ -4,8 +4,8 @@ This is an offline-only evidence refresh. It records the current public wording 
 
 ## Evidence checked
 
-- Data page: https://football-data.co.uk/data — reviewed 2026-12-03; local paraphrase note research/source_rights/evidence/football_data_data_page_20261203.md.
-- Fair-use/contact page: https://football-data.co.uk/contact.php — page header updated 04/12/26 (2026-12-04), reviewed 2026-12-07; local paraphrase note research/source_rights/evidence/football_data_contact_fair_use_20261204.md.
+- Data page: https://football-data.co.uk/data — page header updated 04/12/26 (2026-12-04), reviewed ${checked}; local paraphrase note research/source_rights/evidence/football_data_data_page_20261204.md.
+- Fair-use/contact page: https://football-data.co.uk/contact.php — page header updated 04/12/26 (2026-12-04), reviewed ${checked}; local paraphrase note research/source_rights/evidence/football_data_contact_fair_use_20261204.md.
 - Notes are paraphrases, not provider page bytes or provider-issued permissions.
 - SHA-256 values are stored in research/source_rights/football_data_co_uk.json and verified offline by market_anchor_v2_provider_policy_evidence.py.
 
