@@ -50,7 +50,7 @@ GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
 ARTIFACT_NAME = "serie-a-v2-current-form-source-capture"
 SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-current-form-source-capture.yml"
 SOURCE_CAPTURE_SCRIPT_PATH = "serie_a_v2_current_form_source_capture.py"
-EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1 = "f0d3b0161ce21387cf6a4d3cbdc6b4042d6fd23c"
+EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1 = "47afce08b3775e7bf8a5f0cb41ef84712593af30"
 EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "4f71ffdb79919fb22dab87d7fd0414393d2ed40a"
 SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V1"
 MAX_QUOTE_AGE = timedelta(hours=24)
