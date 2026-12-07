@@ -9,21 +9,27 @@ import market_anchor_v2_artifact_privacy as privacy
 import market_anchor_v2_direct_access as direct_access
 import market_anchor_v2_source_capture_rights as capture_rights
 
-NOW = datetime(2026, 11, 21, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 7, 17, 0, tzinfo=timezone.utc)
 
 
 def _synthetic_capture_grant(
     tmp_path,
     *,
-    page_updated="2026-11-20",
+    page_updated="2026-12-03",
     evidence_url="https://football-data.co.uk/contact.php",
     valid_from="2026-11-10T00:00:00Z",
-    valid_until="2026-12-01T00:00:00Z",
+    valid_until="2026-12-10T00:00:00Z",
     scope=None,
 ):
     evidence = tmp_path / "provider-capture-permission.txt"
     evidence_bytes = b"synthetic provider-issued automated source-capture permission; tests only"
     evidence.write_bytes(evidence_bytes)
+    data_policy_evidence = tmp_path / "football_data_data_page_synthetic.md"
+    data_policy_evidence_bytes = f"synthetic data-page policy evidence updated {page_updated}".encode()
+    data_policy_evidence.write_bytes(data_policy_evidence_bytes)
+    policy_evidence = tmp_path / "football_data_contact_fair_use_20261204.md"
+    policy_evidence_bytes = b"synthetic fair-use policy evidence for tests only"
+    policy_evidence.write_bytes(policy_evidence_bytes)
     manifest = {
         "schema_version": "FOOTBALL_AI_SOURCE_RIGHTS_V1",
         "provider": "Football-Data.co.uk",
@@ -41,8 +47,17 @@ def _synthetic_capture_grant(
         "max_automated_download_sessions_per_week": 2,
         "download_budget_policy": "TWO_AUTOMATED_SESSIONS_PER_ROLLING_7_DAYS",
         "policy_url": "https://football-data.co.uk/data",
-        "policy_checked_at_utc": "2026-11-21T11:52:37Z",
+        "policy_checked_at_utc": "2026-12-07T11:52:28Z",
         "policy_page_updated_date": page_updated,
+        "policy_evidence_file": data_policy_evidence.name,
+        "policy_evidence_kind": "LOCAL_PARAPHRASE_NOTE_NOT_PROVIDER_PAGE_BYTES",
+        "policy_evidence_sha256": hashlib.sha256(data_policy_evidence_bytes).hexdigest(),
+        "fair_use_policy_url": "https://football-data.co.uk/contact.php",
+        "fair_use_policy_checked_at_utc": "2026-12-07T11:52:28Z",
+        "fair_use_policy_page_updated_date": "2026-12-04",
+        "fair_use_policy_evidence_file": policy_evidence.name,
+        "fair_use_policy_evidence_kind": "LOCAL_PARAPHRASE_NOTE_NOT_PROVIDER_PAGE_BYTES",
+        "fair_use_policy_evidence_sha256": hashlib.sha256(policy_evidence_bytes).hexdigest(),
         "authorization": {
             "provider_issued": True,
             "kind": "written_permission",
@@ -53,7 +68,7 @@ def _synthetic_capture_grant(
             "evidence_file": evidence.name,
             "evidence_sha256": hashlib.sha256(evidence_bytes).hexdigest(),
             "reviewed_by": "synthetic-test-reviewer",
-            "reviewed_at_utc": "2026-11-11T12:00:00Z",
+            "reviewed_at_utc": "2026-12-05T12:00:00Z",
             "valid_from_utc": valid_from,
             "valid_until_utc": valid_until,
         },
@@ -64,13 +79,6 @@ def _synthetic_capture_grant(
 
 
 def test_current_provider_manifest_keeps_automated_capture_closed():
-    manifest = json.loads(capture_rights.DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
-    assert manifest["policy_page_updated_date"] == "2026-11-20"
-    assert manifest["policy_checked_at_utc"] == "2026-11-21T11:52:37Z"
-    assert manifest["research_source_capture_permitted"] is False
-    assert manifest["research_inference_permitted"] is False
-    assert manifest["ai_model_training_permitted"] is False
-    assert manifest["authorization"] is None
     with pytest.raises(PermissionError, match="automated source capture is not permitted"):
         capture_rights.require_personal_research_source_capture_scope(now=NOW)
 
@@ -105,7 +113,7 @@ def test_tampered_capture_permission_evidence_fails_sha_check(tmp_path):
 
 
 def test_policy_page_updated_after_review_fails_closed(tmp_path):
-    path, _ = _synthetic_capture_grant(tmp_path, page_updated="2026-11-22")
+    path, _ = _synthetic_capture_grant(tmp_path, page_updated="2026-12-06")
     with pytest.raises(PermissionError, match="later than policy review"):
         capture_rights.require_personal_research_source_capture_scope(
             path, repo_root=tmp_path, now=NOW
@@ -151,6 +159,7 @@ def test_malformed_authorization_scope_fails_closed_without_type_error(tmp_path)
 
 
 def test_direct_source_capture_checks_rights_before_private_storage(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     def deny():
         raise PermissionError("source-capture scope unresolved")
 
@@ -164,6 +173,7 @@ def test_direct_source_capture_checks_rights_before_private_storage(monkeypatch)
 
 
 def test_direct_source_capture_checks_private_storage_after_rights(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     def deny_privacy():
         raise PermissionError("private storage is not approved")
 
@@ -175,3 +185,41 @@ def test_direct_source_capture_checks_private_storage_after_rights(monkeypatch):
     monkeypatch.setattr(privacy, "require_private_repository_for_source_artifacts", deny_privacy)
     with pytest.raises(PermissionError, match="private storage is not approved"):
         direct_access.require_v2_source_capture_access()
+
+
+def test_current_manifest_pins_updated_fair_use_page_and_keeps_capture_denied():
+    manifest = json.loads(capture_rights.DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
+    assert manifest["fair_use_policy_url"] == "https://football-data.co.uk/contact.php"
+    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-04"
+    assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261204.md")
+    assert manifest["fair_use_policy_evidence_file"].endswith("football_data_contact_fair_use_20261204.md")
+    assert manifest["policy_page_updated_date"] == "2026-12-04"
+    assert manifest["fair_use_policy_evidence_kind"] == "LOCAL_PARAPHRASE_NOTE_NOT_PROVIDER_PAGE_BYTES"
+    assert manifest["research_source_capture_permitted"] is False
+    assert manifest["provider_issued_source_capture_license"] is False
+    assert manifest["research_inference_permitted"] is False
+    assert manifest["ai_model_training_permitted"] is False
+    assert manifest["authorization"] is None
+
+
+def test_fair_use_policy_evidence_sha_mismatch_fails_closed(tmp_path):
+    path, _ = _synthetic_capture_grant(tmp_path)
+    (tmp_path / "football_data_contact_fair_use_20261204.md").write_text("tampered", encoding="utf-8")
+    with pytest.raises(PermissionError, match="fair-use policy evidence SHA-256 mismatch"):
+        capture_rights.require_personal_research_source_capture_scope(path, repo_root=tmp_path, now=NOW)
+
+
+def test_fair_use_page_updated_after_review_fails_closed(tmp_path):
+    path, _ = _synthetic_capture_grant(tmp_path)
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["fair_use_policy_page_updated_date"] = "2026-12-06"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(PermissionError, match="updated later than policy review"):
+        capture_rights.require_personal_research_source_capture_scope(path, repo_root=tmp_path, now=NOW)
+
+
+def test_data_page_policy_evidence_sha_mismatch_fails_closed(tmp_path):
+    path, _ = _synthetic_capture_grant(tmp_path)
+    (tmp_path / "football_data_data_page_synthetic.md").write_text("tampered", encoding="utf-8")
+    with pytest.raises(PermissionError, match="data-page policy evidence SHA-256 mismatch"):
+        capture_rights.require_personal_research_source_capture_scope(path, repo_root=tmp_path, now=NOW)
