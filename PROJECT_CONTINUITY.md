@@ -6424,3 +6424,37 @@ Sources:
 - https://football-data.co.uk/data (official data page; reiterates private-individual-only use and excludes commercial/data-training products using automated bots/scrapers/AI).
 
 This does **not** establish a blanket prohibition on every private academic use of the existing historical files. It does establish that the current daily automated 11-file capture workflow is outside the stated maximum frequency for light automated downloads, and the intended use as inputs to an AI model is not affirmatively licensed by the published wording. Therefore the current provider-rights manifest remains fail-closed for automated capture and inference. Do not reinterpret “free” as permission, increase automation, or enable the workflow. A compliant next route requires either a different source with explicit compatible terms or an owner-approved manual/limited research process whose scope is confirmed against the provider policy. Existing cron schedules remain unchanged in this task.
+
+
+## 2026-12-07 12:43 UTC — market-only prospective evaluator and provider-policy restack
+
+Fresh default-branch main was re-read and remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. The current main workflow `.github/workflows/serie-a-v2-forward-preview.yml` is enabled (GitHub workflow state `active`); no 2026-12-07 scheduled run for the original forward preview was found in the latest scheduled-run listing. The last confirmed original-forward scheduled run remains #47676209307 on 2026-12-06. Absence of a run does not establish that the schedule is disabled.
+
+### New provider-policy evidence restack — PR #1128
+
+- [PR #1128](https://github.com/MaksimBlud/football-ai/pull/1128), exact current HEAD `aa4982e9369efbf66d0993d7c5f0f6e3630523bc`, based on #1127 HEAD `7824d5a6989a58a5ace2d64b1d387a10331e0ad2`.
+- Exact push validation [#47817252472](https://github.com/MaksimBlud/football-ai/actions/runs/47817252472) completed SUCCESS on that SHA: **349 tests passed**, Python 3.12 runtime/compile checks passed, and the production `.pkl` diff guard passed.
+- The branch refreshes SHA-pinned paraphrase/evidence notes for the official Football-Data data page and fair-use/contact page, including the page update dated 2026-12-04. The manifest requires a review date no earlier than the published policy-page update dates.
+- The authorization remains deliberately NOT GRANTED: automated source capture and frozen AI inference stay disabled. No source download, odds read, Supabase access, inference, training, target-outcome read, or schedule change occurred. #1128 is Draft and must follow #1127 in HUMAN-MERGE order.
+
+### New market-only prospective evaluator restack — PR #1129
+
+- [PR #1129](https://github.com/MaksimBlud/football-ai/pull/1129), exact current HEAD `b36e763927c2a7b21b47c8832b23ec5cebb96216`, based on #1128 HEAD `aa4982e9369efbf66d0993d7c5f0f6e3630523bc`.
+- Exact PR validation [#47821370228](https://github.com/MaksimBlud/football-ai/actions/runs/47821370228) completed SUCCESS on that SHA: **324 tests passed**, compile and exact-head assertions passed, and production `.pkl` diff guard passed.
+- Adds the separate preregistered-cohort market-only diagnostic: exact source/forward artifact SHA and parent-run checks, fixture-identity-bound current-source freshness, metadata-only completed-fixture gate, and a lazy exact-identity H/D/A outcome reader that cannot run below 30 unique eligible completed prospective forecasts.
+- The market-only path compares the de-vigged market (`active_lambda=0`) with the unchanged V2 `shadow_residual_lambda=1` probabilities using multiclass Brier, LogLoss, and paired fixture bootstrap summaries. It always suppresses the review signal and cannot promote or bet. The full three-way review remains separately blocked because no exact non-legacy incumbent identity is pinned; do not substitute the legacy XGBoost model.
+- The workflow's live-access flag remains hard-coded false; provider inference rights and private-repository checks also fail closed. The successful run is offline CI only, not a live evaluation and not a target-outcome read.
+
+### Fresh read-only Supabase metadata check (2026-12-07)
+
+Only identity and timestamp columns were selected; no goals, scores, result labels, odds prices, or protected 2026/27 outcomes were queried.
+
+- `league_finished_results`, Serie A 2026/27: **133** fixture rows, all **133** missing `source_updated_at_utc`; dates 2026-08-22 through 2026-11-30; latest persistence 2026-12-02 10:41:35 UTC.
+- `odds_snapshots`, Serie A: **625** total snapshots; **620** satisfy strict `snapshot_time_utc < created_at < commence_time_utc`; **0** currently future events have an eligible saved quote; latest snapshot 2026-10-13 14:48:53 UTC.
+- Therefore the separate prospective outcome gate remains **0/30 eligible completed forecasts**. No live V2 shadow forecast or independent Brier/LogLoss result exists.
+
+### Security metadata surfaced during read-only schema inspection
+
+Supabase's schema advisory reports RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. This was metadata-only inspection; no policy or schema was changed. Treat this as a separate project security issue for owner review, not as permission to alter Supabase in this V2 task.
+
+No main merge, Supabase write/DDL, paid API request, source download, protected outcome read, model inference, training, threshold change, production artifact change, schedule change, or other-agent configuration change occurred. HUMAN-MERGE remains mandatory.
