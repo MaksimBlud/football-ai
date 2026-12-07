@@ -5,6 +5,7 @@ budget contract. The V2 trigger observes a successful *already manual* run;
 it MUST NOT schedule or dispatch a new paid odds workflow.
 """
 from pathlib import Path
+import re
 
 PAID = Path(".github/workflows/serie-a-odds-snapshots.yml")
 FREE = Path(".github/workflows/serie-a-v2-forward-preview.yml")
@@ -50,7 +51,7 @@ def test_free_original_v2_still_preserves_archive_proof_and_no_bet():
     assert "tests/test_serie_a_v2_asof_feature_manifest.py" in free
     assert "serie_a_v2_forward_capture.py" in free
     assert "--sources-output-dir" in free
-    assert "actions/upload-artifact@v4" in free
+    assert "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02" in free
     assert "verify_archive(" in runner
     assert "github_artifact_sha256=" in runner
     assert '"eligible_for_frozen_prospective_cohort": False' in runner
@@ -206,3 +207,34 @@ def test_all_original_v2_source_workflows_are_default_denied_and_keep_their_sche
             step_credentials=credentials,
         )
         assert cron in workflow
+
+
+IMMUTABLE_ACTION_PINS = {
+    "actions/checkout": "11bd71901bbe5b1630ceea73d27597364c9af683",
+    "actions/setup-python": "a26af69be951a213d495a4c3e4e4022e16d87065",
+    "actions/upload-artifact": "ea165f8d65b6e75b540449e92b4886f43607fa02",
+}
+
+ORIGINAL_V2_LIVE_WORKFLOWS = (
+    FREE,
+    CURRENT_FORM_SOURCE,
+    CURRENT_FORM_FORWARD,
+    FREE_DIAGNOSTIC,
+)
+
+
+def test_all_original_v2_live_workflows_use_immutable_action_pins():
+    for path in ORIGINAL_V2_LIVE_WORKFLOWS:
+        workflow = path.read_text(encoding="utf-8")
+        action_refs = re.findall(r"^\\s*uses:\\s*([^\\s]+)", workflow, re.MULTILINE)
+        expected = [
+            f"actions/checkout@{IMMUTABLE_ACTION_PINS['actions/checkout']}",
+            f"actions/setup-python@{IMMUTABLE_ACTION_PINS['actions/setup-python']}",
+            f"actions/upload-artifact@{IMMUTABLE_ACTION_PINS['actions/upload-artifact']}",
+        ]
+        assert action_refs == expected, (str(path), action_refs)
+        assert (
+            f"uses: actions/checkout@{IMMUTABLE_ACTION_PINS['actions/checkout']}\\n"
+            "        with:\\n"
+            "          persist-credentials: false"
+        ) in workflow
