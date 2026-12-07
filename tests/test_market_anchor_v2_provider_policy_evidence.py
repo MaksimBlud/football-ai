@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 
@@ -77,3 +78,16 @@ def test_page_update_later_than_review_clock_fails_closed(tmp_path):
     }
     with pytest.raises(PermissionError, match="fair-use policy page was updated later than policy review"):
         verify_fair_use_policy_evidence(manifest, now_utc=NOW, repo_root=tmp_path)
+
+
+def test_policy_evidence_report_records_exact_review_timestamps_without_placeholders():
+    manifest = json.loads(DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
+    repo_root = DEFAULT_RIGHTS_MANIFEST_PATH.parents[2]
+    report_path = repo_root / "research" / "MARKET_ANCHOR_V2_PROVIDER_POLICY_EVIDENCE_20261207.md"
+    report = report_path.read_text(encoding="utf-8")
+
+    assert "${" not in report
+    assert manifest["policy_checked_at_utc"] in report
+    assert manifest["fair_use_policy_checked_at_utc"] in report
+    assert manifest["policy_page_updated_date"] in report
+    assert manifest["fair_use_policy_page_updated_date"] in report
