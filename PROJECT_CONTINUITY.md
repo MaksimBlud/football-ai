@@ -6589,3 +6589,53 @@ Safe Engineering Agent Auto-Merge run [#47841627753](https://github.com/MaksimBl
 The current Supabase security advisory still reports RLS disabled on five public tables: `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. It also reports four RLS-enabled tables with no policies. No schema or policy change was made. Do not enable RLS blindly without designing the intended policies first.
 
 No main merge, Supabase write/DDL, paid API request, source download, quote read, target-outcome read, model inference, training, production artifact change, schedule change, or other-agent configuration change occurred. Frozen candidate, 19-feature order, weights, `active_lambda=0`, `shadow_lambda=1`, and both separate 30-event gates remain unchanged.
+
+
+## 2026-12-07 15:55 UTC — corrected workflow dependency map, action pins, and fresh read-only data audit
+
+This checkpoint supersedes the earlier inaccurate review note on PR #1130. The exact GitHub file diffs were re-read.
+
+### Correct distinction between #1119 and #1130
+
+- **#1119** HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f` changes the recovery-candidate workflow, the frozen-shadow validation workflow, and their related tests. It does **not** change the four active original-forward/current-form workflows.
+- **#1130** independently changes the four active source/forward workflows: original forward preview, current-form source capture, current-form forward preview, and free real-quote diagnostic. It sets the live flag false, gates source/quote/inference steps and artifact uploads, scopes credentials to gated steps, and preserves their existing schedules/triggers.
+- The previous top-level comment #7486114583 on #1130 incorrectly described #1119 as already changing those four workflows. It was corrected in place after the exact diff audit. Do not rely on the earlier statement.
+
+### #1130 immutable action hardening
+
+PR #1130 now has exact HEAD `b0d7c156b31ec5c4335e5143521a9961ab297d1e`. All four live workflows pin:
+- checkout v4.2.2: `11bd71901bbe5b1630ceea73d27597364c9af683`;
+- setup-python v5.6.0: `a26af69be951a213d495a4c3e4e4022e16d87065`;
+- upload-artifact v4.6.2: `ea165f8d65b6e75b540449e92b4886f43607fa02`.
+
+The three tag-to-commit mappings were verified from upstream `actions/*` Git refs. Each workflow's checkout also sets `persist-credentials: false`. Regression coverage checks the exact three action references in all four workflows and preserves the existing schedule contracts.
+
+Exact-head proof:
+- Dedicated push validation [#47859553184](https://github.com/MaksimBlud/football-ai/actions/runs/47859553184): **8 tests passed**, production `.pkl` diff guard PASS.
+- All **9 exact-head check-runs** completed SUCCESS on `b0d7c156b31ec5c4335e5143521a9961ab297d1e`, including targeted research tests and repository PR validations.
+- An intermediate head `068fcf37be387173a7a15ee3e40c8023aee3e11c` failed one newly added static test because the regex omitted dash-prefixed YAML `- uses:` lines. The test was corrected and the final exact head above passed. The intermediate failure is superseded, not hidden.
+
+### Integration order — do not merge overlapping workflow edits blindly
+
+- #1119 is the recovery/frozen-validation root.
+- #1130 is the distinct live source/forward default-deny root.
+- #1120 and #1122–#1129 form the provider-rights, runtime, source-first and evaluator chain; several of those PRs also edit the four workflows changed by #1130.
+- Safe human sequence: review/merge #1119, then #1130, then restack #1120 and its descendants onto the resulting main while preserving both holds; re-run exact-head CI for every restacked PR. The alternative is to restack #1130 onto the completed #1120–#1129 chain. Do not merge the overlapping branches independently or use stale base SHAs.
+- No merge was performed by this automation.
+
+### Fresh Supabase SELECT-only metadata (2026-12-07)
+
+Project `besxwboamipygwvrsblz`; only timestamp/fixture identity metadata was selected, not odds values or protected target outcomes.
+
+- `league_finished_results`, `SERIE_A` / `2026-2027`: **133 rows**, **133 distinct** (date, home, away) keys, **133 missing** `source_updated_at_utc`; date range 2026-08-22 to 2026-11-30; latest persistence 2026-12-02 10:41:35 UTC.
+- `odds_snapshots`, `SERIE_A`: **625** rows total, **620** satisfying `snapshot_time_utc < created_at < commence_time_utc`, **0** future-event rows satisfying that strict ordering; latest snapshot 2026-10-13 14:48:53 UTC.
+- These counts are table- and league-filter-specific; they do not establish current future quote availability. The latest stored quote remains stale for new prospective capture.
+- No Supabase writes or DDL were performed.
+
+### Frozen model and remaining gates
+
+- Candidate path: `research/models/market_anchor_v2_serie_a_frozen_candidate.json`; Git blob `ac1303f6b096664983fbf52443bd0a381b23ba21`; artifact SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
+- Original 19 features, 20×2 weights, scaler/imputer, and protocol SHA `65729e9639720e67624c1481190aa22ae606f151` remain unchanged. `active_lambda=0` is the market baseline; `shadow_lambda=1` is research-only. Historical stability remains FAILED.
+- Provider rights/private-storage clearance remains unresolved; the current rights manifest still denies automated capture and inference. No new source archive or prospective V2 shadow forecast was created.
+- The protected prospective target-outcome gate remains **0/30**. No 2026/27 target outcomes were read. No Brier/LogLoss superiority claim is justified.
+- Supabase also reports RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. No RLS/DDL remediation was run; policy design and owner approval are required before changing those tables.
