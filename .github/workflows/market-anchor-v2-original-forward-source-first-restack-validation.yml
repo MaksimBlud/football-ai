@@ -7,6 +7,7 @@ on:
       - research/v2-source-first-ci-repair-on-1124-20261207-run11
       - research/v2-current-form-quote-reader-capability-on-1125-20261207-run11
       - research/v2-current-form-identity-join-on-1126-20261207-run11
+      - research/v2-provider-policy-evidence-on-1127-20261207-run11
     paths:
       - "serie_a_v2_forward_capture.py"
       - "serie_a_v2_frozen_shadow_preview.py"
@@ -36,6 +37,15 @@ on:
       - "tests/test_serie_a_v2_manual_quote_trigger_contract.py"
       - "tests/test_serie_a_v2_prequote_source_archive_gate.py"
       - "tests/test_market_anchor_v2_source_capture_rights.py"
+      - "market_anchor_v2_provider_policy_evidence.py"
+      - "market_anchor_v2_source_capture_rights.py"
+      - "market_anchor_v2_source_rights.py"
+      - "market_anchor_v2_workflow_access_preflight.py"
+      - "research/source_rights/football_data_co_uk.json"
+      - "research/source_rights/evidence/**"
+      - "tests/test_market_anchor_v2_provider_policy_evidence.py"
+      - "tests/test_market_anchor_v2_training_rights.py"
+      - "tests/test_serie_a_v2_workflow_rights_preflight.py"
       - "tests/test_market_anchor_v2_source_rights.py"
       - ".github/workflows/market-anchor-v2-original-forward-source-first-restack-validation.yml"
 
@@ -79,7 +89,11 @@ jobs:
             serie_a_v2_public_source_download_budget.py \
             serie_a_v2_asof_feature_manifest.py \
             serie_a_v2_current_form_forward_capture.py \
-            serie_a_v2_current_form_source_capture.py
+            serie_a_v2_current_form_source_capture.py \
+            market_anchor_v2_provider_policy_evidence.py \
+            market_anchor_v2_source_capture_rights.py \
+            market_anchor_v2_source_rights.py \
+            market_anchor_v2_workflow_access_preflight.py
       - name: Run source-first and frozen-contract regressions
         run: |
           python -m pytest -q \
@@ -99,6 +113,9 @@ jobs:
             tests/test_serie_a_v2_workflow_external_access_hold.py \
             tests/test_serie_a_v2_workflow_rights_preflight.py \
             tests/test_market_anchor_v2_source_capture_rights.py \
-            tests/test_market_anchor_v2_source_rights.py
+            tests/test_market_anchor_v2_source_rights.py \
+            tests/test_market_anchor_v2_training_rights.py \
+            tests/test_market_anchor_v2_provider_policy_evidence.py \
+            tests/test_serie_a_v2_workflow_rights_preflight.py
       - name: Enforce no production model artifact changes
         run: git diff --exit-code origin/main...HEAD -- '*.pkl'
