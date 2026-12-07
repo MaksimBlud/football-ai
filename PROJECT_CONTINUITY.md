@@ -6381,3 +6381,14 @@ The feature-input gate remains 30 unique completed Serie A fixture identities. T
 - Current repository visibility remains public and the source-capture/inference rights manifests remain default-denied. Therefore no real current CSV archive or V2 shadow forecast was produced.
 
 HUMAN-MERGE remains mandatory. #1127 is Draft and must not be merged independently of #1126 and its parents. No main, Supabase, production artifact, model-weight, feature-contract, schedule, or other-agent changes were made.
+
+
+## 2026-12-07 11:52 UTC — official Football-Data usage-policy check
+
+The official provider page was checked directly on 2026-12-07. The page itself shows **Updated: 04/12/26** and states that free CSV/Excel data are intended for private individuals' personal betting or academic research, via manual download or at most light automated download (twice per week maximum). It explicitly excludes commercial or AI data-training projects that use automated bots/scrapers with heavy server demand and says that requests for such use should be treated as unapproved if no permission is granted.
+
+Sources:
+- https://football-data.co.uk/contact.php (official usage policy; lines 46–48 in the page view).
+- https://football-data.co.uk/data (official data page; reiterates private-individual-only use and excludes commercial/data-training products using automated bots/scrapers/AI).
+
+This does **not** establish a blanket prohibition on every private academic use of the existing historical files. It does establish that the current daily automated 11-file capture workflow is outside the stated maximum frequency for light automated downloads, and the intended use as inputs to an AI model is not affirmatively licensed by the published wording. Therefore the current provider-rights manifest remains fail-closed for automated capture and inference. Do not reinterpret “free” as permission, increase automation, or enable the workflow. A compliant next route requires either a different source with explicit compatible terms or an owner-approved manual/limited research process whose scope is confirmed against the provider policy. Existing cron schedules remain unchanged in this task.
