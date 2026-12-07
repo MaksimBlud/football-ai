@@ -11,9 +11,10 @@ on:
   schedule:
     - cron: "50 5 * * *"
   push:
-    branches: [main]
+    branches: [main, research/v2-current-form-single-response-gate-on-1122-20261207-run11]
     paths:
       - "research/locks/market-anchor-v2-forward-py312.lock"
+      - "market_anchor_v2_direct_access.py"
       - "tests/test_serie_a_v2_live_runtime_lock.py"
       - "serie_a_v2_current_form_source_capture.py"
       - "experiments/market_anchor_1x2_v2_current_form_policy.json"
