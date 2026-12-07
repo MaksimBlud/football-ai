@@ -7092,3 +7092,21 @@ A fresh SELECT-only aggregate again returned 133 Serie A 2026/27 fixture rows / 
 Security Advisor still reports RLS disabled on five public tables (`teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, `epl_ai_market_pair_ledger`). No DDL was executed.
 
 No main update, merge, production `.pkl` change, model/feature/weight/lambda change, Supabase write/DDL, paid request, target-outcome read, bet, publication, promotion, schedule change or other-agent configuration change occurred.
+
+
+### Important qualification — current-form main artifact is not yet fixture-set-attested
+
+The fresh main current-form source run `47880850205` proves its GitHub ZIP digest, source observation time, parent workflow identity and 130-row feature-input count. It does **not** prove that the canonical fixture-identity set in the identity-only Supabase response equals the fixture-identity set in the current-season CSV: main's current `serie_a_v2_current_form_source_capture.py` still uses the count-only `read_completed_primary_event_count` path.
+
+The required exact-set safeguard is in stacked PR [#1127](https://github.com/MaksimBlud/football-ai/pull/1127), exact HEAD `7824d5a6989a58a5ace2d64b1d387a10331e0ad2`:
+
+- Fetch one bounded, exact-count identity-only metadata response.
+- Canonicalize `(match_date, home_team, away_team)` from both metadata and CSV.
+- Require set equality before old-history downloads/output directory creation.
+- Record SHA-256 for both identity sets.
+- Revalidate those identity hashes against the archived CSV before the forward reader accepts it.
+- Keep the 30-event feature-input gate separate from the 30-forecast target-outcome gate.
+
+Exact source-first validation [#47806347010](https://github.com/MaksimBlud/football-ai/actions/runs/47806347010) passed **325 tests** and the production `.pkl` diff guard. The PR-triggered source-capture validation [#47806357292](https://github.com/MaksimBlud/football-ai/actions/runs/47806357292) passed 29 offline tests and skipped provider/Supabase/artifact steps under default-deny.
+
+Therefore artifact `16088171169` is SHA/parent-time verified but must **not** be treated as having the stronger exact fixture-set attestation until #1127 and its parent chain are reviewed and merged by the owner. This does not invalidate the 130 identity count; it limits the provenance claim. No source or target outcome was read in this review.
