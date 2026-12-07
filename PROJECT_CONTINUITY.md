@@ -1,5 +1,29 @@
 # Football AI — Project Continuity
 
+## 2026-12-07 17:02 UTC — provider-page date correction and exact source-rights CI
+
+### Fresh official-policy recheck and correction in #1128
+
+The official Football-Data data page currently displays `Updated: 04/12/26` (2026-12-04), not 2026-12-03 as recorded in the previous local data-page note. The official contact/fair-use page also displays 04/12/26. Both pages were opened and reviewed on 2026-12-07T16:56:35Z:
+- Data page: https://football-data.co.uk/data
+- Contact/fair-use page: https://football-data.co.uk/contact.php
+
+The earlier #1128 manifest therefore contained a stale data-page update date. It was corrected on the existing Draft branch `research/v2-provider-policy-evidence-on-1127-20261207-run11`:
+
+- New #1128 HEAD: `ba3c6cd6cf4b6e396d38d7e2a24883e5eb2ab0b1`.
+- Data-page note: `research/source_rights/evidence/football_data_data_page_20261204.md`, SHA-256 `06083c1383886f74b60692d9e68f660ae60d19fcd7f0b385432da73b38723d43`.
+- Contact/fair-use note SHA-256: `0a56be18ee39391c51a75d4503389528eaf4853875c040b2425322a533434f3c`.
+- Both review timestamps: `2026-12-07T16:56:35Z`.
+- Manifest Git blob SHA-1: `72d2e4860791d20ded40ed93d7534089ffe297e3`; `market_anchor_v2_workflow_access_preflight.py` pins this exact blob.
+- Checked-in tests now assert the data-page date/path and that evidence-note dates/review timestamps match the manifest.
+
+The first updated-branch run [#47873316315](https://github.com/MaksimBlud/football-ai/actions/runs/47873316315) failed three tests: one fair-use-note SHA mismatch and two consequences of a source-capture test clock earlier than the refreshed review timestamp. The SHA was recalculated from the exact committed note bytes and the affected test clocks were advanced to 2026-12-07 17:00 UTC. No production or rights semantics were relaxed.
+
+The final exact-head run [#47873702839](https://github.com/MaksimBlud/football-ai/actions/runs/47873702839) succeeded: **349 passed**, guarded entrypoints compiled, and the production-model-artifact guard passed. #1128 remains Draft and stacked on #1127.
+
+The rights manifest still explicitly denies automated source capture, frozen inference, AI training, commercial use, and public-product use; `authorization=null`. The two-download weekly ceiling is not authorization. No CSV was downloaded, no provider was contacted, and no quote/target outcome was read. The new CI proves offline policy-evidence integrity only, not permission.
+
+
 ## 2026-12-07 16:50 UTC — fresh main, exact PR overlap, and pre-match data recheck
 
 **Read-only source of truth:** main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; `PROJECT_CONTINUITY.md` on main remains blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b` (the 2026-10-18 snapshot). This checkpoint is added only to this documentation PR branch. No main update or merge occurred.
