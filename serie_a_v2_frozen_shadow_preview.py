@@ -1,13 +1,12 @@
-"""Read-only, non-promotable Serie A shadow inference using frozen Sept V2 weights.
+"""Pure frozen V2 diagnostics with source-first-gated saved-quote access.
 
-Reads the *existing* Supabase odds_snapshots ledger (optionally), never Odds API
-or outcome/settlement tables. Requires externally supplied exact pre-kickoff
-features, whose authenticity this module cannot independently attest.
-Results are ephemeral diagnostics, NEVER prospective-admissible or production.
+Live saved-quote reads are internal to the original-forward source-first pipeline.
+The former standalone CLI is retired because it cannot prove source-before-quote
+archive provenance before reading the Supabase quote ledger.
 """
 from __future__ import annotations
 
-import argparse
+import os
 from datetime import datetime, timezone, timedelta
 import json
 import math
@@ -33,6 +32,7 @@ MARKET_KEYS = (
     "event_id", "league", "home_team", "away_team", "commence_time_utc",
     "snapshot_time_utc", "home_odds", "draw_odds", "away_odds",
 )
+SAVED_QUOTE_KEYS = MARKET_KEYS + ("created_at",)
 FEATURE_KEYS = (
     "event_id", "home_team", "away_team", "commence_time_utc",
     "feature_history_cutoff_utc", "features",
@@ -106,22 +106,30 @@ def shadow_preview(
     This module cannot verify that source; it marks every preview NOT eligible
     for the strict preregistered prospective V2 cohort. Do not persist it.
     """
-    if as_of_utc.tzinfo is None:
-        raise ValueError("as_of_utc must be timezone-aware")
+    if as_of_utc.tzinfo is None or as_of_utc.utcoffset() is None:
+        raise ValueError("as_of_utc must have a real UTC offset")
     now = as_of_utc.astimezone(timezone.utc)
     original = load_verified_original()
     feature_keys = tuple(original["features"])
     feature_by_key: dict[tuple[str, str, str, datetime], Mapping[str, Any]] = {}
+    feature_event_identity: dict[str, tuple[str, str, datetime]] = {}
     for item in feature_snapshots:
         _guard_outcome_free(item)
         if not all(k in item for k in FEATURE_KEYS):
             raise ValueError("feature manifest has missing fields")
         ident = _key(item)
+        if ident[1].casefold() == ident[2].casefold():
+            raise ValueError("identical home/away team identities")
+        previous_identity = feature_event_identity.get(ident[0])
+        if previous_identity is not None and previous_identity != ident[1:]:
+            raise ValueError("conflicting feature fixture identity for event_id")
+        feature_event_identity[ident[0]] = ident[1:]
         if ident in feature_by_key:
             raise ValueError("duplicate feature identity")
         feature_by_key[ident] = item
 
     unique: set[tuple[str, str, str, datetime, datetime]] = set()
+    market_event_identity: dict[str, tuple[str, str, datetime]] = {}
     latest: dict[tuple[str, str, str, datetime], tuple[datetime, Mapping[str, Any]]] = {}
     for row in market_snapshots:
         _guard_outcome_free(row)
@@ -130,8 +138,12 @@ def shadow_preview(
         if row["league"] != "SERIE_A":
             raise ValueError("non-Serie-A observations forbidden")
         ident = _key(row)
-        if ident[1] == ident[2]:
+        if ident[1].casefold() == ident[2].casefold():
             raise ValueError("identical home/away team identities")
+        previous_identity = market_event_identity.get(ident[0])
+        if previous_identity is not None and previous_identity != ident[1:]:
+            raise ValueError("conflicting market fixture identity for event_id")
+        market_event_identity[ident[0]] = ident[1:]
         snapshot = parse_utc(row["snapshot_time_utc"])
         observation_key = (*ident, snapshot)
         if observation_key in unique:
@@ -139,6 +151,13 @@ def shadow_preview(
         unique.add(observation_key)
         if not snapshot < ident[3]:
             raise ValueError("market quote at or after kickoff")
+        if "created_at" not in row:
+            raise ValueError("market observation is missing created_at")
+        created_at = parse_utc(row["created_at"])
+        if not snapshot < created_at:
+            raise ValueError("market quote row persisted at or before snapshot time")
+        if not created_at < ident[3]:
+            raise ValueError("market quote row persisted at or after kickoff")
         old = latest.get(ident)
         if old is None or snapshot > old[0]:
             latest[ident] = (snapshot, row)
@@ -152,7 +171,8 @@ def shadow_preview(
         if not now < kickoff:
             blocked["EXPIRED_FIXTURE"] += 1
             continue
-        if not snapshot <= now:
+        created_at = parse_utc(row["created_at"])
+        if not snapshot <= now or created_at > now:
             blocked["FUTURE_QUOTE"] += 1
             continue
         if now - snapshot > MAX_QUOTE_AGE:
@@ -206,6 +226,7 @@ def shadow_preview(
             "league": "SERIE_A", "event_id": event_id,
             "home_team": home, "away_team": away,
             "kickoff_utc": kickoff.isoformat(), "market_snapshot_time_utc": snapshot.isoformat(),
+            "quote_row_created_at_utc": created_at.isoformat(),
             "feature_history_cutoff_utc": cutoff.isoformat(),
             "observed_frozen_feature_count": len(feature_keys) - len(missing_names),
             "median_imputed_frozen_feature_count": len(missing_names),
@@ -246,38 +267,114 @@ def shadow_preview(
     }
 
 
-def fetch_saved_upcoming_serie_a_quotes(client: Any, *, now: datetime) -> list[dict]:
-    """Read *existing* observations only. No odds provider call or DB write."""
-    items = (
-        client.table("odds_snapshots")
-        .select(",".join(MARKET_KEYS))
-        .eq("league", "SERIE_A")
-        .gt("commence_time_utc", now.astimezone(timezone.utc).isoformat())
-        .order("snapshot_time_utc", desc=True)
-        .limit(1000).execute().data or []
+SAVED_QUOTE_PAGE_SIZE = 500
+SAVED_QUOTE_MAX_ROWS = 10_000
+
+
+def fetch_saved_upcoming_serie_a_quotes(
+    client: Any, *, now: datetime, _authorization: object | None = None
+) -> list[dict]:
+    """Read every saved upcoming quote with bounded keyset pages after source-first gates.
+
+    The capability, provider-rights, and private-repository checks remain ahead
+    of the first database access. A single PostgREST response can be capped at
+    1,000 rows, so descending immutable primary-key pages avoid silent
+    truncation. No odds provider call or database write is performed.
+    """
+    # Import lazily to avoid the forward-capture module cycle. The capability is
+    # issued only by the guarded original-forward orchestrator after source-parent,
+    # exact workflow, archive SHA, provider-rights and private-repository checks.
+    from serie_a_v2_forward_capture import (
+        _require_original_forward_internal_authority,
+        require_original_forward_rights,
+        require_private_repository,
     )
-    return list(items)
+    _require_original_forward_internal_authority(_authorization)
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("saved quote capture clock must have a real UTC offset")
+    require_original_forward_rights()
+    token = os.environ.get("GITHUB_TOKEN", "")
+    require_private_repository(token=token)
+
+    now_utc = now.astimezone(timezone.utc)
+    rows: list[dict] = []
+    seen_ids: set[int] = set()
+    last_id: int | None = None
+
+    while True:
+        query = (
+            client.table("odds_snapshots")
+            .select("id," + ",".join(SAVED_QUOTE_KEYS))
+            .eq("league", "SERIE_A")
+            .gt("commence_time_utc", now_utc.isoformat())
+            .order("id", desc=True)
+            .limit(SAVED_QUOTE_PAGE_SIZE)
+        )
+        if last_id is not None:
+            query = query.lt("id", last_id)
+        response = query.execute()
+        items = response.data or []
+        if not isinstance(items, list):
+            raise ValueError("saved quote query returned a malformed page")
+        if len(items) > SAVED_QUOTE_PAGE_SIZE:
+            raise ValueError("saved quote query exceeded its requested page size")
+        if not items:
+            break
+        if len(rows) + len(items) > SAVED_QUOTE_MAX_ROWS:
+            raise ValueError("saved quote pagination safety limit exceeded")
+
+        page_ids: list[int] = []
+        for raw in items:
+            if not isinstance(raw, Mapping):
+                raise ValueError("saved quote row is not an object")
+            row_id = raw.get("id")
+            if type(row_id) is not int or row_id <= 0:
+                raise ValueError("saved quote row has an invalid primary key")
+            if row_id in seen_ids or (last_id is not None and row_id >= last_id):
+                raise ValueError("saved quote pagination returned a duplicate or non-monotone id")
+            if page_ids and row_id >= page_ids[-1]:
+                raise ValueError("saved quote page is not strictly ordered by descending id")
+            page_ids.append(row_id)
+            seen_ids.add(row_id)
+
+            row = dict(raw)
+            row.pop("id", None)
+            _guard_outcome_free(row)
+            if not all(key in row for key in SAVED_QUOTE_KEYS):
+                raise ValueError("saved quote row is missing required market or created_at fields")
+            snapshot = parse_utc(row["snapshot_time_utc"])
+            created_at = parse_utc(row["created_at"])
+            kickoff = parse_utc(row["commence_time_utc"])
+            if not snapshot < kickoff:
+                raise ValueError("saved quote snapshot is at or after kickoff")
+            if not snapshot < created_at:
+                raise ValueError("saved quote row persisted at or before snapshot time")
+            if not created_at < kickoff:
+                raise ValueError("saved quote row persisted at or after kickoff")
+            if snapshot > now_utc or created_at > now_utc:
+                raise ValueError("saved quote row is future-dated relative to capture clock")
+            rows.append(row)
+
+        last_id = page_ids[-1]
+        if len(items) < SAVED_QUOTE_PAGE_SIZE:
+            break
+
+    return rows
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Pre-match Serie A frozen V2 shadow preview; read-only, no betting or promotion"
+    """Retired live CLI; use the original-forward source-first orchestrator."""
+    token = os.environ.get("GITHUB_TOKEN", "")
+    from serie_a_v2_forward_capture import (
+        require_original_forward_rights,
+        require_private_repository,
     )
-    parser.add_argument("--features-json", type=Path, required=True,
-                        help="External pre-kickoff feature manifest; cannot grant prospective evidence")
-    parser.add_argument("--saved-supabase-quotes", action="store_true", required=True,
-                        help="Read existing odds_snapshots only; never calls Odds API")
-    args = parser.parse_args()
-    from database import supabase
-    now = datetime.now(timezone.utc)
-    features = json.loads(args.features_json.read_text(encoding="utf-8"))
-    if not isinstance(features, list):
-        raise ValueError("features-json must contain a list")
-    report = shadow_preview(
-        fetch_saved_upcoming_serie_a_quotes(supabase, now=now),
-        features, as_of_utc=now,
+    require_original_forward_rights()
+    require_private_repository(token=token)
+    raise RuntimeError(
+        "standalone frozen-shadow CLI is retired; use serie_a_v2_forward_capture.py "
+        "so source-parent and archive SHA are verified before any saved quote read"
     )
-    print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))
 
 
 if __name__ == "__main__":

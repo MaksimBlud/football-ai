@@ -90,15 +90,15 @@ def test_preflight_passes_only_when_all_three_independent_gates_pass(monkeypatch
 
 WORKFLOWS = {
     ".github/workflows/serie-a-v2-forward-preview.yml": "Attest original historical source ZIP from real GitHub Actions (no quotes read)",
-    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": "Fetch and SHA-archive public source, preview original frozen V2 diagnostics",
+    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": "Check shared public-source download budget",
     ".github/workflows/serie-a-v2-current-form-forward-preview.yml": "Generate read-only current-form V2 shadow from already saved quotes",
-    ".github/workflows/serie-a-v2-current-form-source-capture.yml": "Capture frozen historical seasons plus gated current-form source",
+    ".github/workflows/serie-a-v2-current-form-source-capture.yml": "Check shared public-source download budget",
     ".github/workflows/recover-market-anchor-v2-candidate.yml": "Rebuild September candidate from fixed 2016-2026 training input only",
 }
 
 LAST_LIVE_STEPS = {
     ".github/workflows/serie-a-v2-forward-preview.yml": "Generate actual original frozen V2 source-verified read-only preview",
-    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": "Fetch and SHA-archive public source, preview original frozen V2 diagnostics",
+    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": "Fetch and SHA-archive pre-freeze public source only (no quotes or inference)",
     ".github/workflows/serie-a-v2-current-form-forward-preview.yml": "Generate read-only current-form V2 shadow from already saved quotes",
     ".github/workflows/serie-a-v2-current-form-source-capture.yml": "Capture frozen historical seasons plus gated current-form source",
     ".github/workflows/recover-market-anchor-v2-candidate.yml": "Prove frozen checksum, immutable recipe and research-only status",
@@ -106,7 +106,7 @@ LAST_LIVE_STEPS = {
 
 UPLOAD_STEPS = {
     ".github/workflows/serie-a-v2-forward-preview.yml": "Save immutable original V2 predictions and exact older source bytes",
-    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": "Archive diagnostic and exact public CSV bytes for provenance",
+    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": "Archive source-only manifest and exact public CSV bytes for provenance",
     ".github/workflows/serie-a-v2-current-form-forward-preview.yml": "Archive pre-kickoff V2 shadow and exact source ZIPs",
     ".github/workflows/serie-a-v2-current-form-source-capture.yml": "Archive source bytes and gate manifest for future quotes only",
     ".github/workflows/recover-market-anchor-v2-candidate.yml": "Archive recovered frozen V2 research candidate",
@@ -126,7 +126,16 @@ def test_every_live_v2_workflow_has_rights_and_private_storage_preflight_before_
         assert expected_condition in preflight_block, path
         assert "GITHUB_REPOSITORY: ${{ github.repository }}" in preflight_block, path
         assert "GITHUB_TOKEN: ${{ github.token }}" in preflight_block, path
-        assert "python market_anchor_v2_workflow_access_preflight.py" in preflight_block, path
+        if path == ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml":
+            # This workflow archives public source bytes only; it deliberately
+            # checks source-capture rights + private storage without requiring
+            # separate frozen-inference rights.
+            assert "from market_anchor_v2_direct_access import require_v2_source_capture_access" in preflight_block
+            assert "access = require_v2_source_capture_access()" in preflight_block
+            assert 'access["artifact_privacy"]["storage_policy"]' in preflight_block
+            assert "require_v2_inference_access" not in preflight_block
+        else:
+            assert "python market_anchor_v2_workflow_access_preflight.py" in preflight_block, path
         assert "continue-on-error" not in preflight_block, path
         last_live_at = text.index(f"- name: {LAST_LIVE_STEPS[path]}")
         recheck_at = text.index("- name: Recheck provider rights and private archive storage before any source artifact upload")
