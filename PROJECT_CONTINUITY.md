@@ -6346,3 +6346,38 @@ All three PRs remain Draft and unmerged. HUMAN-MERGE is mandatory; the child PRs
 
 No production `.pkl`, model weights, feature order, scaler, imputer, protocol, Supabase rows/schema, main branch, paid-provider workflow, cron schedule, or other agent configuration was changed. No paid API request, Supabase write, quote read, target-outcome read, inference, training, bet, or promotion occurred in this checkpoint.
 
+
+
+## 2026-12-07 11:05 UTC — exact current-form fixture identity join
+
+Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; no merge was performed. The source-first implementation remains a child PR chain, not yet present on main.
+
+### New child PR #1127
+
+- PR: https://github.com/MaksimBlud/football-ai/pull/1127
+- Base: `research/v2-current-form-quote-reader-capability-on-1125-20261207-run11` (PR #1126 HEAD `029693c1823adad8188ca67ac31c1bd57852377d`).
+- Head: `7824d5a6989a58a5ace2d64b1d387a10331e0ad2`.
+- Exact source-first validation run: https://github.com/MaksimBlud/football-ai/actions/runs/47806347010 — SUCCESS, 325 tests passed, exact pushed HEAD asserted, runtime lock clean, production `.pkl` diff empty.
+- PR-triggered source-capture workflow: https://github.com/MaksimBlud/football-ai/actions/runs/47806357292 — SUCCESS, 29 offline tests passed; all provider-rights, budget, Supabase capture and artifact-upload steps were SKIPPED because live access is default-denied. This is not a live source capture.
+
+### Defect and repair
+
+The #1126 source-capture code required at least 30 unique canonical metadata fixtures and at least 30 completed current-CSV rows, but did not prove the two fixture-identity sets were equal. Equal counts could admit a different set of fixtures into the feature archive.
+
+#1127 now:
+- reads only `match_date,home_team,away_team` from the Supabase feature-input gate;
+- canonicalizes and hashes the metadata identity set;
+- downloads and validates the current-season CSV, then requires exact equality with the metadata identity set before historical-source downloads or output-directory creation;
+- stores both identity SHA-256 values and the exact count in the source manifest;
+- rechecks the attestation against the actual archived CSV before the forward reader accepts it;
+- requires the archive timestamp to follow every source component, not only the current-season CSV.
+
+The feature-input gate remains 30 unique completed Serie A fixture identities. The separate target-outcome evaluation gate remains 30 eligible completed prospective forecasts. No target outcomes were read.
+
+### Fresh read-only data check
+
+- Serie A 2026/27 identity-only metadata: 133 raw rows, 130 canonical fixture identities after the three Atalanta alias duplicates; dates 2026-08-22 through 2026-11-30.
+- Saved Serie A odds snapshots: 625 total, 620 satisfying `snapshot_time_utc < created_at < commence_time_utc`, zero currently valid future-event quotes; latest saved row 2026-10-13 14:48:53 UTC.
+- Current repository visibility remains public and the source-capture/inference rights manifests remain default-denied. Therefore no real current CSV archive or V2 shadow forecast was produced.
+
+HUMAN-MERGE remains mandatory. #1127 is Draft and must not be merged independently of #1126 and its parents. No main, Supabase, production artifact, model-weight, feature-contract, schedule, or other-agent changes were made.
