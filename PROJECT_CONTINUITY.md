@@ -6522,3 +6522,14 @@ Fresh default-branch main was re-read at `84c9f61e0750e73d052a600b201c04a912edb5
 
 The latest read-only Supabase snapshot recorded in the preceding checkpoint remains the last available database evidence. No new Supabase query was performed in this follow-up. No main merge, Supabase write/DDL, paid API request, source download, target-outcome read, model inference, production artifact change, schedule change, or other-agent configuration change occurred. HUMAN-MERGE remains mandatory.
 
+### #1129 test-file reintroduction review note
+
+The main revert and #1129's replacement test file were compared by exact Git blob content, not by filename alone:
+
+- Removed main blob: `1b6907af0a473b0ce87966e4659cd1e62487251b`, 863 newline-split lines, 23 test functions.
+- Proposed #1129 blob: `1b9916b06ed4e64c5df42b6fabb01aa1e5e5d5b4`, 929 newline-split lines, 25 test functions.
+- 22 of the prior 23 test functions are reused; the replacement adds three capability-gate tests and removes one older entrypoint test.
+- Normalized nonblank-line overlap is 355/403 unique lines (88.1% of the new file; 95.4% of the removed file).
+
+This is consistent with an updated version of the previously reverted suite, not a wholly new test suite. It may be justified by the new private-capability implementation in #1129, but the high overlap and explicit main revert make it a required human-review item. Do not treat the file's reintroduction as automatically approved. The #1129 evaluator/code is separate from the model candidate: the frozen candidate JSON is byte-identical to main (Git blob `ac1303f6b096664983fbf52443bd0a381b23ba21`) and the frozen protocol JSON is byte-identical to main (Git blob `65729e9639720e67624c1481190aa22ae606f151`). Candidate artifact SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, with exactly 19 features, 20×2 weights, `active_lambda=0`, `shadow_residual_lambda=1`, 3,799 training rows through 2026-06-30, and `opened_2026_27_outcomes_used=false`.
+
