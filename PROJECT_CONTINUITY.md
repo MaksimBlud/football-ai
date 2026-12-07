@@ -6912,3 +6912,19 @@ The evaluator's constant MIN_COMPLETED_ELIGIBLE_FORECASTS=30 and its early retur
 - Its only changed file is PROJECT_CONTINUITY.md. The exact commit currently has zero GitHub check-runs; no new CI validation is claimed. Earlier seven PR validation runs belong to prior HEAD f64b4b8d490f07cd0db7844dd08331fb54c78337 and must not be attributed to this commit.
 - #1119 remains open/Ready for review at exact HEAD 2ad94f559a4e43a65379d9857d7c625e6908bf6f. #1130 remains open/Ready for review at b0d7c156b31ec5c4335e5143521a9961ab297d1e but is functionally redundant with #1119 on all four active source/forward workflows. #1129 remains Draft at 58e4941cf6fe2bc372e7869436cb847f08a312cd, stacked on #1128.
 - No merge, branch-base change, schedule change, Supabase write/DDL, paid request, artifact download, target-outcome read, or production artifact change occurred.
+
+
+## 2026-12-07 20:02 UTC — source-first CI repair promoted to direct child of #1123
+
+Exact CI inspection found #1124 HEAD 7f356e76a96b933a54d52c19db15c2bc2b1ee3fb had 314 passed / 6 failed. Failures were stale workflow blob pins, a current-form workflow_run event predicate mismatch, static test expectations missing GitHub expression delimiters, and rights-preflight inventory assertions that did not match the source-only preflight contract.
+
+The existing repair commit #1125 HEAD 980cc1520c622e4eb943ab134cffb7a0da366d14 is a descendant of #1124 and contains its full source-first changes plus the fixes. GitHub compare confirms #1125 is 9 commits ahead / 0 behind #1123 HEAD 8d7933d2ca4d19fe565874351aee21d7baca3d2b. I retargeted the existing #1125 PR directly to #1123 rather than creating another PR. #1125 is now the complete repaired diff; its description was updated accordingly.
+
+- Exact push validation [#47800001254](https://github.com/MaksimBlud/football-ai/actions/runs/47800001254): SUCCESS, 320 tests passed, production .pkl diff guard PASS.
+- The head SHA did not change during the base edit. No new check-runs were returned for the base-edit event; do not claim new PR-merge-commit CI.
+- #1124 remains Draft and unmodified, with a comment pointing to #1125 as its repaired replacement; do not merge #1124 separately. #1125 remains Draft.
+- #1126 continues to use the #1125 branch as its base, so its branch SHA is unchanged.
+
+This restack also makes a direct-runtime gap explicit: main's serie_a_v2_live_diagnostic_report.py and serie_a_v2_current_form_source_capture.py do not yet contain the provider-rights/private-storage direct-entrypoint guards present in the #1120–#1125 source-first chain. The root workflow hold #1119 blocks scheduled/manual GitHub Actions live steps, while the source-first chain adds guards to direct Python entrypoints. Both layers are required before any authorized live use. No direct script was executed against provider or Supabase data.
+
+No main update, merge, PR close, Supabase write/DDL, paid request, quote read, target-outcome read, production artifact change, schedule change, or other-agent configuration change occurred.
