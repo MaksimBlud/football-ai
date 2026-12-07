@@ -6776,3 +6776,20 @@ Project `besxwboamipygwvrsblz`; only timestamp/fixture identity metadata was sel
 - Provider rights/private-storage clearance remains unresolved; the current rights manifest still denies automated capture and inference. No new source archive or prospective V2 shadow forecast was created.
 - The protected prospective target-outcome gate remains **0/30**. No 2026/27 target outcomes were read. No Brier/LogLoss superiority claim is justified.
 - Supabase also reports RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. No RLS/DDL remediation was run; policy design and owner approval are required before changing those tables.
+
+
+## 2026-12-07 19:02 UTC — prospective evaluator restacked on current policy evidence
+
+PR #1129 has been restacked onto the current exact #1128 head without changing main:
+
+- Current #1128 base: `ba3c6cd6cf4b6e396d38d7e2a24883e5eb2ab0b1`.
+- New #1129 HEAD: `58e4941cf6fe2bc372e7869436cb847f08a312cd`.
+- The restack is a two-parent merge commit preserving both #1129 and #1128 histories. GitHub compare is **33 ahead / 0 behind**, with the same 18-file evaluator diff and no overlap between the two PR file sets.
+- Exact pushed-HEAD run [#47897524803](https://github.com/MaksimBlud/football-ai/actions/runs/47897524803) SUCCESS: **324 tests passed**, production `.pkl` diff guard PASS.
+- Offline-only validation. No provider, Supabase, quote, target-outcome, or inference access was enabled. #1129 remains Draft and stacked; HUMAN-MERGE only.
+
+## 2026-12-07 — Supabase security advisory (read-only)
+
+A fresh Supabase schema inspection reports RLS disabled on five public tables: `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, and `epl_ai_market_pair_ledger`. No DDL or data mutation was performed. Enabling RLS without reviewed policies may block application access; this requires a separate owner-controlled security change.
+
+The current main source-capture artifact `16088171169` remains in the public repository's Actions artifacts until 2027-03-07. The unmerged default-deny root PR #1119 must be manually reviewed before further scheduled live source/forward activity is considered safe. Do not download or inspect protected result columns from that archive before the frozen outcome gate.
