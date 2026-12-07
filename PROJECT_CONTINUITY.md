@@ -6884,3 +6884,23 @@ This section supersedes the contradictory root-PR statements in the 2026-12-07 1
 - The previous 19:47 statement that #1130 is the distinct live root and #1119 does not touch the four active workflows was incorrect; the exact file comparison above is authoritative. The earlier comment #7486114583 on #1130, which identifies #1119 as the broader root and #1130 as redundant, is consistent with this verified result.
 
 No PR was merged or closed, no main ref changed, and no workflow schedule or other-agent configuration was modified.
+
+
+## 2026-12-07 19:55 UTC — frozen candidate, protocol and gate byte-parity recheck
+
+Fetched the exact JSON files from main and the current #1129 head and compared Git blob SHAs. All three are byte-identical across main and #1129:
+
+- Frozen candidate path research/models/market_anchor_v2_serie_a_frozen_candidate.json: blob ac1303f6b096664983fbf52443bd0a381b23ba21 on both refs; artifact SHA-256 a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6.
+- Parent protocol path experiments/market_anchor_1x2_v2_protocol.json: blob 65729e9639720e67624c1481190aa22ae606f151 on both refs.
+- Current-form policy path experiments/market_anchor_1x2_v2_current_form_policy.json: blob 394a426c7ced81e27e12de61087a349bb972b612 on both refs.
+
+The frozen candidate declares exactly 19 features in this order: diff_points_5, diff_points_10, diff_points_venue5, diff_goals_for_5, diff_goals_for_10, diff_goals_against_5, diff_goals_against_10, diff_corners_for_5, diff_corners_for_10, diff_corners_against_5, diff_corners_against_10, diff_yellow_5, diff_yellow_10, diff_red_5, diff_red_10, diff_goals_for_venue5, diff_goals_against_venue5, diff_corners_for_venue5, diff_corners_against_venue5. The weight matrix remains 20×2. Training rows remain 3,799 through 2026-06-30 23:59:59 UTC. Candidate metadata remains stability_gate_passed=false, automatic_promotion=false, opened_2026_27_outcomes_used=false, active_lambda=0 and shadow_residual_lambda=1.
+
+### Two distinct 30-event gates — do not conflate them
+
+The frozen current-form policy explicitly separates:
+
+1. Feature-input gate: at least 30 completed primary Serie A 2026/27 fixture identities, with the query selecting only match_date/home_team/away_team and no score/result columns. Its purpose is to permit already completed current-season matches as lagged features for later quotes. The 130-event source run satisfies this input threshold.
+2. Target-outcome evaluation gate: at least 30 unique eligible prospective forecasts from the frozen primary cohort must themselves have completed. Only then may the evaluator read exact target outcomes for diagnostic Brier/LogLoss scoring. Current eligible completed prospective forecasts remain 0/30, so this gate is CLOSED and no target outcomes have been read or scored.
+
+The evaluator's constant MIN_COMPLETED_ELIGIBLE_FORECASTS=30 and its early return before outcome_loader are present in #1129. The source capture's 130 completed fixtures do not open the separate evaluation gate. No gate, threshold, candidate, protocol, feature order, weight, or lambda was changed in this audit.
