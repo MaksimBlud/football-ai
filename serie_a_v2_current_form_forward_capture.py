@@ -68,8 +68,11 @@ def _require_current_form_forward_rights() -> dict:
     return {"source_capture": source_capture, "inference": inference}
 
 
-def _fetch_saved_quotes_after_source_preflight(client: Any, *, now: datetime) -> list[dict]:
-    """Read the saved quote ledger only after the caller authenticated source provenance."""
+def _fetch_saved_quotes_after_source_preflight(
+    client: Any, *, now: datetime, _authorization: object | None = None
+) -> list[dict]:
+    """Read saved quotes only for the guarded current-form source-first orchestrator."""
+    _require_forward_internal_authority(_authorization)
     return fetch_saved_upcoming_serie_a_quotes(
         client,
         now=now,
@@ -889,7 +892,9 @@ def main() -> None:
             if quote_capture_runs:
                 from supabase import create_client
                 client = create_client(url, key)
-                quotes = _fetch_saved_quotes_after_source_preflight(client, now=now)
+                quotes = _fetch_saved_quotes_after_source_preflight(
+                    client, now=now, _authorization=_FORWARD_INTERNAL_AUTHORITY
+                )
                 quote_read_skipped = False
                 quote_read_skip_reason = None
             else:
