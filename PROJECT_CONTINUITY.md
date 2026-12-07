@@ -6793,3 +6793,71 @@ PR #1129 has been restacked onto the current exact #1128 head without changing m
 A fresh Supabase schema inspection reports RLS disabled on five public tables: `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, and `epl_ai_market_pair_ledger`. No DDL or data mutation was performed. Enabling RLS without reviewed policies may block application access; this requires a separate owner-controlled security change.
 
 The current main source-capture artifact `16088171169` remains in the public repository's Actions artifacts until 2027-03-07. The unmerged default-deny root PR #1119 must be manually reviewed before further scheduled live source/forward activity is considered safe. Do not download or inspect protected result columns from that archive before the frozen outcome gate.
+
+
+## 2026-12-07 19:47 UTC — fresh main/run reconciliation, source gate and root hold status
+
+This checkpoint is based on a fresh read of main, the exact open PR refs, the latest Actions job logs/artifact metadata, and SELECT-only Supabase timestamp/identity aggregates. No main ref or Supabase data/schema was changed.
+
+### Main and accidental test-file revert
+
+- Main remains 84c9f61e0750e73d052a600b201c04a912edb5ae (commit 2026-12-06 11:05:01 UTC, message: "revert accidental V2 test-file addition from research automation").
+- That commit removed tests/test_market_anchor_1x2_v2_prospective_runner.py, blob 1b6907af0a473b0ce87966e4659cd1e62487251b.
+- #1129 proposes a replacement at the same path, blob 1b9916b06ed4e64c5df42b6fabb01aa1e5e5d5b4: 929 newline-split lines / 25 test functions versus the removed 863 lines / 23 functions. The new file reuses 22 of 23 prior test functions; normalized nonblank-line overlap is 88.1% of the new file. This is an updated reintroduction, not a wholly new suite, and remains a mandatory human-review item because main explicitly reverted the earlier addition.
+- #1129 remains Draft, exact HEAD 58e4941cf6fe2bc372e7869436cb847f08a312cd, based on #1128 HEAD ba3c6cd6cf4b6e396d38d7e2a24883e5eb2ab0b1. Compare is 33 ahead / 0 behind. Exact push validation #47897524803 and exact PR validation #47897541103 both SUCCESS; push run reports 324 tests and production .pkl guard PASS. This does not waive review of the reintroduced test file.
+
+### Latest original-V2 main diagnostic
+
+[Free Real-Quote Diagnostic #47898342596](https://github.com/MaksimBlud/football-ai/actions/runs/47898342596) completed SUCCESS on the exact main SHA above at 2026-12-07 19:06 UTC.
+
+- 53 offline tests passed.
+- Ten public Football-Data HTTP requests; 3,800 historical source rows.
+- quoted_fixtures=0, diagnostic_scored=0, feature_rows_with_all_19_observed=0, and feature_rows_with_missing_values=0 (there were no quote rows to build feature vectors for).
+- mode=RESEARCH_ONLY_UNVERIFIED_PROVENANCE_NO_BET; eligible_for_frozen_prospective_cohort=false; eligible_for_product_publication=false.
+- paid_provider_requests=0 and supabase_writes=0.
+- Artifact ID 16094888984, 425,067 bytes, artifact ZIP SHA-256 6531043e995fa1441e189161cbcf478ea056b3f6eaaf3a609e9af067dd0c04e3, expires 2027-03-07. It contains the diagnostic plus ten public CSV source files. This is not a source-before-quote matched forecast or a verified prospective V2 observation. It is a public Actions artifact and remains part of the privacy/rights hold; no artifact was downloaded or opened in this audit.
+
+### Current-form source and forward chain (same main SHA)
+
+[Current-Form Source Capture #47880850205](https://github.com/MaksimBlud/football-ai/actions/runs/47880850205) SUCCESS:
+
+- 19 tests passed.
+- Feature-input gate: 130 completed prior-day Serie A fixtures, exceeding the separate 30-fixture input threshold.
+- Ten frozen historical source files / 3,930 historical rows plus the current-season file: 11 files total.
+- Frozen candidate SHA a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6.
+- target_outcomes_scored=false, paid_provider_calls=0, supabase_writes=0.
+- Artifact ID 16088171169; archive SHA-256 5a866a7525251edd723fc0ff0f4f4af4a78351c57e07ccf8d14680ef25ac167b.
+
+[Current-Form Forward-Only #47881058911](https://github.com/MaksimBlud/football-ai/actions/runs/47881058911) SUCCESS:
+
+- 53 tests passed.
+- Verified the exact source artifact ID/SHA and parent run ID 47880850205, workflow path, main SHA, and parent completion time before forward verification; source age at verification was 42 seconds.
+- quotes_seen=0, v2_current_form_shadow_captured=0, target_outcomes_read=false, target_outcomes_scored=false.
+- paid_provider_calls=0 and production_or_supabase_writes=0.
+- Output artifact ID 16086237876, archive SHA-256 6dbb101e7d030f2ac8b90047a45f3ab72c2ae5bc1cc28b170a3bd4267f3b201f.
+
+The two 30-related gates must remain distinct: the 130 completed fixtures satisfy the current-form feature-input gate; the prospective evaluation/outcome gate remains CLOSED at 0/30 eligible completed forecasts. No 2026/27 target outcomes were read or scored. The current-form source artifact was not downloaded or inspected in this audit.
+
+### Exact current Supabase metadata (SELECT only)
+
+Project besxwboamipygwvrsblz. Queries selected only fixture identity/timestamp fields and aggregate counts; no score, goal, result, odds-price, or protected target-outcome columns were selected.
+
+- public.league_finished_results, SERIE_A / 2026-2027: 133 rows, 133 distinct (date, home, away) identities, 133 missing source_updated_at_utc; date range 2026-08-22 to 2026-11-30; latest persistence 2026-12-02 10:41:35 UTC.
+- public.odds_snapshots, SERIE_A: 625 snapshots, 620 satisfy strict snapshot_time_utc < created_at < commence_time_utc, 63 distinct events with at least one such snapshot, zero future-event snapshots satisfying the same ordering; latest snapshot 2026-10-13 14:48:53 UTC.
+- No Supabase write or DDL was performed.
+
+### Root PR distinction and HUMAN-MERGE sequence
+
+Fresh PR metadata and exact diffs confirm the following; this supersedes any earlier incorrect recommendation that #1119 alone holds all four active source/forward workflows:
+
+- #1130 is the separate live source/forward default-deny root. It is open and Ready for review at exact HEAD b0d7c156b31ec5c4335e5143521a9961ab297d1e. It changes all four active source/forward workflows, sets MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false, removes job-level Supabase credentials, gates live steps and artifact uploads, pins checkout/setup-python/upload-artifact actions to immutable SHAs, and disables persisted checkout credentials. Its exact push validation #47859553184 and eight exact-head PR validation workflows (including #47859566785) completed SUCCESS. It does not alter schedules or start a live job.
+- #1119 is a separate recovery-candidate / frozen-shadow-validation default-deny root; it does not change the four active source/forward workflows. Its exact eight PR validations and push run remain SUCCESS. It can be reviewed independently.
+- #1120–#1129 form the provider-rights, quote-reader, source-first and evaluator chain; some descendants overlap the four workflow files in #1130. Human integration must merge/review #1130 before restacking the overlapping #1120–#1129 chain, preserving the hold and rerunning exact-head CI. #1119 is independent. Do not merge overlapping workflow histories blindly.
+- Safe Engineering Agent Auto-Merge run #47898121130 was a healthy no-op: SAFE_AUTO_MERGE_HEALTHY_NOOP: no eligible bot PR with verified six-check CI. It did not merge a PR.
+- #1121 continuity PR HEAD remains f64b4b8d490f07cd0db7844dd08331fb54c78337 with seven exact-head PR validation workflows SUCCESS. This checkpoint is a new documentation commit and requires fresh checks.
+
+### Security advisory and unchanged boundaries
+
+Supabase schema metadata still reports RLS disabled on five public tables: public.teams, public.predictions, public.match_statistics, public.league_prediction_ledger, and public.epl_ai_market_pair_ledger. These are exposed to anon/authenticated client roles. No RLS change was made; enabling RLS without reviewed policies could block the application. This remains a separate owner-controlled security decision.
+
+No PR was merged, no main ref changed, no Supabase write/DDL occurred, no paid provider request occurred, no artifact was downloaded, no protected target outcome was read, no production .pkl changed, and no schedule or other-agent configuration was changed. Frozen V2 candidate/protocol, 19-feature contract, original weights, active_lambda=0, shadow_lambda=1, and both separate gates remain unchanged.
