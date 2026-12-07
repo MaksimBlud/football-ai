@@ -4,6 +4,35 @@
 
 **Source of truth at this checkpoint:** `main` = `84c9f61e0750e73d052a600b201c04a912edb5ae`. This entry records a read-only audit; it does not change the frozen candidate, feature contract, weights, workflows, schedules, Supabase, or production artifacts.
 
+### 2026-12-07 06:03 UTC — exact Python runtime restack, PR #1122
+
+- Created [PR #1122](https://github.com/MaksimBlud/football-ai/pull/1122), a Draft stacked on #1120 (base HEAD `5a38cd338f4b89db4735374835d84b6d6eaaf84b`), not on main. Exact current head: `9b7196b36ff2d09a7e3a3c5c7d440890a606c529`; 10 changed files, all workflow YAML, tests, or the shared runtime lock. No candidate/model/production artifact file is changed.
+- This is a focused restack of the already-existing runtime-lock work from #1116 onto the newer provider-rights/default-deny root. It deliberately does not import the full diverged #1095–#1118 history.
+- Five exact-head workflow runs passed on `9b7196b36ff2d09a7e3a3c5c7d440890a606c529`:
+  - push #47760463115 and PR #47760472542: frozen V2 shadow suite, 118 V2 tests + 42 provider-rights tests; production `.pkl` guard PASS;
+  - push #47760462491 and PR #47760472433: runtime-lock validation, 5 tests PASS and `pip check` reports no broken requirements;
+  - PR #47760472520: original V2 shadow validation, 12 tests PASS.
+- An intermediate run #47760294739 on the earlier head `b88debc7d57283c9cc94b7e5c8c06188b10d5bd6` failed because the frozen shadow workflow still selected Python 3.11 while the lock is Python 3.12. The workflow was corrected to Python 3.12; the five final exact-head runs above passed.
+- The shared lock pins 50 package versions for Python 3.12; it does **not** assert wheel hashes. This is version-lock reproducibility, not a fully hash-locked binary environment.
+- The PR preserves all cron strings, default-deny and provider-rights checks, frozen 19-feature candidate SHA, weights, `active_lambda=0`, `shadow_lambda=1`, outcome gates, and production `.pkl` state. No source capture, inference, paid request, Supabase write, or merge was performed.
+- #1122 must remain stacked until #1119/#1120 are reviewed and integrated by the human owner. It is not a request to merge the old #1116 branch.
+
+### Additional 2026-12-07 read-only status
+
+- Fresh Supabase metadata query uses `SERIE_A` / `2026-2027`: 133 rows, 133 unique fixture metadata keys, 133 missing `source_updated_at_utc`; dates 2026-08-22 through 2026-11-30; latest persistence 2026-12-02 10:41:35 UTC. No goals/results columns were selected.
+- Fresh `odds_snapshots` aggregate for Serie A: 625 total, 620 satisfying `snapshot_time_utc < created_at < commence_time_utc`, zero future-event snapshots satisfying that ordering; latest snapshot 2026-10-13 14:48:53 UTC. No odds values were selected.
+- Through 2026-12-07 06:03 UTC, no newer V2 scheduled run appeared on main than #47662591697, #47667713960, #47676209307, and #47677503675. In particular, the 05:50 UTC current-form source-capture schedule had no new run visible yet; do not infer that the schedule is disabled. Other cron definitions remain unchanged.
+- Supabase returned a critical `rls_disabled` advisory for `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. These tables are exposed to anon/authenticated roles without RLS. No DDL was run. Enabling RLS without carefully designed policies can block the application; owner review is required. Suggested SQL from Supabase:
+  ```sql
+  ALTER TABLE "public"."teams" ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE "public"."predictions" ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE "public"."match_statistics" ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE "public"."league_prediction_ledger" ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE "public"."epl_ai_market_pair_ledger" ENABLE ROW LEVEL SECURITY;
+  ```
+
+
+
 ### Repository and open PR state
 
 - Repository visibility is **public**. The GitHub branch API reports `main` as unprotected, with required status checks disabled. This is a governance limitation; do not change branch settings in this research task.
