@@ -6861,3 +6861,26 @@ Fresh PR metadata and exact diffs confirm the following; this supersedes any ear
 Supabase schema metadata still reports RLS disabled on five public tables: public.teams, public.predictions, public.match_statistics, public.league_prediction_ledger, and public.epl_ai_market_pair_ledger. These are exposed to anon/authenticated client roles. No RLS change was made; enabling RLS without reviewed policies could block the application. This remains a separate owner-controlled security decision.
 
 No PR was merged, no main ref changed, no Supabase write/DDL occurred, no paid provider request occurred, no artifact was downloaded, no protected target outcome was read, no production .pkl changed, and no schedule or other-agent configuration was changed. Frozen V2 candidate/protocol, 19-feature contract, original weights, active_lambda=0, shadow_lambda=1, and both separate gates remain unchanged.
+
+
+## 2026-12-07 19:52 UTC — correction after exact cross-branch workflow comparison
+
+This section supersedes the contradictory root-PR statements in the 2026-12-07 15:55 UTC and 19:47 UTC checkpoints above. I re-fetched each of the four workflow files from main, #1119, and #1130 and compared normalized executable YAML (blank lines and YAML comment lines removed).
+
+### Exact finding
+
+- **#1119 DOES change all four active source/forward workflows**: original forward preview, current-form source capture, current-form forward preview, and free real-quote diagnostic. Its eight-file diff also includes the recovery-candidate workflow, frozen-shadow validation workflow, and two test files.
+- For each of those four active workflow files, normalized executable YAML in #1119 and #1130 is **identical**. The only content difference is an explanatory comment line; no executable workflow difference was found.
+- Both branches set MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false, remove job-level Supabase credentials, scope credentials to guarded live steps, gate artifact uploads, pin checkout/setup-python/upload-artifact actions to immutable SHAs, and set persist-credentials:false.
+- #1119's broader workflow external-access regression suite covers the four active workflows, recovery/frozen-shadow entrypoints, live-step and artifact gates, credential scope, action pins, and schedule preservation. #1130 adds a separate validation workflow and extends the manual-quote-trigger test, but does not add a distinct executable hold for the four workflows.
+- Exact #1119 CI remains eight PR validation workflows SUCCESS plus exact push run #47703292966 SUCCESS (118 tests and production .pkl guard). Exact #1130 CI also passed, but its four workflow changes are functionally duplicate.
+
+### Correct integration decision
+
+- **#1119 is the single root default-deny hold PR to prefer for manual review.**
+- **Do not merge #1130 separately**; it duplicates the four workflow holds already present in #1119. Leave its state unchanged pending owner review; no PR was closed.
+- #1120 is based directly on #1119. #1122–#1129 are its sequential descendants. The safe sequence is manual review/merge of #1119, then restack and exact-head validate #1120 through #1129 in dependency order. Do not merge a child while its parent/base SHA is stale.
+- #1121 is a separate documentation PR based on main.
+- The previous 19:47 statement that #1130 is the distinct live root and #1119 does not touch the four active workflows was incorrect; the exact file comparison above is authoritative. The earlier comment #7486114583 on #1130, which identifies #1119 as the broader root and #1130 as redundant, is consistent with this verified result.
+
+No PR was merged or closed, no main ref changed, and no workflow schedule or other-agent configuration was modified.
