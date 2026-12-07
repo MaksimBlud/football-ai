@@ -6495,3 +6495,10 @@ Exact-head offline proof:
 ### Binding next step
 
 Do not re-enable any of these live steps until provider-issued source/inference scope and private artifact storage are independently verified. Do not infer model success from the successful workflow jobs: the four actual runs above produced **zero** new V2 shadow forecasts. The separate prospective evaluation gate remains **0/30**; no protected 2026/27 target outcomes were read. Preserve the frozen candidate SHA, 19 features, weights, `active_lambda=0`, `shadow_lambda=1`, and the existing 30-event contract.
+
+
+### Recovery-candidate entrypoint: why PR #1119 is also required
+
+A separate read of the main-branch `.github/workflows/recover-market-anchor-v2-candidate.yml` and `market_anchor_v2_saved_cohort_replay.py` found that this non-scheduled `workflow_dispatch` / relevant-`pull_request` entrypoint is not purely offline in main: `download_csv()` calls `requests.get` against Football-Data for the fixed 2016–2026 training seasons, and `build_training_frame()` passes those rows to `v2.fit_candidate_artifact()`. The workflow asserts the recovered candidate SHA and does not modify production `.pkl`, but it still performs automated provider downloads and an exact-reproduction fit.
+
+PR [#1119](https://github.com/MaksimBlud/football-ai/pull/1119), HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`, adds the default-false live flag and gates that download/refit, proof, and artifact-upload steps while retaining offline regressions. Its eight PR validation workflows all passed. The frozen candidate already exists on main with the expected SHA; do not run the network-backed recovery step until the provider scope is cleared. This is a separate hold from #1130, which covers the four forward/source workflows.
