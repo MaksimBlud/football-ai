@@ -6904,3 +6904,11 @@ The frozen current-form policy explicitly separates:
 2. Target-outcome evaluation gate: at least 30 unique eligible prospective forecasts from the frozen primary cohort must themselves have completed. Only then may the evaluator read exact target outcomes for diagnostic Brier/LogLoss scoring. Current eligible completed prospective forecasts remain 0/30, so this gate is CLOSED and no target outcomes have been read or scored.
 
 The evaluator's constant MIN_COMPLETED_ELIGIBLE_FORECASTS=30 and its early return before outcome_loader are present in #1129. The source capture's 130 completed fixtures do not open the separate evaluation gate. No gate, threshold, candidate, protocol, feature order, weight, or lambda was changed in this audit.
+
+
+## 2026-12-07 19:58 UTC — continuity PR revision status
+
+- Documentation-only PR #1121 remains Draft, base main 84c9f61e0750e73d052a600b201c04a912edb5ae, current HEAD cb9bf0aed9f3d6d40c20b885129a287d696c14bf.
+- Its only changed file is PROJECT_CONTINUITY.md. The exact commit currently has zero GitHub check-runs; no new CI validation is claimed. Earlier seven PR validation runs belong to prior HEAD f64b4b8d490f07cd0db7844dd08331fb54c78337 and must not be attributed to this commit.
+- #1119 remains open/Ready for review at exact HEAD 2ad94f559a4e43a65379d9857d7c625e6908bf6f. #1130 remains open/Ready for review at b0d7c156b31ec5c4335e5143521a9961ab297d1e but is functionally redundant with #1119 on all four active source/forward workflows. #1129 remains Draft at 58e4941cf6fe2bc372e7869436cb847f08a312cd, stacked on #1128.
+- No merge, branch-base change, schedule change, Supabase write/DDL, paid request, artifact download, target-outcome read, or production artifact change occurred.
