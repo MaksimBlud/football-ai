@@ -200,6 +200,8 @@ def require_personal_research_source_capture_scope(
         raise PermissionError("source-capture policy check time is in the future")
     if page_updated > checked.date():
         raise PermissionError("source-capture policy page update date is later than policy review")
+    if page_updated > reviewed_at.date():
+        raise PermissionError("source-capture policy page update date is later than policy review authorization")
     if (now_utc - checked).total_seconds() > 90 * 86400:
         raise PermissionError("source-capture policy review is stale")
 
