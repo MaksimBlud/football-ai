@@ -339,6 +339,8 @@ def require_personal_research_inference_scope(
         raise PermissionError("source policy check time is in the future")
     if page_updated > checked.date():
         raise PermissionError("source policy page update date is later than policy review")
+    if page_updated > reviewed_at.date():
+        raise PermissionError("source policy page was updated later than policy review")
     if (now_utc - checked).total_seconds() > 90 * 86400:
         raise PermissionError("source policy review is stale; refresh the policy review before inference")
 
