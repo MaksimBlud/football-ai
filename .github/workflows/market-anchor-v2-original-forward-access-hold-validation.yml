@@ -1,4 +1,4 @@
-name: Original V2 Forward Access Hold Validation
+name: Original V2 Live Source Access Hold Validation
 
 on:
   push:
@@ -6,6 +6,9 @@ on:
       - research/v2-original-forward-live-access-default-deny-20261207-run11
     paths:
       - ".github/workflows/serie-a-v2-forward-preview.yml"
+      - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
+      - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
+      - ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
       - ".github/workflows/market-anchor-v2-original-forward-access-hold-validation.yml"
       - "tests/test_serie_a_v2_manual_quote_trigger_contract.py"
   pull_request:
