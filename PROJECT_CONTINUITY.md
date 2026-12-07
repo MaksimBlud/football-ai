@@ -85,6 +85,23 @@
 - Next safe step: continue an offline source-rights/provenance feasibility review or harden the original V2 evaluator/source chain; do not activate Football-Data capture or inference without written compatible permission and private artifact storage.
 
 
+
+### 2026-12-07 12:26 UTC — prospective market-only evaluator restack, PR #1129
+
+- [PR #1129](https://github.com/MaksimBlud/football-ai/pull/1129) is Draft/HUMAN-MERGE only, stacked directly on #1128's exact base HEAD `aa4982e9369efbf66d0993d7c5f0f6e3630523bc`. Current PR HEAD: `12fd480288983c6711e6e5fe0fcb3369606b5a97`.
+- Restacks the preregistered pure evaluator, forward-artifact adapter, metadata-only completed-fixture gate, runner, selection policy, and evaluator workflow onto the current #1128 source-first/provider-policy chain. No model candidate, 19-feature definition, weight, scaler/imputer, lambda, selection rule, 24-hour limit, or 30-event gate was changed.
+- Preserves the supplementary market-only path: de-vigged market at `active_lambda=0` versus the original V2 research shadow at `shadow_lambda=1`. It never loads or substitutes the legacy XGBoost model or another incumbent. It always reports `review_signal=false` and cannot promote, publish, or bet.
+- The frozen three-way review path remains blocked because its preregistered non-legacy incumbent identity/artifact SHA is still unpinned. No incumbent was invented and no protocol amendment was made.
+- A new direct-reader bypass was found: the public `read_completed_fixture_gate(client)` could query the identity-only Supabase table directly without independently enforcing the owner flag, canonical main context, provider inference rights, and private storage. PR #1129 now fails closed before the first query and adds four direct-reader regressions for default-deny, canonical-main, provider-rights, and rights-before-query ordering.
+- The current #1128 source archive schema carries count and SHA identity attestations rather than a raw identity list. The evaluator bridge was adapted to verify the metadata/CSV/gate SHA equality, reconstruct the current source identity set from the hash-verified CSV, and check quote-date freshness against the metadata-only current gate. It does not weaken the source-before-quote contract.
+- First integration run [#47819169532](https://github.com/MaksimBlud/football-ai/actions/runs/47819169532) exposed 11 compatibility failures (308 passed): missing freshness adapter, old privacy lookup injection signature, direct-reader test assumptions, and an unlisted workflow inventory entry. These were fixed in the same branch; failures were not hidden or counted as success.
+- Final exact pushed-HEAD validation [#47819812335](https://github.com/MaksimBlud/football-ai/actions/runs/47819812335) completed SUCCESS on `12fd480288983c6711e6e5fe0fcb3369606b5a97`: **319 tests PASS**, Python 3.12 lock installed, evaluator/source-first compile passed, direct gate and workflow-inventory regressions passed, and the production `.pkl` diff guard passed.
+- The prospective evaluation workflow has no schedule and no paid-provider call. Its workflow-level live flag remains `false`; its only Supabase/outcome step is step-scoped and additionally requires canonical main. No live step ran in this CI. No Supabase query, source download/capture, quote read, feature inference, protected 2026/27 outcome read, training, production change, schedule change, main update, or merge occurred.
+- Existing provider-rights blocker is unchanged: Football-Data automated capture/inference remains denied, and the repository is public. Therefore no real prospective V2 forecasts exist and the 30-event evaluation gate remains unopened. The market-only evaluator is now integrated offline, but no Brier/LogLoss result exists.
+
+Next: keep #1129 stacked under #1128 and the earlier source-first chain; obtain human review in dependency order. Do not merge any child independently. After a compatible written provider grant and private storage are established, run only the frozen source-first capture and market-only V2 shadow path; read outcomes only after the preregistered 30-event gate.
+
+
 ## 2026-10-18 — Original V2: preregistered current-form forward-only source and quote pipeline (runtime proof pending)
 
 PRs #668 and #669 are now merged to main: exact original feature-builder parity is pinned to `historical_football_signal_lab.py` Git blob `401b3a0893371bfa4a488ec92a4a54af2678c8f7`, and the original lambda-1 shadow vector is pinned to an exact 1e-12 reference; stale SHA weight tampering fails closed. Latest main before this new branch: `a3db1325f9ad29d2cbf412e0f8e1d7a43642acbf`.
