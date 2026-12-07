@@ -18,7 +18,6 @@ from typing import Any, Mapping
 
 import pandas as pd
 import requests
-from supabase import create_client
 
 from market_anchor_v2_direct_access import require_v2_live_source_capture_access
 
@@ -177,6 +176,7 @@ def _read_completed_primary_event_metadata_unchecked(
 def read_completed_primary_event_metadata(client: Any, *, now: datetime) -> list[dict[str, Any]]:
     """Read only fixture identity metadata after owner flag, provider rights and privacy checks."""
     require_v2_live_source_capture_access()
+    from supabase import create_client
     return _read_completed_primary_event_metadata_unchecked(
         client, now=now, _authorization=_SOURCE_CAPTURE_INTERNAL_AUTHORITY
     )
