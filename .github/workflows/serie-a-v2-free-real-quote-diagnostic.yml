@@ -70,7 +70,7 @@ jobs:
 
       - name: Verify provider rights and private archive storage before any live access
         id: rights_preflight
-        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' && github.ref == 'refs/heads/main' }}
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -118,7 +118,7 @@ jobs:
             --output artifacts/serie_a_v2_historical_source_manifest.json \
             --raw-source-dir artifacts/serie_a_v2_source_capture
       - name: Recheck provider rights and private archive storage before any source artifact upload
-        if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' && github.event_name != 'push' && github.ref == 'refs/heads/main' && steps.rights_preflight.outputs.allowed == 'true' }}
+        if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ github.token }}

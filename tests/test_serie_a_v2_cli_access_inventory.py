@@ -83,6 +83,7 @@ def _guard_is_unconditional_and_precedes_boundaries(main, tree):
         "require_private_repository",
         "_require_current_form_forward_rights",
         "_require_current_form_source_capture_access",
+        "require_v2_live_source_capture_access",
     }
     direct_guards = [
         index for index, statement in enumerate(main.body)
@@ -241,21 +242,31 @@ def test_current_form_composite_guards_bind_owner_provider_rights_and_private_st
     source_tree = ast.parse(
         (ROOT / "serie_a_v2_current_form_source_capture.py").read_text(encoding="utf-8")
     )
-    source_guard = next(
+    source_main = next(
         node for node in source_tree.body
-        if isinstance(node, ast.FunctionDef)
-        and node.name == "_require_current_form_source_capture_access"
+        if isinstance(node, ast.FunctionDef) and node.name == "main"
     )
-    source_calls = {
-        _call_name(node.func) for node in ast.walk(source_guard)
+    source_guard_calls = {
+        _call_name(node.func) for node in ast.walk(source_main)
         if isinstance(node, ast.Call)
     }
-    assert "require_v2_live_access" in source_calls
-    assert "require_v2_source_capture_access" in source_calls
+    assert "require_v2_live_source_capture_access" in source_guard_calls
 
     access_tree = ast.parse(
         (ROOT / "market_anchor_v2_direct_access.py").read_text(encoding="utf-8")
     )
+    live_source_guard = next(
+        node for node in access_tree.body
+        if isinstance(node, ast.FunctionDef)
+        and node.name == "require_v2_live_source_capture_access"
+    )
+    live_source_calls = {
+        _call_name(node.func) for node in ast.walk(live_source_guard)
+        if isinstance(node, ast.Call)
+    }
+    assert "_require_owner_live_flag" in live_source_calls
+    assert "require_v2_source_capture_access" in live_source_calls
+
     for function_name, required_calls in (
         ("require_v2_inference_access", {
             "require_personal_research_inference_scope",
