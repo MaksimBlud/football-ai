@@ -6295,3 +6295,54 @@ The original candidate remains unchanged: SHA-256 `a9d5abc2eee762991a5272d8bb530
 5. Restack the remaining source-first/evaluator chain without importing the diverged history blindly.
 
 No main, Supabase, production `.pkl`, candidate weights, feature contract, evaluation protocol, schedules, or other agents were changed by this checkpoint.
+
+## 2026-12-07 — Original V2 source-first restack and current-form runtime audit
+
+This checkpoint supersedes the earlier 07:04 UTC operational snapshot where later CI and Supabase metadata were rechecked. It remains scoped exclusively to `MARKET_ANCHOR_1X2_V2`.
+
+### Main and frozen artifact
+
+- Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; no main update was performed.
+- The frozen candidate remains Git blob `ac1303f6b096664983fbf52443bd0a381b23ba21`, SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
+- The candidate has exactly 19 features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`.
+- The frozen feature-builder source blob is still exactly `401b3a0893371bfa4a488ec92a4a54af2678c8f7`; the as-of manifest verifies that pin and excludes every same-UTC-calendar-day historical fixture because historical source timestamps are date-only.
+- The feature manifest explicitly remains diagnostic-only: `independently_attested_information_time=false`, `eligible_for_frozen_prospective_cohort=false`.
+- Historical stability remains FAILED. The original protocol requires at least 4/6 prior seasons with both metrics better and >=95% bootstrap probability for each metric; the stored result is only 2/6, 68.31% Brier and 63.17% LogLoss. Active V2 therefore remains the exact de-vigged market; no superiority claim is supported.
+
+### Fresh read-only Supabase metadata
+
+Only fixture identity, season, source timestamps, and quote timestamps were selected; no score, result, settlement, or odds-value columns were read.
+
+- `SERIE_A`, season `2026-2027`: 133 rows and 133 distinct raw fixture identities, 2026-08-22 through 2026-11-30; latest persistence 2026-12-02 10:41:35 UTC.
+- All 133 Serie A rows have `source_updated_at_utc IS NULL`; they are not independently source-time-attested by that table.
+- `SERIE_A` odds snapshots: 625 total, 620 satisfy `snapshot_time_utc < created_at < commence_time_utc`, zero belong to future fixtures at this checkpoint. Latest snapshot remains 2026-10-13 14:48:53 UTC.
+- Thus the separate 30-event feature-input identity threshold is met numerically, but there is no approved, freshly archived, source-attested current-season capture and no future quote cohort.
+
+### Provider and storage blockers
+
+The provider-rights manifest carried by #1120 records:
+- automated source capture: `false`;
+- frozen inference: `false`;
+- AI model training: `false`;
+- commercial and public-product use: `false`;
+- no provider-issued automated-capture license or authorization evidence.
+
+This is a fail-closed project control, not a legal conclusion. The GitHub repository is still public, so it also fails the private-artifact-storage requirement. No provider download or source archive was attempted. The paid `Serie A Odds Snapshots` workflow remains `workflow_dispatch` only and was not triggered.
+
+### New source-first PR chain
+
+- [#1124](https://github.com/MaksimBlud/football-ai/pull/1124), exact HEAD `7f356e76a96b933a54d52c19db15c2bc2b1ee3fb`: source-capture PR workflow #47798542451 passed 27 tests, but dedicated source-first validation #47798531737 failed with 314 passed / 6 failed. The failures were stale source-workflow SHA pins, an overly broad workflow_run event condition, and static hold tests that did not match the compound/inline source-only guards.
+- [#1125](https://github.com/MaksimBlud/football-ai/pull/1125), child of #1124, exact HEAD `980cc1520c622e4eb943ab134cffb7a0da366d14`: fixes both exact workflow blob pins, restricts automatic forward preview to a successful scheduled source capture (without changing cron schedules), and corrects regression assertions for compound fail-closed conditions. Exact push validation [#47800001254](https://github.com/MaksimBlud/football-ai/actions/runs/47800001254) is SUCCESS: 320 tests passed and the production-model-artifact guard passed.
+- [#1126](https://github.com/MaksimBlud/football-ai/pull/1126), child of #1125, exact HEAD `029693c1823adad8188ca67ac31c1bd57852377d`: fixes a runtime capability omission in the current-form wrapper. The shared quote reader now requires the original-forward internal capability; the current-form wrapper had not supplied it after source preflight. The wrapper now passes the exact capability only through its guarded internal helper, with regression tests for capability identity, rejection without the wrapper capability, and source-preflight-before-quote-read ordering. Exact push validation [#47800375334](https://github.com/MaksimBlud/football-ai/actions/runs/47800375334) is SUCCESS: 322 tests passed and the production-model-artifact guard passed.
+
+All three PRs remain Draft and unmerged. HUMAN-MERGE is mandatory; the child PRs must be reviewed in dependency order. The earlier #1124 failed run is retained as historical evidence, not relabelled successful.
+
+### Current execution and evaluation status
+
+- The recent Actions list contains no 2026-12-07 scheduled run for the 05:50 current-form source capture, 06:13 free source diagnostic, or 08:18 current-form forward preview. The absence of a run does not prove a schedule is disabled.
+- The workflow_run current-form forward attempts #47798660865 and #47796957532 were skipped because their parent events did not satisfy the main/success allow condition.
+- Prospective eligible completed forecasts remain 0/30. The target-outcome read gate is closed; no 2026/27 target outcomes were read.
+- No Brier/LogLoss comparison on an admissible prospective cohort exists. Do not claim V2 beats the market.
+
+No production `.pkl`, model weights, feature order, scaler, imputer, protocol, Supabase rows/schema, main branch, paid-provider workflow, cron schedule, or other agent configuration was changed. No paid API request, Supabase write, quote read, target-outcome read, inference, training, bet, or promotion occurred in this checkpoint.
+
