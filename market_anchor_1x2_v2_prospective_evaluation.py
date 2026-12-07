@@ -333,7 +333,7 @@ def run_live_evaluation(client: Any, token: str, *, get=requests.get):
         "private_storage_verified": False,
     }
     private_storage = require_private_repository_for_source_artifacts(
-        os.environ.get("GITHUB_REPOSITORY", ""), token, get=get
+        os.environ.get("GITHUB_REPOSITORY", ""), token
     )
     base["private_storage_verified"] = private_storage["private"] is True
     base["private_storage_policy"] = private_storage["storage_policy"]
