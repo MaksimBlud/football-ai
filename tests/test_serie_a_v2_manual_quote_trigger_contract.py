@@ -226,7 +226,7 @@ ORIGINAL_V2_LIVE_WORKFLOWS = (
 def test_all_original_v2_live_workflows_use_immutable_action_pins():
     for path in ORIGINAL_V2_LIVE_WORKFLOWS:
         workflow = path.read_text(encoding="utf-8")
-        action_refs = re.findall(r"^\s*uses:\s*([^\s]+)", workflow, re.MULTILINE)
+        action_refs = re.findall(r"^\s*(?:-\s*)?uses:\s*([^\s]+)", workflow, re.MULTILINE)
         expected = [
             f"actions/checkout@{IMMUTABLE_ACTION_PINS['actions/checkout']}",
             f"actions/setup-python@{IMMUTABLE_ACTION_PINS['actions/setup-python']}",
