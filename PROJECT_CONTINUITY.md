@@ -6958,3 +6958,80 @@ The existing repair commit #1125 HEAD 980cc1520c622e4eb943ab134cffb7a0da366d14 i
 This restack also makes a direct-runtime gap explicit: main's serie_a_v2_live_diagnostic_report.py and serie_a_v2_current_form_source_capture.py do not yet contain the provider-rights/private-storage direct-entrypoint guards present in the #1120–#1125 source-first chain. The root workflow hold #1119 blocks scheduled/manual GitHub Actions live steps, while the source-first chain adds guards to direct Python entrypoints. Both layers are required before any authorized live use. No direct script was executed against provider or Supabase data.
 
 No main update, merge, PR close, Supabase write/DDL, paid request, quote read, target-outcome read, production artifact change, schedule change, or other-agent configuration change occurred.
+
+
+## 2026-12-07 21:54 UTC — historical feature-source hardening restacked and exact-head validated
+
+### Fresh-main and documentation state
+
+- Fresh default-branch commit remains `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- The current main `PROJECT_CONTINUITY.md` still ends with the 2026-10-10 website checkpoint. This documentation branch is the current recovery record; it remains a separate Draft PR #1121 and is not on main.
+- Documentation branch `research/v2-continuity-refresh-20261207-run11` compares 26 commits ahead / 0 behind main before this checkpoint. This update changes only `PROJECT_CONTINUITY.md`; no code, workflow, schedule, model, Supabase or production file is changed.
+
+### Root hold and current V2 chain
+
+- #1119 exact head `2ad94f559a4e43a65379d9857d7c625e6908bf6f` compares 8 commits ahead / 0 behind main and changes the recovery/frozen-shadow workflow plus all four active original-V2 source/forward workflows. Its exact PR validation has eight successful workflow runs; separate exact push run #47703292966 passed 118 tests and the production `.pkl` guard.
+- #1130 exact head `b0d7c156b31ec5c4335e5143521a9961ab297d1e` overlaps the same four active source/forward workflows. It has eight successful PR workflow runs plus its dedicated successful push validation #47859553184. It adds a separate offline validator/test extension but no distinct live-workflow hold. Prefer #1119 as the single broader root; do not merge both overlapping histories.
+- #1128 current exact head `e78fc31c31b9796ad23dcaa4c89da16f652be625` is based on #1127 and passed exact push validation #47917724655: 350 tests, compilation and production `.pkl` guard. Provider source-capture and inference permissions remain false; authorization remains null.
+- #1129 current exact head `0c3508dc13780199da9b726312254c26e4ffd033` is based on that exact #1128 head, 34 commits ahead / 0 behind, and passed #47917763027: 324 prospective/source-first tests plus 12 original shadow/runtime tests; production `.pkl` guard passed.
+- New child PR [#1131](https://github.com/MaksimBlud/football-ai/pull/1131) restacks the existing strict historical parser/count/identity hardening from the older #1075/#1083 line onto exact #1129 HEAD. It is three commits ahead / 0 behind #1129 and changes only the historical feature adapter, its tests, and the offline prospective-restack validation workflow. Exact head `ff76c990ff53416c9889f5f909ef4e9554a2cfd6`; exact push validation [#47927957907](https://github.com/MaksimBlud/football-ai/actions/runs/47927957907) SUCCESS. Exact-head assertion, Python 3.12 dependency installation, compilation, offline evaluator/source-first/historical-parser test step, and production `.pkl` diff guard all passed. This is push validation only; PR remains Draft and HUMAN-MERGE, stacked on #1129. Do not merge it independently.
+
+### Historical source parser finding and fix
+
+Main's `serie_a_v2_asof_feature_manifest.py` still used `pandas.to_datetime(..., dayfirst=True, format="mixed")`, accepted ambiguous date representations, and coerced historical count fields before exact integer validation. The selective restack restores the previously tested original-V2 safeguards without importing the old divergent branch:
+
+- Fixed-width ASCII Football-Data dates only: DD/MM/YY or DD/MM/YYYY.
+- Reject ISO/timestamp/non-string/invalid date tokens.
+- Exact finite nonnegative integer parsing for goals, corners and cards; reject fractional, negative, non-finite, noncanonical and unprovable large-float values.
+- Validate H/D/A against all goal comparisons.
+- Reject same-day canonical-team reuse after V2-local Atalanta BC → Atalanta normalization, while allowing unrelated teams to play on the same date.
+
+The original 19-feature builder, 30-match window, feature order, frozen candidate, protocol, and standalone CLI retirement remain unchanged. The new tests are synthetic/offline only.
+
+### Frozen candidate parity and gates
+
+Fetched main and #1129 exact candidate/protocol/current-form-policy files. All three Git blob SHAs match byte-for-byte:
+
+- Candidate: `ac1303f6b096664983fbf52443bd0a381b23ba21`; artifact SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
+- Protocol: `65729e9639720e67624c1481190aa22ae606f151`.
+- Current-form policy: `394a426c7ced81e27e12de61087a349bb972b612`.
+
+Candidate remains exactly 19 features, 20×2 weights, 3,799 training rows through 2026-06-30 23:59:59 UTC, `active_lambda=0`, `shadow_lambda=1`, historical stability gate FAILED, automatic promotion false. Feature-input gate is 30; target-outcome evaluation gate is separately 30. Eligible completed prospective forecasts remain 0/30; no target outcomes were read and no Brier/LogLoss comparison is available.
+
+### Provider rights
+
+The exact #1128 rights manifest still reports:
+
+- `research_use_permitted=true` only within the stated scope;
+- automated research source capture false;
+- frozen inference false;
+- AI training false;
+- provider-issued source-capture and inference licenses false;
+- `authorization=null`;
+- `rights_status=V2_FROZEN_INFERENCE_SCOPE_UNRESOLVED`.
+
+The two policy-page evidence notes are local paraphrases, not provider-issued permission. No live source capture or inference is authorized. The repository is still public, so public Actions artifacts are not an acceptable private source archive.
+
+### Fresh Supabase SELECT-only metadata
+
+The Serie A identity check must use `public.league_finished_results`, not `public.matches` (the latter currently contains EPL only). The query selected only league/season/date/team identity and source-update timestamp metadata—no score/result fields:
+
+- SERIE_A 2026-2027: 133 raw fixture rows and 133 distinct raw identities.
+- `source_updated_at_utc` missing on all 133.
+- Date range 2026-08-22 through 2026-11-30.
+
+The separate `public.odds_snapshots` query selected only league/event/timestamp metadata and applied strict chronology `snapshot_time_utc < created_at < commence_time_utc`:
+
+- SERIE_A: 625 snapshot rows, 63 distinct events, 620 strict pre-kickoff rows across 63 events.
+- Future strict pre-kickoff rows: 0.
+- Latest strict pre-kickoff snapshot: 2026-10-13 14:48:53 UTC.
+
+No quote values, target outcomes, scores or settlements were selected. No Supabase write/DDL occurred.
+
+### Supabase application security advisory
+
+Security Advisor still reports RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. These five tables are exposed to anon/authenticated client roles. Do not auto-enable RLS without designed policies; the recommended DDL remains unexecuted.
+
+### Safety and integration
+
+No main update, merge, production `.pkl` change, candidate/protocol/feature/weight/lambda change, Supabase write/DDL, paid request, quote read, protected outcome read, source capture, live inference, training/refit, bet, publication, promotion, schedule change or other-agent configuration change occurred. #1131 is a Draft child; #1119 remains the root human-review hold; #1120–#1129 remain a dependency chain. HUMAN-MERGE only.
