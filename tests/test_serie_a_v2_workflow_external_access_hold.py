@@ -116,6 +116,14 @@ WORKFLOWS = {
         "uploads": ("Archive recovered frozen V2 research candidate",),
         "upload": "Archive recovered frozen V2 research candidate",
     },
+    ".github/workflows/market-anchor-1x2-v2-prospective-evaluation.yml": {
+        "cron": None,
+        "live": (
+            "Verify source-before-quote artifacts and evaluate only after the frozen gate",
+        ),
+        "uploads": ("Archive metrics-only research report",),
+        "upload": "Archive metrics-only research report",
+    },
 }
 
 
@@ -285,6 +293,13 @@ CREDENTIAL_BINDINGS = {
         },
         "Recheck provider rights and private archive storage before any source artifact upload": {
             "GITHUB_REPOSITORY": "${{ github.repository }}",
+            "GITHUB_TOKEN": "${{ github.token }}",
+        },
+    },
+    ".github/workflows/market-anchor-1x2-v2-prospective-evaluation.yml": {
+        "Verify source-before-quote artifacts and evaluate only after the frozen gate": {
+            "SUPABASE_URL": "${{ secrets.SUPABASE_URL }}",
+            "SUPABASE_KEY": "${{ secrets.SUPABASE_KEY }}",
             "GITHUB_TOKEN": "${{ github.token }}",
         },
     },
@@ -793,6 +808,10 @@ run: |
 OFFLINE_PYTHON_STEPS = {
     ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": {
         "Verify source access, no paid credentials",
+    },
+    ".github/workflows/market-anchor-1x2-v2-prospective-evaluation.yml": {
+        "Install read-only original V2 evaluator dependencies",
+        "Compile and test artifact bridge without live outcomes",
     },
 }
 SECRET_BINDING_MARKERS = (
