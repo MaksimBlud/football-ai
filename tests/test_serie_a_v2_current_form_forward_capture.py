@@ -1044,15 +1044,21 @@ def test_current_form_quote_reader_receives_original_forward_capability(monkeypa
         forward_module, "fetch_saved_upcoming_serie_a_quotes", fake_reader
     )
     assert forward_module._fetch_saved_quotes_after_source_preflight(
-        client, now=now
+        client, now=now, _authorization=forward_module._FORWARD_INTERNAL_AUTHORITY
     ) == []
     assert calls == [(client, now, _ORIGINAL_FORWARD_INTERNAL_AUTHORITY)]
+
+    calls.clear()
+    with pytest.raises(PermissionError, match="unchecked current-form forward helper"):
+        forward_module._fetch_saved_quotes_after_source_preflight(client, now=now)
+    assert calls == []
 
 
 def test_current_form_main_calls_capability_reader_only_after_source_preflight():
     source = Path(forward_module.__file__).read_text(encoding="utf-8")
     main = source[source.index("def main()"):]
-    assert "quotes = _fetch_saved_quotes_after_source_preflight(client, now=now)" in main
+    assert "quotes = _fetch_saved_quotes_after_source_preflight(" in main
+    assert "_authorization=_FORWARD_INTERNAL_AUTHORITY" in main
     assert main.index("verify_latest_source_archive(") < main.index(
-        "_fetch_saved_quotes_after_source_preflight(client, now=now)"
+        "_fetch_saved_quotes_after_source_preflight("
     )
