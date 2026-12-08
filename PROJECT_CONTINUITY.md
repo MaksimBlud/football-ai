@@ -1,3 +1,30 @@
+## 2026-12-08 09:05 UTC — source-download budget artifact catalog integrity (PR #1137; exact CI PASS)
+
+**New finding:** the two existing V2 public-source download workflows share a rolling 170-hour per-workflow budget. Their budget reader validates `total_count`, exact page cardinality and stable totals, but its independent marker/legacy catalog loops did not reject malformed or repeated GitHub artifact IDs across pages. A shifting catalog could repeat an ID while omitting another reservation marker without changing the reported total, causing the budget guard to select an incomplete view of recent download attempts.
+
+**PR #1137** ([Draft; child of #1134](https://github.com/MaksimBlud/football-ai/pull/1137)) adds fail-closed positive-integer ID validation and cross-page uniqueness checks for both marker and legacy catalogs, before expired/non-main filtering. Offline regressions cover duplicate IDs across pages in both catalogs and malformed IDs (`true`, zero, negative, string, null). It changes only:
+- `serie_a_v2_public_source_download_budget.py`
+- `tests/test_serie_a_v2_public_source_download_budget.py`
+
+Base is exact #1134 HEAD `96bbe6395d12c33a6e49c8163b494084c822ce74`; final exact PR HEAD `8ddbc7b04f7ad9032fbaf25e6aa11efcd5aa7206`.
+
+**Exact final-head CI: 3/3 SUCCESS**
+- [Market Anchor 1X2 V2 Shadow Validation #48025654346](https://github.com/MaksimBlud/football-ai/actions/runs/48025654346): 12 frozen V2/runtime tests PASS; production `.pkl` guard PASS.
+- The same run's `prospective-market-only-restack-validation`: 350 tests PASS; production candidate diff guard PASS.
+- [Current-Form Source Capture PR validation #48025654422](https://github.com/MaksimBlud/football-ai/actions/runs/48025654422): 96 source/gate tests PASS. Live rights preflight, budget reservation, source download, recheck and artifact upload were all SKIPPED because `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`; no source was downloaded.
+
+The first candidate HEAD `3c0615fca5cc8a29ccfd846aa52e23bbab8d86e1` correctly failed one pre-existing pagination test because that test reused the same synthetic artifact ID across pages, so the new duplicate-ID guard fired before the test's intended changing-`total_count` assertion. The fixture was corrected to use distinct IDs on each page; the final HEAD above passed all checks. This was a test-fixture correction, not a weakening of the guard.
+
+**Fresh read-only Supabase state (identity/timing metadata only; no score/result columns selected):** Serie A 2026–27 has 143 rows and 143 distinct fixture keys, with 132 missing `source`, 132 missing `source_competition`, and all 143 missing `source_updated_at_utc`. Last match date is 2026-12-07; latest persistence is 2026-12-08 01:49:17 UTC. The 143 identity rows exceed the 30-event *feature-input* count, but do not open the separate target-outcome evaluation gate and do not prove source provenance.
+
+**Saved Serie A odds metadata:** 625 snapshots / 63 events; 620 satisfy `snapshot_time_utc < created_at < commence_time_utc`; zero strictly pre-kickoff snapshots belong to future events. Latest strictly pre-kickoff quote time remains 2026-10-13 14:48:53 UTC. No new prospective quote cohort is available.
+
+**Frozen candidate unchanged:** `MARKET_ANCHOR_1X2_V2` artifact SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 features, 20×2 weights, 3,799 training rows through 2026-06-30, `active_lambda=0`, `shadow_lambda=1`, historical stability gate FAILED. Target-outcome evaluation remains CLOSED; no eligible prospective 30-forecast cohort or Brier/LogLoss comparison exists.
+
+Provider rights remain unresolved in the SHA-pinned Football-Data manifest: automated source capture and frozen inference are denied pending provider clarification; AI model training, commercial use and public-product use are also denied. No live source request was attempted. Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; root #1119 remains open for HUMAN-MERGE. No PR was merged, no Supabase write/DDL, paid request, protected outcome read, production `.pkl` change, model/feature/weight/lambda change, or schedule change occurred.
+
+---
+
 ## 2026-12-08 08:05 UTC — alternative free-source rights triage (offline only)
 
 The current source-rights review was consolidated to avoid repeating provider audits. No provider request, account/key creation, source download, quote read, or Supabase operation was performed.
