@@ -266,12 +266,18 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
         raise ValueError("current-season CSV is empty or exceeds size limit")
     # Keep raw source tokens as strings: pandas' numeric inference can silently
     # normalize fractional or oversized source counts before validation.
-    frame = pd.read_csv(BytesIO(raw), low_memory=False, dtype=str)
+    frame = pd.read_csv(BytesIO(raw), low_memory=False, dtype=str, keep_default_na=False)
     missing = set(REQUIRED_COLUMNS) - set(frame.columns)
     if missing:
         raise ValueError("current-season source lacks required original V2 statistics: "
                          + ", ".join(sorted(missing)))
-    nonblank_dates = frame["Date"].notna() & frame["Date"].ne("")
+    # Do not silently drop a completed row whose date is empty. Pandas default
+    # NA-token inference is disabled above so literal source sentinels such as
+    # "NA" reach the strict date parser and fail closed.
+    blank_completed_dates = frame["Date"].eq("") & frame["FTR"].astype(str).str.strip().str.upper().isin(("H", "D", "A"))
+    if blank_completed_dates.any():
+        raise ValueError("completed current-season source row has a missing fixture date")
+    nonblank_dates = frame["Date"].ne("")
     parsed_date_values = {}
     for index in frame.index[nonblank_dates]:
         try:
