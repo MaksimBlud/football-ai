@@ -51,7 +51,7 @@ jobs:
       - name: Run offline provider-rights and frozen-contract regressions
         run: |
           python -m py_compile tests/test_market_anchor_v2_sportsapi_app_rights_audit.py
-          python -m unittest -v tests.test_market_anchor_v2_sportsapi_app_rights_audit
+          python -m unittest discover -s tests -p 'test_market_anchor_v2_sportsapi_app_rights_audit.py' -v
       - name: Enforce no production model artifact changes
         shell: bash
         run: |
