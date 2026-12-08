@@ -7706,3 +7706,43 @@ A code-level check against #1119's exact branch shows the substantive additions 
 Decision: keep #1119 as the single root PR; do not merge #1130 independently or create a duplicate restack. No unique production/runtime capability from #1130 is required for the root hold. If a future review finds a genuinely new assertion in #1130, it should be cherry-picked as a small child PR on #1119 only after checking for duplicate coverage.
 
 The root PR's exact-head recovery job confirms offline V2 regressions and the production-pickle hash guard SUCCESS; candidate rebuild, candidate attestation and candidate artifact upload are SKIPPED by the default-deny flag. Its exact-head shadow-test job confirms the synthetic original-V2 regression suite and no-production-pickle-change guard SUCCESS. Root PR remains open and HUMAN-MERGE only.
+
+
+## 2026-12-08 15:52 UTC — fresh-main, live-run and read-only Supabase recheck
+
+### GitHub state
+
+- Fresh `main` is still `84c9f61e0750e73d052a600b201c04a912edb5ae` (2026-12-06 11:05:01 UTC). The branch reports `protected=false`; required branch protection is disabled. No main update was made.
+- The current-main `PROJECT_CONTINUITY.md` blob is `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b` and still begins with the 2026-10-18 state. This documentation branch is the current refresh path.
+- Root default-deny PR [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-Draft and mergeable at exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`. GitHub lists **8/8 exact-head PR workflow runs SUCCESS**. The recovery job passed offline regressions and the production-pickle hash guard; candidate rebuild, candidate attestation and candidate artifact upload were skipped by the default-deny flag. This is branch CI evidence, not deployed protection: main remains unchanged until HUMAN-MERGE.
+- Exact-head follow-up validations remain successful: #1136 (1/1), #1138 (2/2), #1129 (1/1), and #1139 (7/7). All remain unmerged; dependent branches must retain their parent order.
+
+### Actual original and current-form V2 runs
+
+- Original Forward-Only run [#47925949196](https://github.com/MaksimBlud/football-ai/actions/runs/47925949196), 2026-12-07 21:42 UTC: **71 tests passed**. Real historical source attestation succeeded (10 CSV files / 3,800 historical matches; source archive SHA verified). The actual quote reader then reported `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `forecasts_created=0`, `paid_provider_calls=0`, and `supabase_writes=0`. Artifact ID `16106969395`, ZIP digest `1cd3100ce7ddeb49bba55eed3fc51b81326222c275e34f204fc60f3f76e1e7f1`.
+- Current-Form Source Capture run [#47880850205](https://github.com/MaksimBlud/football-ai/actions/runs/47880850205), 2026-12-07 17:36 UTC: SUCCESS. Its own report records **130** completed prior-day Serie A source rows, 10 frozen historical CSVs plus the current-season CSV (11 source files), the feature-input gate passed, and no paid calls, Supabase writes or target-outcome scoring. This is only the lagged-feature-input gate, not the evaluation gate.
+- Current-Form Forward-Only run [#47928197479](https://github.com/MaksimBlud/football-ai/actions/runs/47928197479), 2026-12-07 21:54 UTC: **53 tests passed**. It verified the parent source archive `16088171169`, SHA256 `5a866a7525251edd723fc0ff0f4f4af4a78351c57e07ccf8d14680ef25ac167b`, 11 source files and 130 current-season history rows. It reported `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, no paid calls and no writes. Artifact ID `16108039363`, ZIP digest `e6406c691fd591e20b9495b6ea9b35b4be23e68fc1e491a2dfe2cb287b3ba8fd`.
+- These are real successful infrastructure runs, but they created **zero new prospective V2 forecasts**. They do not establish predictive quality.
+
+### Read-only Supabase metadata (2026-12-08)
+
+Only metadata/identity fields and pre-match quote chronology were queried; no score, result, settlement or prediction-correctness columns were selected.
+
+- `league_finished_results`, Serie A season `2026-2027`: 143 rows / 143 distinct fixture identities; 132 rows lack `source`, 132 lack `source_competition`, and all 143 lack `source_updated_at_utc`. Last match date is 2026-12-07; latest persistence is 2026-12-08 01:49:17 UTC. These identity rows are not prospective forecasts and do not open the target-outcome gate.
+- `odds_snapshots`, SERIE_A: 625 snapshots across 63 events; 620 satisfy the strict chronology `snapshot_time_utc < created_at < commence_time_utc`; **zero future events** have a strict pre-kickoff quote. Latest strict snapshot is 2026-10-13 14:48:53 UTC.
+- No Supabase write or DDL was performed.
+
+### Frozen model and gates
+
+- Candidate SHA256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features, 20×2 weights, 3,799 training rows through 2026-06-30.
+- `active_lambda=0` remains exact de-vigged market fallback; `shadow_residual_lambda=1` remains research-only.
+- Historical stability gate remains FAILED. The target-outcome evaluation gate remains **0/30 eligible completed prospective forecasts**. The 130-row feature-input gate and 143 Supabase identities do not count toward those 30 forecasts.
+- No Brier/LogLoss comparison on an admissible independent prospective sample exists; no superiority claim is supported.
+
+### Supabase security advisory
+
+The current schema inspection again reports RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. This is a critical exposure warning for anon/authenticated roles. No DDL was applied, in accordance with the explicit no-Supabase-DDL constraint; remediation requires owner-approved policies, not merely enabling RLS and potentially breaking application access.
+
+### Binding interpretation
+
+The only demonstrated new fact is that the historical source-attestation and current-form source/forward infrastructure can complete its checks while correctly producing no forecasts when there are no eligible saved future quotes. The provider-rights HOLD and default-deny root remain necessary. Do not enable the Football-Data capture path, use paid odds calls, relax chronology, read target outcomes, or change the frozen candidate while these gates remain closed.
