@@ -1,3 +1,54 @@
+## 2026-12-08 11:45 UTC — new free-dataset rights/provenance triage (offline web review only)
+
+A fresh search found two additional top-five-league datasets with useful statistics, but neither is currently admissible for the original V2 source pipeline.
+
+### 11footy dataset — conditional non-commercial research lead; HOLD
+
+Repository: https://github.com/fm-devlab/11footy-dataset
+Dataset license: https://github.com/fm-devlab/11footy-dataset/blob/main/LICENSE
+Related project: https://github.com/fm-devlab/11footy
+
+Documented positives:
+- Top five European leagues, including Italy Serie A, with historical match/team statistics.
+- Match/team tables include goals, corners, yellow cards and red cards needed by the frozen V2 feature family.
+- Each release declares a `built_at` value; `SHA256SUMS` and an OpenSSH signature are documented, giving a potentially useful release-level integrity chain.
+- Dataset is described as rebuilt after each round.
+
+Blocking limitations:
+- The dataset license is CC BY-NC 4.0: non-commercial use only. The related application code is separately PolyForm Noncommercial. No commercial or paid-product use is authorized by those terms.
+- The inspected dataset README does not provide a complete per-row upstream source lineage or a source-observation timestamp for each match/statistic. A release `built_at` plus signed SHA can attest a release snapshot, but cannot prove when every underlying statistic first became available.
+- The dataset distinguishes official-report and live-feed statistic layers; the V2 historical training source uses Football-Data fields. Exact semantic parity for all 19 frozen inputs has not been demonstrated.
+- No dataset bytes were downloaded, no adapter was written, and no V2 feature calculation was run.
+
+Decision: retain only as a conditional non-commercial research lead. Before any use, require confirmation that the Football AI project/use is non-commercial, inspect the complete data-source/rights statement, pin a signed release, and run a read-only feature-parity audit against the exact frozen training source. It must not replace the original training source or alter the frozen candidate.
+
+### open-matchday — REJECT for current V2 ingestion
+
+Repository: https://github.com/oladeeayo/open-matchday
+Disclaimer: https://github.com/oladeeayo/open-matchday/blob/master/DISCLAIMER.md
+
+Documented positives:
+- Includes Serie A and other top-five competitions, with results, corners, cards and shots.
+- Publishes a daily build and exposes per-row `source` labels.
+
+Blocking limitations:
+- Its terms expressly limit the compilation to informational, non-commercial use and state that underlying provider terms continue to apply.
+- The disclaimer identifies upstream sources including Football-Data.co.uk, ESPN, FotMob, Soccerway, OpenLigaDB and fixturedownload, and explicitly says the compilation does not override those providers' terms.
+- The README reports uneven coverage: shots/fouls/cards and corner totals are available for only about 19% of result rows; it is not a complete 19-feature history.
+- The inspected schema documents a daily publication cadence, not a per-row first-observed timestamp. A repository build time alone cannot establish source-before-quote for every input.
+
+Decision: reject for current automated V2 ingestion. No data downloaded or imported.
+
+### qhtexas/football-dataset — not a rights workaround
+
+Repository: https://github.com/qhtexas/football-dataset/tree/main/datasets/serie-a
+
+Its Serie A README declares PDDL but explicitly identifies Football-Data.co.uk as the underlying source. A downstream PDDL declaration does not establish that the downstream publisher can waive the upstream provider's restrictions. It also does not provide the required per-row source-observation history. Decision: HOLD; no download or use.
+
+### Consequence for V2
+
+These candidates do not remove the existing provider-rights blocker. The current Football-Data manifest remains fail-closed. No source workflow was dispatched, no public CSV was fetched, no quote was read, and no target outcome was accessed. The next valid route is either written permission from the relevant rights holder or a dataset whose own license, upstream rights, source lineage, release timing, and 19-feature semantic parity can all be independently established.
+
 ## 2026-12-08 09:05 UTC — source-download budget artifact catalog integrity (PR #1137; exact CI PASS)
 
 **New finding:** the two existing V2 public-source download workflows share a rolling 170-hour per-workflow budget. Their budget reader validates `total_count`, exact page cardinality and stable totals, but its independent marker/legacy catalog loops did not reject malformed or repeated GitHub artifact IDs across pages. A shifting catalog could repeat an ID while omitting another reservation marker without changing the reported total, causing the budget guard to select an incomplete view of recent download attempts.
