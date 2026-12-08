@@ -7599,3 +7599,13 @@ A fresh metadata-only SELECT confirms the stored Serie A season key is `2026-202
 - latest strict pre-match snapshot: 2026-10-13 14:48:53.042620 UTC.
 
 These queries selected only fixture identity/timestamps/source metadata and odds-snapshot timestamps/counts. No score, result, settlement or target-outcome columns were selected. No writes or DDL occurred. The source-provenance gaps remain unchanged.
+
+
+### 2026-12-08 — PitchAPI audit restack and exact schema review
+
+- Existing PitchAPI audit [#973](https://github.com/MaksimBlud/football-ai/pull/973) was restacked onto current main `84c9f61e0750e73d052a600b201c04a912edb5ae`; it is now **1 commit ahead / 0 behind**, exact HEAD `388d5eb9355dbce44757ce68d600bdd47b424871`, with **10/10 exact-head checks SUCCESS**. No duplicate PR was created.
+- New official evidence: PitchAPI's comparison page says the service is **not a licensed feed for broadcast or betting integration** and does not resell another party's proprietary dataset. Its Terms allow broad use of API responses but expressly disclaim ownership of third-party competition data; upstream provider identities/licences remain undisclosed.
+- The OpenAPI `MatchStats` schema defines `MatchStatItem.key` and `title` as unconstrained strings, without an enum or stable field catalogue. The schema contains no literal corner field name. High-level corner/card availability therefore does not prove exact frozen V2 field semantics or per-fixture completeness.
+- Free REST scope remains current + previous season only, not the full historical fitting window. No historical per-match first-observed or correction timestamps are published. Local receipt UTC + immutable bytes + SHA could prove project-side source-before-quote, but that capture is not authorized or implemented.
+- Decision remains `HOLD_UPSTREAM_RIGHTS_AND_FEATURE_PARITY_UNVERIFIED`; no PitchAPI account/key/request/download, source archive, feature calculation, inference or model evaluation was performed.
+- Older PitchAPI audit PR #857 remains open and is not an independent authorization; #963 is closed unmerged. Use #973 as the current audited branch and do not merge duplicate audit branches independently.
