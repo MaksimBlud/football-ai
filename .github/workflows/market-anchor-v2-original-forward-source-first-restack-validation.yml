@@ -84,6 +84,7 @@ jobs:
           python -m pip check
       - name: Compile guarded original V2 entrypoints
         run: |
+          # Keep the shared artifact-catalog validator compiled in exact-head checks.
           python -m py_compile \
             serie_a_v2_forward_capture.py \
             serie_a_v2_frozen_shadow_preview.py \
