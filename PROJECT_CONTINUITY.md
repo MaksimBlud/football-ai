@@ -1,3 +1,31 @@
+## 2026-12-08 11:58 UTC — exact release freshness for alternative datasets
+
+Follow-up to the 11:45 UTC rights triage; metadata only, no dataset asset downloaded.
+
+### 11footy release metadata
+
+GitHub release API returned one release:
+- Tag: `11footy-2026-11-10`.
+- Release created: 2026-11-10 22:08:24 UTC.
+- Published: 2026-11-11 00:13:37 UTC.
+- Serie A asset: `italy.serie-a.db.xz`, 35,841,640 bytes.
+- The release includes `SHA256SUMS` and `SHA256SUMS.sig`; the README documents OpenSSH signature verification.
+
+The release is 27 days old at this review. It is a useful release-integrity design, but it does not establish a current 2026/27 update, source-provider rights, per-row first-observed times, or parity with the original Football-Data feature values. It remains HOLD and was not downloaded.
+
+### open-matchday latest build metadata
+
+Latest public commit:
+- SHA: `022e8f03d119263e5720587f855a284578cf9045`.
+- Commit time: 2026-12-08 10:38:07 UTC.
+- `build_summary.json` generated: 2026-12-08 10:30:47 UTC.
+- Serie A summary: 140 result rows, latest match date 2026-12-07, 240 fixtures, `corners: 0`, and warning `fotmob corners: fotmob blocked earlier in this run; using cache`.
+- `LEAGUE_INDEX.md` lists Serie A sources as fixturedownload + ESPN + fd.co.uk.
+
+This is fresh publication metadata, not proof that every row's underlying source was first observed at the build time. The public disclaimer still restricts use to non-commercial purposes and says upstream provider terms apply. The latest summary's corner field/warning also does not establish the coverage required for all 19 original V2 features. No CSV was downloaded or parsed.
+
+No alternative source is admitted. The frozen Football-Data source/rights hold remains unchanged.
+
 ## 2026-12-08 11:45 UTC — new free-dataset rights/provenance triage (offline web review only)
 
 A fresh search found two additional top-five-league datasets with useful statistics, but neither is currently admissible for the original V2 source pipeline.
