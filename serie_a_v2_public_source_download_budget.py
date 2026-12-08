@@ -107,6 +107,24 @@ def _validated_artifact_page(
     return artifacts, total_count, page * page_size < total_count
 
 
+def _validate_unique_artifact_ids(
+    artifacts: list[Any],
+    *,
+    seen_ids: set[int],
+    label: str,
+) -> None:
+    """Reject malformed or repeated GitHub artifact IDs across all catalog pages."""
+    for artifact in artifacts:
+        if not isinstance(artifact, Mapping):
+            raise ValueError(f"{label} listing contains a malformed item")
+        artifact_id = artifact.get("id")
+        if type(artifact_id) is not int or artifact_id <= 0:
+            raise ValueError(f"{label} listing contains a malformed artifact id")
+        if artifact_id in seen_ids:
+            raise ValueError(f"{label} listing contains a duplicate artifact id")
+        seen_ids.add(artifact_id)
+
+
 def discover_latest_download_attempt(
     *,
     token: str,
@@ -128,6 +146,7 @@ def discover_latest_download_attempt(
     page_size = 100
     max_pages = 3
     expected_total: int | None = None
+    seen_marker_artifact_ids: set[int] = set()
     for page in range(1, max_pages + 1):
         url = (
             f"{GITHUB_API}/actions/artifacts?name={MARKER_ARTIFACT_NAME}"
@@ -143,6 +162,11 @@ def discover_latest_download_attempt(
             label="download-attempt marker",
         )
         expected_total = total_count
+        _validate_unique_artifact_ids(
+            artifacts,
+            seen_ids=seen_marker_artifact_ids,
+            label="download-attempt marker",
+        )
         for artifact in artifacts:
             if not isinstance(artifact, Mapping):
                 raise ValueError("download-attempt marker listing contains a malformed item")
@@ -201,6 +225,7 @@ def discover_latest_download_attempt(
         raise ValueError("workflow path has no approved legacy source artifact")
     legacy_candidates: list[tuple[datetime, int, str]] = []
     expected_total = None
+    seen_legacy_artifact_ids: set[int] = set()
     for page in range(1, max_pages + 1):
         url = (
             f"{GITHUB_API}/actions/artifacts?name={legacy_name}"
@@ -216,6 +241,11 @@ def discover_latest_download_attempt(
             label="legacy source artifact",
         )
         expected_total = total_count
+        _validate_unique_artifact_ids(
+            artifacts,
+            seen_ids=seen_legacy_artifact_ids,
+            label="legacy source artifact",
+        )
         for artifact in artifacts:
             if not isinstance(artifact, Mapping):
                 raise ValueError("legacy source artifact listing contains a malformed item")
