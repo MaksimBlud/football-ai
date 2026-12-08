@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/v2-prospective-market-only-restack-on-1128-20261207-run11
+      - research/v2-historical-source-integrity-on-1129-20261207-run11
     paths:
       - "market_anchor_1x2_v2_*.py"
       - "market_anchor_v2_artifact_privacy.py"
@@ -21,6 +22,8 @@ on:
       - "tests/test_market_anchor_1x2_v2_*.py"
       - "tests/test_serie_a_v2_current_form_*.py"
       - "tests/test_serie_a_v2_frozen_shadow_preview.py"
+      - "serie_a_v2_asof_feature_manifest.py"
+      - "tests/test_serie_a_v2_asof_feature_manifest.py"
       - "tests/test_serie_a_v2_prequote_source_archive_gate.py"
       - "tests/test_serie_a_v2_workflow_external_access_hold.py"
       - "tests/test_serie_a_v2_public_source_download_budget.py"
@@ -71,7 +74,8 @@ jobs:
             market_anchor_v2_source_rights.py \
             serie_a_v2_current_form_source_capture.py \
             serie_a_v2_current_form_forward_capture.py \
-            serie_a_v2_frozen_shadow_preview.py
+            serie_a_v2_frozen_shadow_preview.py \
+            serie_a_v2_asof_feature_manifest.py
       - name: Run offline gate, evaluator, and source-first regressions
         run: |
           python -m pytest -q \
@@ -84,6 +88,7 @@ jobs:
             tests/test_serie_a_v2_current_form_source_capture.py \
             tests/test_serie_a_v2_current_form_forward_capture.py \
             tests/test_serie_a_v2_frozen_shadow_preview.py \
+            tests/test_serie_a_v2_asof_feature_manifest.py \
             tests/test_serie_a_v2_prequote_source_archive_gate.py \
             tests/test_serie_a_v2_workflow_external_access_hold.py \
             tests/test_serie_a_v2_public_source_download_budget.py
