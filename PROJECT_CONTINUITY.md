@@ -7547,3 +7547,34 @@ Only SELECT aggregates over fixture identity/provenance timestamps and quote chr
 6. Preserve the 30-primary-completed-event outcome-read gate. Only after it is satisfied may the independent market comparison be opened and Brier/LogLoss computed.
 
 No main change, merge, production `.pkl` change, Supabase write/DDL, paid request, quote read, target-outcome read, inference, training/refit, bet, promotion, schedule change or other-agent configuration change occurred in this run.
+
+
+## Verified V2 research addendum — 2026-12-08 14:15 UTC
+
+Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. No main mutation or PR merge occurred.
+
+### New source candidate audit — SportsAPI.app (distinct from SportAPI.ai)
+
+- New PR [#1139](https://github.com/MaksimBlud/football-ai/pull/1139), exact HEAD `d213bbd6aabb6dd490e4faf9a2b510f606c4bee4`, base main `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- Exact-head PR CI: **7/7 SUCCESS** — Research, Eredivisie, Product, Bundesliga, Serie A, Ligue 1, and Serie A Frozen V2 Shadow Tests. The shadow workflow's existing tests and the new offline audit jobs on Python 3.11 and 3.12 all passed.
+- Provider is `sportsapi.app` / 456MEDYA LTD; do not conflate it with `sportapi.ai` audited in PR #995.
+- Schema lists match-level `cornerKicks`, `yellowCards`, `redCards` and event detail `secondYellow`, which is promising schema overlap with the original 19 features. Exact Serie A per-fixture completeness and semantic parity remain unverified.
+- Free plan is 500 requests/day, 10/minute and seven days of history. Terms updated 2026-12-08 say Free is evaluation/testing/development only, not commercial; section 4's use/storage clause describes paid plans/free trials and leaves Free-plan raw storage ambiguous; rights end with the subscription. Upstream third-party field rights are not disclosed.
+- Decision: `HOLD_FREE_PLAN_NONCOMMERCIAL_AND_RETENTION_SCOPE`. No account/key, API call, download, feature calculation, inference, training, target-outcome read, or Supabase access. No integration.
+
+### New exact workflow provenance guard in prospective evaluator
+
+- Updated existing [PR #1129](https://github.com/MaksimBlud/football-ai/pull/1129), exact HEAD `c8351c156f8685fb4970b5365c5da4fb37fbed70`, base PR #1128 exact HEAD `e78fc31c31b9796ad23dcaa4c89da16f652be625`.
+- The evaluator's `workflow_run` trigger now requires exact upstream workflow path `github.event.workflow.path == '.github/workflows/serie-a-v2-current-form-forward-preview.yml'`, in addition to the existing name/branch/conclusion/event predicates. A regression assertion pins this path.
+- Exact-head validation [#48078027829](https://github.com/MaksimBlud/football-ai/actions/runs/48078027829): **2/2 jobs SUCCESS** (frozen V2 validation and prospective/source-first restack validation); production `.pkl` diff guard passed.
+- PR #1129 remains Draft and depends on #1128 → #1127 → #1126 → #1125. No merge.
+- Live-access remains false. This was offline validation only; no source/quote requests, Supabase access, or target-outcome reads.
+
+### Current frozen-model and gate state
+
+- Original candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
+- 19 original features, 20×2 weights, 3,799 training rows through 2026-06-30.
+- `active_lambda=0`; `shadow_residual_lambda=1`; historical stability gate FAILED.
+- Preregistered prospective completed-event outcome gate remains 0/30. No Brier/LogLoss comparison on an eligible independent sample exists; no superiority claim is supported.
+
+All changes above are in separate open PR branches. HUMAN-MERGE remains mandatory. No production `.pkl`, original weights/features/scaler, Supabase rows/schema, schedules, or other-agent settings were changed.
