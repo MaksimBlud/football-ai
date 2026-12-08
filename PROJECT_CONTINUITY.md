@@ -7844,3 +7844,31 @@ No Supabase write or DDL was performed.
 ### Binding conclusion
 
 The new diagnostic still has zero eligible quotes and zero scored forecasts. The feature-input count of 140 is not the 30-primary-completed-prospective-forecast evaluation gate. Prospective outcome gate remains 0/30. Independent Brier/LogLoss remains unavailable; no claim of V2 superiority over market is supported. Preserve `active_lambda=0` as the market and `shadow_lambda=1` as research only.
+
+## 2026-12-08 — external free-dataset candidate screen: open-matchday rejected for frozen V2
+
+A read-only review of the public [oladeeayo/open-matchday](https://github.com/oladeeayo/open-matchday) repository was performed as a potential free current-season source. No integration, API call, clone, or project change was made.
+
+### Non-outcome metadata and rights findings
+
+- Its README describes daily 2026/27 CSVs for 75 competitions, including Serie A, and states informational/non-commercial use only.
+- Its Serie A index lists the contributing sources as fixturedownload, ESPN and football-data.co.uk.
+- Its disclaimer says upstream provider terms continue to apply and the compilation does not override them. It describes football-data.co.uk and ESPN use as personal/non-commercial and requires attribution.
+- The README's source field is a single winning-row provider label; the documented schema does not expose a per-feature source attribution or provider-observed timestamp. The build summary supplies a repository generation time, not a source observation time for each match/statistic.
+- Therefore the repository does not establish immutable source-before-quote provenance for each of the 19 V2 feature inputs, and it does not supply provider-issued AI inference permission. The football-data upstream rights HOLD remains unresolved.
+
+Decision: `REJECT_FOR_FROZEN_V2_CAPTURE_AND_INFERENCE`. Do not substitute this compilation for the frozen Football-Data source or use it to calculate V2 features. Its non-commercial compilation terms do not cure upstream rights, feature-level provenance, or point-in-time archive gaps.
+
+References:
+- https://github.com/oladeeayo/open-matchday
+- https://github.com/oladeeayo/open-matchday/blob/master/README.md
+- https://github.com/oladeeayo/open-matchday/blob/master/DISCLAIMER.md
+- https://github.com/oladeeayo/open-matchday/blob/master/LEAGUE_INDEX.md
+- https://github.com/oladeeayo/open-matchday/blob/master/DATA_DICTIONARY.md
+- https://github.com/oladeeayo/open-matchday/blob/master/build_summary.json
+
+### Outcome-isolation procedural incident
+
+During this candidate screen, a single public 2026/27 Serie A results CSV was inadvertently fetched before the outcome gate. The file visibly contained completed-match score/result columns. Inspection stopped immediately upon recognizing that it was outcome-bearing. No score/result values were used in analysis, code, feature calculation, inference, tuning, selection, scoring, or documentation; no metric was calculated from it. The file must remain excluded and must not be revisited before the preregistered gate. This is recorded as a procedural access violation, not as evidence or a research result.
+
+The prospective outcome gate remains 0/30. No protected outcome was joined to a V2 forecast, and no Brier/LogLoss evaluation was performed. No Supabase write/DDL, provider call, project source archive, production artifact, model or weight change occurred.
