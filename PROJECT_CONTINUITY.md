@@ -1,3 +1,34 @@
+## 2026-12-08 02:56 UTC — exact PR-event validation and artifact-level forward evidence
+
+This checkpoint records the additional PR-event validation and exact artifact metadata verified after the prior 02:08 UTC note. Main and the frozen candidate remain unchanged.
+
+### PR #1134: third exact-head CI path confirmed
+
+- PR [#1134](https://github.com/MaksimBlud/football-ai/pull/1134) remains Draft, based on exact parent #1133 HEAD `8e6339b34356e8b97172ae232eb7f8c570015e73`; final head remains `96bbe6395d12c33a6e49c8163b494084c822ce74`.
+- In addition to its two exact-branch push validations, PR-event run [#47968108237](https://github.com/MaksimBlud/football-ai/actions/runs/47968108237) completed SUCCESS with both jobs successful.
+- Job `147146929658` explicitly asserted `HEAD == 96bbe6395d12c33a6e49c8163b494084c822ce74`, ran **343 tests**, and its `git diff origin/main...HEAD -- '*.pkl'` guard passed.
+- Job `147146929975` validated the synthetic merge commit `86ff0b0c18821d7849f27d6839acf5420039dfdc` and passed **12** frozen-shadow/runtime tests.
+- This is offline/synthetic validation only; it is not a live source capture or a V2 forecast. #1134 remains a child of #1133 and must not be merged independently of the complete source-rights/root chain.
+
+### Exact output-artifact evidence from main Current-Form Forward-Only
+
+- Main run [#47928197479](https://github.com/MaksimBlud/football-ai/actions/runs/47928197479) completed SUCCESS on main `84c9f61e0750e73d052a600b201c04a912edb5ae`; its offline test step passed **53 tests**.
+- Its forward report verified source artifact `16088171169`, ZIP SHA-256 `5a866a7525251edd723fc0ff0f4f4af4a78351c57e07ccf8d14680ef25ac167b`, with 10 historical CSVs / 3,930 rows plus 130 current-season feature-input rows. Parent source run `47880850205` was SUCCESS and completed at `2026-12-07T17:37:39Z`; source observation was `17:37:34Z`.
+- The actual forward report at `2026-12-07T21:55:20Z` recorded `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, `paid_provider_calls=0`, and `production_or_supabase_writes=0`. It therefore produced **no forecast**.
+- Despite zero quotes/forecasts, the main workflow uploaded Actions artifact `16108039363` (443,028 bytes), ZIP SHA-256 `e6406c691fd591e20b9495b6ea9b35b4be23e68fc1e491a2dfe2cb287b3ba8fd`. The repository is public; this is additional concrete evidence that the unmerged default-deny/private-artifact hold remains necessary. Do not treat successful upload as provider permission or as an approved durable archive.
+
+### Current read-only pre-match market metadata
+
+A fresh SELECT used only `league`, `event_id`, `snapshot_time_utc`, `created_at`, and `commence_time_utc` from `public.odds_snapshots`; no odds values or outcomes were selected. For Serie A: **625** rows, **63** distinct events, **620** rows satisfying `snapshot_time_utc < created_at < commence_time_utc`, latest snapshot `2026-10-13 14:48:53.042620Z`, and **0** future events with that strict ordering. No new prospective market quote is available.
+
+### Binding state
+
+Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. Root hold #1119 is still open and unmerged; the current main workflows remain live until the owner manually merges the reviewed root. Original candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 features, 20×2 weights, `active_lambda=0`, `shadow_lambda=1`, failed historical stability gate and 0/30 prospective outcome gate are unchanged. No outcomes were read, no Brier/LogLoss comparison exists, and no superiority claim is available.
+
+No merge, main update, production `.pkl` change, Supabase write/DDL, paid request, schedule change, promotion, bet, or other-agent configuration change occurred.
+
+---
+
 ## 2026-12-07 21:02 UTC — provider-evidence timestamp repair and exact evaluator restack
 
 This checkpoint supersedes the earlier #1128/#1129 head references below. Main and all protected model state remain unchanged.
