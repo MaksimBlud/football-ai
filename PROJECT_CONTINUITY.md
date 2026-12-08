@@ -7684,3 +7684,25 @@ Technical fit is promising but not yet sufficient for admission:
 Decision: `HOLD_PROVIDER_RIGHTS_AND_FEATURE_PARITY`. It is a technically stronger current-form candidate than results-only feeds, and a project-side source-before-quote design could archive exact response bytes with UTC receipt time and SHA before any quote. However, that would prove only when this project possessed the response; it would not supply missing upstream rights or prove provider first-publication time. Before any use, obtain written confirmation for private model research, derived model inference/publication and retention; verify the free 2026/27 season/fixture coverage and exact statistical semantics against the frozen Football-Data feature builder; then build offline source/quote/SHA tests. Do not call the API or create an account/key until those rights questions are resolved.
 
 No API account/key, request, response download, odds endpoint, paid request, source archive, feature calculation, inference, training, Supabase access/write/DDL or integration was performed.
+
+
+### Code-level duplicate audit of PR #1130 — 2026-12-08
+
+Compared exact commits:
+
+- Root PR #1119: `2ad94f559a4e43a65379d9857d7c625e6908bf6f`.
+- Competing root PR #1130: `b0d7c156b31ec5c4335e5143521a9961ab297d1e`.
+- GitHub compare: `diverged`, #1130 is 16 commits ahead and 8 behind #1119; six files differ.
+
+The six changed files in #1130 are the same four V2 live workflows, `tests/test_serie_a_v2_manual_quote_trigger_contract.py`, and one new `.github/workflows/market-anchor-v2-original-forward-access-hold-validation.yml`.
+
+A code-level check against #1119's exact branch shows the substantive additions are redundant:
+
+- #1119 already has `tests/test_serie_a_v2_workflow_external_access_hold.py` with explicit tests that all live V2 workflows default to `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`, every live step and artifact upload is gated, original daily cron strings are preserved, immutable action SHAs are pinned, checkout credentials are not persisted, token permissions are read-only, and production `.pkl` changes are rejected.
+- #1119's `serie-a-frozen-v2-shadow-tests.yml` already runs `tests/test_serie_a_v2_manual_quote_trigger_contract.py` on both the exact root branch push and pull-request path, with the same offline dependencies and production-pickle diff guard.
+- #1130 adds three manual-quote tests for default-deny, preserved schedules and action pins, but these are covered by the broader root-hold test suite above.
+- #1130's new validation workflow repeats the exact-head offline validation already provided by #1119's branch-only frozen-shadow workflow.
+
+Decision: keep #1119 as the single root PR; do not merge #1130 independently or create a duplicate restack. No unique production/runtime capability from #1130 is required for the root hold. If a future review finds a genuinely new assertion in #1130, it should be cherry-picked as a small child PR on #1119 only after checking for duplicate coverage.
+
+The root PR's exact-head recovery job confirms offline V2 regressions and the production-pickle hash guard SUCCESS; candidate rebuild, candidate attestation and candidate artifact upload are SKIPPED by the default-deny flag. Its exact-head shadow-test job confirms the synthetic original-V2 regression suite and no-production-pickle-change guard SUCCESS. Root PR remains open and HUMAN-MERGE only.
