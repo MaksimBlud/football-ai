@@ -7578,3 +7578,24 @@ Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. No main mutation 
 - Preregistered prospective completed-event outcome gate remains 0/30. No Brier/LogLoss comparison on an eligible independent sample exists; no superiority claim is supported.
 
 All changes above are in separate open PR branches. HUMAN-MERGE remains mandatory. No production `.pkl`, original weights/features/scaler, Supabase rows/schema, schedules, or other-agent settings were changed.
+
+
+### Supabase exact season-key clarification — 2026-12-08 14:30 UTC
+
+A fresh metadata-only SELECT confirms the stored Serie A season key is `2026-2027` (not `2026/27`). This exact filter is required for repeatable queries.
+
+`public.league_finished_results`, filter `league='SERIE_A' AND season='2026-2027'`:
+- 143 rows and 143 raw fixture identities;
+- `source IS NULL`: 132;
+- `source_competition IS NULL`: 132;
+- `source_updated_at_utc IS NULL`: 143;
+- latest match date: 2026-12-07;
+- latest persisted timestamp: 2026-12-08 01:49:17.161745 UTC.
+
+`public.odds_snapshots`, filter `league='SERIE_A'`:
+- 625 snapshots across 63 events;
+- 620 rows satisfy `snapshot_time_utc < created_at < commence_time_utc`, covering 63 events;
+- future events with a strict pre-match snapshot: 0;
+- latest strict pre-match snapshot: 2026-10-13 14:48:53.042620 UTC.
+
+These queries selected only fixture identity/timestamps/source metadata and odds-snapshot timestamps/counts. No score, result, settlement or target-outcome columns were selected. No writes or DDL occurred. The source-provenance gaps remain unchanged.
