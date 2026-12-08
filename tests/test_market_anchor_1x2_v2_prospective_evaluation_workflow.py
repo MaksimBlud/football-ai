@@ -52,6 +52,7 @@ def test_prospective_evaluation_workflow_is_main_only_and_has_no_schedule_or_pai
     assert guard in job and job.index(guard) < job.index("    env:")
     assert "github.event_name == 'workflow_dispatch'" in job
     assert "github.event_name == 'workflow_run'" in job
+    assert "github.event.workflow.path == '.github/workflows/serie-a-v2-current-form-forward-preview.yml'" in job
     assert "github.event.workflow_run.event == 'schedule'" in job
     assert "github.event.workflow_run.event == 'workflow_dispatch'" in job
     assert "github.event.workflow_run.event == 'workflow_run'" in job
