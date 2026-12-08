@@ -7660,3 +7660,27 @@ Decision: `REJECT_FREE_TIER_FOR_FROZEN_V2_FEATURE_INGESTION`. It cannot supply t
 - Root PR [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-Draft, mergeable and unmerged at exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`. The GitHub workflow-run API enumerates eight completed exact-head PR workflow runs, all SUCCESS. In the recovery job, offline regressions and the production-pickle hash guard passed; candidate rebuild, candidate attestation and candidate artifact upload were SKIPPED by the default-deny flag. Main therefore still contains the pre-merge live workflow configuration; do not treat the PR CI as deployed protection.
 
 No workflow was dispatched or rerun. No paid request, Supabase write/DDL, production model change, protected-outcome read, schedule change or merge occurred.
+
+
+### New technical candidate — API-Football / API-Sports free tier (2026-12-08)
+
+Official pages re-read:
+
+- Pricing: https://www.api-football.com/pricing/
+- Terms: https://www.api-football.com/terms
+- Coverage (page states last update 2026-12-08): https://www.api-football.com/coverage
+- V3 documentation: https://www.api-football.com/documentation-v3
+- Rate-limit guidance (2026-06-12): https://www.api-football.com/news/post/how-ratelimit-works
+
+Technical fit is promising but not yet sufficient for admission:
+
+- Published Free plan: 100 requests/day, 10 requests/minute; the pricing page lists the Statistics endpoint and all other endpoint categories, while stating that free plans are limited by available seasons.
+- The fixtures endpoint supports up to 20 fixture IDs in one `ids` request and documents a combined response including fixture events, lineups, statistics and players. This may reduce the number of source requests for a whole matchday.
+- Fixture statistics explicitly list `Corner Kicks`, `Yellow Cards` and `Red Cards`; fixture records provide the score fields needed for the original V2 goal/points inputs.
+- The API exposes a per-competition `statistics_fixtures` coverage flag, but its own documentation warns that coverage varies by season and fixture and that `true` does not guarantee 100% availability. The public coverage page lists the five top leagues and is dated 2026-12-08, but the reviewed page does not provide a reliable machine-readable per-fixture completeness guarantee. Exact free-plan 2026/27 entitlement remains unverified.
+- Documentation gives approximate update frequencies (fixture data every 15 seconds, fixture statistics every minute), but the terms say availability and update timing are not guaranteed; some competitions may report a final status with delayed update.
+- The terms say data are obtained from partners, disclaim a licence to use/publish the supplied data on user applications, websites or products, and put responsibility for obtaining permissions on the user. They also warn that some sports data are subject to third-party league/federation/event-organizer rights and that the provider grants no commercial rights in those competitions. The terms do not identify upstream partners or field-level licences and were last updated 2025-05-21.
+
+Decision: `HOLD_PROVIDER_RIGHTS_AND_FEATURE_PARITY`. It is a technically stronger current-form candidate than results-only feeds, and a project-side source-before-quote design could archive exact response bytes with UTC receipt time and SHA before any quote. However, that would prove only when this project possessed the response; it would not supply missing upstream rights or prove provider first-publication time. Before any use, obtain written confirmation for private model research, derived model inference/publication and retention; verify the free 2026/27 season/fixture coverage and exact statistical semantics against the frozen Football-Data feature builder; then build offline source/quote/SHA tests. Do not call the API or create an account/key until those rights questions are resolved.
+
+No API account/key, request, response download, odds endpoint, paid request, source archive, feature calculation, inference, training, Supabase access/write/DDL or integration was performed.
