@@ -7580,7 +7580,7 @@ Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. No main mutation 
 All changes above are in separate open PR branches. HUMAN-MERGE remains mandatory. No production `.pkl`, original weights/features/scaler, Supabase rows/schema, schedules, or other-agent settings were changed.
 
 
-### Supabase exact season-key clarification — 2026-12-08 14:30 UTC
+### Supabase exact season-key clarification — independently rechecked 2026-12-08
 
 A fresh metadata-only SELECT confirms the stored Serie A season key is `2026-2027` (not `2026/27`). This exact filter is required for repeatable queries.
 
