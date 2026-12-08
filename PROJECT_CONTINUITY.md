@@ -7922,3 +7922,56 @@ Only fixture identity/source metadata and quote timestamps were selected; no sco
 
 Frozen candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 features and 20×2 weights remain unchanged; `active_lambda=0`, `shadow_lambda=1`. The 140-event feature-input count is not the prospective evaluation gate. Prospective outcome gate remains 0/30, historical stability remains FAILED, and independent Brier/LogLoss remain unavailable. No claim of V2 superiority over market is supported.
 
+
+## 2026-12-08 21:53 UTC — exact-main, root-hold, live-forward and pre-match metadata checkpoint
+
+### Main and branch safety
+
+- Fresh `main` remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; latest commit message is `revert accidental V2 test-file addition from research automation`.
+- Branch metadata reports `protected=false`, with required status-check enforcement off. Repository rulesets API returned an empty list. No protection setting was changed.
+- Reverted parent commit `1f55c0a9e7f33570c06ee8358db9796d5acb2a52` had added an 862-line test module whose autouse fixture monkeypatched `runner._require_live_evaluation_access` to a no-op. Current main commit `84c9f61...` removes that test file. This is a reverted test-only main-branch incident; no production model file was changed by the revert. Do not reintroduce the bypass fixture.
+- [Safe Engineering Agent Auto-Merge run #48159741116](https://github.com/MaksimBlud/football-ai/actions/runs/48159741116) completed SUCCESS but its job log explicitly reports `SAFE_AUTO_MERGE_HEALTHY_NOOP: no eligible bot PR with verified six-check CI`. No PR was merged by this run.
+
+### Root default-deny PR
+
+- [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-Draft, mergeable, and unmerged.
+- Exact HEAD: `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; exact-head commit API currently reports **9/9 successful check-runs** (including two `shadow-tests` entries), all bound to that SHA.
+- Its eight-file diff sets `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`, gates six original-V2 source/forward/recovery workflow paths and artifact uploads, removes job-wide Supabase credentials, pins the existing actions, and preserves existing cron expressions.
+- HUMAN-MERGE remains mandatory. Do not merge this PR or alter main from automation.
+
+### Latest real main forward runs
+
+**Original V2 Forward-Only Preview**
+- [Run #48151503238](https://github.com/MaksimBlud/football-ai/actions/runs/48151503238) completed SUCCESS on main SHA `84c9f61...`.
+- Real source attestation verified artifact `16197017789`, parent run `48126956039`, ten frozen pre-prospective CSVs / 3,800 historical rows, and the archive SHA.
+- Forward result: `future_quotes_checked=0`, `quotes_seen=0`, `v2_diagnostic_previews_captured=0`, `eligible_for_frozen_prospective_cohort=false`; paid calls 0, Supabase writes 0, no-bet true.
+- Output artifact `16210657344`, SHA-256 `0c27d25d4effb6da9408575bbb811ef00d11f37d6e8158f28be2675fae306366`, 1,458 bytes; not downloaded or opened.
+
+**Current-Form Forward-Only Preview**
+- [Run #48154097679](https://github.com/MaksimBlud/football-ai/actions/runs/48154097679) completed SUCCESS on the same main SHA.
+- It verified source artifact `16193766261`, parent run `48115920737`, exact workflow path `.github/workflows/serie-a-v2-current-form-source-capture.yml`, candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, and source archive SHA `de3a4401aeaffe17ea1dc5a546e524e7016eccf94c8b9fcc9285ef850bf369`.
+- The source manifest reported 10 old-season CSVs / 3,800 historical rows plus the separately gated current-season history / 140 completed prior fixtures; 11 files total. Parent run completed before forward verification; source age at verification was 11,595 seconds.
+- Forward result: `quotes_seen=0`, `v2_current_form_shadow_captured=0`; `target_outcomes_read=false`, `target_outcomes_scored=false`, `target_outcome_evaluation_gate_open=false`; paid calls 0, production/Supabase writes 0, no-bet true. Zero per-quote block counters mean no quote rows existed to classify, not that any quote passed.
+- Output artifact `16212890348`, 444,226 bytes, SHA-256 `f68a3c8894d95eab7092f6693ad3ba82997591f9fad0e2ae192005817fc6acfd`; not downloaded or opened.
+
+Both current main forward job logs show `SUPABASE_URL` and `SUPABASE_KEY` in the job environment and show the live attestation/forward steps actually ran. The output counters are read-only and zero-write, but the live credential scope and public artifact publication remain unsafe while the repository is public and provider-rights HOLD is unresolved. The root #1119 default-deny diff addresses this; it is not yet on main.
+
+### Fresh Supabase SELECT-only pre-match metadata
+
+- `public.odds_snapshots`, `SERIE_A`: 625 rows, 63 event IDs, 620 strict pre-match rows, 63 events with at least one strict pre-match row, **0 future strict pre-match rows**; latest strict pre-match snapshot `2026-10-13 14:48:53.04262+00`.
+- Strict predicate: `snapshot_time_utc < created_at < commence_time_utc`. No odds values or outcomes were selected.
+- `public.league_finished_results`, `SERIE_A`, season `2026-2027`: 143 fixture identity rows / 143 distinct date-home-away identities; 132 missing `source`, 132 missing `source_competition`, and all 143 missing `source_updated_at_utc`; fixture dates 2026-08-22 through 2026-12-07; latest persistence timestamp 2026-12-08 01:49:17 UTC. The query selected identity/provenance metadata only, not score/result columns.
+- No Supabase write or DDL was performed.
+
+### Frozen candidate verification
+
+- Main candidate file blob SHA: `ac1303f6b096664983fbf52443bd0a381b23ba21`.
+- Embedded frozen artifact SHA-256: `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
+- Exact original feature order is 19 features; weight matrix is 20×2 including intercept; training rows 3,799 through 2026-06-30.
+- Candidate retains `active_lambda=0`, `shadow_residual_lambda=1`, `stability_gate_passed=false`, `automatic_promotion=false`, `opened_2026_27_outcomes_used=false`.
+- Current-form policy blob SHA `394a426c7ced81e27e12de61087a349bb972b612` remains preregistered. Its feature-input gate is separate from target-outcome evaluation: it requires 30 completed primary fixture identities using only date/home/away fields; the target-outcome gate still requires 30 eligible prospective forecasts completed before any target outcome read.
+- Prospective target-outcome gate remains **0/30**. No Brier/LogLoss comparison or market-superiority claim is available.
+
+### Binding conclusion
+
+The source archive SHA and parent-run chronology are now proven by actual forward runtime, but both latest forward jobs found zero saved quotes and generated zero forecasts. Main still executes live workflows with job-wide credentials until #1119 is manually merged; provider-issued automated capture/inference permission is not established. Keep all source capture/inference blocked pending rights and private-storage clearance. No weights, feature order, scaler/imputer, candidate, production `.pkl`, Supabase data/schema, schedules, main, or other agents were changed in this checkpoint.
