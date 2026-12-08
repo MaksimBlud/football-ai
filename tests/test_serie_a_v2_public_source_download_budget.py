@@ -323,20 +323,21 @@ def test_artifact_catalog_total_count_must_remain_stable_across_pages():
         "&per_page=100&page=2"
     )
     unrelated = {
-        "id": 99,
         "name": budget.MARKER_ARTIFACT_NAME,
         "expired": False,
         "created_at": "2026-11-01T00:00:00Z",
         "workflow_run": {"id": 123, "head_branch": "feature", "head_sha": SHA},
     }
+    first_page = [{**unrelated, "id": artifact_id} for artifact_id in range(1, 101)]
+    second_page = [{**unrelated, "id": 101}, {**unrelated, "id": 102}]
     calls = []
 
     def get(url, **kwargs):
         calls.append(url)
         if url == first_url:
-            return FakeResponse(url, {"total_count": 101, "artifacts": [unrelated] * 100})
+            return FakeResponse(url, {"total_count": 101, "artifacts": first_page})
         if url == second_url:
-            return FakeResponse(url, {"total_count": 102, "artifacts": [unrelated] * 2})
+            return FakeResponse(url, {"total_count": 102, "artifacts": second_page})
         raise AssertionError(f"unexpected GitHub API URL: {url}")
 
     with pytest.raises(ValueError, match="total_count changed"):
