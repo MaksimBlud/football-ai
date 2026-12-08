@@ -258,7 +258,7 @@ def test_github_source_catalog_requires_main_sha_and_does_not_trust_missing_dige
     calls=[]
     def get(url,headers,timeout):
         calls.append(url)
-        return Response({"artifacts": [
+        return Response({"total_count": 2, "artifacts": [
             {"id": 123, "name": ARTIFACT_NAME,"expired":False,
              "workflow_run":{"head_branch":"main", "id":456,"head_sha":"a"*40},
              "digest":"sha256:"+"a"*64,
@@ -273,7 +273,7 @@ def test_github_source_catalog_requires_main_sha_and_does_not_trust_missing_dige
     assert len(calls) == 1
 
     def invalid(url,headers,timeout):
-        return Response({"artifacts": [
+        return Response({"total_count": 1, "artifacts": [
             {"id": 125, "name": ARTIFACT_NAME,"expired":False,
              "workflow_run":{"head_branch":"main", "id":456,"head_sha":"a"*40},
              "digest":None, "created_at":"2026-10-13T15:00:00Z"},
@@ -508,7 +508,7 @@ def test_catalog_rejects_missing_parent_run_identity_even_with_valid_digest(monk
     class Response:
         def raise_for_status(self): pass
         def json(self):
-            return {"artifacts":[
+            return {"total_count": 1, "artifacts":[
                 {"id": 234,"name":ARTIFACT_NAME,"expired":False,
                  "workflow_run":{"head_branch":"main"},
                  "digest":"sha256:"+"a"*64,
