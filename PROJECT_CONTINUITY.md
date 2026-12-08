@@ -1,3 +1,42 @@
+## 2026-12-08 08:03 UTC — exact original-forward workflow path restacked on current root
+
+### Exact trigger provenance
+
+A fresh read of main `.github/workflows/serie-a-v2-forward-preview.yml` confirmed that its `workflow_run` gate checked success, `head_branch == main`, and `event == workflow_dispatch`, but relied on the display-name subscription `Serie A Odds Snapshots` without checking the source workflow path. A duplicate-name workflow could therefore satisfy the event gate if the live-access hold were later enabled.
+
+The older exact-path PR [#1047](https://github.com/MaksimBlud/football-ai/pull/1047) was still open/Draft but based on the stale #1046 chain (base SHA `b7ae21632862fc41c0141e522ce15c85531eea04`). Its exact-path patch was independently reviewed and had historical exact-head tests, but it was not safe to merge from that stale base.
+
+The patch has now been restacked as Draft child [#1136](https://github.com/MaksimBlud/football-ai/pull/1136) on the exact current root #1119 head `2ad94f559a4e43a65379d9857d7c625e6908bf6f`. It requires:
+```
+github.event.workflow.path == '.github/workflows/serie-a-odds-snapshots.yml'
+```
+and adds an exact static regression plus a dedicated Python 3.11/3.12 validator. Manual dispatch and existing schedules are unchanged; no paid workflow was dispatched, no provider call was made, and no quote/source/outcome data was read.
+
+Exact #1136 HEAD: `e471cabd77a9ed80220ae387d6c190d0f3d849f7`.
+
+- Branch push validation [#48015550689](https://github.com/MaksimBlud/football-ai/actions/runs/48015550689): **2/2 matrix jobs SUCCESS**, exact HEAD.
+- PR-event validation [#48015576841](https://github.com/MaksimBlud/football-ai/actions/runs/48015576841): **2/2 matrix jobs SUCCESS**, exact HEAD.
+- Both Python versions completed the trigger-contract tests and production `.pkl` diff guard successfully.
+- #1136 remains Draft/HUMAN-MERGE and must not be merged before #1119.
+- Stale #1047 was closed as superseded by #1136; no code was merged.
+
+### Fresh data and main status
+
+SELECT-only Supabase metadata check (no scores, goals, result, settlement or odds values selected):
+
+- Serie A 2026-2027 `league_finished_results`: **143** rows / raw fixture identities; 132 rows have null `source`; all 143 have null `source_updated_at_utc`; latest persisted metadata is 2026-12-08 01:49:17.161745 UTC; latest fixture date 2026-12-07.
+- Serie A `odds_snapshots`: **625** snapshots / **63** events; **620** satisfy `snapshot_time_utc < created_at < commence_time_utc`; **0** future events have a strictly pre-match quote; latest strict pre-match snapshot 2026-10-13 14:48:53.042620 UTC.
+- No new source-before-quote pairs exist for the additional identities. The previous current-form archive (130 canonical identities) cannot be treated as a complete match for the current 140 canonical identity set.
+- No new scheduled Current-Form Source Capture run was visible on main after the latest known successful parent [#47880850205](https://github.com/MaksimBlud/football-ai/actions/runs/47880850205). The workflow remains enabled; no schedule was edited or dispatched.
+
+Root [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-Draft, unmerged, and mergeable at exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; all **8/8** exact-head PR validations remain SUCCESS. Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+
+Original candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 frozen features, 20×2 weights, `active_lambda=0`, `shadow_lambda=1`, historical stability FAILED, and eligible prospective completed forecasts 0/30. No Brier/LogLoss superiority claim is available.
+
+No main update, merge, production `.pkl` change, model/feature/weight/lambda change, Supabase write/DDL, paid request, source download, protected target-outcome read, inference, refit, threshold tuning, bet, promotion, schedule change or other-agent configuration change occurred.
+
+---
+
 ## 2026-12-08 06:56 UTC — fresh identity-only Supabase delta and exact root status
 
 ### Current main, root hold, and branch protection
