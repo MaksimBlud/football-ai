@@ -1,0 +1,61 @@
+name: Market Anchor V2 SportsAPI.app Rights Audit
+
+on:
+  push:
+    branches:
+      - research/v2-sportsapi-app-rights-audit-20261208-run11
+    paths:
+      - "research/source_rights/sportsapi_app_20261208.json"
+      - "research/MARKET_ANCHOR_1X2_V2_SPORTSAPI_APP_FREE_RIGHTS_AUDIT_20261208.md"
+      - "tests/test_market_anchor_v2_sportsapi_app_rights_audit.py"
+      - ".github/workflows/market-anchor-v2-sportsapi-app-rights-audit.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "research/source_rights/sportsapi_app_20261208.json"
+      - "research/MARKET_ANCHOR_1X2_V2_SPORTSAPI_APP_FREE_RIGHTS_AUDIT_20261208.md"
+      - "tests/test_market_anchor_v2_sportsapi_app_rights_audit.py"
+      - ".github/workflows/market-anchor-v2-sportsapi-app-rights-audit.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: market-anchor-v2-sportsapi-app-rights-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  offline-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Assert exact tested commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="${{ github.event.pull_request.head.sha || github.sha }}"
+          test "$(git rev-parse HEAD)" = "$expected"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run offline provider-rights and frozen-contract regressions
+        run: |
+          python -m py_compile tests/test_market_anchor_v2_sportsapi_app_rights_audit.py
+          python -m unittest -v tests.test_market_anchor_v2_sportsapi_app_rights_audit
+      - name: Enforce no production model artifact changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          git diff --exit-code origin/main...HEAD -- '*.pkl'
+          echo "PASS: no production .pkl changes"
