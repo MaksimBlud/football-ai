@@ -1,3 +1,22 @@
+## 2026-12-08 08:05 UTC — alternative free-source rights triage (offline only)
+
+The current source-rights review was consolidated to avoid repeating provider audits. No provider request, account/key creation, source download, quote read, or Supabase operation was performed.
+
+| Candidate | What the public evidence supports | Unresolved blocker | Decision |
+|---|---|---|---|
+| Football-Data.co.uk | Public CSVs cover the frozen historical source set | Fair-use policy limits light automation to twice weekly and excludes automated AI/data-training use absent permission; no source-update timestamp | HOLD |
+| Big Balls Sports Data ([#952](https://github.com/MaksimBlud/football-ai/pull/952)) | Terms permit private storage and internal model training/evaluation; statistics endpoint is described as Free by OpenAPI/FAQ | Serie A capability matrix conflicts on Free vs Edge; upstream Football-Data.org attribution does not prove field-level sublicense; latest detailed 2026/27 coverage snapshot is 110 matches (2026-11-29) while standings imply 130 by 2026-12-02; no authenticated Free response; `stats_as_of` is last-write, not first-observation/correction history | HOLD_NO_INTEGRATION |
+| 5DollarFootballAPI ([#1026](https://github.com/MaksimBlud/football-ai/pull/1026)) | Terms allow internal models and cached responses | Free full-statistics entitlement conflicts across pricing/Serie A pages; data-quality coverage is Pro/Ultra; Free odds are Bet365-only and cannot replace the frozen multi-book market anchor; no clear quote timestamp/freshness contract | HOLD |
+| API-Football ([#1016](https://github.com/MaksimBlud/football-ai/pull/1016)) | Free tier advertises 100 requests/day and statistics fields | Third-party data rights/required authorization, 2026/27 per-field completeness, historical season entitlement, and source-first timestamp semantics are unverified | HOLD |
+| PitchAPI ([#973](https://github.com/MaksimBlud/football-ai/pull/973)) | Free plan advertises current/previous season and statistics at a high level | No explicit API-data licence/upstream identity; exact corners/card field semantics, 19-feature parity, per-fixture completeness, and first-observation/correction times are unverified | HOLD |
+| Highlightly ([#1084](https://github.com/MaksimBlud/football-ai/pull/1084)) | Free Basic plan advertises Serie A statistics | Terms section 7.3 prohibits betting/wagering use; written provider permission would be required | REJECT_FOR_CURRENT_USE |
+
+No candidate currently clears all required conditions together: lawful automated/private retention for this betting-related internal research, explicit Free entitlement for all original V2 input fields and required historical depth, per-fixture coverage, and a defensible source-receipt-before-quote SHA archive. Do not select a provider merely because an endpoint is publicly documented or a Free badge appears on one page. Big Balls remains the most promising rights-text candidate, but it is not authorized and no key/request is approved.
+
+The original V2 market anchor remains the existing multi-book saved market; no single-book provider quote can replace it. The candidate, 19-feature order, 20×2 weights, scalers/medians, `active_lambda=0`, `shadow_lambda=1`, failed historical stability gate, and closed 30-primary-completed-forecast outcome gate remain unchanged.
+
+---
+
 ## 2026-12-08 08:03 UTC — exact original-forward workflow path restacked on current root
 
 ### Exact trigger provenance
