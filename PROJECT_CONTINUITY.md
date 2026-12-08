@@ -7192,3 +7192,20 @@ Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. Main's `PROJECT_CONTINU
 Original frozen candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 features, 20×2 weights, `active_lambda=0`, `shadow_lambda=1`. Historical stability gate remains FAILED; target-outcome gate remains CLOSED at 0/30 eligible prospective completed forecasts. No Brier/LogLoss comparison or superiority claim is available.
 
 No main update, merge, production `.pkl` change, candidate/feature/weight/lambda change, Supabase write/DDL, paid request, quote read, protected outcome read, inference, refit, bet, publication, promotion, schedule change or other-agent configuration change occurred.
+
+
+## 2026-12-08 — Football-Data.co.uk source-rights blocker (official policy review)
+
+The official [Football-Data.co.uk contact / fair data usage policy](https://football-data.co.uk/contact.php) was checked on 2026-12-08. It says the free CSV/Excel data is intended for private individuals for personal betting and/or academic research, via manual download or at most light automated download (**twice per week maximum**). It explicitly says the free data is not intended for commercial or AI data-training projects involving automated bots/scrapers or heavy host demand, and that permission should be assumed absent for uses outside the stated purposes unless permission is granted.
+
+This is a material provider-rights blocker, not merely a technical rate-limit. Publicly downloadable CSVs do not establish permission for this project's automated AI/research pipeline. No assumption is made that this private Football AI project qualifies as academic research or personal use.
+
+The current main workflow definitions include daily source-download schedules:
+- `.github/workflows/serie-a-v2-current-form-source-capture.yml`: `50 5 * * *` (daily; downloads ten frozen historical CSVs plus current-season CSV).
+- `.github/workflows/serie-a-v2-free-real-quote-diagnostic.yml`: `13 6 * * *` (daily; downloads the historical public CSV set).
+
+Those frequencies exceed the provider's stated maximum of two automated download sessions per week. Do not run, dispatch, retry, or expand automated downloads from this provider while rights remain unresolved. Do not infer permission from the fact that the files are public. No further provider download was made during this review.
+
+The existing default-deny root [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119), exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`, gates the live source/forward/diagnostic entrypoints and their artifact uploads behind `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`, while preserving existing schedules. This is the safe code-level hold; it has not been merged. HUMAN-MERGE remains mandatory. No schedule, main branch, workflow setting, provider account, Supabase data, or model artifact was changed.
+
+If this source is ever to be used again, require documented owner/provider clearance for the actual use and permitted automation frequency first, or select a source with explicit compatible rights. This rights gate is independent of the frozen 30-primary-completed-forecast target-outcome gate.
