@@ -7782,3 +7782,65 @@ A zero-request review of the provider's current official license, API terms and 
 Decision: `REJECT_FOR_FROZEN_V2_FEATURE_INGESTION`; keep no integration, no inference, and no use as a substitute for missing corners/cards. The ODbL licence is a useful rights improvement over Football-Data's unresolved AI/source-capture scope, but it does not cure the feature-coverage or immutable-provenance gaps.
 
 The 19-feature order, candidate SHA-256, 20×2 weights, scaler/imputer, training fingerprint, `active_lambda=0`, `shadow_lambda=1`, source-before-quote contract and prospective evaluation gate remain unchanged.
+
+
+## 2026-12-08 18:11 UTC — scheduled free diagnostic and source/quote recheck
+
+### Fresh main and exact live workflow evidence
+
+Fresh default branch remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; the main branch API currently reports `protected=false`. No merge, branch mutation, or schedule change was performed.
+
+A new scheduled free diagnostic on that exact main completed:
+
+- [Serie A V2 Free Real-Quote Diagnostic #48126956039](https://github.com/MaksimBlud/football-ai/actions/runs/48126956039), 2026-12-08 18:10:11–18:11:05 UTC, SUCCESS.
+- Exact job log confirms the command ran against the original frozen 19-feature diagnostic, with 3,800 historical Football-Data rows.
+- `quoted_fixtures=0`, `diagnostic_scored=0`, `feature_rows_with_all_19_observed=0`, `feature_rows_with_missing_values=0`, `feature_rows_all_median_imputed=0`.
+- `eligible_for_frozen_prospective_cohort=false`, `eligible_for_product_publication=false`, `no_bet=true`.
+- `public_http_requests=10`, `paid_provider_requests=0`, `supabase_writes=0`, `quotes_with_source_observed_after_quote=0`.
+- Runtime mode: `RESEARCH_ONLY_UNVERIFIED_PROVENANCE_NO_BET`. With zero quoted fixtures there was no feature row to calculate or score; this is not a forecast or quality result.
+- Uploaded artifact ID `16197017789`, 425,068 bytes, ZIP SHA-256 `dd876a16a911d0129e81dc927b4d3be907d27478b27ccb48676c77a464f4cf71`. It was not downloaded or opened.
+
+The job log also shows masked `SUPABASE_URL` and `SUPABASE_KEY` in the diagnostic job environment at artifact-upload time. This is further direct evidence that the current-main workflow still has job-scope credentials; root PR #1119 removes them from job scope and gates only the protected steps. Do not treat successful workflow completion as evidence that the unmerged root hold is active.
+
+The same day's current-form chain was checked from exact job logs:
+
+- [Current-Form Source Capture #48115920737](https://github.com/MaksimBlud/football-ai/actions/runs/48115920737), completed 17:15:42 UTC: 140 completed primary fixture identities passed the feature-input gate; 10 historical-season CSVs plus one current-season CSV (11 files); candidate SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; paid provider calls 0; Supabase writes 0; target outcomes not scored. Artifact ID `16193766261`, ZIP SHA-256 `de3a4401aeaffe17ea1dc5a546e524e7016eccf94c8b9fcc9285ef85080bf369`.
+- [Current-Form Forward-Only #48116125010](https://github.com/MaksimBlud/football-ai/actions/runs/48116125010), completed 17:16:25 UTC: verified the exact parent run/path/SHA and source archive; source age at verification 41 seconds; 11 files and 140 current-season history rows. It reported `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, and no writes or paid calls. Artifact ID `16193056324`, ZIP SHA-256 `42a5ebb9ccc60043a64969ce5506f23dfc74a718ee6007fc4407164dd2887231`.
+
+These runs prove only that source/forward infrastructure can verify an archive and fail closed when no saved eligible pre-kickoff quote exists. They do not prove source rights, a forecast, or predictive quality.
+
+### Provider-rights gate remains closed
+
+The exact Football-Data rights manifest on the #1128 source-rights branch has Git blob SHA `72d2e4860791d20ded40ed93d7534089ffe297e3` and records:
+
+- `research_source_capture_permitted=false`;
+- `research_inference_permitted=false`;
+- `ai_model_training_permitted=false`;
+- `provider_issued_ai_inference_license=false`;
+- `provider_issued_source_capture_license=false`;
+- `authorization=null`.
+
+The two-automated-download-sessions-per-week ceiling is explicitly not authorization. The 17:15 source capture and 18:10 public-source diagnostic on main therefore remain rights-control incidents because the protective PR is not merged. Do not repeat automated Football-Data capture or use these archives for inference until provider-issued written scope is recorded and independently reviewed. The current rights branch is evidence for a deny decision, not a permission grant.
+
+### Read-only Supabase pre-match metadata
+
+Only fixture identity/provenance metadata and quote chronology were selected. No goals, result, settlement, or prediction-correctness fields were queried.
+
+- `league_finished_results`, Serie A / `2026-2027`: 143 raw rows, 143 unique date/home/away identities; 132 missing source, 132 missing source competition, 143 missing source-updated timestamp; latest fixture date 2026-12-07; latest persistence 2026-12-08 01:49:17.161745 UTC.
+- `odds_snapshots`, SERIE_A: 625 snapshots across 63 events; 620 satisfy `snapshot_time_utc < created_at < commence_time_utc`; latest strict pre-match snapshot 2026-10-13 14:48:53.042620 UTC; 0 future snapshot rows and 0 future events.
+- `league_multi_market_snapshots` and `league_h2h_bookmaker_snapshots` remain empty in the inspected schema.
+
+No Supabase write or DDL was performed.
+
+### Exact-head PR state
+
+- Root [#1119](https://github.com/MaksimBlud/football-ai/pull/1119): exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; 8/8 exact-head PR workflow runs SUCCESS; open and not merged. This remains the single root default-deny PR.
+- [#1136](https://github.com/MaksimBlud/football-ai/pull/1136): exact HEAD `e471cabd77a9ed80220ae387d6c190d0f3d849f7`; exact-path guard for Original Forward; child of #1119.
+- [#1138](https://github.com/MaksimBlud/football-ai/pull/1138): exact HEAD `7dd7b8c0432a182c32162ce9ee1210b5a946cb70`; exact-path guard for Current-Form Forward; child of #1136.
+- [#1128](https://github.com/MaksimBlud/football-ai/pull/1128) and [#1129](https://github.com/MaksimBlud/football-ai/pull/1129) remain stacked on the current-form source/rights chain; #1129's exact-head prospective validation is successful but live access remains denied.
+- [#1130](https://github.com/MaksimBlud/football-ai/pull/1130) is a redundant competing root; the prior code-level audit remains binding: do not merge it separately from #1119.
+- This addendum is documentation-only; no candidate, feature, weight, scaler/imputer, lambda, production artifact, workflow schedule, or Supabase object was changed.
+
+### Binding conclusion
+
+The new diagnostic still has zero eligible quotes and zero scored forecasts. The feature-input count of 140 is not the 30-primary-completed-prospective-forecast evaluation gate. Prospective outcome gate remains 0/30. Independent Brier/LogLoss remains unavailable; no claim of V2 superiority over market is supported. Preserve `active_lambda=0` as the market and `shadow_lambda=1` as research only.
