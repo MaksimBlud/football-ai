@@ -1,3 +1,42 @@
+## 2026-12-08 06:56 UTC — fresh identity-only Supabase delta and exact root status
+
+### Current main, root hold, and branch protection
+
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; its GitHub branch metadata explicitly reports `protected=false`, `protection.enabled=false`, and required status-check enforcement `off`. No repository setting was changed.
+- Root [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-Draft, unmerged, and mergeable. Exact base is main `84c9f61e0750e73d052a600b201c04a912edb5ae`; exact head is `2ad94f559a4e43a65379d9857d7c625e6908bf6f`. Fresh exact-HEAD PR-event enumeration returned 8 workflow runs and all 8 concluded SUCCESS. Separate push validation [#47703292966](https://github.com/MaksimBlud/football-ai/actions/runs/47703292966) passed 118 tests and the production `.pkl` guard. HUMAN-MERGE remains mandatory.
+- Provider-rights child [PR #1120](https://github.com/MaksimBlud/football-ai/pull/1120) remains Draft on #1119 at exact head `5a38cd338f4b89db4735374835d84b6d6eaaf84b`; its two exact-head checks remain successful. The rights manifest still denies automated capture and inference; provider authorization is null.
+- #1134 remains Draft at `96bbe6395d12c33a6e49c8163b494084c822ce74`; its two source-first/frozen-shadow push validations and PR-event validation remain successful. No merge occurred.
+
+### Fresh identity-only Supabase delta
+
+A new SELECT read only `match_date`, `home_team`, and `away_team` for Serie A 2026/27. No scores, goals, result, settlement, or odds values were selected.
+
+- Current rows: **143 raw fixture identities**.
+- Applying the already-frozen runtime aliases (`Inter → Inter Milan`, `Milan → AC Milan`, `Roma → AS Roma`, `Verona → Hellas Verona`) plus the V2-local `Atalanta BC → Atalanta` alias yields **140 canonical identities**.
+- The three canonical collapses remain the already-known duplicate Atalanta/Atalanta BC rows for 2026-08-23 vs Sassuolo, 2026-08-31 vs Bologna, and 2026-09-05 at AS Roma. This confirms that alias collapse is intentional frozen behavior; do not replace it with a blanket duplicate rejection.
+- Ten additional identities now appear after the previous 2026-11-30 cutoff: four fixtures dated 2026-12-04/05, four dated 2026-12-06, and two dated 2026-12-07.
+- All ten new rows have `source IS NULL`, `source_competition IS NULL`, and `source_updated_at_utc IS NULL`; they were persisted between `2026-12-08T01:49:13Z` and `2026-12-08T01:49:17Z`. Persistence time is not a source-update timestamp and does not establish source-before-quote provenance.
+- The last attested current-form archive remains artifact `16088171169`, SHA-256 `5a866a7525251edd723fc0ff0f4f4af4a78351c57e07ccf8d14680ef25ac167b`, with 130 canonical current-season feature-input identities. The latest metadata snapshot now has 140 canonical identities: **do not treat that old archive as a complete match to the current identity set**. The source-first adapter must fail closed until a separately permitted archive proves exact identity-set equality and SHA.
+- No new scheduled Current-Form Source Capture run was visible on main by this check; latest remains [#47880850205](https://github.com/MaksimBlud/football-ai/actions/runs/47880850205), completed 2026-12-07 17:37:39Z. The main workflow is still live because #1119 is not merged; no schedule was edited or triggered by this audit.
+
+### Pre-match market availability and evaluation boundary
+
+- Fresh SELECT-only odds metadata remains 625 snapshots / 63 events, 620 satisfying `snapshot_time_utc < created_at < commence_time_utc`, and **0 future events** with a strictly pre-match quote. Latest admissible snapshot remains 2026-10-13 14:48:53 UTC.
+- Consequently no source-before-quote pair exists for the new ten identities; no forecast can be honestly produced from them.
+- The market-only prospective evaluator in the #1129 chain remains the allowed comparison path after 30 unique eligible completed forecasts. The separate full three-way review remains suppressed while its non-legacy incumbent identity/SHA is unpinned; no incumbent was invented and no legacy XGBoost model was used.
+
+### Rejected false-positive change — PR #1135
+
+- A proposed blanket rejection of canonical alias-collapsed identities was tested in Draft child PR #1135 and **closed without merge**.
+- Exact-head CI [#48006268989](https://github.com/MaksimBlud/football-ai/actions/runs/48006268989) reported 404 passed / 3 failed because existing frozen evaluator regressions explicitly require Atalanta/Atalanta BC alias collapse. The positive-control fixture also exposed the existing `Roma → AS Roma` runtime alias.
+- The branch was reset and verified at parent #1134 HEAD `96bbe6395d12c33a6e49c8163b494084c822ce74`; PR #1135 has zero changed files. No frozen alias contract was changed. Do not repeat this proposal.
+
+### Frozen model and safety
+
+Candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 features, 20×2 weights, `active_lambda=0`, `shadow_lambda=1`, historical stability FAILED, and eligible prospective forecasts 0/30 remain unchanged. No target outcomes were read. No Supabase writes/DDL, paid calls, source downloads, production `.pkl` changes, model refit, threshold tuning, bets, promotion, main update, merge, schedule change, or other-agent configuration change occurred.
+
+---
+
 ## 2026-12-08 02:56 UTC — exact PR-event validation and artifact-level forward evidence
 
 This checkpoint records the additional PR-event validation and exact artifact metadata verified after the prior 02:08 UTC note. Main and the frozen candidate remain unchanged.
