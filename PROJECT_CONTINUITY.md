@@ -7110,3 +7110,54 @@ The required exact-set safeguard is in stacked PR [#1127](https://github.com/Mak
 Exact source-first validation [#47806347010](https://github.com/MaksimBlud/football-ai/actions/runs/47806347010) passed **325 tests** and the production `.pkl` diff guard. The PR-triggered source-capture validation [#47806357292](https://github.com/MaksimBlud/football-ai/actions/runs/47806357292) passed 29 offline tests and skipped provider/Supabase/artifact steps under default-deny.
 
 Therefore artifact `16088171169` is SHA/parent-time verified but must **not** be treated as having the stronger exact fixture-set attestation until #1127 and its parent chain are reviewed and merged by the owner. This does not invalidate the 130 identity count; it limits the provenance claim. No source or target outcome was read in this review.
+
+
+## 2026-12-08 01:25 UTC — strict current-form token handling and root-hold diff correction
+
+### New source-parser defect and CI-confirmed fix
+
+The exact #1132 current-form parser preserved source cells as strings but still allowed pandas' default NA-token inference. A literal date token such as `NA`, `N/A`, `NULL` or `NaN` could become a missing value before the strict date parser, and a completed row with an empty date could be silently filtered. This is a source-integrity defect, not a model change.
+
+Stacked [PR #1133](https://github.com/MaksimBlud/football-ai/pull/1133) fixes this on exact HEAD `8e6339b34356e8b97172ae232eb7f8c570015e73` (four commits ahead / zero behind exact #1132 parent `9f9d02ea09370413ab87648e6daf38804fb8e059`):
+
+- Read CSV source tokens with `dtype=str, keep_default_na=False`.
+- Reject a completed H/D/A row with an empty fixture date.
+- Retain strict rejection of nonblank malformed date tokens.
+- Add synthetic regressions for NA/N/A/NULL/NaN and empty completed-row dates.
+- Update the forward-reader's pinned source-capture script blob SHA to the exact changed parser blob.
+
+Exact final-HEAD CI, all SUCCESS:
+
+- [Original V2 Prospective Evaluator Restack #47962094830](https://github.com/MaksimBlud/football-ai/actions/runs/47962094830): **402 passed**, exact pushed-HEAD assertion and production `.pkl` diff guard PASS.
+- [Market Anchor V2 Shadow Validation #47962105118](https://github.com/MaksimBlud/football-ai/actions/runs/47962105118): **341 prospective/source-first tests + 12 frozen-shadow tests PASS**.
+- [Current-Form Source Capture #47962105111](https://github.com/MaksimBlud/football-ai/actions/runs/47962105111): **96 tests PASS**.
+
+The first #1133 head `28dd3c438d114ba2ea65aa580f01e89af92eda7c` exposed one stale source-script blob pin after 401 tests passed; the exact pin was corrected and the final HEAD above passed. This is offline validation only: live steps remain default-denied; no source download, Supabase access, quote read, inference, protected target-outcome read, paid request or production change occurred. #1133 remains Draft and must follow its complete parent chain.
+
+### Correction — actual overlap between root PRs #1119 and #1130
+
+A direct changed-file and patch comparison corrects the earlier #1121 note:
+
+- [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) changes **all four** active original-V2 source/forward workflows (`serie-a-v2-forward-preview.yml`, current-form source capture, current-form forward preview, and free real-quote diagnostic), plus the recovery-candidate and frozen-shadow workflows and two regression files. Its patches set the live flag false, gate source/quote/inference and artifact upload steps, move credentials to gated steps, pin checkout/setup-python/upload-artifact and disable persisted checkout credentials. Exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; base main `84c9f61e0750e73d052a600b201c04a912edb5ae`; 8/8 PR checks SUCCESS and exact push run [#47703292966](https://github.com/MaksimBlud/football-ai/actions/runs/47703292966) passed 118 tests plus the production `.pkl` guard.
+- [PR #1130](https://github.com/MaksimBlud/football-ai/pull/1130) repeats the same four workflow access-hold changes and adds a dedicated offline validation workflow plus exhaustive assertions for all four workflows' default-deny behavior, unchanged cron strings, immutable Action pins and `persist-credentials: false`. Exact HEAD `b0d7c156b31ec5c4335e5143521a9961ab297d1e`; base main is the same SHA; all 9 exact-head check-runs SUCCESS.
+
+Therefore the #1130 description's statement that #1119 does not guard the four active source/forward entrypoints is contradicted by the actual #1119 changed-file list and patches. #1119 is the broader root; #1130 is overlapping supplemental validation, not a second independent root. Do not merge both as competing roots. If the exhaustive validator is retained, carry/restack its unique workflow and regression assertions after #1119; no such restack has been made in this update. HUMAN-MERGE remains mandatory.
+
+### Fresh Supabase metadata — SELECT only
+
+Queries selected only fixture identity and timestamp metadata:
+
+- `public.league_finished_results`, SERIE_A 2026-2027: **133 rows / 133 distinct fixture identities**; `source_updated_at_utc` missing on all 133; latest `persisted_at_utc` 2026-12-02 10:41:35.033944 UTC; latest match date 2026-11-30.
+- `public.odds_snapshots`, SERIE_A: **625** snapshots; **620** satisfy strict chronology `snapshot_time_utc < created_at < commence_time_utc`, across **63** events; **0** future events have strict pre-match snapshots; latest strict pre-match snapshot 2026-10-13 14:48:53.042620 UTC.
+
+No odds values, scores, target outcomes or settlements were selected. No Supabase write/DDL occurred.
+
+### Security and frozen-model state
+
+Supabase Security Advisor still reports RLS disabled on five public tables: `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, and `epl_ai_market_pair_ledger`. These tables are exposed to anon/authenticated client roles. Do not auto-enable RLS without designed policies; the remediation DDL remains unexecuted.
+
+Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. Main's `PROJECT_CONTINUITY.md` blob remains the older `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`; this update is only on documentation PR #1121.
+
+Original frozen candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 features, 20×2 weights, `active_lambda=0`, `shadow_lambda=1`. Historical stability gate remains FAILED; target-outcome gate remains CLOSED at 0/30 eligible prospective completed forecasts. No Brier/LogLoss comparison or superiority claim is available.
+
+No main update, merge, production `.pkl` change, candidate/feature/weight/lambda change, Supabase write/DDL, paid request, quote read, protected outcome read, inference, refit, bet, publication, promotion, schedule change or other-agent configuration change occurred.
