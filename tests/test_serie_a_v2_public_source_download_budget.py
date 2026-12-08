@@ -438,3 +438,98 @@ def test_original_v2_source_workflows_share_fail_closed_download_budget():
     assert "github.event.workflow_run.event == 'schedule'" in current_forward
     assert "github.event.workflow_run.event == 'workflow_dispatch'" in current_forward
     assert "github.event.workflow_run.event != 'pull_request'" not in current_forward
+
+
+
+def test_duplicate_marker_artifact_ids_across_pages_fail_closed():
+    marker_url_page_1 = (
+        f"{budget.GITHUB_API}/actions/artifacts?name={budget.MARKER_ARTIFACT_NAME}"
+        "&per_page=100&page=1"
+    )
+    marker_url_page_2 = (
+        f"{budget.GITHUB_API}/actions/artifacts?name={budget.MARKER_ARTIFACT_NAME}"
+        "&per_page=100&page=2"
+    )
+    first_page = [
+        {"id": artifact_id, "name": budget.MARKER_ARTIFACT_NAME, "expired": True}
+        for artifact_id in range(1, 101)
+    ]
+    second_page = [
+        {"id": 100, "name": budget.MARKER_ARTIFACT_NAME, "expired": True}
+    ]
+    calls = []
+
+    def get(url, **kwargs):
+        calls.append(url)
+        if url == marker_url_page_1:
+            return FakeResponse(url, {"total_count": 101, "artifacts": first_page})
+        if url == marker_url_page_2:
+            return FakeResponse(url, {"total_count": 101, "artifacts": second_page})
+        raise AssertionError(f"unexpected GitHub API URL: {url}")
+
+    with pytest.raises(ValueError, match="duplicate artifact id"):
+        budget.discover_latest_download_attempt(
+            token="test-token", workflow_path=SOURCE_PATH, get=get
+        )
+    assert calls == [marker_url_page_1, marker_url_page_2]
+
+
+def test_duplicate_legacy_artifact_ids_across_pages_fail_closed():
+    marker_url = (
+        f"{budget.GITHUB_API}/actions/artifacts?name={budget.MARKER_ARTIFACT_NAME}"
+        "&per_page=100&page=1"
+    )
+    legacy_url_page_1 = (
+        f"{budget.GITHUB_API}/actions/artifacts?name=serie-a-v2-current-form-source-capture"
+        "&per_page=100&page=1"
+    )
+    legacy_url_page_2 = (
+        f"{budget.GITHUB_API}/actions/artifacts?name=serie-a-v2-current-form-source-capture"
+        "&per_page=100&page=2"
+    )
+    first_page = [
+        {"id": artifact_id, "name": "serie-a-v2-current-form-source-capture", "expired": True}
+        for artifact_id in range(1, 101)
+    ]
+    second_page = [
+        {"id": 100, "name": "serie-a-v2-current-form-source-capture", "expired": True}
+    ]
+    calls = []
+
+    def get(url, **kwargs):
+        calls.append(url)
+        if url == marker_url:
+            return FakeResponse(url, {"total_count": 0, "artifacts": []})
+        if url == legacy_url_page_1:
+            return FakeResponse(url, {"total_count": 101, "artifacts": first_page})
+        if url == legacy_url_page_2:
+            return FakeResponse(url, {"total_count": 101, "artifacts": second_page})
+        raise AssertionError(f"unexpected GitHub API URL: {url}")
+
+    with pytest.raises(ValueError, match="duplicate artifact id"):
+        budget.discover_latest_download_attempt(
+            token="test-token", workflow_path=SOURCE_PATH, get=get
+        )
+    assert calls == [marker_url, legacy_url_page_1, legacy_url_page_2]
+
+
+@pytest.mark.parametrize("artifact_id", [True, 0, -1, "99", None])
+def test_malformed_marker_artifact_id_fails_closed(artifact_id):
+    marker_url = (
+        f"{budget.GITHUB_API}/actions/artifacts?name={budget.MARKER_ARTIFACT_NAME}"
+        "&per_page=100&page=1"
+    )
+    artifact = {
+        "id": artifact_id,
+        "name": budget.MARKER_ARTIFACT_NAME,
+        "expired": True,
+    }
+
+    def get(url, **kwargs):
+        assert url == marker_url
+        return FakeResponse(url, {"total_count": 1, "artifacts": [artifact]})
+
+    with pytest.raises(ValueError, match="malformed artifact id"):
+        budget.discover_latest_download_attempt(
+            token="test-token", workflow_path=SOURCE_PATH, get=get
+        )
