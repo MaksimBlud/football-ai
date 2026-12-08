@@ -14,6 +14,7 @@ This audit concerns **SportsAPI at `sportsapi.app` / `api.sportsapi.app`**, oper
 - Match statistics: https://sportsapi.app/docs/fixtures/statistics
 - Match events: https://sportsapi.app/docs/fixtures/events
 - Data freshness: https://sportsapi.app/docs/freshness
+- Error codes: https://sportsapi.app/docs/errors
 - Data reference: https://sportsapi.app/docs/reference
 
 No account or API key was created. No API endpoint, playground, MCP server, or live demo was called.
@@ -46,7 +47,9 @@ Accordingly, Free-plan private raw retention and internal ML training/inference 
 
 ## Coverage and historical-window blocker
 
-The published Free plan is 500 requests/day, 10 requests/minute and **seven days of history**. This cannot backfill the existing 2026/27 season's already completed matches or reconstruct the original last-5/last-10 rolling windows now. Accumulating future match archives from scratch would take multiple rounds and still would not resolve the Free-plan rights/retention restrictions or per-fixture completeness.
+The published Free plan is 500 requests/day, 10 requests/minute and **seven days of history**.
+
+**Important: this is a three-day trial, not a permanent free tier.** The official pricing page labels Free as a 3-day trial, and the error reference says that after it ends every API key receives HTTP `402 free_trial_ended` on every route until a paid plan is purchased. Therefore the 500/day allowance is only available during the trial; there is no continuing free request quota. This is an independent blocker for durable zero-cost capture, in addition to the non-commercial, retention, history and upstream-provenance restrictions. Sources: https://sportsapi.app/pricing and https://sportsapi.app/docs/errors. This cannot backfill the existing 2026/27 season's already completed matches or reconstruct the original last-5/last-10 rolling windows now. Accumulating future match archives from scratch would take multiple rounds and still would not resolve the Free-plan rights/retention restrictions or per-fixture completeness.
 
 The provider's betting-odds endpoints are Business-tier; this audit does not request or use odds. The original V2 market anchor remains the existing de-vigged market with `active_lambda=0`; `shadow_residual_lambda=1` remains research-only.
 

@@ -37,6 +37,11 @@ class SportsApiAppRightsAuditTests(unittest.TestCase):
         self.assertEqual(free["requests_per_day"], 500)
         self.assertEqual(free["requests_per_minute"], 10)
         self.assertEqual(free["historical_window_days"], 7)
+        self.assertEqual(free["trial_duration_days"], 3)
+        self.assertTrue(free["trial_only"])
+        self.assertEqual(free["post_trial_http_status"], 402)
+        self.assertEqual(free["post_trial_error_code"], "free_trial_ended")
+        self.assertFalse(free["ongoing_free_access_after_trial"])
         self.assertFalse(
             MANIFEST["feature_surface"]["free_plan_can_backfill_existing_2026_27_5_and_10_match_windows"]
         )

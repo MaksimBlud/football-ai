@@ -9,7 +9,8 @@
     "fixture_statistics": "https://sportsapi.app/docs/fixtures/statistics",
     "fixture_events": "https://sportsapi.app/docs/fixtures/events",
     "data_freshness": "https://sportsapi.app/docs/freshness",
-    "data_reference": "https://sportsapi.app/docs/reference"
+    "data_reference": "https://sportsapi.app/docs/reference",
+    "errors": "https://sportsapi.app/docs/errors"
   },
   "decision": "HOLD_FREE_PLAN_NONCOMMERCIAL_AND_RETENTION_SCOPE",
   "candidate": {
@@ -50,7 +51,8 @@
     ],
     "free_plan_storage_rights": "AMBIGUOUS",
     "post_subscription_retention_rights": "NOT_GRANTED",
-    "data_may_be_corrected_after_publication": true
+    "data_may_be_corrected_after_publication": true,
+    "free_plan_is_trial_not_permanent_free_tier": true
   },
   "free_plan": {
     "price": 0,
@@ -59,7 +61,13 @@
     "historical_window_days": 7,
     "match_statistics_endpoint_available": true,
     "match_events_endpoint_available": true,
-    "betting_odds_endpoint_available": false
+    "betting_odds_endpoint_available": false,
+    "trial_duration_days": 3,
+    "trial_only": true,
+    "post_trial_http_status": 402,
+    "post_trial_error_code": "free_trial_ended",
+    "post_trial_access": "all routes return 402 until a paid plan starts",
+    "ongoing_free_access_after_trial": false
   },
   "feature_surface": {
     "match_statistics_keys_documented": [
