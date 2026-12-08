@@ -1,0 +1,116 @@
+{
+  "provider": "SportsAPI",
+  "domain": "sportsapi.app",
+  "audit_date_utc": "2026-12-08",
+  "official_sources": {
+    "terms": "https://sportsapi.app/terms",
+    "pricing": "https://sportsapi.app/pricing",
+    "plan_limits": "https://sportsapi.app/docs/limits",
+    "fixture_statistics": "https://sportsapi.app/docs/fixtures/statistics",
+    "fixture_events": "https://sportsapi.app/docs/fixtures/events",
+    "data_freshness": "https://sportsapi.app/docs/freshness",
+    "data_reference": "https://sportsapi.app/docs/reference",
+    "errors": "https://sportsapi.app/docs/errors"
+  },
+  "decision": "HOLD_FREE_PLAN_NONCOMMERCIAL_AND_RETENTION_SCOPE",
+  "candidate": {
+    "experiment_id": "MARKET_ANCHOR_1X2_V2",
+    "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "corner_feature_names": [
+      "diff_corners_for_5",
+      "diff_corners_for_10",
+      "diff_corners_against_5",
+      "diff_corners_against_10",
+      "diff_corners_for_venue5",
+      "diff_corners_against_venue5"
+    ],
+    "yellow_feature_names": [
+      "diff_yellow_5",
+      "diff_yellow_10"
+    ],
+    "red_feature_names": [
+      "diff_red_5",
+      "diff_red_10"
+    ],
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1
+  },
+  "terms": {
+    "last_updated": "2026-12-08",
+    "free_plan_noncommercial": true,
+    "free_plan_scope": "evaluation_testing_and_development_only",
+    "commercial_or_production_use_requires_paid_plan": true,
+    "data_sources_described_as_third_party": true,
+    "upstream_provider_and_field_level_rights_disclosed": false,
+    "raw_data_redistribution_allowed": false,
+    "section_4_use_and_storage_scope": "one_project_while_active_subscription",
+    "section_4_defines_active_subscription_as": [
+      "paid_plan",
+      "free_trial"
+    ],
+    "free_plan_storage_rights": "AMBIGUOUS",
+    "post_subscription_retention_rights": "NOT_GRANTED",
+    "data_may_be_corrected_after_publication": true,
+    "free_plan_is_trial_not_permanent_free_tier": true
+  },
+  "free_plan": {
+    "price": 0,
+    "requests_per_day": 500,
+    "requests_per_minute": 10,
+    "historical_window_days": 7,
+    "match_statistics_endpoint_available": true,
+    "match_events_endpoint_available": true,
+    "betting_odds_endpoint_available": false,
+    "trial_duration_days": 3,
+    "trial_only": true,
+    "post_trial_http_status": 402,
+    "post_trial_error_code": "free_trial_ended",
+    "post_trial_access": "all routes return 402 until a paid plan starts",
+    "ongoing_free_access_after_trial": false
+  },
+  "feature_surface": {
+    "match_statistics_keys_documented": [
+      "cornerKicks",
+      "yellowCards",
+      "redCards"
+    ],
+    "team_season_stat_keys_documented": [
+      "cornerKicks",
+      "cornerKicksAgainst",
+      "yellowCards",
+      "yellowCardsAgainst",
+      "redCards",
+      "redCardsAgainst"
+    ],
+    "second_yellow_event_detail": "secondYellow",
+    "schema_level_overlap_with_original_v2": "PROMISING_BUT_NOT_COMPLETE_PROOF",
+    "exact_19_feature_parity_verified": false,
+    "serie_a_2026_27_per_fixture_completeness_verified": false,
+    "statistics_coverage": "graded_like_lineups; lower-tier fixtures may contain only cards",
+    "free_plan_can_backfill_existing_2026_27_5_and_10_match_windows": false,
+    "feature_substitution_or_imputation_permitted": false
+  },
+  "provenance": {
+    "provider_first_observed_per_field_timestamp_documented": false,
+    "provider_per_field_correction_history_documented": false,
+    "provider_freshness_description": "statistics and events refresh while live and settle after full time; provider terms warn data can be corrected afterwards",
+    "local_receipt_utc_and_raw_sha256_can_prove_project_possession_before_quote": true,
+    "source_before_quote_gate_implemented": false,
+    "required_future_ordering": "source_receipt_utc < quote_snapshot_utc < kickoff_utc",
+    "private_raw_archive_available_and_authorized": false
+  },
+  "authorization": {
+    "account_created": false,
+    "api_requests": 0,
+    "source_downloads": 0,
+    "paid_requests": 0,
+    "automated_capture_authorized": false,
+    "private_raw_retention_authorized": false,
+    "frozen_inference_authorized": false,
+    "training_authorized": false,
+    "integration_allowed": false,
+    "target_outcomes_read": false,
+    "supabase_access_for_this_provider": false
+  }
+}
