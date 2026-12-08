@@ -161,6 +161,45 @@ def test_current_csv_rejects_completed_future_result_and_missing_stats():
         )
 
 
+
+@pytest.mark.parametrize(
+    "bad_token",
+    ["5.5", "5.0", "5e0", "-1", "9223372036854775808", "01", "NaN"],
+)
+def test_current_csv_rejects_noncanonical_or_noninteger_source_counts(bad_token):
+    raw = current_csv(n=30).decode().replace(
+        ",5,3,2,1,0,0", f",{bad_token},3,2,1,0,0", 1
+    ).encode()
+    with pytest.raises(ValueError, match="missing/invalid HC"):
+        validate_current_season_csv(
+            raw,
+            captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+        )
+
+
+@pytest.mark.parametrize(
+    "bad_date",
+    ["1/08/2026", "2026-08-01", "01/08/2026 12:00", "٠١/٠٨/٢٠٢٦"],
+)
+def test_current_csv_rejects_noncanonical_or_timestamp_date_tokens(bad_date):
+    raw = current_csv(n=30).replace(b"01/08/2026", bad_date.encode("utf-8"), 1)
+    with pytest.raises(ValueError, match="date-only DD/MM/YYYY"):
+        validate_current_season_csv(
+            raw,
+            captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+        )
+
+
+def test_current_season_identity_helper_rejects_noncanonical_date_tokens():
+    frame, _ = validate_current_season_csv(
+        current_csv(n=30),
+        captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+    )
+    frame.loc[frame.index[0], "Date"] = "1/08/2026"
+    with pytest.raises(ValueError, match="identity date is invalid"):
+        current_season_event_identities(frame)
+
+
 def test_closed_feature_source_gate_stops_before_any_public_download(tmp_path):
     calls = []
     def forbidden_history(**_kwargs):
