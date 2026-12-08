@@ -11,6 +11,7 @@ on:
       - research/v2-artifact-catalog-completeness-restack-on-1133-20261207-run11
     paths:
       - "serie_a_v2_forward_capture.py"
+      # Keep the shared validator covered by exact-head source-first tests.
       - "serie_a_v2_artifact_catalog.py"
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_live_diagnostic_report.py"
