@@ -7333,3 +7333,18 @@ Those frequencies exceed the provider's stated maximum of two automated download
 The existing default-deny root [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119), exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`, gates the live source/forward/diagnostic entrypoints and their artifact uploads behind `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`, while preserving existing schedules. This is the safe code-level hold; it has not been merged. HUMAN-MERGE remains mandatory. No schedule, main branch, workflow setting, provider account, Supabase data, or model artifact was changed.
 
 If this source is ever to be used again, require documented owner/provider clearance for the actual use and permitted automation frequency first, or select a source with explicit compatible rights. This rights gate is independent of the frozen 30-primary-completed-forecast target-outcome gate.
+
+
+## 2026-12-08 — CURRENT_FORM_FORWARD_EXACT_WORKFLOW_PATH_GUARD_V1, PR #1138
+
+- Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; no main changes were made by this run.
+- Re-read the current-form forward-only workflow on main and on its dependency branch. It accepted two upstream workflow display names but did not bind either name to the exact source workflow file path. This left the same display-name spoofing/provenance gap already found in the original forward-only workflow.
+- PR [#1138](https://github.com/MaksimBlud/football-ai/pull/1138) adds exact path checks for both accepted upstream sources:
+  - `Serie A V2 Current-Form Source Capture` -> `.github/workflows/serie-a-v2-current-form-source-capture.yml`.
+  - `Serie A Odds Snapshots` (manual `workflow_dispatch` only) -> `.github/workflows/serie-a-odds-snapshots.yml`.
+- Uses the documented top-level `workflow` object in the `workflow_run` webhook payload, exposed to Actions expressions as `github.event.workflow.path`; see [GitHub workflow_run webhook payload](https://docs.github.com/en/webhooks/webhook-events-and-payloads#workflow_run).
+- Added a static regression binding each accepted display-name/event pair to its exact path and a dedicated Python 3.11/3.12 CI workflow. Both push validation and PR validation ran on exact head `7dd7b8c0432a182c32162ce9ee1210b5a946cb70`; the inherited original-forward path guard also ran on that same head. All six check-runs succeeded, including the production `.pkl` diff guards.
+- PR #1138 is Draft and is a child of [#1136](https://github.com/MaksimBlud/football-ai/pull/1136), itself a child of root [#1119](https://github.com/MaksimBlud/football-ai/pull/1119). Required HUMAN-MERGE order remains #1119 -> #1136 -> #1138. None has been merged by this research task.
+- The current-form workflow's `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false` remains unchanged. No workflow dispatch, provider request, quote read, Supabase write, schedule change, production artifact change, or target-outcome read occurred.
+- Fresh Supabase SELECT-only metadata check remains: Serie A 2026/27 `league_finished_results` has 143 identities, 132 missing `source`, 132 missing `source_competition`, and all 143 missing `source_updated_at_utc`; `odds_snapshots` has 625 total rows, 620 satisfying `snapshot_time_utc < created_at < commence_time_utc`, and 0 future events with valid pre-match quotes. No new prospective cohort can be formed from these records.
+- Original candidate remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, with 19 frozen features, active lambda 0, shadow residual lambda 1, and prospective target-outcome gate 0/30. No Brier/LogLoss superiority claim is available.
