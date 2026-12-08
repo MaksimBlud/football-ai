@@ -107,3 +107,23 @@ def test_original_v2_workflow_run_requires_exact_paid_workflow_file():
         if line.strip().startswith("if:") and "github.event_name != 'workflow_run'" in line
     )
     assert "github.event.workflow.path == '.github/workflows/serie-a-odds-snapshots.yml'" in job_condition
+
+
+def test_current_form_forward_workflow_run_requires_exact_source_workflow_paths():
+    """Bind each accepted upstream display name/event to its actual workflow file path."""
+    forward = Path(".github/workflows/serie-a-v2-current-form-forward-preview.yml").read_text(encoding="utf-8")
+    job_condition = next(
+        line.strip()
+        for line in forward.splitlines()
+        if line.strip().startswith("if:") and "github.event_name != 'workflow_run'" in line
+    )
+    assert (
+        "(github.event.workflow_run.name == 'Serie A V2 Current-Form Source Capture' "
+        "&& github.event.workflow_run.event != 'pull_request' "
+        "&& github.event.workflow.path == '.github/workflows/serie-a-v2-current-form-source-capture.yml')"
+    ) in job_condition
+    assert (
+        "(github.event.workflow_run.name == 'Serie A Odds Snapshots' "
+        "&& github.event.workflow_run.event == 'workflow_dispatch' "
+        "&& github.event.workflow.path == '.github/workflows/serie-a-odds-snapshots.yml')"
+    ) in job_condition
