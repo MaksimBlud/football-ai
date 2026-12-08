@@ -8062,3 +8062,18 @@ Fresh SELECT-only metadata (no score/result/odds-value columns):
 - Strict quote chronology remains `snapshot_time_utc < created_at < commence_time_utc`.
 
 No new source request was made by this audit; no artifact was downloaded or opened. The source capture was not repeated, no quote or prospective target-outcome scoring was performed, and no Supabase write/DDL, model/weight/lambda change, production artifact change, main update, merge, or schedule change occurred.
+
+
+## OpenLigaDB feature-coverage audit — 2026-12-08
+
+A zero-request review of the provider's current official license, API terms and OpenAPI schema was completed. No API endpoint was called and no data was downloaded.
+
+- Data licence: Open Database License (ODbL) 1.0; free use including commercial use is permitted with attribution and share-alike obligations for redistributed modified databases: https://www.openligadb.de/en/license.
+- API access: currently free and unauthenticated; official API documentation requests restrained polling, recommends using `getlastchangedate`, caching, and only a few full-data requests per day outside live matches: https://www.openligadb.de/en/terms-of-use and https://api.openligadb.de/index.html.
+- Official OpenAPI `Match` schema includes fixture date/time, league, teams, last-update timestamp, match-finished flag, match results and goal events. It does **not** expose per-match corners, yellow cards, red cards or shots; the schema also documents no immutable historical snapshots/change log. See https://api.openligadb.de/swagger/v1/swagger.json (Match schema).
+- The original frozen candidate remains 19 features: points, goals for/against, corners for/against, yellow cards and red cards over the frozen rolling/venue windows. The current V2 source contract requires `HC`, `AC`, `HY`, `AY`, `HR`, `AR` alongside results. OpenLigaDB therefore cannot supply the complete frozen feature vector and cannot replace the Football-Data statistical source. It may be a fixture/result metadata source only, subject to a separate coverage/provenance check; no integration is proposed.
+- Provider data is community-entered with no editorial review or accuracy/completeness warranty; league/season coverage is selective. The official licence page says there is no public change history or immutable historical state. Those limitations prevent source-before-quote reconstruction from the current API alone.
+
+Decision: `REJECT_FOR_FROZEN_V2_FEATURE_INGESTION`; keep no integration, no inference, and no use as a substitute for missing corners/cards. The ODbL licence is a useful rights improvement over Football-Data's unresolved AI/source-capture scope, but it does not cure the feature-coverage or immutable-provenance gaps.
+
+The 19-feature order, candidate SHA-256, 20×2 weights, scaler/imputer, training fingerprint, `active_lambda=0`, `shadow_lambda=1`, source-before-quote contract and prospective evaluation gate remain unchanged.
