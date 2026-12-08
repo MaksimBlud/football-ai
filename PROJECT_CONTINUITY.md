@@ -7476,3 +7476,74 @@ If this source is ever to be used again, require documented owner/provider clear
 - No Brier/LogLoss comparison or V2-over-market superiority claim is available.
 
 No merge, main change, production `.pkl` modification, model/feature/weight/lambda change, Supabase write/DDL, paid request, quote read, target-outcome read, inference, training/refit, bet, publication, promotion, schedule change, or other-agent configuration change was performed by this research run.
+
+
+---
+
+## 2026-12-08 — fresh main, workflow and source-rights audit (run 11)
+
+### Main and exact workflow state
+
+- Fresh default-branch SHA remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. Its commit message is `revert accidental V2 test-file addition from research automation`; no new main commit was observed in this run.
+- GitHub's branch object reports `main.protected=false` and protection disabled. The separate protection endpoint returned 403 to the connected integration, so no additional branch-protection detail is claimed.
+- The four V2 workflows are still `active` on main:
+  - Original Forward-Only Preview, workflow 384396543, `.github/workflows/serie-a-v2-forward-preview.yml`;
+  - Current-Form Forward-Only Preview, workflow 388278241;
+  - Current-Form Source Capture, workflow 388278243;
+  - Free Real-Quote Diagnostic, workflow 383357181.
+- Their latest observed scheduled main runs are still from 2026-12-07:
+  - source capture #47880850205, 17:36:43 UTC, SUCCESS;
+  - free diagnostic #47898342596, 19:05:52 UTC, SUCCESS;
+  - original forward #47925949196, 21:42:41 UTC, SUCCESS;
+  - current-form forward #47928197479, 21:54:47 UTC, SUCCESS.
+- No scheduled V2 run on main dated 2026-12-08 was present in the Actions run list as of 12:49 UTC. The newer current-form forward run #48025763843 (09:05:05 UTC) was a `workflow_run` event and its only job was SKIPPED; the source-capture parent was a pull-request run, not a successful main source capture. It created no live V2 observation.
+- The 2026-12-07 successful runs remain zero-quote evidence, not forecasts: source capture #47880850205 archived 130 completed current-season identities; free diagnostic #47898342596 reported zero quoted fixtures and zero diagnostic scores; original forward #47925949196 reported zero future quotes; current-form forward #47928197479 reported zero quotes and zero current-form shadows.
+- The default-deny root [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-Draft, based on main, exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; all 9 exact-head check-runs are SUCCESS. It has not been merged, so its live-access hold is not yet active on main.
+
+### Supplemental root #1130 — do not merge as a second root
+
+- [#1130](https://github.com/MaksimBlud/football-ai/pull/1130) is an additional offline workflow-validation proposal, not a missing default-deny root. Its exact HEAD is `b0d7c156b31ec5c4335e5143521a9961ab297d1e`; all 9 exact-head check-runs are SUCCESS.
+- GitHub compare from #1119 HEAD to #1130 HEAD reports `diverged`, `ahead_by=16`, `behind_by=8`, with main as their merge base. The PR body explicitly says its workflow patches overlap #1119 and it must not be merged as a competing root. Its unique offline validation workflow/test assertions would need a clean child restack after #1119 if retained. No rebase, retarget, close, merge or other PR mutation was performed in this run.
+
+### Exact original V2 feature contract
+
+The current main candidate JSON still has blob SHA-1 `ac1303f6b096664983fbf52443bd0a381b23ba21` and embedded artifact SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`. The 19 ordered features are:
+
+`diff_points_5`, `diff_points_10`, `diff_points_venue5`,
+`diff_goals_for_5`, `diff_goals_for_10`,
+`diff_goals_against_5`, `diff_goals_against_10`,
+`diff_corners_for_5`, `diff_corners_for_10`,
+`diff_corners_against_5`, `diff_corners_against_10`,
+`diff_yellow_5`, `diff_yellow_10`,
+`diff_red_5`, `diff_red_10`,
+`diff_goals_for_venue5`, `diff_goals_against_venue5`,
+`diff_corners_for_venue5`, `diff_corners_against_venue5`.
+
+The candidate remains 20x2 weights, 3,799 training rows through 2026-06-30, `active_lambda=0`, `shadow_lambda=1`, historical stability FAILED, and target-outcome gate 0/30. The protocol blob SHA-1 remains `65729e9639720e67624c1481190aa22ae606f151`. No feature, scaler, imputer, weight, lambda or gate was changed; no target outcomes were read.
+
+### New free-source rights screening
+
+- Football-Data.co.uk's current fair-data-use policy says its free files are intended for private individuals' personal betting and/or academic research, via manual download or at most light automated download twice weekly. It explicitly says the files are not intended for commercial or AI data-training projects. This is incompatible with enabling the current automated AI-model source-capture/inference path absent a separately valid licence; no download was performed. Official policy: https://football-data.co.uk/contact.php
+- [openplay](https://github.com/nlbair/openplay) declares CC-BY 4.0 and reports 4,549 Serie A matches with event data across 2014/15–2025/26. Its data dictionary includes source-page URL and scrape timestamp fields, but the release does not establish rights from the underlying WhoScored source; 2026/27 is not included. The dataset licence alone is insufficient to clear upstream rights. HOLD; no download or model use. README: https://github.com/nlbair/openplay ; data dictionary: https://github.com/nlbair/openplay/blob/main/DATA_DICTIONARY.md
+- [StatsBomb Open Data](https://github.com/statsbomb/open-data) is made available for research/football analytics with attribution, but contains selected competition-seasons rather than a complete 2016/17–2025/26 Serie A panel and no 2026/27 prospective feed. It cannot replace the frozen V2 training/source contract. HOLD for this V2 task; no download.
+- [Sports Data Vault](https://sportsdatavault.com/en/terms) is not free (published archive/monthly pricing) and its terms limit files to the purchaser's internal research/analysis; its source statement says data is collected from public pages/APIs and that it is not affiliated with or licensed by those sources. REJECT for the free, rights-cleared source requirement.
+- Existing open-matchday and 11footy candidates remain HOLD for the previously recorded non-commercial/upstream-provenance reasons. No new source has been admitted.
+
+### Read-only Supabase metadata refresh
+
+Only SELECT aggregates over fixture identity/provenance timestamps and quote chronology were run. No score/result/settlement/odds-price fields were selected.
+
+- `public.league_finished_results`, `SERIE_A`: 143 rows, 143 raw fixture identities; 132 null `source`, 132 null `source_competition`, and 143 null `source_updated_at_utc`. Latest match date 2026-12-07; latest persistence 2026-12-08 01:49:17.161745 UTC.
+- `public.odds_snapshots`, `SERIE_A`: 625 snapshots; 620 satisfy strict `snapshot_time_utc < created_at < commence_time_utc`; 63 events; zero future events with a strict pre-match snapshot. Latest strict snapshot time 2026-10-13 14:48:53.042620 UTC.
+- No Supabase writes or DDL occurred.
+
+### Next safe sequence
+
+1. Owner manually reviews/merges root #1119 only at its verified exact HEAD; do not merge #1130 as a competing root.
+2. Continue dependency-ordered source-first and workflow-path children only after their parents.
+3. Keep all source capture/inference disabled until both provider rights and private artifact storage are positively proven.
+4. Obtain an authorized source archive, verify exact identity membership and SHA, and prove source/archive completion before any quote read.
+5. Calculate only the frozen 19 V2 features with the original weights; keep `active_lambda=0` and `shadow_lambda=1`.
+6. Preserve the 30-primary-completed-event outcome-read gate. Only after it is satisfied may the independent market comparison be opened and Brier/LogLoss computed.
+
+No main change, merge, production `.pkl` change, Supabase write/DDL, paid request, quote read, target-outcome read, inference, training/refit, bet, promotion, schedule change or other-agent configuration change occurred in this run.
