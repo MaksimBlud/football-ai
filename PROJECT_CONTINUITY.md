@@ -7609,3 +7609,11 @@ These queries selected only fixture identity/timestamps/source metadata and odds
 - Free REST scope remains current + previous season only, not the full historical fitting window. No historical per-match first-observed or correction timestamps are published. Local receipt UTC + immutable bytes + SHA could prove project-side source-before-quote, but that capture is not authorized or implemented.
 - Decision remains `HOLD_UPSTREAM_RIGHTS_AND_FEATURE_PARITY_UNVERIFIED`; no PitchAPI account/key/request/download, source archive, feature calculation, inference or model evaluation was performed.
 - Older PitchAPI audit PR #857 remains open and is not an independent authorization; #963 is closed unmerged. Use #973 as the current audited branch and do not merge duplicate audit branches independently.
+
+
+### 2026-12-08 — prospective market-only evaluator exact-head refresh
+
+- [PR #1129](https://github.com/MaksimBlud/football-ai/pull/1129) is still Draft/HUMAN-MERGE and remains stacked on [#1128](https://github.com/MaksimBlud/football-ai/pull/1128), exact base HEAD `e78fc31c31b9796ad23dcaa4c89da16f652be625`. Current #1129 HEAD: `c8351c156f8685fb4970b5365c5da4fb37fbed70`; exact-head CI **3/3 SUCCESS** (offline regression, prospective market-only restack validation, validate).
+- The evaluator workflow has only `workflow_dispatch` and `workflow_run`; no cron/schedule. It is main-only, exact-upstream-path checked, has `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`, and has no paid odds provider. Live step and artifact publication remain gated.
+- Direct `read_completed_fixture_gate` now independently checks default-deny, canonical repository/main, provider inference rights and private artifact storage before the metadata-only Supabase query. The runner requires lazy outcome loading and source-archive SHA preflight before evaluation.
+- The market-only path compares de-vigged market (`active_lambda=0`) with the unchanged V2 research shadow (`shadow_lambda=1`); it does not load or revive the legacy XGBoost model, never emits a promotion signal, and does not change the frozen 30-primary-completed-event gate. The target-outcome gate remains closed; no protected outcomes were read in this review.
