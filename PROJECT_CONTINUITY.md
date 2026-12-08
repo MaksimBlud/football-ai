@@ -7746,3 +7746,39 @@ The current schema inspection again reports RLS disabled on `public.teams`, `pub
 ### Binding interpretation
 
 The only demonstrated new fact is that the historical source-attestation and current-form source/forward infrastructure can complete its checks while correctly producing no forecasts when there are no eligible saved future quotes. The provider-rights HOLD and default-deny root remain necessary. Do not enable the Football-Data capture path, use paid odds calls, relax chronology, read target outcomes, or change the frozen candidate while these gates remain closed.
+
+
+## Scheduled current-form capture audit — 2026-12-08 17:15 UTC
+
+A fresh scheduled run on the still-unmodified main was inspected from its exact job log and artifact metadata:
+
+- Main SHA: `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- Workflow run: [Serie A V2 Current-Form Source Capture #48115920737](https://github.com/MaksimBlud/football-ai/actions/runs/48115920737), completed SUCCESS.
+- The job executed `python serie_a_v2_current_form_source_capture.py` and uploaded artifact `serie-a-v2-current-form-source-capture`, ID `16193766261`, 443,068 bytes, ZIP SHA-256 `de3a4401aeaffe17ea1dc5a546e524e7016eccf94c8b9fcc9285ef85080bf369`.
+- Runtime summary: candidate SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 140 completed primary events; feature-input gate passed; 10 historical-season files plus one current-season file (11 source files total); `paid_provider_calls=0`; `supabase_writes=0`; `target_outcomes_scored=false`.
+- This is a current-form feature-source archive, not a quote snapshot, not a forecast, and not a model-quality result. The 140 completed fixtures passed the separate feature-input gate for lagged features; the distinct prospective evaluation gate remains 0/30. No Brier/LogLoss result is produced.
+- The run's successful status does not establish provider permission. The current main workflow still has the daily schedule and executes the capture command without the unmerged default-deny hold. The source-rights manifest on the #1128 chain explicitly denies automated capture and inference pending provider-issued authorization; it is not present on main. Therefore this run is recorded as a rights-control incident/blocker, not as permission to repeat capture or use the archive for inference.
+- Root [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains the required default-deny hold on all six live/source/recovery workflows. Its exact head `2ad94f559a4e43a65379d9857d7c625e6908bf6f` has 8/8 successful PR-event runs, but it is not merged. HUMAN-MERGE remains required.
+
+Fresh SELECT-only metadata (no score/result/odds-value columns):
+
+- `league_finished_results`, `SERIE_A`, season `2026-2027`: 143 rows through 2026-12-07; 132 missing `source`, 132 missing `source_competition`, and all 143 missing `source_updated_at_utc`; latest persistence `2026-12-08 01:49:17.161745+00`.
+- `odds_snapshots`, `SERIE_A`: 625 snapshots / 63 events / 620 strict pre-match snapshots / 0 future events with a strict pre-match snapshot. Latest strict pre-match snapshot remains `2026-10-13 14:48:53.04262+00`.
+- Strict quote chronology remains `snapshot_time_utc < created_at < commence_time_utc`.
+
+No new source request was made by this audit; no artifact was downloaded or opened. The source capture was not repeated, no quote or prospective target-outcome scoring was performed, and no Supabase write/DDL, model/weight/lambda change, production artifact change, main update, merge, or schedule change occurred.
+
+
+## OpenLigaDB feature-coverage audit — 2026-12-08
+
+A zero-request review of the provider's current official license, API terms and OpenAPI schema was completed. No API endpoint was called and no data was downloaded.
+
+- Data licence: Open Database License (ODbL) 1.0; free use including commercial use is permitted with attribution and share-alike obligations for redistributed modified databases: https://www.openligadb.de/en/license.
+- API access: currently free and unauthenticated; official API documentation requests restrained polling, recommends using `getlastchangedate`, caching, and only a few full-data requests per day outside live matches: https://www.openligadb.de/en/terms-of-use and https://api.openligadb.de/index.html.
+- Official OpenAPI `Match` schema includes fixture date/time, league, teams, last-update timestamp, match-finished flag, match results and goal events. It does **not** expose per-match corners, yellow cards, red cards or shots. Separately, the official licence page states that no public change history or immutable historical snapshots are available. See https://api.openligadb.de/swagger/v1/swagger.json (Match schema) and https://www.openligadb.de/en/license.
+- The original frozen candidate remains 19 features: points, goals for/against, corners for/against, yellow cards and red cards over the frozen rolling/venue windows. The current V2 source contract requires `HC`, `AC`, `HY`, `AY`, `HR`, `AR` alongside results. OpenLigaDB therefore cannot supply the complete frozen feature vector and cannot replace the Football-Data statistical source. It may be a fixture/result metadata source only, subject to a separate coverage/provenance check; no integration is proposed.
+- Provider data is community-entered with no editorial review or accuracy/completeness warranty; league/season coverage is selective. Those limitations prevent source-before-quote reconstruction from the current API alone.
+
+Decision: `REJECT_FOR_FROZEN_V2_FEATURE_INGESTION`; keep no integration, no inference, and no use as a substitute for missing corners/cards. The ODbL licence is a useful rights improvement over Football-Data's unresolved AI/source-capture scope, but it does not cure the feature-coverage or immutable-provenance gaps.
+
+The 19-feature order, candidate SHA-256, 20×2 weights, scaler/imputer, training fingerprint, `active_lambda=0`, `shadow_lambda=1`, source-before-quote contract and prospective evaluation gate remain unchanged.
