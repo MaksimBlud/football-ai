@@ -7617,3 +7617,46 @@ These queries selected only fixture identity/timestamps/source metadata and odds
 - The evaluator workflow has only `workflow_dispatch` and `workflow_run`; no cron/schedule. It is main-only, exact-upstream-path checked, has `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`, and has no paid odds provider. Live step and artifact publication remain gated.
 - Direct `read_completed_fixture_gate` now independently checks default-deny, canonical repository/main, provider inference rights and private artifact storage before the metadata-only Supabase query. The runner requires lazy outcome loading and source-archive SHA preflight before evaluation.
 - The market-only path compares de-vigged market (`active_lambda=0`) with the unchanged V2 research shadow (`shadow_lambda=1`); it does not load or revive the legacy XGBoost model, never emits a promotion signal, and does not change the frozen 30-primary-completed-event gate. The target-outcome gate remains closed; no protected outcomes were read in this review.
+
+
+## 2026-12-08 14:47 UTC — Football Charts free-tier audit and fresh main/runtime recheck
+
+### New free-source candidate: Football Charts — rejected for original V2 ingestion
+
+Official pages re-read on 2026-12-08:
+
+- API/developer plans: https://www.football-charts.com/developers
+- Match-statistics coverage: https://www.football-charts.com/match-statistics
+- Pricing and feature limits: https://www.football-charts.com/football-api-pricing
+- Terms of Sale: https://www.football-charts.com/terms
+
+Findings:
+
+- The free key is 200 requests/day and covers only the current and previous season. It returns results, fixtures, tables, goal timing and probabilities, but not the per-match `stats` object.
+- The provider explicitly says per-match statistics are paid-plan-only. The 17 documented per-team fields include corners, yellow cards and red cards; missing fields are null, and red-card coverage is particularly sparse.
+- The Personal plan (€19/month) adds historical seasons and per-match statistics for personal/research use. The Commercial plan (€39/month) is required for any app, site, bot or channel used by other people, even if it is free.
+- Free and Personal use is restricted to personal projects/private research; the terms prohibit redistribution of raw API responses or substantial extracts. The provider says data is compiled from public match reports and data providers, but the reviewed public terms do not identify upstream providers or field-level licences.
+- No per-match first-observed timestamp or immutable correction history is documented. A daily table `updated_at` is not a field-level source-before-quote attestation.
+- The separately advertised CC BY 4.0 open dataset is a fixed results/goal-minutes snapshot (2023–2026); it does not provide the detailed per-match corners/cards required by the frozen 19-feature V2 vector and does not replace the live 2026/27 source archive.
+
+Decision: `REJECT_FREE_TIER_FOR_FROZEN_V2_FEATURE_INGESTION`. It cannot supply the full original feature inputs on the free tier, and its free-use scope is not suitable for a public prediction site. Paid plans are not authorized. No account, key, API request, download, source archive, feature calculation, inference or integration was performed.
+
+### Fresh main and live workflow audit
+
+- Current main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; branch protection remains disabled.
+- Main's latest original-V2 continuity section is dated 2026-10-18; this PR branch contains the updated 2026-12-08 continuity record.
+- All four relevant V2 workflows are still reported `active` by GitHub:
+  - Original Forward-Only, workflow ID `384396543`;
+  - Free Real-Quote Diagnostic, `383357181`;
+  - Current-Form Forward-Only, `388278241`;
+  - Current-Form Source Capture, `388278243`.
+- The newest scheduled runs found in the latest 100 main schedule runs are still from 2026-12-07:
+  - source capture [#47880850205](https://github.com/MaksimBlud/football-ai/actions/runs/47880850205), 17:36:43 UTC, SUCCESS;
+  - free diagnostic [#47898342596](https://github.com/MaksimBlud/football-ai/actions/runs/47898342596), 19:05:52 UTC, SUCCESS;
+  - original forward [#47925949196](https://github.com/MaksimBlud/football-ai/actions/runs/47925949196), 21:42:41 UTC, SUCCESS;
+  - current-form forward [#47928197479](https://github.com/MaksimBlud/football-ai/actions/runs/47928197479), 21:54:47 UTC, SUCCESS.
+- No later V2 scheduled run appeared in that latest-100 schedule-run page through 2026-12-08 11:30:52 UTC. This is a missing-run observation, not evidence that the workflows are disabled; all four workflow resources still report `active`.
+- Step-level inspection of #47925949196 confirms tests, real historical source ZIP attestation, forward capture and artifact upload all completed SUCCESS. #47928197479 likewise completed tests, current-form forward capture and artifact upload SUCCESS. Their artifacts are old runs, not new 2026-12-08 predictions; the prior JSON audit remains `forecasts_created=0` / empty rows, with no eligible new V2 shadow forecast.
+- Root PR [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-Draft, mergeable and unmerged at exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`. The GitHub workflow-run API enumerates eight completed exact-head PR workflow runs, all SUCCESS. In the recovery job, offline regressions and the production-pickle hash guard passed; candidate rebuild, candidate attestation and candidate artifact upload were SKIPPED by the default-deny flag. Main therefore still contains the pre-merge live workflow configuration; do not treat the PR CI as deployed protection.
+
+No workflow was dispatched or rerun. No paid request, Supabase write/DDL, production model change, protected-outcome read, schedule change or merge occurred.
