@@ -7872,3 +7872,53 @@ References:
 During this candidate screen, a single public 2026/27 Serie A results CSV was inadvertently fetched before the outcome gate. The file visibly contained completed-match score/result columns. Inspection stopped immediately upon recognizing that it was outcome-bearing. No score/result values were used in analysis, code, feature calculation, inference, tuning, selection, scoring, or documentation; no metric was calculated from it. The file must remain excluded and must not be revisited before the preregistered gate. This is recorded as a procedural access violation, not as evidence or a research result.
 
 The prospective outcome gate remains 0/30. No protected outcome was joined to a V2 forecast, and no Brier/LogLoss evaluation was performed. No Supabase write/DDL, provider call, project source archive, production artifact, model or weight change occurred.
+
+## 2026-12-08 20:30 UTC — fresh scheduled Original / Current-Form Forward runtime audit
+
+### Fresh main and PR state
+
+- Default branch remains `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- Root [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, not merged, non-Draft, mergeable; exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; exact-head CI remains 8/8 SUCCESS.
+- Child [#1136](https://github.com/MaksimBlud/football-ai/pull/1136) exact HEAD `e471cabd77a9ed80220ae387d6c190d0f3d849f7`: push and PR path-guard workflows SUCCESS.
+- Child [#1138](https://github.com/MaksimBlud/football-ai/pull/1138) exact HEAD `7dd7b8c0432a182c32162ce9ee1210b5a946cb70`: current-form and inherited original-forward path-guard workflows SUCCESS.
+- No merge, main update, schedule edit, or other-agent change was performed.
+
+### New exact main scheduled runs — job logs and artifacts inspected
+
+**Original V2 Forward-Only Preview**
+
+- [Run #48151503238](https://github.com/MaksimBlud/football-ai/actions/runs/48151503238), completed 2026-12-08 20:15 UTC, SUCCESS.
+- Exact job: `original-v2-forward-preview`; all source attestation, forward preview, and artifact steps completed.
+- The source attestation verified the earlier free diagnostic source artifact `16197017789`, parent run `48126956039`, ten frozen pre-prospective CSVs and 3,800 historical rows; archive SHA was verified.
+- Forward counters: `future_quotes_checked=0`, `quotes_seen=0`, `v2_diagnostic_previews_captured=0`, `blocked_no_prior_source=0`; `eligible_for_frozen_prospective_cohort=false`.
+- `paid_provider_calls=0`, `supabase_writes=0`, `no_bet=true`.
+- Output artifact `16210657344`, 1,458 bytes, ZIP SHA-256 `0c27d25d4effb6da9408575bbb811ef00d11f37d6e8158f28be2675fae306366`. It was not downloaded or opened.
+
+**Current-Form Forward-Only Preview**
+
+- [Run #48154097679](https://github.com/MaksimBlud/football-ai/actions/runs/48154097679), completed 2026-12-08 20:28 UTC, SUCCESS.
+- Exact job: `current-form-forward-preview`; all offline tests, source verification, forward command and artifact steps completed.
+- It verified source artifact `16193766261`, parent run `48115920737`, exact workflow path `.github/workflows/serie-a-v2-current-form-source-capture.yml`, candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, and source ZIP SHA `de3a4401aeaffe17ea1dc5a546e524e7016eccf94c8b9fcc9285ef850bf369`.
+- Verified archive contained 10 old-season CSVs / 3,800 historical rows plus the gated current-season CSV / 140 completed prior-day rows; 11 files total. Source parent completed at 17:15:42 UTC; forward verification occurred at 20:28:53 UTC (11,595 seconds after source observation).
+- Crucially, `quotes_seen=0` and `v2_current_form_shadow_captured=0`. All listed per-quote block counters were zero because there were no quote rows to classify; this does not mean any quote passed.
+- `target_outcome_evaluation_gate_open=false`, `target_outcomes_read=false`, `target_outcomes_scored=false`, `paid_provider_calls=0`, `production_or_supabase_writes=0`, `no_bet=true`.
+- Output artifact `16212890348`, 444,226 bytes, ZIP SHA-256 `f68a3c8894d95eab7092f6693ad3ba82997591f9fad0e2ae192005817fc6acfd`. It was not downloaded or opened.
+
+These two SUCCESS runs prove only that the existing source-verification and no-quote fail-closed paths executed. They produced **zero new V2 previews and zero eligible prospective forecasts**; they are not model-quality evidence.
+
+### Current source-rights and public-artifact blocker
+
+The main repository is public. The current main source workflow still uploads its raw source archive, and the current main workflow files still contain job-wide Supabase credentials and live steps without the proposed default-deny gate (main workflow blob SHAs are recorded in the #1119 review above). The current Football-Data rights manifest exists only on the unmerged #1128 chain and explicitly denies automated source capture and inference. Therefore the successful 17:15 capture remains a rights-control incident, not authorization. Do not repeat capture or use that archive for feature calculation/inference until the default-deny root is on main, private storage is established, and provider-issued rights are documented.
+
+### Read-only Supabase pre-match metadata refresh
+
+Only fixture identity/source metadata and quote timestamps were selected; no score, result, settlement, or prediction-correctness field was read.
+
+- Serie A `2026-2027` in `league_finished_results`: 143 rows / 143 unique date-home-away identities; 132 missing `source`, 132 missing `source_competition`, 143 missing `source_updated_at_utc`; fixture dates 2026-08-22 through 2026-12-07.
+- `odds_snapshots`, `SERIE_A`: 625 rows / 63 event IDs; 620 satisfy strict `snapshot_time_utc < created_at < commence_time_utc`; 0 future strict pre-match snapshots; latest snapshot 2026-10-13 14:48:53 UTC.
+- No Supabase write or DDL was performed.
+
+### Binding model conclusion
+
+Frozen candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 features and 20×2 weights remain unchanged; `active_lambda=0`, `shadow_lambda=1`. The 140-event feature-input count is not the prospective evaluation gate. Prospective outcome gate remains 0/30, historical stability remains FAILED, and independent Brier/LogLoss remain unavailable. No claim of V2 superiority over market is supported.
+
