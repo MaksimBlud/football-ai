@@ -434,3 +434,22 @@ def test_source_capture_rejects_same_count_different_fixture_identity_before_his
 
     assert calls == ["current-csv"]
     assert not output_dir.exists()
+
+
+@pytest.mark.parametrize("bad_date", ["NA", "N/A", "NULL", "NaN"])
+def test_current_csv_rejects_default_na_sentinel_date_tokens(bad_date):
+    raw = current_csv(n=30).replace(b"01/08/2026", bad_date.encode("ascii"), 1)
+    with pytest.raises(ValueError, match="invalid date-only DD/MM/YYYY"):
+        validate_current_season_csv(
+            raw,
+            captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+        )
+
+
+def test_current_csv_rejects_completed_row_with_blank_date():
+    raw = current_csv(n=30).replace(b"01/08/2026", b"", 1)
+    with pytest.raises(ValueError, match="missing fixture date"):
+        validate_current_season_csv(
+            raw,
+            captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+        )
