@@ -146,7 +146,7 @@ def make_archive():
         "source_observed_at_utc": SOURCE_OBSERVED,
         "completed_source_rows": 30,
         "total_source_rows": 30,
-        "excluded_incomplete_or_same_day_rows": 0,
+        "excluded_incomplete_same_day_or_future_rows": 0,
         "parser_mode": "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE",
         "same_day_or_future_row_tails_tokenized": False,
     })
@@ -170,7 +170,7 @@ def make_archive():
         "current_season_source_observed_at_utc": SOURCE_OBSERVED,
         "current_season_completed_prior_day_rows": 30,
         "current_season_total_csv_rows": 30,
-        "current_season_excluded_incomplete_or_same_day_rows": 0,
+        "current_season_excluded_incomplete_same_day_or_future_rows": 0,
         "current_season_parser_mode": "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE",
         "same_day_or_future_result_fields_tokenized": False,
         "feature_source_gate": {
