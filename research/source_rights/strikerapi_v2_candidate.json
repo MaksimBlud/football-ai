@@ -225,5 +225,12 @@
     "The exact 19 feature definitions are arithmetic means over the last 5/10 matches and last 5 matches at venue; these remain unchanged.",
     "get_game includes historical odds in its response. The odds object is explicitly excluded from all V2 feature extraction and public artifacts.",
     "The provider does not publish per-record first-observed timestamps or revision history. Project-side received_at plus exact response SHA and a completed source artifact before the target quote can prove what the project possessed, but cannot prove the provider's original first-publication time."
-  ]
+  ],
+  "operator": "OWSH Unlimited LLC (New York LLC), operator of StrikerAPI",
+  "terms": {
+    "effective_date": "2026-10-17",
+    "last_updated": "2026-12-07",
+    "current_terms_apply_to_accounts_created_before_2026_10_17_from": "2026-12-16",
+    "note": "No account was created in this audit; a future new account must accept the terms displayed at signup."
+  }
 }
