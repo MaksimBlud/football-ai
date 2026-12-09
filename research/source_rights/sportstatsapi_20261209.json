@@ -1,0 +1,107 @@
+{
+  "schema_version": "FOOTBALL_AI_SOURCE_RIGHTS_V1",
+  "provider": "SportStatsAPI",
+  "operator": "Modulout LLC",
+  "domain": "sportstatsapi.com",
+  "audit_date_utc": "2026-12-09",
+  "reviewed_at_utc": "2026-12-09T03:54:13Z",
+  "official_sources": {
+    "terms": "https://sportstatsapi.com/legal/terms/",
+    "coverage": "https://sportstatsapi.com/docs/coverage/soccer/",
+    "free_plan": "https://sportstatsapi.com/pricing/?plan=sport&sport=soccer",
+    "free_plan_faq": "https://sportstatsapi.com/faq/",
+    "match_stats_endpoint": "https://sportstatsapi.com/docs/api/soccer-matches-id-stats/",
+    "match_list_endpoint": "https://sportstatsapi.com/docs/api/soccer-matches/"
+  },
+  "decision": "HOLD_NO_FREE_MATCH_STATISTICS_AND_UPSTREAM_RIGHTS_AND_POINT_IN_TIME_PROVENANCE_UNRESOLVED",
+  "candidate": {
+    "experiment_id": "MARKET_ANCHOR_1X2_V2",
+    "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1
+  },
+  "terms": {
+    "published_date": "2026-11-11",
+    "own_products_may_include_predictions_models_and_ai_assisted_analysis": true,
+    "commercial_use_requires_paid_plan_or_pay_per_call": true,
+    "free_plan_noncommercial_only": true,
+    "free_plan_visible_attribution_required": true,
+    "cache_and_historical_factual_record_storage_allowed_subject_to_law_and_third_party_rights": true,
+    "no_fixed_deletion_deadline_for_factual_records": true,
+    "raw_api_feed_redistribution_prohibited": true,
+    "upstream_commercial_supplier_identities_disclosed": false,
+    "supplier_agreements_or_sublicence_certificates_in_standard_plan": false,
+    "provider_rights_for_every_underlying_field_established": false,
+    "terms_page_version_label": "2026-12-11",
+    "terms_page_version_label_future_dated_as_of_audit": true,
+    "existing_accounts_transition_date": "2026-12-11",
+    "new_accounts_accept_current_page_version_at_signup": true
+  },
+  "free_plan": {
+    "requests_per_day_until_2026_12_31": 100,
+    "requests_per_day_from_2027_01_01": 30,
+    "requests_per_minute": 5,
+    "current_season_only": true,
+    "match_details_fields": [
+      "score",
+      "period_scores",
+      "goals",
+      "venue"
+    ],
+    "match_statistics_endpoint_access": false,
+    "match_statistics_endpoint_status": "PAID_ONLY_HTTP_403_PLAN_REQUIRED",
+    "corners_and_cards_statistics_available": false,
+    "lineups_and_player_statistics_available": false,
+    "from_2027_01_01_match_window": "3_DAYS_BACK_TO_3_DAYS_AHEAD",
+    "from_2027_01_01_live_scores": false,
+    "from_2027_01_01_full_match_sample_limit": "ONE_SAMPLE_MATCH_PER_SPORT",
+    "private_model_or_own_bets_analysis_allowed_per_faq": true,
+    "faq_source": "https://sportstatsapi.com/faq/"
+  },
+  "serie_a_coverage": {
+    "competition_code": "l4b",
+    "match_history_from": "2016-08-20",
+    "box_scores_available_since": "2026-04",
+    "box_scores_paid_plan_only": true,
+    "box_scores_available_to_free_plan": false,
+    "full_historical_19_feature_coverage_verified": false
+  },
+  "provenance": {
+    "terms_acknowledge_late_post_publication_corrections": true,
+    "per_field_first_observed_timestamp_documented": false,
+    "per_field_correction_history_documented": false,
+    "field_level_upstream_provider_attribution_documented": false,
+    "source_or_attribution_fields_may_be_present_in_api_answers": true,
+    "local_receipt_utc_and_raw_sha256_can_prove_project_possession_before_quote": true,
+    "provider_first_observed_or_correction_time_provable_from_reviewed_docs": false,
+    "required_future_ordering": "source_receipt_utc < quote_snapshot_utc < kickoff_utc"
+  },
+  "authorization": {
+    "account_created": false,
+    "api_key_created": false,
+    "api_requests": 0,
+    "source_downloads": 0,
+    "raw_responses_archived": false,
+    "automated_capture_authorized_for_this_project": false,
+    "long_term_private_raw_retention_authorized_for_underlying_third_party_fields": false,
+    "frozen_v2_inference_authorized": false,
+    "training_authorized": false,
+    "integration_allowed": false,
+    "feature_calculations": 0,
+    "inference_runs": 0,
+    "paid_access_attempted": false,
+    "supabase_access_or_writes": false,
+    "target_outcomes_read": false
+  },
+  "frozen_contract": {
+    "original_19_features_unchanged": true,
+    "original_weights_unchanged": true,
+    "original_scaler_and_imputer_unchanged": true,
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1,
+    "production_artifact_changes": false,
+    "target_outcome_gate_minimum_eligible_completed_forecasts": 30
+  },
+  "scope_note": "Public-documentation-only audit. The provider's free tier cannot supply the match-statistics endpoint needed for the original V2 feature inputs. Paid access is excluded by the user's constraint. The Terms page has a future-dated 2026-12-11 version label relative to this 2026-12-09 review; no account-specific applicability is assumed. The FAQ separately allows private model/own-bets analysis on Free, but that does not make the paid-only match-statistics endpoint available."
+}
