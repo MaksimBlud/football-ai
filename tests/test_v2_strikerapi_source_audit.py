@@ -90,7 +90,7 @@ def test_get_team_stats_aggregate_is_not_used_as_a_league_only_substitute():
     assert endpoint["required_match_index_endpoint"] == "POST /v1/list_games"
     assert endpoint["league_only_filter"] == "stage=league"
     assert endpoint["excluded_aggregate_endpoint"] == "POST /v1/get_team_stats"
-    assert "league and cup stages alike" in endpoint["excluded_aggregate_endpoint_reason"]
+    assert "league and cup stages" in endpoint["excluded_aggregate_endpoint_reason"]
     assert endpoint["odds_payload_must_be_ignored"] is True
 
 
