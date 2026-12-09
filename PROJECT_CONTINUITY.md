@@ -1,3 +1,17 @@
+## 2026-12-09 04:02 UTC — new SportStatsAPI free-tier audit (#1141), offline only
+
+A separate provider candidate was screened because it had not appeared in the existing source-rights register or open PR search. This is an offline documentation audit only; it does not authorize integration.
+
+- [PR #1141](https://github.com/MaksimBlud/football-ai/pull/1141), Draft / HUMAN-MERGE only, base main `84c9f61e0750e73d052a600b201c04a912edb5ae`, exact HEAD `b1e74151310d5259aff84e24864be665e1b0e018`.
+- Exact-head CI: 7/7 PR workflows SUCCESS plus 1/1 dedicated push workflow SUCCESS. The dedicated audit ran 8 offline tests. An earlier failed attempt was corrected; the final exact HEAD is green.
+- SportStatsAPI documents Serie A history from 2016-08-20 and box scores since 2026-04, but the match-statistics endpoint is explicitly not on the Free plan and returns 403 PLAN_REQUIRED for Free keys. The free plan has only basic match details; the corner/card/statistics inputs required by the frozen 19-feature V2 contract are paid-only. Paid access remains excluded.
+- Free use is non-commercial with attribution; the FAQ allows private model/own-bets analysis, but that does not unlock match statistics. From 2027-01-01 the Free plan drops to 30 requests/day and a 3-day back/forward match window.
+- Terms permit factual-record storage subject to third-party rights, but underlying commercial supplier identities and sublicence documents are not disclosed in the standard plan. The Terms acknowledge corrections long after first publication and do not document per-field first-seen/correction history. Local receipt time + SHA could prove project possession before quote, not upstream first publication.
+- The Terms page says published 2026-11-11 while labelling its current version 2026-12-11, future-dated relative to this audit. No account was created; no account-specific applicability is assumed.
+- Decision: `HOLD_NO_FREE_MATCH_STATISTICS_AND_UPSTREAM_RIGHTS_AND_POINT_IN_TIME_PROVENANCE_UNRESOLVED`. No account/key, API call, download, archive, Supabase access, feature calculation, inference, or outcome read. Candidate SHA, original 19 features/20×2 weights, scaler/imputer, lambdas and all model gates remain unchanged.
+
+This audit is now tracked in #1141; do not repeat it unless provider documentation or terms materially change.
+
 ## 2026-12-08 22:55 UTC — exact main/runtime recheck, unlicensed scheduled source-capture incident, and current pre-match metadata
 
 This is a read-only evidence checkpoint added to the existing documentation PR #1121. It does not change main, model artifacts, workflow schedules, Supabase, or any production state.
