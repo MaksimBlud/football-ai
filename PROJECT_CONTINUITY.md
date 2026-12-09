@@ -8318,3 +8318,24 @@ No newer scheduled Original V2 run was returned for main after those two runs. M
 - No Brier/LogLoss comparison or superiority claim.
 
 No PR merge, main write, production `.pkl` change, Supabase write/DDL, paid request, target-outcome read, schedule change, or other-agent configuration change occurred. HUMAN-MERGE remains mandatory.
+
+
+## 2026-12-09 06:57 UTC — two additional free-source screens; both HOLD
+
+These were documentation-only screens of generic provider data/licence pages. No API key, API request, match-data download, fixture-row access, feature calculation, or inference occurred.
+
+### Cornerflick — HOLD, no automated capture
+
+Official generic data page: https://cornerflick.com/data. It advertises per-match JSON/CSV, team-stat CSV, dated correction notes, a `last_updated_at` metadata field, and a CC BY 4.0 licence for the published compilation. However, the same page says underlying match facts come from third-party providers and remain subject to their terms. The site's Terms (last updated 2026-11-18; https://cornerflick.com/terms) grant a personal non-exclusive licence for non-commercial reading and prohibit scraping, harvesting, or bulk downloading except as permitted by law. Public page snippets identify API-Football as a source, while API-Football's own Terms (https://www.api-football.com/terms) state that its data comes from partners and that it does not provide a licence for publication of provider data in user applications, websites or products; any such permission must be separately obtained.
+
+The CC BY 4.0 compilation notice therefore does not establish a clear automated private-archive / model-inference / public-product rights chain for the underlying statistics. The Terms and data-page reuse language also need written reconciliation. No Cornerflick endpoint, match page, JSON, CSV, or source record was opened or downloaded. Decision: `HOLD_NO_AUTOMATED_CAPTURE_OR_INFERENCE` until Cornerflick and the relevant upstream rights holder provide written clarification and field-level provenance.
+
+### Football Charts — free tier lacks the frozen V2 match-stat fields
+
+Official developer page: https://www.football-charts.com/developers. The free key is advertised at 200 requests/day for personal projects and covers the current and previous season. The page lists results, fixtures, tables, goal timing and probabilities in the free tier. It explicitly places per-match shots/passes and other match-statistics history on paid Personal/Commercial plans; its free result endpoint is described as scores/results, with no free per-match stats. The open 2022–2026 CC BY 4.0 dataset is a fixed historical snapshot, not a current 2026/27 feed. A public app/site requires the Commercial plan. The free tier therefore cannot supply the unchanged original 19-feature V2 contract's corner/card inputs. Decision: `HOLD_FREE_TIER_FEATURE_GAP`; no paid plan or request considered.
+
+### Restricted-search exposure note
+
+A generic search for source documentation unexpectedly returned snippets from current-season match pages containing outcome-bearing text. No score, event, or result value was copied into a file, retained as evidence, used as a feature, or used for evaluation. No match page was opened after the snippets appeared; further match-page browsing was stopped. Treat this as a search-snippet exposure incident and keep the 30-primary-completed-forecast outcome gate closed. Future source screening must stay on generic licence, API schema, and terms pages, not current-season match URLs or result snippets.
+
+Neither candidate changes the source decision: no new provider is cleared for automated capture, immutable private archival, and original V2 inference. Frozen candidate, feature order, weights, scaler/imputer, lambdas, gates, main, Supabase and production artifacts remain unchanged.
