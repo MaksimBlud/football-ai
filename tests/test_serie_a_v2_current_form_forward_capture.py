@@ -130,23 +130,33 @@ def make_archive():
             "source_observed_at_utc": "2026-10-18T06:27:00+00:00",
             "completed_source_rows": 1,
         })
-    current = make_current_csv()
-    current_frame, _, _current_total_source_rows = validate_current_season_csv(
-        current, captured_at=datetime.fromisoformat(SOURCE_OBSERVED)
+    source_response = make_current_csv().decode()
+    source_response += "20/10/2026,Future Home,Future Away,1,0,FUTURE_OUTCOME_SENTINEL,4,2,1,0,0,0\n"
+    source_response = source_response.encode()
+    current_frame, source_excluded_rows, source_total_rows = validate_current_season_csv(
+        source_response, captured_at=datetime.fromisoformat(SOURCE_OBSERVED)
     )
     current_identities = current_season_event_identities(current_frame)
     current_identity_sha256 = event_identity_set_sha256(current_identities)
+    current = current_frame.to_csv(index=False, lineterminator="\n").encode("utf-8")
+    source_response_sha256 = hashlib.sha256(source_response).hexdigest()
+    archived_current_sha256 = hashlib.sha256(current).hexdigest()
     files[CURRENT_FILENAME] = current
     source_files.append({
         "season_code": CURRENT_CODE,
         "season": CURRENT_SEASON,
         "source_url": CURRENT_URL,
         "archived_source_name": CURRENT_FILENAME,
-        "csv_sha256": hashlib.sha256(current).hexdigest(),
+        "csv_sha256": archived_current_sha256,
+        "source_response_sha256": source_response_sha256,
+        "source_response_bytes": len(source_response),
+        "raw_source_response_archived": False,
+        "same_day_or_future_result_fields_archived": False,
+        "archived_rows": len(current_frame),
         "source_observed_at_utc": SOURCE_OBSERVED,
-        "completed_source_rows": 30,
-        "total_source_rows": 30,
-        "excluded_incomplete_same_day_or_future_rows": 0,
+        "completed_source_rows": len(current_frame),
+        "total_source_rows": source_total_rows,
+        "excluded_incomplete_same_day_or_future_rows": source_excluded_rows,
         "parser_mode": "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE",
         "same_day_or_future_row_tails_tokenized": False,
     })
@@ -166,11 +176,17 @@ def make_archive():
         "current_season_code": CURRENT_CODE,
         "current_season": CURRENT_SEASON,
         "current_season_source_url": CURRENT_URL,
-        "current_season_source_sha256": hashlib.sha256(current).hexdigest(),
+        "current_season_source_sha256": source_response_sha256,
+        "current_season_source_response_bytes": len(source_response),
+        "current_season_raw_source_response_archived": False,
+        "current_season_same_day_or_future_result_fields_archived": False,
+        "current_season_archive_policy": "COMPLETED_PRIOR_DAY_ROWS_ONLY",
+        "current_season_archived_csv_sha256": archived_current_sha256,
+        "current_season_archived_csv_rows": len(current_frame),
         "current_season_source_observed_at_utc": SOURCE_OBSERVED,
-        "current_season_completed_prior_day_rows": 30,
-        "current_season_total_csv_rows": 30,
-        "current_season_excluded_incomplete_same_day_or_future_rows": 0,
+        "current_season_completed_prior_day_rows": len(current_frame),
+        "current_season_total_csv_rows": source_total_rows,
+        "current_season_excluded_incomplete_same_day_or_future_rows": source_excluded_rows,
         "current_season_parser_mode": "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE",
         "same_day_or_future_result_fields_tokenized": False,
         "feature_source_gate": {
@@ -193,6 +209,7 @@ def make_archive():
             "use_current_season_matches_only_as_lagged_features": True,
             "same_calendar_day_matches_excluded": True,
             "future_or_unplayed_fixtures_used": False,
+            "same_day_or_future_result_fields_archived": False,
             "model_weights_or_feature_definitions_changed": False,
             "model_refit": False,
             "model_selection": False,
@@ -231,6 +248,54 @@ def make_archive():
         "sha256": hashlib.sha256(raw).hexdigest(),
     }
     return raw, [meta]
+
+
+def test_current_form_source_archive_keeps_raw_response_digest_but_not_raw_future_rows():
+    raw, _archives = make_archive()
+    with zipfile.ZipFile(BytesIO(raw), "r") as archive:
+        current_csv = archive.read(CURRENT_FILENAME)
+        manifest = json.loads(archive.read(MANIFEST_FILENAME))
+    current_item = manifest["source_files"][-1]
+    assert b"FUTURE_OUTCOME_SENTINEL" not in current_csv
+    assert hashlib.sha256(current_csv).hexdigest() == manifest["current_season_archived_csv_sha256"]
+    assert current_item["csv_sha256"] == manifest["current_season_archived_csv_sha256"]
+    assert current_item["source_response_sha256"] == manifest["current_season_source_sha256"]
+    assert current_item["source_response_bytes"] == manifest["current_season_source_response_bytes"]
+    assert current_item["raw_source_response_archived"] is False
+    assert current_item["same_day_or_future_result_fields_archived"] is False
+    assert manifest["current_season_raw_source_response_archived"] is False
+    assert manifest["current_season_same_day_or_future_result_fields_archived"] is False
+    assert manifest["current_season_archive_policy"] == "COMPLETED_PRIOR_DAY_ROWS_ONLY"
+    assert manifest["current_season_total_csv_rows"] == 31
+    assert manifest["current_season_excluded_incomplete_same_day_or_future_rows"] == 1
+    assert manifest["current_season_archived_csv_rows"] == 30
+
+
+def test_current_form_forward_rejects_same_day_or_future_rows_in_archived_csv():
+    raw, archives = make_archive()
+    with zipfile.ZipFile(BytesIO(raw), "r") as source_zip:
+        entries = {name: source_zip.read(name) for name in source_zip.namelist()}
+    manifest = json.loads(entries[MANIFEST_FILENAME])
+    bad_current = entries[CURRENT_FILENAME] + (
+        b"20/10/2026,Future Home,Future Away,1,0,FUTURE_OUTCOME_SENTINEL,4,2,1,0,0,0\n"
+    )
+    bad_digest = hashlib.sha256(bad_current).hexdigest()
+    entries[CURRENT_FILENAME] = bad_current
+    manifest["current_season_archived_csv_sha256"] = bad_digest
+    manifest["source_files"][-1]["csv_sha256"] = bad_digest
+    entries[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\n").encode()
+    bio = BytesIO()
+    with zipfile.ZipFile(bio, "w", zipfile.ZIP_DEFLATED) as target_zip:
+        for name, body in entries.items():
+            target_zip.writestr(name, body)
+    tampered_archive = bio.getvalue()
+    tampered_meta = {**archives[0], "sha256": hashlib.sha256(tampered_archive).hexdigest()}
+    with pytest.raises(ValueError, match="archived current-form CSV contains non-lagged or incomplete rows"):
+        forward_module.verify_and_load_archive(
+            tampered_archive,
+            tampered_meta,
+            valid_parent(tampered_meta, quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)),
+        )
 
 
 def valid_parent(archive, *, quote_time):

@@ -504,13 +504,26 @@ def capture_source_archive(
     if old_history.empty or len(old_audit) != len(_source_codes()):
         raise ValueError("original frozen historical source archive incomplete")
     current_path = output_dir / CURRENT_FILENAME
-    current_path.write_bytes(raw)
+    # The upstream season response can contain same-day and future result rows.
+    # Preserve its digest/length as provenance, but archive only the validated
+    # strictly prior-day rows that are eligible as lagged feature inputs.
+    current_source_sha256 = hashlib.sha256(raw).hexdigest()
+    archived_current_csv = current_rows.to_csv(index=False, lineterminator="\n").encode("utf-8")
+    if tuple(current_rows.columns) != REQUIRED_COLUMNS or not archived_current_csv:
+        raise ValueError("current-form safe archive serialization failed")
+    archived_current_sha256 = hashlib.sha256(archived_current_csv).hexdigest()
+    current_path.write_bytes(archived_current_csv)
     audits = list(old_audit) + [{
         "season_code": CURRENT_CODE,
         "season": CURRENT_SEASON,
         "source_url": CURRENT_URL,
         "archived_source_name": CURRENT_FILENAME,
-        "csv_sha256": hashlib.sha256(raw).hexdigest(),
+        "csv_sha256": archived_current_sha256,
+        "source_response_sha256": current_source_sha256,
+        "source_response_bytes": len(raw),
+        "raw_source_response_archived": False,
+        "same_day_or_future_result_fields_archived": False,
+        "archived_rows": len(current_rows),
         "source_observed_at_utc": observed_at.isoformat(),
         "completed_source_rows": len(current_rows),
         "total_source_rows": total_source_rows,
@@ -540,7 +553,13 @@ def capture_source_archive(
         "current_season_code": CURRENT_CODE,
         "current_season": CURRENT_SEASON,
         "current_season_source_url": CURRENT_URL,
-        "current_season_source_sha256": hashlib.sha256(raw).hexdigest(),
+        "current_season_source_sha256": current_source_sha256,
+        "current_season_source_response_bytes": len(raw),
+        "current_season_raw_source_response_archived": False,
+        "current_season_same_day_or_future_result_fields_archived": False,
+        "current_season_archive_policy": "COMPLETED_PRIOR_DAY_ROWS_ONLY",
+        "current_season_archived_csv_sha256": archived_current_sha256,
+        "current_season_archived_csv_rows": len(current_rows),
         "current_season_source_observed_at_utc": observed_at.isoformat(),
         "current_season_completed_prior_day_rows": len(current_rows),
         "current_season_total_csv_rows": total_source_rows,
@@ -568,6 +587,7 @@ def capture_source_archive(
             "same_calendar_day_matches_excluded": True,
             "future_or_unplayed_fixtures_used": False,
             "same_day_or_future_result_fields_tokenized": False,
+            "same_day_or_future_result_fields_archived": False,
             "model_weights_or_feature_definitions_changed": False,
             "model_refit": False,
             "model_selection": False,
