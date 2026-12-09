@@ -7,6 +7,7 @@ on:
       - research/v2-historical-source-integrity-on-1129-20261207-run11
       - research/v2-current-form-exact-source-values-on-1131-20261207-run11
       - research/v2-reject-pandas-na-date-sentinels-on-1132-20261207-run11
+      - research/v2-current-form-prefix-only-parser-on-1137-20261209-run11
     paths:
       - "market_anchor_1x2_v2_*.py"
       - "market_anchor_v2_artifact_privacy.py"
@@ -29,6 +30,7 @@ on:
       - "tests/test_serie_a_v2_prequote_source_archive_gate.py"
       - "tests/test_serie_a_v2_workflow_external_access_hold.py"
       - "tests/test_serie_a_v2_public_source_download_budget.py"
+      - "research/MARKET_ANCHOR_V2_CURRENT_FORM_PREFIX_ONLY_PARSER_20261209.md"
       - ".github/workflows/market-anchor-1x2-v2-prospective-evaluation.yml"
       - ".github/workflows/market-anchor-v2-prospective-restack-validation.yml"
 
