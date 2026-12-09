@@ -1,0 +1,118 @@
+{
+  "provider": "OpenScores",
+  "domain": "openscores.ai",
+  "audit_date_utc": "2026-12-09",
+  "official_sources": {
+    "terms": "https://openscores.ai/terms",
+    "faq": "https://openscores.ai/faq",
+    "docs": "https://openscores.ai/docs",
+    "changelog": "https://openscores.ai/changelog",
+    "privacy": "https://openscores.ai/privacy",
+    "examples": "https://openscores.ai/examples"
+  },
+  "decision": "HOLD_UPSTREAM_RIGHTS_AND_INFERENCE_SCOPE_UNCLEAR",
+  "candidate": {
+    "experiment_id": "MARKET_ANCHOR_1X2_V2",
+    "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1
+  },
+  "service": {
+    "free_for_commercial_and_noncommercial_use": true,
+    "signup_required": true,
+    "api_key_required": true,
+    "default_calls_per_minute": 60,
+    "default_calls_per_hour": 2000,
+    "rate_limits_may_change": true,
+    "api_read_only": true,
+    "documented_competitions_include_top_five_european_leagues": true,
+    "documented_tools": [
+      "list_leagues",
+      "list_seasons",
+      "list_fixtures",
+      "get_fixture",
+      "get_standings",
+      "search_teams",
+      "get_team",
+      "search_players",
+      "get_player"
+    ],
+    "get_fixture_documented_surface": [
+      "score",
+      "lineups",
+      "event_timeline",
+      "statistics"
+    ],
+    "claimed_ingest_cadence": "daily",
+    "real_time_minute_by_minute_live_feed": false,
+    "current_2026_27_freshness_independently_verified": false,
+    "historical_stat_retention_window_documented": false
+  },
+  "terms": {
+    "last_updated": "2026-06-12",
+    "use_in_own_products_and_work": true,
+    "commercial_use_allowed": true,
+    "personal_and_internal_research_allowed": true,
+    "cache_or_transform_responses_allowed": true,
+    "raw_data_redistribution_allowed": false,
+    "competing_raw_data_api_or_dataset_allowed": false,
+    "no_warranty_for_accuracy_completeness_or_availability": true,
+    "upstream_data_described_as_ingested_from_public_sources": true,
+    "model_training_explicitly_addressed": false,
+    "model_inference_explicitly_addressed": false,
+    "indefinite_private_raw_retention_explicitly_addressed": false
+  },
+  "provenance": {
+    "changelog_describes_multi_source_ingest": true,
+    "publicly_named_ingest_sources_in_changelog": [
+      "Sofascore",
+      "Flashscore"
+    ],
+    "field_level_upstream_provider_attribution_documented": false,
+    "per_field_first_observed_timestamp_documented": false,
+    "per_field_correction_history_documented": false,
+    "local_receipt_utc_and_raw_sha256_can_prove_project_possession_before_quote": true,
+    "provider_first_observed_time_can_be_proven_from_current_docs": false,
+    "required_future_ordering": "source_receipt_utc < quote_snapshot_utc < kickoff_utc"
+  },
+  "feature_surface": {
+    "original_v2_features": 19,
+    "exact_feature_name_and_semantics_parity_verified": false,
+    "goals_points_corners_yellow_red_feature_completeness_verified": false,
+    "serie_a_2026_27_per_fixture_coverage_verified": false,
+    "historical_last5_last10_venue5_reconstruction_verified": false,
+    "substitutions_or_alternate_imputation_permitted": false
+  },
+  "authorization": {
+    "account_created": false,
+    "api_key_created": false,
+    "api_requests": 0,
+    "source_downloads": 0,
+    "raw_responses_archived": false,
+    "automated_capture_authorized_for_this_project": false,
+    "long_term_private_raw_retention_authorized": false,
+    "frozen_v2_inference_authorized": false,
+    "training_authorized": false,
+    "integration_allowed": false,
+    "supabase_access_or_writes": false,
+    "target_outcomes_read": false
+  },
+  "upstream_rights_review": {
+    "sources_named_by_openscores_changelog": [
+      "Sofascore",
+      "Flashscore"
+    ],
+    "sofascore_official_terms": "https://www.sofascore.com/de/terms-and-conditions",
+    "sofascore_personal_use_only": true,
+    "sofascore_commercial_use_without_consent": false,
+    "sofascore_substantial_database_extraction_or_reuse_without_express_consent": false,
+    "sofascore_automated_scraping_aggregation_or_reproduction_without_express_consent": false,
+    "flashscore_official_terms": "https://www.livesport.eu/terms-of-use/en",
+    "flashscore_personal_use_only": true,
+    "flashscore_substantial_database_extraction_or_reuse_without_explicit_consent": false,
+    "flashscore_automated_requests_scraping_or_recreation_without_express_consent": false,
+    "openscores_written_upstream_licence_or_sublicensing_rights_disclosed": false,
+    "assessment": "UPSTREAM_CONSENT_OR_LICENSE_CHAIN_NOT_ESTABLISHED"
+  }
+}
