@@ -8538,3 +8538,49 @@ The current schema inventory still reports RLS disabled on five public tables: `
 ### Frozen V2 invariants
 
 Candidate SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features; 20×2 weights; 3,799 historical training rows; `active_lambda=0`; `shadow_lambda=1`; historical stability FAILED; prospective outcome gate 0/30. No Brier/LogLoss comparison exists. No weight, scaler/imputer, candidate, production `.pkl`, main, Supabase, schedule, or other-agent configuration change occurred. HUMAN-MERGE only.
+
+
+## 2026-12-09 13:55 UTC — nonempty outcome-response audit and fresh runtime verification
+
+This checkpoint is limited to the unchanged original `MARKET_ANCHOR_1X2_V2`. No main, Supabase, model, schedule, or other-agent configuration was changed.
+
+### Fresh main / workflow code
+
+- Main HEAD remains `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- Re-read `.github/workflows/serie-a-v2-forward-preview.yml`, `.github/workflows/serie-a-v2-current-form-forward-preview.yml`, and `.github/workflows/serie-a-v2-current-form-source-capture.yml`.
+- The current-form source script on main still writes the complete upstream current-season response with `current_path.write_bytes(raw)` and re-parses the full raw bytes with pandas for the total-row count. This confirms why #1143/#1144 are necessary; the current main implementation is not the filtered-archive implementation.
+- Main's source/forward workflows still expose Supabase secrets at job scope and upload artifacts under `if: always()`. Root holds #1119 and #1130 remain open. Both have eight exact-head CI workflows successful; they overlap and are alternative root holds. #1119 covers the broader recovery/frozen-shadow entrypoints. HUMAN-MERGE only.
+
+### Actual main runtime logs
+
+Read only workflow logs and manifests; no source CSV artifact was downloaded or opened.
+
+- Original V2 Forward run [48151503238](https://github.com/MaksimBlud/football-ai/actions/runs/48151503238), main SHA above: 71 tests passed; the old-source attestation verified 10 source files / 3,800 historical rows; `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `forecasts_created=0`, `paid_provider_calls=0`, `supabase_writes=0`. Diagnostic artifact 16210657344, 1,458 bytes, ZIP SHA-256 `0c27d25d4effb6da9408575bbb811ef00d11f37d6e8158f28be2675fae306366`.
+- Current-form source run [48115920737](https://github.com/MaksimBlud/football-ai/actions/runs/48115920737): 19 tests passed; manifest reported 140 prior-day rows and `feature_source_gate_passed=true`; 10 historical files plus one current-season file; 0 paid calls and 0 Supabase writes. Artifact 16193766261, 443,068 bytes, ZIP SHA-256 `de3a4401aeaffe17ea1dc5a546e524e7016eccf94c8b9fcc9285ef85080bf369`. Because main archived the raw upstream current-season response, this artifact remains quarantined; no CSV bytes were opened.
+- Current-form forward run [48154097679](https://github.com/MaksimBlud/football-ai/actions/runs/48154097679): 53 tests passed; verified the source parent/artifact and the 140-row feature-input gate; `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, `production_or_supabase_writes=0`, `paid_provider_calls=0`. Artifact 16212890348, 444,226 bytes, ZIP SHA-256 `f68a3c8894d95eab7092f6693ad3ba82997591f9fad0e2ae192005817fc6acfd`.
+- All three runs completed successfully at the workflow level. This is runtime/infrastructure evidence only, not a prediction-quality result.
+
+### Supabase SELECT-only pre-match refresh
+
+Project `besxwboamipygwvrsblz`; only aggregate/pre-match fields were queried.
+
+- `public.odds_snapshots`, `league='SERIE_A'`: 625 rows, 620 satisfying `snapshot_time_utc < created_at < commence_time_utc`, 63 distinct event IDs, zero future event IDs with a strict pre-match snapshot. Latest snapshot time `2026-10-13 14:48:53.042620+00`.
+- `public.league_finished_results` metadata for Serie A 2026/27: 143 rows / 143 unique (date, home, away) identities, 2026-08-22 through 2026-12-07. Only aggregate identity metadata was selected; no score/result/settlement columns were selected.
+- Earlier source artifact gate count remains 140 versus later metadata identity count 143. This is unresolved; no raw identity reconciliation or target-outcome read was performed.
+- The 140/143 feature-input metadata counts do not open the separate prospective outcome-evaluation gate, which remains 0/30 and CLOSED.
+
+### New audit defect and PR #1146
+
+Draft child [PR #1146](https://github.com/MaksimBlud/football-ai/pull/1146), exact HEAD `9ca9ab7b564415e54ef9729443b7e969c80c2423`, is based on PR #1145 exact HEAD `8940ec251dbcd4308ffea1b35a5f2b2ef5b3556e`.
+
+PR #1145 correctly moved the `on_outcome_read` callback until after the first exact Supabase query returned, but it still invoked the callback when that query returned an empty `data=[]`. The new child requires a nonempty exact result-row list before setting the audit flag and adds a synthetic empty-response regression. The callback remains one-shot across the 30 exact fixture queries.
+
+Exact-head CI:
+- Branch push [48317278507](https://github.com/MaksimBlud/football-ai/actions/runs/48317278507): SUCCESS; 33 prospective-runner tests passed; exact-head assertion and production `.pkl` guard passed.
+- PR validation [48317290608](https://github.com/MaksimBlud/football-ai/actions/runs/48317290608): both jobs SUCCESS; frozen V2 suite 12 passed; source-first/prospective suite 327 passed; exact PR-head assertion and production `.pkl` guard passed.
+
+These are synthetic/offline tests. No real result query was run, no protected outcome was read, and no Brier/LogLoss was calculated. PR #1146 remains Draft and must not be merged before #1145 and its ancestors.
+
+### Frozen invariants
+
+Candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features; 20×2 weights; 3,799 training rows; `active_lambda=0`; `shadow_lambda=1`; historical stability FAILED; prospective outcome gate 0/30 and CLOSED. No model artifact, weight, scaler/imputer, feature contract, production `.pkl`, main, Supabase, schedule, or other-agent setting changed. No paid request, target-outcome read, refit, threshold tuning, promotion, or bet.
