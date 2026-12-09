@@ -1,0 +1,113 @@
+# StrikerAPI source audit for the frozen MARKET_ANCHOR_1X2_V2
+
+Audit date: 2026-12-09. Scope: free, pre-match feature-input candidate for the existing frozen Serie A V2 only. No account, key, API call, download, Supabase write, target-outcome read, or model change was performed.
+
+## Decision
+
+**HOLD — do not capture or use this source yet.**
+
+StrikerAPI is the strongest candidate found in this run because its published free plan provides 500 monthly credits without a card, its terms explicitly permit research/model training and commercial derived outputs, and its documented Serie A match-detail response contains the main raw fields needed by the frozen 19-feature builder.
+
+It is not approved for V2 yet. The provider does not disclose source rights per dataset, grants rights only to the extent it can, and says third-party sources may impose restrictions. Per-fixture completeness and the second-yellow/red-card counting convention are also unverified. No provider request was made to resolve those gaps.
+
+## 1. Exact match to the frozen feature builder
+
+The frozen artifact remains:
+- experiment: MARKET_ANCHOR_1X2_V2;
+- SHA-256: a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6;
+- 19 ordered features;
+- 20 × 2 weights;
+- 3,799 training rows;
+- active_lambda = 0;
+- shadow residual lambda = 1;
+- no automatic promotion.
+
+The original builder in historical_football_signal_lab.py uses arithmetic means, not sums:
+- _mean(history, attr, 5/10) for last-five and last-ten values;
+- _venue_mean(history, attr, 5, venue) for last-five at the target venue;
+- points are derived as 3/1/0 from the prior match result;
+- home and away feature values are differenced in the original frozen order.
+
+The official get_game response documents:
+- game.result and home/away scores;
+- team_stats[].home and team_stats[].goals;
+- team_stats[].corners;
+- team_stats[].yellow_cards;
+- team_stats[].red_cards.
+
+That is a plausible raw-field mapping for all 19 original features without changing feature definitions or weights. It is not yet an exact parity proof: null rates, per-fixture completeness, and card conventions have not been verified. In particular, the provider has not documented whether a second yellow is counted in the same way as the original Football-Data HY/HR fields.
+
+The get_team_stats endpoint is deliberately excluded. Its own documentation says its averages include every final match in the season, league and cup stages alike, and it does not return the rolling points values required by the frozen builder. It is therefore not a valid drop-in replacement for the league-only feature history.
+
+The get_game response also contains an odds object. V2 feature extraction must ignore it completely. It must not be used as the model's market input, copied to a public artifact, or redistributed as a raw odds feed.
+
+## 2. Free-credit feasibility
+
+Official documentation lists:
+- 500 credits each month on the free plan, no card;
+- list_games: 2 credits per call;
+- get_game: 5 credits per match;
+- get_data_status: 1 credit;
+- get_events: 10 credits;
+- get_team_stats: 5 credits.
+
+The Serie A coverage page lists 140 matches and 12,899 events for 2026/27 as of 9 December 2026, with box scores documented from 2007/08.
+
+A conservative full-season upper-bound calculation is:
+- 140 get_game calls × 5 = 700 credits;
+- 3 list_games pages at the documented default page size of 50 × 2 = 6 credits;
+- total 706 credits, before optional status checks or retries.
+
+That is at least two monthly free-credit periods at 500 credits each. It is not a one-month full-season backfill. The number of unique previous matches actually needed for a 30-primary-event feature cohort has not been computed; it may be smaller. No paid plan or top-up is allowed.
+
+## 3. Source-before-quote and SHA
+
+The provider says game/event data refresh daily at about 10:00 UTC, matches are refetched for about a day and a half after the final whistle, and corrections overwrite the current record. There is no per-record revision history or provider first-observed timestamp. get_data_status reports dataset-level freshness, not per-fixture publication history.
+
+A future project capture could prove what the project possessed before a target quote only if it preserves:
+1. the exact raw response privately;
+2. local received_at_utc;
+3. exact raw-response SHA-256;
+4. provider dataset status and last_updated metadata;
+5. immutable private artifact creation time;
+6. successful source workflow completion time and exact workflow HEAD;
+7. the target quote snapshot time and kickoff time.
+
+The required order is strict:
+provider dataset last-updated <= local received-at < source artifact created-at <= source workflow completed-at < target quote snapshot < kickoff.
+
+A provider timestamp alone is insufficient. A current response fetched after a quote cannot be backfilled into that quote's feature history. A changed response must create a new SHA/version, never overwrite the earlier project archive.
+
+The raw response must remain private. The parser must use an explicit allowlist of the match identity, result, venue and team statistics; the odds object is excluded from feature extraction and publication. API credentials must be stored only as secrets and never appear in request URLs, logs or artifacts.
+
+## 4. Rights and unresolved upstream restrictions
+
+The current provider terms explicitly permit research, analysis, model training, storage while the account is active, and commercial applications that show derived statistics or forecasts. They prohibit redistributing the underlying data as a standalone dataset/feed/API and prohibit raw/bulk odds redistribution.
+
+The same terms say StrikerAPI is not the original producer of sports facts, combines public sites/feeds, open datasets and paid providers, does not disclose a source list per dataset, and grants rights only to the extent it is allowed to grant them. Third-party restrictions may apply. It grants no league/team marks or official affiliation.
+
+Therefore the provider's general model-training permission is encouraging but does not prove that every upstream Serie A statistic may be stored and used under this project. Written, Serie A-specific confirmation of the relevant upstream rights is required before capture.
+
+## 5. Admission conditions
+
+Keep this candidate on HOLD until all of the following are satisfied:
+1. written confirmation of upstream rights for Serie A match results, goals, corners, yellow cards and red cards for private storage, research/model training and derived commercial outputs;
+2. explicit confirmation of how second-yellow dismissals are represented in yellow_cards and red_cards, compared with the frozen source semantics;
+3. a documented per-fixture coverage/completeness report for the 2026/27 Serie A matches and all required fields;
+4. a permitted free-tier capture with no paid top-up, followed by schema validation on non-target prior matches only;
+5. private source-first archive and SHA proof under the default-deny workflow, with no public raw-data or odds artifact;
+6. exact feature parity tests against the original 19-feature builder, without modifying its code, weights, scaler, medians or contract.
+
+Until then: no account/key, no API requests, no current-season result download, no feature inference, no source promotion and no change to the original model.
+
+## Official documentation
+
+- [StrikerAPI overview and free credits](https://strikerapi.com/docs)
+- [Serie A coverage and season counts](https://strikerapi.com/serie-a)
+- [get_game response fields and price](https://strikerapi.com/docs/get-game)
+- [get_events response and price](https://strikerapi.com/docs/get-events)
+- [list_games, league-stage filter and pagination](https://strikerapi.com/docs/list-games)
+- [get_team_stats and its league-plus-cup aggregation method](https://strikerapi.com/docs/get-team-stats)
+- [Data timing and rights](https://strikerapi.com/docs/timing-and-rights)
+- [Usage rights](https://strikerapi.com/docs/usage-rights)
+- [Terms of service, sections 7–10](https://strikerapi.com/terms)
