@@ -8648,3 +8648,50 @@ Security Advisor still reports RLS disabled (critical) on `public.teams`, `publi
 ### Frozen V2 invariants
 
 Candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features; 20×2 weights; 3,799 training rows; `active_lambda=0`; `shadow_lambda=1`; historical stability FAILED; prospective target-outcome gate 0/30 and CLOSED. Brier/LogLoss remain uncalculated. No candidate, feature, weight, scaler/imputer, production `.pkl`, main, Supabase, schedule, or other-agent configuration change; no paid calls, bets, promotion, or protected-outcome reads. HUMAN-MERGE only.
+
+
+## 2026-12-09 — StrikerAPI free Serie A source audit (PR #1149)
+
+This is a documentation/manifest/test-only source audit for the unchanged original MARKET_ANCHOR_1X2_V2. It is a nested Draft PR based on #1148, which is based on #1147 and #1121. It does not authorize source capture or model inference.
+
+### New candidate and exact feature mapping
+
+- Provider: StrikerAPI, operated by OWSH Unlimited LLC (New York LLC). Current terms effective 2026-10-17, last updated 2026-12-07.
+- Free plan: 500 credits per signup-monthly anniversary, no card, no rollover. New accounts are topped up to 500 within about three days of each monthly anniversary.
+- Official Serie A page lists 140 matches and 12,899 events for 2026/27 as of 2026-12-09; box scores are documented from 2007/08. This is coverage metadata, not a per-fixture completeness proof.
+- POST /v1/get_game costs 5 credits and documents game result/scores plus per-team goals, corners, yellow cards, red cards and home/away flag. This is a plausible raw-field mapping for the original 19 features.
+- The original feature builder was re-read: _mean uses arithmetic means over last 5/10 matches, _venue_mean uses last 5 at target venue, and points derive from 3/1/0 results. The 19-feature order and original definitions remain unchanged.
+- POST /v1/get_team_stats is not a valid substitute: its documented method averages all final league and cup matches and does not provide the required rolling points. The audit uses list_games stage=league plus per-match get_game as the only plausible path.
+- get_game responses also contain odds. The candidate manifest explicitly forbids using or publishing that odds object; it is not a replacement market input.
+- Full 140-match detail backfill upper bound: 140 × 5 = 700 get_game credits plus 3 default-size list_games pages × 2 = 6, total 706 credits. At 500 free credits per signup-monthly period this needs at least two periods; no paid top-ups are permitted. The smaller unique history actually needed for a 30-event cohort is not yet known.
+
+### Rights, timing and HOLD decision
+
+- Provider terms explicitly allow research, model training, storage while an account is active and commercial derived outputs; raw dataset/feed redistribution and raw/bulk odds redistribution are prohibited.
+- Terms say StrikerAPI is not the original producer, combines public sites/feeds, open datasets and paid providers, does not disclose source identity per dataset, and grants rights only to the extent it is allowed to grant them. No Serie A-specific upstream rights confirmation is published.
+- Per-fixture completeness of all required 2026/27 team-stat fields and second-yellow/red-card semantics are unverified.
+- Game/event data refresh daily at about 10:00 UTC and matches are refetched for about 1.5 days after full time; records can be overwritten and no per-record revision history or first-observed timestamp is published.
+- A future capture must be private and immutable and record local received_at_utc, exact raw-response SHA-256, provider dataset freshness, artifact created_at, successful source workflow completion, exact workflow HEAD, target quote snapshot and kickoff. Strict order: provider dataset last-updated <= received_at < artifact_created_at <= source_run_completed_at < quote_snapshot < kickoff. No backfill into an earlier quote.
+- Decision remains HOLD: no account/key, API call, download, source capture, frozen inference, model training, Supabase write, paid request, target-outcome read or model change.
+
+### PR and CI evidence
+
+Draft child [PR #1149](https://github.com/MaksimBlud/football-ai/pull/1149), exact final HEAD ef80844d983d1d70ff771abcc3ad63290dfc63a3, base branch is the #1148 research branch. It adds the source audit, candidate JSON, nine offline regression tests and a pinned push-only workflow.
+
+- Initial exact-head run [48379735510](https://github.com/MaksimBlud/football-ai/actions/runs/48379735510) failed 1 of 9 tests due to an overly literal assertion phrase; no product/code behavior failed.
+- Corrected test wording. Intermediate exact-head run [48379837867](https://github.com/MaksimBlud/football-ai/actions/runs/48379837867) passed 9/9.
+- Added the exact legal operator and terms effective/update dates. Final exact-head run [48379946767](https://github.com/MaksimBlud/football-ai/actions/runs/48379946767) passed 9/9 on the final HEAD above.
+- The dedicated workflow is offline only. No provider request, key, download or protected outcome was used.
+
+### Fresh main / existing gates
+
+- Main remains 84c9f61e0750e73d052a600b201c04a912edb5ae.
+- Root [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-draft, mergeable, based on exact main. Its 9 check-runs are SUCCESS (8 distinct job names; shadow-tests appeared twice). HUMAN-MERGE only.
+- [PR #1148](https://github.com/MaksimBlud/football-ai/pull/1148) exact HEAD bca2d454bdb257bfac65684e6c5740bd655830fc has its dedicated offline source audit and prospective validation SUCCESS; it remains Draft. PR #1149 is a nested child and must not be merged independently.
+- Main's latest Original Forward, Current-Form Source and Current-Form Forward runtime runs remain #48151503238, #48115920737 and #48154097679. No newer V2 live quote/source run was found for the current main SHA. The latest source artifact #16193766261 remains quarantined; no CSV content was opened.
+- Supabase SELECT-only aggregates remain: 625 Serie A snapshots, 620 strict pre-match, 63 distinct event IDs, 5 non-admissible rows, last strict snapshot 2026-10-13 14:48:53.042620 UTC; Serie A 2026/27 identity metadata 143 rows / 143 unique, 2026-08-22 through 2026-12-07. No score/result fields were selected. The 140/143 discrepancy remains unresolved.
+- Supabase RLS critical warnings remain unchanged; no DDL/policies were applied.
+
+### Frozen V2 invariants
+
+Original candidate SHA-256 a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6; 19 ordered features; 20×2 weights; 3,799 training rows; active_lambda=0; shadow_lambda=1; historical stability FAILED; prospective outcome gate 0/30 and CLOSED. Brier/LogLoss not calculated. No model artifact, weight, scaler/imputer, feature contract, production .pkl, main, Supabase data, schedule or other-agent setting changed. No merge, paid request, bet, promotion, refit, threshold tuning or protected-outcome read.
