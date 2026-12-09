@@ -1,0 +1,103 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_V1",
+  "provider": "Live Football API",
+  "operator": "FORCESCRIPTS LTD",
+  "service_url": "https://www.live-football-api.com",
+  "api_base_url": "https://live-football-api.com/api/v1",
+  "documentation_url": "https://www.live-football-api.com/docs",
+  "terms_url": "https://www.live-football-api.com/terms",
+  "pricing_url": "https://www.live-football-api.com/pricing",
+  "serie_a_page_url": "https://www.live-football-api.com/serie-a-api",
+  "primary_league": "SERIE_A",
+  "documented_current_season": "2026/2027",
+  "free_new_account_credits": 500,
+  "credit_costs": {
+    "GET /league_fixtures": 1,
+    "GET /live_match_details": 1,
+    "GET /match_stats_pro": 5
+  },
+  "free_match_stats_endpoint": "/live_match_details",
+  "premium_match_stats_endpoint": "/match_stats_pro",
+  "free_match_stats_documented": [
+    "possession",
+    "shots",
+    "shots_on_target",
+    "corners"
+  ],
+  "free_match_events_documented": [
+    "goal",
+    "yellow_card",
+    "red_card",
+    "substitution"
+  ],
+  "feature_mapping": {
+    "results_points_and_goals": {
+      "frozen_feature_count": 9,
+      "endpoint": "/league_fixtures",
+      "documented_fields": [
+        "status",
+        "home.score",
+        "away.score",
+        "date",
+        "kickoff"
+      ],
+      "status": "POTENTIAL_NOT_FIXTURE_VERIFIED"
+    },
+    "corners_for_and_against": {
+      "frozen_feature_count": 6,
+      "endpoint": "/live_match_details",
+      "documented_fields": [
+        "stats[type=corners].home",
+        "stats[type=corners].away"
+      ],
+      "status": "POTENTIAL_NOT_FIXTURE_VERIFIED"
+    },
+    "yellow_and_red_cards": {
+      "frozen_feature_count": 4,
+      "endpoint": "/live_match_details",
+      "documented_fields": [
+        "events[type=yellow_card].side",
+        "events[type=red_card].side"
+      ],
+      "status": "POTENTIAL_SEMANTICS_UNVERIFIED",
+      "unresolved": [
+        "second-yellow inclusion convention relative to the frozen training source",
+        "per-fixture completeness for historical Serie A matches"
+      ]
+    }
+  },
+  "source_time": {
+    "provider_first_observed_timestamp_documented": false,
+    "response_last_updated_field_documented": true,
+    "response_timestamp_field_documented": true,
+    "local_received_at_utc_required": true,
+    "exact_raw_response_sha256_required": true,
+    "github_artifact_created_at_utc_required": true,
+    "source_run_completed_at_utc_required": true,
+    "strict_source_before_quote_required": true
+  },
+  "license": {
+    "terms_effective_date": "2026-12-05",
+    "terms_version": "2.2",
+    "commercial_use": "TERMS_GRANT",
+    "storage": "TERMS_GRANT_WHILE_ACCOUNT_ACTIVE",
+    "resale_and_redistribution": "TERMS_GRANT_WHILE_ACCOUNT_ACTIVE",
+    "license_activity_rule": "The terms define the account as active while a subscription is active and, in any case, for 12 months after the last payment or last successful API request, whichever is later.",
+    "post_termination_retention_rule": "After 12 consecutive months without an active subscription, payment, or successful API request, the license terminates; stored API data must be deleted or irreversibly anonymised within 30 days, except where retention is required by law.",
+    "ai_model_training_permission_explicitly_addressed": false,
+    "third_party_upstream_providers_mentioned": true,
+    "upstream_provider_identity_disclosed": false,
+    "upstream_sublicensing_rights_confirmed": false
+  },
+  "exact_19_feature_parity_confirmed": false,
+  "historical_serie_a_match_stats_coverage_confirmed": false,
+  "source_capture_allowed": false,
+  "frozen_inference_allowed": false,
+  "ai_model_training_allowed": false,
+  "account_created": false,
+  "api_requests_performed": false,
+  "paid_requests_performed": false,
+  "supabase_writes": 0,
+  "target_outcomes_read": false,
+  "decision": "HOLD_UPSTREAM_RIGHTS_AND_FEATURE_PARITY_UNVERIFIED"
+}
