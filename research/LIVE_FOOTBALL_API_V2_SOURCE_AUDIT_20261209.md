@@ -45,6 +45,10 @@ The Terms say API data may be used in the customer's own applications, including
 
 The Terms also refer to third-party upstream data providers in their service-availability exclusions. The reviewed public Terms and documentation do not identify those upstream providers or provide evidence that the operator can sublicense all underlying competition statistics for the intended use. The published licence is therefore not treated as proof of the complete upstream chain. The Terms do not expressly discuss AI model training; the current V2 task is frozen inference only, not refitting.
 
+## Credential-handling risk
+
+The documentation instructs clients to pass `api_key` as a query parameter in the request URL. That is a separate operational risk: raw request URLs can be copied into HTTP debug logs, exception traces, proxy logs or workflow output. If a later free-tier test is approved, the key must come only from a secret store, request URLs must be redacted before logging, and the raw URL must never enter source archives, manifests or artifacts. No key was created or used in this audit.
+
 ## Required source-before-quote archive contract
 
 If and only if written rights and feature parity are later cleared, each response used for a future fixture must be archived as exact raw bytes in private storage with:
