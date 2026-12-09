@@ -251,6 +251,8 @@ class _ExactOutcomeQuery:
 
     def execute(self):
         self.client.result_query_count += 1
+        if self.client.execute_error is not None:
+            raise self.client.execute_error
         selected = self.columns.split(",")
         matches = []
         for row in self.client.rows:
@@ -259,7 +261,10 @@ class _ExactOutcomeQuery:
             if any(row.get(key) not in values for key, values in self.membership.items()):
                 continue
             matches.append({key: row[key] for key in selected})
-        return _ExactOutcomeResponse(matches)
+        response = _ExactOutcomeResponse(matches)
+        if self.client.on_execute_return is not None:
+            self.client.on_execute_return()
+        return response
 
 
 class _ExactOutcomeClient:
@@ -267,6 +272,9 @@ class _ExactOutcomeClient:
         self.rows = list(rows)
         self.select_calls = []
         self.result_query_count = 0
+        self.execute_error = None
+        self.on_execute_return = None
+        self.read_flag_at_query_return = []
 
     def table(self, name):
         assert name == "league_finished_results"
@@ -348,6 +356,7 @@ def test_live_supabase_market_only_runner_reads_only_exact_identity_and_result_a
             })
     client = _ExactOutcomeClient(outcome_rows)
     outcome_read_calls = []
+    client.on_execute_return = lambda: client.read_flag_at_query_return.append(bool(outcome_read_calls))
 
     report = _run_live_market_only_from_supabase(
         client,
@@ -362,10 +371,75 @@ def test_live_supabase_market_only_runner_reads_only_exact_identity_and_result_a
     assert report["target_outcomes_read"] is True
     assert report["review_signal"] is False
     assert client.result_query_count == 30
+    assert client.read_flag_at_query_return == [False] + [True] * 29
     assert client.select_calls == ["match_date,home_team,away_team,result,persisted_at_utc"] * 30
 
 
 
+
+
+def test_live_supabase_market_only_runner_keeps_read_flag_false_on_prequery_validation_failure(monkeypatch):
+    rows = _forecast_rows(30)
+    for row in rows:
+        row.pop("incumbent_1x2")
+        row.pop("incumbent_evidence")
+    identities = {
+        (row["match_date"], row["home_team"], row["away_team"])
+        for row in rows
+    }
+    monkeypatch.setattr(
+        runner, "read_completed_fixture_gate",
+        lambda _client: (identities, _gate_attestation(identities)),
+    )
+
+    def fail_observation_clock():
+        raise RuntimeError("observation clock unavailable before result query")
+
+    monkeypatch.setattr(runner, "_now_utc", fail_observation_clock)
+    client = _ExactOutcomeClient([])
+    outcome_read_calls = []
+
+    with pytest.raises(RuntimeError, match="observation clock unavailable before result query"):
+        _run_live_market_only_from_supabase(
+            client,
+            rows,
+            on_outcome_read=lambda: outcome_read_calls.append(True),
+            preflight=_source_preflight,
+        )
+
+    assert outcome_read_calls == []
+    assert client.result_query_count == 0
+    assert client.select_calls == []
+
+
+def test_live_supabase_market_only_runner_keeps_read_flag_false_when_exact_query_raises(monkeypatch):
+    rows = _forecast_rows(30)
+    for row in rows:
+        row.pop("incumbent_1x2")
+        row.pop("incumbent_evidence")
+    identities = {
+        (row["match_date"], row["home_team"], row["away_team"])
+        for row in rows
+    }
+    monkeypatch.setattr(
+        runner, "read_completed_fixture_gate",
+        lambda _client: (identities, _gate_attestation(identities)),
+    )
+    client = _ExactOutcomeClient([])
+    client.execute_error = RuntimeError("exact result query did not return")
+    outcome_read_calls = []
+
+    with pytest.raises(RuntimeError, match="exact result query did not return"):
+        _run_live_market_only_from_supabase(
+            client,
+            rows,
+            on_outcome_read=lambda: outcome_read_calls.append(True),
+            preflight=_source_preflight,
+        )
+
+    assert outcome_read_calls == []
+    assert client.result_query_count == 1
+    assert client.select_calls == ["match_date,home_team,away_team,result,persisted_at_utc"]
 @pytest.mark.parametrize("hours", [-1, 0])
 def test_live_supabase_market_only_runner_rejects_outcome_persisted_at_or_before_kickoff(monkeypatch, hours):
     rows = _forecast_rows(30)
