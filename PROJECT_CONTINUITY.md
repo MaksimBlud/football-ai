@@ -1,3 +1,55 @@
+## 2026-12-09 23:53 UTC — fresh main runs, forwarded raw-source archive, and identity reconciliation
+
+This checkpoint is restricted to the unchanged original `MARKET_ANCHOR_1X2_V2`. It records current main/runtime evidence and the exact open safeguards. No target outcome fields were queried or read.
+
+### Fresh main and frozen candidate
+
+- Latest observed main commit: `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- Main `PROJECT_CONTINUITY.md` blob: `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`; its top-level V2 checkpoint is still 2026-10-18. This branch carries the newer continuity record.
+- Frozen candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`; historical stability remains FAILED.
+
+### New actual main workflow runs
+
+**Current-form source capture** [#48386307407](https://github.com/MaksimBlud/football-ai/actions/runs/48386307407), SUCCESS:
+
+- 140 prior-day current-season rows, 10 frozen old-season CSVs, 11 source files total, 3,940 total historical rows.
+- Source parent completed at 2026-12-09 19:29:28 UTC; artifact 16326493434 was created at 19:29:24 UTC; artifact ZIP SHA-256 `e1cf80f3b4467c640e0d7a5a888a465fc48b92e1c05dc7fa7a29f604f1905f06`.
+- Exact main source script blob `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4` still calls `current_path.write_bytes(raw)`. The full upstream current-season response is therefore persisted in the public source artifact. The artifact was not downloaded or opened and remains quarantined.
+
+**Current-form forward** [#48430691089](https://github.com/MaksimBlud/football-ai/actions/runs/48430691089), SUCCESS:
+
+- It verified source artifact 16326493434, its ZIP SHA, exact successful parent run 48386307407, 140 current-form rows and 3,940 historical rows.
+- Source observation 19:29:22 UTC, source artifact 19:29:24 UTC, source parent completion 19:29:28 UTC, forward verification 23:28:22 UTC. This is a genuine source-before-quote chronology, but `quotes_seen=0`, `v2_current_form_shadow_captured=0`, and the target-outcome read/score flags were both false.
+- The current main forward reader writes the verified input ZIP bytes to `--sources-output-dir` at lines 306 and 443. Its output artifact 16346692286 (444,236 bytes; ZIP SHA-256 `a66bb23e44af143d1d4e382784d029e969afc96c5a9f571b8af7def6e02081e4`) therefore re-carries the unfiltered source ZIP. It is also quarantined and was not downloaded/opened.
+- No paid calls or Supabase/production writes occurred.
+
+**Original old-season Forward** [#48429473064](https://github.com/MaksimBlud/football-ai/actions/runs/48429473064), SUCCESS:
+
+- Real GitHub source attestation verified the separate free historical artifact 16333780837, 10 old-season files and 3,800 historical rows.
+- `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `forecasts_created=0`; paid calls and Supabase writes were zero.
+- Output artifact 16347116802 is 1,455 bytes (ZIP SHA-256 `b9ac59d23df574b6370fb4f9c5cab9c7cdcb823da88c69b2043b2281a91616cc`). This is source attestation/NO_BET evidence, not a forecast.
+
+### Read-only Supabase pre-match reconciliation
+
+Project `besxwboamipygwvrsblz`; SELECT only:
+
+- `public.odds_snapshots`, `SERIE_A`: 625 rows; 620 satisfy `snapshot_time_utc < created_at < commence_time_utc`; 63 unique strictly pre-match event IDs; zero future events have a strictly pre-match quote. Latest valid persisted quote `created_at`: 2026-10-13 14:48:53.157404 UTC.
+- `public.league_finished_results`, Serie A 2026/27: 143 raw metadata rows reduce to 140 canonical fixture identities when the existing V2-local alias `Atalanta BC → Atalanta` is applied; date range 2026-08-22 through 2026-12-07. Only match date and home/away names were selected; no score, goal, result, or settlement columns were queried.
+- This reconciles the 140 current-form source count with the 143 raw metadata count. The 140 count is a feature-input/source gate only. The separate target-outcome evaluation gate remains CLOSED at 0/30.
+
+### Open safeguards and exact-head CI
+
+- Root [#1119](https://github.com/MaksimBlud/football-ai/pull/1119), exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`: 8/8 exact-head PR workflows SUCCESS. It default-denies all six V2 live source/forward/recovery entrypoints, removes job-wide Supabase credentials, gates live steps and artifact uploads, pins the existing actions, and preserves existing schedules. It is open/unmerged and HUMAN-MERGE only.
+- [#1136](https://github.com/MaksimBlud/football-ai/pull/1136), exact HEAD `e471cabd77a9ed80220ae387d6c190d0f3d849f7`: exact original paid-workflow path guard CI SUCCESS. [#1138](https://github.com/MaksimBlud/football-ai/pull/1138), exact HEAD `7dd7b8c0432a182c32162ce9ee1210b5a946cb70`: original and current-form path guard CI SUCCESS. Both are children of #1119 and must follow it in dependency order.
+- [#1143](https://github.com/MaksimBlud/football-ai/pull/1143), exact HEAD `8b9ec8cf9f91a36e8baab7692a3ce28ed7414a8d`, and child [#1144](https://github.com/MaksimBlud/football-ai/pull/1144), exact HEAD `c7a993541602b3af968eb80adcca5fc7bd715020`, each have 2/2 offline exact-head workflows SUCCESS. #1143 parses date prefixes before protected row tails; #1144 archives only validated prior-day rows, keeps separate raw-response and filtered-CSV hashes, and makes the forward reader reject any same-day/future row. No live capture was run on these branches; they remain stacked and unmerged.
+- Prospective outcome-read audit child [#1146](https://github.com/MaksimBlud/football-ai/pull/1146), exact HEAD `9ca9ab7b564415e54ef9729443b7e969c80c2423`, has exact-head CI SUCCESS (327 source-first/prospective tests and 12 frozen V2 tests). It keeps the audit flag false when the exact result query returns an empty list. This is synthetic/offline validation; no real target outcome query ran. It remains behind #1145/#1129 and their source-rights ancestors.
+
+### Binding disposition
+
+Do not use either unfiltered current-form artifact. Keep root live access default-denied until #1119 is manually reviewed and merged and the provider-rights/private-storage gate is resolved. Then merge the source parser/archive chain only in dependency order and validate with a new permitted live source capture. No future/target outcomes were read; no model inference, refit, threshold change, promotion, paid API call, Supabase write/DDL, production `.pkl` change, main update, merge, schedule change, or other-agent configuration change occurred. No Brier/LogLoss result or V2-over-market claim is available.
+
+
+
 ## 2026-12-09 — current-form artifact minimization, exact-head CI, and live-workflow hold
 
 This checkpoint is for the unchanged original MARKET_ANCHOR_1X2_V2 only. It records read-only verification and the new child PR; it does not change main, model artifacts, Supabase, schedules, or another agent.
