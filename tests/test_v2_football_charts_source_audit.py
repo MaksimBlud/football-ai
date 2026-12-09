@@ -90,3 +90,9 @@ def test_audit_workflow_is_offline_and_branch_scoped():
     assert "upload-artifact" not in workflow
     assert "curl " not in workflow
     assert "research/v2-football-charts-source-audit-20261209-run11" in workflow
+
+
+def test_continuity_links_this_exact_source_audit_pr():
+    continuity = (ROOT / "PROJECT_CONTINUITY.md").read_text(encoding="utf-8")
+    assert "[#1147](https://github.com/MaksimBlud/football-ai/pull/1147)" in continuity
+    assert "[#TBD]" not in continuity[:3000]
