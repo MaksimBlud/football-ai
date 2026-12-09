@@ -44,6 +44,7 @@ on:
       - "market_anchor_v2_workflow_access_preflight.py"
       - "research/source_rights/football_data_co_uk.json"
       - "research/source_rights/evidence/**"
+      - "research/MARKET_ANCHOR_V2_PROVIDER_POLICY_EVIDENCE_20261209.md"
       - "tests/test_market_anchor_v2_provider_policy_evidence.py"
       - "tests/test_market_anchor_v2_training_rights.py"
       - "tests/test_serie_a_v2_workflow_rights_preflight.py"
