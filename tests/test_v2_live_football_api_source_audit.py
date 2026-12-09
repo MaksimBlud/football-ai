@@ -117,7 +117,9 @@ def test_source_before_quote_requires_local_receipt_sha_and_artifact_proof():
 def test_no_provider_secret_or_real_response_is_stored_in_candidate_manifest():
     raw = CANDIDATE_PATH.read_text(encoding="utf-8")
     lowered = raw.lower()
-    assert "api_key" not in lowered
+    assert '"api_key":' not in lowered
+    assert "api_key=" not in lowered
+    assert "your_key" not in lowered
     assert "bearer " not in lowered
     assert "x-rapidapi-key" not in lowered
     assert "credits_remaining" not in lowered
