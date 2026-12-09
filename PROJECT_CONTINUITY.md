@@ -8491,3 +8491,50 @@ At 2026-12-09T11:10:31Z, SELECT-only Supabase checks for Serie A returned 625 od
 Candidate SHA remains a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6; 19 features, 20×2 weights, 3,799 training rows through 2026-06-30; active_lambda=0, shadow_lambda=1. Historical stability gate remains FAILED; prospective completed-forecast gate remains 0/30. No Brier/LogLoss comparison or superiority claim. PRs #657, #659 and #660 remain confirmed merged (2026-10-14).
 
 No candidate, feature, weight, scaler/imputer, production .pkl, Supabase table, main branch, schedule, or other-agent configuration was changed. No Supabase write/DDL, paid request, target-outcome read, bet, promotion, or merge occurred. HUMAN-MERGE remains mandatory.
+
+
+## 2026-12-09 13:02 UTC — outcome-read audit and strict pre-match quote chronology
+
+This checkpoint adds the next original-V2-only finding. It does not alter main, model artifacts, weights, feature contract, Supabase, schedules, or another agent.
+
+### Fresh main and PR chain
+
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; main `PROJECT_CONTINUITY.md` remains the older 2026-10-18 blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`.
+- Root default-deny PRs #1119 and #1130 remain alternative, overlapping root holds on this exact main. Both remain open/Ready for review, mergeable, and each has 8/8 exact-head CI jobs successful. Do not merge both independently; HUMAN-MERGE only.
+- #1129 remains Draft on the provider-policy/source-first chain. New child PR #1145 is Draft, mergeable, and based on exact #1129 HEAD `c8351c156f8685fb4970b5365c5da4fb37fbed70`; its HEAD is `8940ec251dbcd4308ffea1b35a5f2b2ef5b3556e`. Do not merge it independently or before its parent chain.
+
+### New audit-truthfulness defect and correction — PR #1145
+
+The #1129 restack's market-only runner invoked `on_outcome_read` after observation-clock validation but before the first exact Supabase result `.execute()` returned. A pre-query validation failure or query exception could therefore mark `target_outcomes_read=true` without a returned exact result query.
+
+PR #1145 moves that callback to immediately after the first exact `.execute()` returns, once only. It adds synthetic tests for pre-query clock failure (flag false, zero queries), query exception (flag false, one attempted query), and the positive boundary (flag false while the first query is still executing, true only after it returns). Existing 29-vs-30 and exact selected-column checks remain.
+
+Exact HEAD CI:
+- PR Shadow Validation [#48307595613](https://github.com/MaksimBlud/football-ai/actions/runs/48307595613): 2/2 jobs SUCCESS; prospective/source-first suite 326 passed; frozen V2 runtime suite 12 passed; production `.pkl` guard passed.
+- PR Outcome-Read Audit [#48307595704](https://github.com/MaksimBlud/football-ai/actions/runs/48307595704): SUCCESS; 32 runner tests passed; exact-head assertion, compile, and production `.pkl` guard passed.
+- Branch-push validation [#48307545889](https://github.com/MaksimBlud/football-ai/actions/runs/48307545889): SUCCESS on the same exact HEAD; 32 passed.
+
+These are offline/synthetic checks only. No Supabase query, target outcome, provider request, quote read, inference, training, or production artifact change occurred in this PR. The 30-eligible-completed-primary-forecast gate remains 0/30 and closed.
+
+### Fresh Supabase SELECT-only pre-match checks
+
+Project `besxwboamipygwvrsblz` is ACTIVE_HEALTHY. No writes or DDL.
+
+- `public.odds_snapshots`, `league='SERIE_A'`: 625 rows; 620 satisfy the full strict chronology `snapshot_time_utc < created_at < commence_time_utc`; 0 rows have invalid snapshot-before-persist ordering; 5 rows were not persisted before kickoff; 0 future event IDs have a strict pre-match quote.
+- Latest qualifying provider snapshot: `2026-10-13 14:48:53.042620 UTC`; latest project persistence time: `2026-10-13 14:48:53.157404 UTC` (114.784 ms later).
+- `public.league_finished_results`, Serie A 2026/27: 143 rows / 143 unique fixture identities, dates 2026-08-22 through 2026-12-07. Only `match_date,home_team,away_team` were selected; no score, goal, result, settlement, or target-outcome columns were read.
+- The 143 identity count is metadata only. It does not establish 30 eligible prospective forecasts, source rights, or permission to read outcomes. The target-outcome gate remains CLOSED_0_OF_30.
+
+### Free-source recheck
+
+The official Big Balls documentation-only recheck dated 2026-12-09 remains `HOLD_UPSTREAM_FIELD_RIGHTS_AND_CURRENT_SEASON_COVERAGE_UNRESOLVED` (see the source audit in PR #952 and `research/source_rights/bigballs_official_recheck_20261209.json` on its audit branch). Provider terms appear to permit private response storage and internal model evaluation, and the statistics route has stronger Free-tier evidence, but upstream field-level rights/sublicensing remain unverified, the Free/Edge capability presentation is inconsistent, exact 19-feature parity is unverified, and per-fixture completeness after the 2026-11-29 110-match snapshot is unknown. No account/key, API request, source download, or authenticated response was used.
+
+The public-documentation review recorded an accidental opening of a current-season provider preview; no preview value was copied into the audit, stored, scored, or used. Do not treat it as prospective evaluation evidence. The 30-event outcome gate remains closed.
+
+### Supabase security finding
+
+The current schema inventory still reports RLS disabled on five public tables: `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. No DDL was executed. Enabling RLS without reviewed policies may block the application; this is a separate security remediation requiring human policy design.
+
+### Frozen V2 invariants
+
+Candidate SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features; 20×2 weights; 3,799 historical training rows; `active_lambda=0`; `shadow_lambda=1`; historical stability FAILED; prospective outcome gate 0/30. No Brier/LogLoss comparison exists. No weight, scaler/imputer, candidate, production `.pkl`, main, Supabase, schedule, or other-agent configuration change occurred. HUMAN-MERGE only.
