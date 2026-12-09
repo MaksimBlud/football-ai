@@ -1,6 +1,6 @@
 ## 2026-12-09 — Football Charts free-tier source audit: HOLD
 
-A new official-documentation-only screen was added in child PR [#TBD](https://github.com/MaksimBlud/football-ai/pull/TBD), stacked on the current source-audit/continuity PR #1121. The source is not integrated.
+A new official-documentation-only screen was added in child PR [#1147](https://github.com/MaksimBlud/football-ai/pull/1147), stacked on the current source-audit/continuity PR #1121. The source is not integrated.
 
 - Free key: 200 requests/day after email confirmation; current + previous season; results, fixtures, tables, team form and goal timing. Free use is personal research/private projects with attribution; raw response redistribution is prohibited.
 - Free API does **not** include per-match shots, corners, cards, possession, xG or bookmaker odds. Those match statistics are on Personal (€19/month); a public app/site/bot requires Commercial (€39/month). Neither paid plan is authorized.
