@@ -99,5 +99,11 @@
   "paid_requests_performed": false,
   "supabase_writes": 0,
   "target_outcomes_read": false,
-  "decision": "HOLD_UPSTREAM_RIGHTS_AND_FEATURE_PARITY_UNVERIFIED"
+  "decision": "HOLD_UPSTREAM_RIGHTS_AND_FEATURE_PARITY_UNVERIFIED",
+  "authentication": {
+    "api_key_transport": "query_parameter",
+    "raw_request_url_must_never_be_logged_or_archived": true,
+    "credential_storage": "GitHub Actions secret or equivalent secret store only",
+    "audit_state": "NO_ACCOUNT_OR_KEY_CREATED"
+  }
 }
