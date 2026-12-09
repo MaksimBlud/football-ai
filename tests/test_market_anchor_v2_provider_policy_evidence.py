@@ -9,7 +9,7 @@ import pytest
 from market_anchor_v2_provider_policy_evidence import verify_fair_use_policy_evidence
 from market_anchor_v2_source_rights import DEFAULT_RIGHTS_MANIFEST_PATH
 
-NOW = datetime(2026, 12, 7, 17, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 9, 9, 0, tzinfo=timezone.utc)
 
 
 def test_checked_in_two_page_policy_evidence_is_current_and_sha_pinned():
