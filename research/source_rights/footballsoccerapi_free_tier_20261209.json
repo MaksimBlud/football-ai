@@ -1,0 +1,181 @@
+{
+  "schema_version": "MARKET_ANCHOR_1X2_V2_SOURCE_AUDIT_V1",
+  "experiment_id": "MARKET_ANCHOR_1X2_V2_FREE_SOURCE_SCREEN",
+  "reviewed_on_utc": "2026-12-09",
+  "provider": "Football Soccer API",
+  "provider_site": "https://footballsoccerapi.com",
+  "candidate_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+  "frozen_contract": {
+    "feature_count": 19,
+    "weights_shape": [
+      20,
+      2
+    ],
+    "active_lambda": 0,
+    "shadow_lambda": 1,
+    "changed": false
+  },
+  "official_evidence": [
+    {
+      "page": "pricing",
+      "url": "https://footballsoccerapi.com/pricing",
+      "retrieved_on_utc": "2026-12-09",
+      "claims": [
+        "Free key is $0 with no card",
+        "16 of 75 endpoints",
+        "all competitions, yesterday as one whole UTC day",
+        "50 calls per day and 60 calls per minute",
+        "no statistics, older seasons, prices, today or upcoming fixtures on the free plan"
+      ]
+    },
+    {
+      "page": "match detail",
+      "url": "https://footballsoccerapi.com/documentation/match",
+      "retrieved_on_utc": "2026-12-09",
+      "claims": [
+        "GET /v1/matches/{id} is labelled Free-key accessible",
+        "page says each match carries team_figures including goals context, corners, yellow and red cards"
+      ]
+    },
+    {
+      "page": "yesterday results",
+      "url": "https://footballsoccerapi.com/documentation/results-yesterday",
+      "retrieved_on_utc": "2026-12-09",
+      "claims": [
+        "GET /v1/results/yesterday is available on Free key",
+        "one whole UTC day across competitions",
+        "response schema exposes scores, positions, travel and kickoff prices but not team_figures",
+        "meta.data_as_of is present"
+      ]
+    },
+    {
+      "page": "match statistics",
+      "url": "https://footballsoccerapi.com/documentation/match-statistics",
+      "retrieved_on_utc": "2026-12-09",
+      "claims": [
+        "dedicated GET /v1/matches/{id}/statistics endpoint requires Archive plan"
+      ]
+    },
+    {
+      "page": "batch requests",
+      "url": "https://footballsoccerapi.com/documentation/batch-requests",
+      "retrieved_on_utc": "2026-12-09",
+      "claims": [
+        "up to 50 match ids per request",
+        "each id consumes one call against the rate limit"
+      ]
+    },
+    {
+      "page": "historical data",
+      "url": "https://footballsoccerapi.com/documentation/historical-data",
+      "retrieved_on_utc": "2026-12-09",
+      "claims": [
+        "archive rebuilds nightly",
+        "every response carries data_as_of",
+        "Free key reads yesterday as one whole day"
+      ]
+    },
+    {
+      "page": "terms",
+      "url": "https://footballsoccerapi.com/terms",
+      "last_updated": "2026-10-27",
+      "retrieved_on_utc": "2026-12-09",
+      "claims": [
+        "use in own work/apps/sites including commercial apps",
+        "provider says match results and context fields are collected, derived and recorded by it",
+        "no bulk resale or redistribution of the data itself"
+      ]
+    },
+    {
+      "page": "acceptable use",
+      "url": "https://footballsoccerapi.com/acceptable-use",
+      "last_updated": "2026-09-05",
+      "retrieved_on_utc": "2026-12-09",
+      "claims": [
+        "explicitly permits applications, models, research and commercial products",
+        "permits storing what is needed in own systems",
+        "prohibits republishing the archive in bulk as a competing feed"
+      ]
+    }
+  ],
+  "free_plan": {
+    "price": 0,
+    "currency": "USD",
+    "calls_per_day": 50,
+    "calls_per_minute": 60,
+    "competition_scope": "all competitions",
+    "date_window": "YESTERDAY_ONLY",
+    "older_seasons": false,
+    "today": false,
+    "upcoming_fixtures": false,
+    "prices": false,
+    "dedicated_match_statistics_endpoint": false
+  },
+  "statistics_access": {
+    "match_detail_endpoint_plan_label": "FREE_KEY",
+    "match_detail_team_figures_documented": true,
+    "result_list_team_figures_documented": false,
+    "dedicated_statistics_endpoint_plan": "ARCHIVE",
+    "pricing_documentation_conflict": true,
+    "conflict_detail": "Pricing says the Free key has no statistics, while the match-detail page says the Free-key match response carries team_figures. The free results/yesterday schema does not list team_figures. No API call was made, so actual Free-key field access is unverified.",
+    "potential_original_v2_fields": [
+      "goals_for_against",
+      "corners_for_against",
+      "yellow_cards_for_against",
+      "red_cards_for_against"
+    ],
+    "per_fixture_serie_a_2026_27_coverage_verified": false
+  },
+  "provenance": {
+    "response_data_as_of_available": true,
+    "archive_rebuild_frequency": "nightly",
+    "per_record_first_observed_timestamp_documented": false,
+    "per_record_revision_timestamp_documented": false,
+    "upstream_field_level_source_mapping_documented": false,
+    "local_received_at_and_sha_can_prove_project_possession_before_a_later_quote": true,
+    "provider_first_publication_time_can_be_proven_from_current_docs": false
+  },
+  "v2_compatibility": {
+    "exact_19_feature_coverage_verified": false,
+    "rolling_5_and_10_match_history_available_on_free_plan": false,
+    "current_season_backfill_available_on_free_plan": false,
+    "current_season_history_from_2026_08_22_available_on_free_plan": false,
+    "can_build_full_current_form_features_for_existing_2026_27_teams_now": false,
+    "eligible_for_v2_integration": false,
+    "eligible_for_prospective_cohort": false,
+    "reason": "Free access is limited to yesterday and does not provide older-season history. It cannot backfill the already-played 2026/27 Serie A matches needed for the original rolling 5/10 and venue-specific features. The possible match-detail team_figures access also conflicts with the pricing page and lacks a verified per-fixture coverage report."
+  },
+  "rights": {
+    "provider_terms_allow_models_and_research": true,
+    "provider_terms_allow_commercial_derived_products": true,
+    "provider_terms_allow_storage": true,
+    "bulk_archive_republication_allowed": false,
+    "upstream_field_level_rights_evidence": false,
+    "rights_decision": "PROVIDER_TERMS_POSITIVE_BUT_UPSTREAM_FIELD_PROVENANCE_UNRESOLVED"
+  },
+  "decision": "HOLD",
+  "decision_reasons": [
+    "Free plan cannot backfill the 2026/27 Serie A history already required by the frozen rolling features.",
+    "Pricing says no statistics on Free, while the match-detail documentation describes team_figures on the Free endpoint; this must be clarified.",
+    "The public docs provide a nightly data_as_of timestamp, not a per-record first-observed or correction timestamp.",
+    "No per-fixture Serie A 2026/27 field-completeness evidence was verified."
+  ],
+  "safety": {
+    "account_created": false,
+    "api_key_created": false,
+    "api_requests": 0,
+    "data_downloads": 0,
+    "supabase_reads": 0,
+    "supabase_writes": 0,
+    "supabase_ddl": 0,
+    "target_outcomes_read": false,
+    "target_outcomes_scored": false,
+    "production_pkl_changes": 0,
+    "model_refit": false,
+    "weights_changed": false,
+    "paid_provider_calls": 0,
+    "paid_plan_used": false,
+    "main_changed": false,
+    "merge_performed": false
+  }
+}
