@@ -55,7 +55,7 @@ ARTIFACT_NAME = "serie-a-v2-current-form-source-capture"
 SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-current-form-source-capture.yml"
 SOURCE_CAPTURE_SCRIPT_PATH = "serie_a_v2_current_form_source_capture.py"
 EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1 = "47afce08b3775e7bf8a5f0cb41ef84712593af30"
-EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "daf48dde3dce689ba7d6068e33bcc67dca9642d9"
+EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "766904a8045c0270bbbfef05a4d012eef1949628"
 SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V1"
 MAX_QUOTE_AGE = timedelta(hours=24)
 MAX_SOURCE_AGE = timedelta(hours=24)
@@ -438,12 +438,23 @@ def verify_and_load_archive(
         current_observed = parse_utc(current_item["source_observed_at_utc"])
         if current_observed > archive["created_at"]:
             raise ValueError("current-season source observed after artifact upload")
-        current_frame, _excluded = validate_current_season_csv(
+        if (
+            manifest.get("current_season_parser_mode") != "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE"
+            or manifest.get("same_day_or_future_result_fields_tokenized") is not False
+            or current_item.get("parser_mode") != "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE"
+            or current_item.get("same_day_or_future_row_tails_tokenized") is not False
+        ):
+            raise ValueError("current-season source parser provenance mismatch")
+        current_frame, _excluded, current_total_source_rows = validate_current_season_csv(
             current_raw, captured_at=current_observed
         )
-        if (len(current_frame) != manifest.get("current_season_completed_prior_day_rows")
-                or current_item.get("completed_source_rows") != len(current_frame)):
-            raise ValueError("current-season completed row count mismatch")
+        if (
+            len(current_frame) != manifest.get("current_season_completed_prior_day_rows")
+            or current_item.get("completed_source_rows") != len(current_frame)
+            or current_total_source_rows != manifest.get("current_season_total_csv_rows")
+            or current_item.get("total_source_rows") != current_total_source_rows
+        ):
+            raise ValueError("current-season completed or total source row count mismatch")
         current_identities = current_season_event_identities(current_frame)
         current_identity_sha256 = event_identity_set_sha256(current_identities)
         if (
