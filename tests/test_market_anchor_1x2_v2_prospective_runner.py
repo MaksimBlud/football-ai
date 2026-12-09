@@ -1000,3 +1000,32 @@ def test_direct_supabase_runner_rejects_non_main_ref_before_identity_gate(monkey
         _run_live_market_only_from_supabase(_ExactOutcomeClient([]), [], preflight=_source_preflight)
 
 
+
+
+def test_live_supabase_market_only_runner_keeps_read_flag_false_when_exact_query_returns_no_rows(monkeypatch):
+    rows = _forecast_rows(30)
+    for row in rows:
+        row.pop("incumbent_1x2")
+        row.pop("incumbent_evidence")
+    identities = {
+        (row["match_date"], row["home_team"], row["away_team"])
+        for row in rows
+    }
+    monkeypatch.setattr(
+        runner, "read_completed_fixture_gate",
+        lambda _client: (identities, _gate_attestation(identities)),
+    )
+    client = _ExactOutcomeClient([])
+    outcome_read_calls = []
+
+    with pytest.raises(ValueError, match="no completed outcome row found"):
+        _run_live_market_only_from_supabase(
+            client,
+            rows,
+            on_outcome_read=lambda: outcome_read_calls.append(True),
+            preflight=_source_preflight,
+        )
+
+    assert outcome_read_calls == []
+    assert client.result_query_count == 1
+    assert client.select_calls == ["match_date,home_team,away_team,result,persisted_at_utc"]
