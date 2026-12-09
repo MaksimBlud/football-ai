@@ -8715,3 +8715,38 @@ A new scheduled run on unchanged main `84c9f61e0750e73d052a600b201c04a912edb5ae`
 - Root [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) still default-denies source and forward access and suppresses artifact upload unless explicitly enabled. It remains HUMAN-MERGE and is not on main. The new scheduled main run proves the hold has not yet been applied.
 
 This checkpoint does not change model weights, feature contract, production artifacts, main, Supabase, schedules, or other agents. No target-outcome table/score fields were queried; no artifact contents were opened; no paid API or Supabase write was performed.
+
+
+## 2026-12-09 20:45 UTC — latest main free-quote diagnostic completed with no admissible quotes
+
+A fresh scheduled run on unchanged main `84c9f61e0750e73d052a600b201c04a912edb5ae` completed:
+
+- [Serie A V2 Free Real-Quote Diagnostic #48401044829](https://github.com/MaksimBlud/football-ai/actions/runs/48401044829) — SUCCESS.
+- The actual job log reports `history_rows=3800`, `feature_count=19`, `quoted_fixtures=0`, `diagnostic_scored=0`, `public_http_requests=10`, `paid_provider_requests=0`, `supabase_writes=0`, and `quotes_with_source_observed_after_quote=0`.
+- The workflow's configured source list is the ten pre-freeze Serie A seasons only; the 2026/27 target season is explicitly excluded. The diagnostic remains `RESEARCH_ONLY_UNVERIFIED_PROVENANCE_NO_BET`, with frozen prospective eligibility and product publication both false. No target-outcome fields are queried by this workflow.
+- Artifact ID `16333780837`, 425,067 bytes, ZIP SHA-256 `d2dab0a765fa39e8b5860daf6439e94e9cd16a08e8ac9b325522ea4a0a676ccc`. It contains the diagnostic plus the ten configured historical source files; artifact contents were not downloaded or opened.
+- This SUCCESS is **not** a model forecast or quality result: there were no saved quotes and no diagnostic scores. No prospective evidence was added.
+
+### Fresh read-only pre-match quote aggregate
+
+A SELECT limited to `public.odds_snapshots` and timestamp/identity fields returned:
+
+- Serie A snapshots: 625;
+- strict pre-match rows under `snapshot_time_utc < created_at < commence_time_utc`: 620;
+- distinct strict pre-match event IDs: 63;
+- latest strict pre-match snapshot: `2026-10-13T14:48:53.042620Z`;
+- future-kickoff strict pre-match rows/event IDs at query time: 0 / 0.
+
+No score, result, settlement, or protected outcome columns were selected.
+
+### Root-hold and filtered-archive disposition
+
+- Root [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-Draft, based on the exact current main SHA above, and its eight exact-head workflow runs are SUCCESS. Diff review confirms default `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`, step-scoped Supabase credentials, gated live steps, and gated artifact uploads for all four V2 workflows. HUMAN-MERGE only; no merge performed.
+- [PR #1143](https://github.com/MaksimBlud/football-ai/pull/1143) remains Draft at exact HEAD `8b9ec8cf9f91a36e8baab7692a3ce28ed7414a8d`; its exact PR/push validation runs #48289133955 and #48289133113 are SUCCESS.
+- [PR #1144](https://github.com/MaksimBlud/football-ai/pull/1144) remains Draft at exact HEAD `c7a993541602b3af968eb80adcca5fc7bd715020`; its exact PR/push validation runs #48297304172 and #48297304114 are SUCCESS. Its synthetic tests prove that a future-row sentinel is excluded from the archived CSV and that a reintroduced future row is rejected even after digest recomputation. Its live source-capture step was skipped; this is offline evidence only.
+- The earlier 2026/27 current-form artifact #16326493434 (443,069 bytes) remains quarantined; it was not opened. Main still archives the unfiltered response. The #1143/#1144 stack is the proposed correction but is not on main.
+
+### Frozen candidate and evidence boundary
+
+The original candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 ordered features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`; historical stability remains FAILED and the 30-primary-completed-event target-outcome gate remains CLOSED at 0/30. No Brier/LogLoss result exists. No target outcome, score, or settlement data was read. No production artifact, main, Supabase data/schema, schedule, or other-agent setting changed.
+
