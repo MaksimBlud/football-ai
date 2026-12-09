@@ -333,15 +333,15 @@ def _evaluate_live_market_only_from_supabase_unchecked(
                 .in_("away_team", _raw_team_aliases(away))
                 .execute()
             )
-            # Report an outcome read only after the first exact result query returns.
-            # Pre-query validation errors and query transport failures must stay false.
+            result_rows = getattr(response, "data", None)
+            if not isinstance(result_rows, list) or not result_rows:
+                raise ValueError(f"no completed outcome row found for gated fixture {identity!r}")
+            # A successful but empty response is not an outcome read. Report only
+            # after the first exact query returns at least one result row.
             if not outcome_query_returned:
                 outcome_query_returned = True
                 if on_outcome_read is not None:
                     on_outcome_read()
-            result_rows = getattr(response, "data", None)
-            if not isinstance(result_rows, list) or not result_rows:
-                raise ValueError(f"no completed outcome row found for gated fixture {identity!r}")
             labels: set[str] = set()
             for row in result_rows:
                 if not isinstance(row, Mapping) or set(row) != {
