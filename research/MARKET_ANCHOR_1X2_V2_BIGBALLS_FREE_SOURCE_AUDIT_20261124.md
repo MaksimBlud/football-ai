@@ -367,3 +367,42 @@ The exact recheck is preserved in `research/source_rights/bigballs_upstream_righ
 - Decision remains **HOLD_NO_INTEGRATION**. This recheck used public documentation only: no account/key, API request, source download, raw-response inspection, Supabase provider read/write/DDL, feature calculation, inference, training/refit, individual target-outcome read, paid call or model change.
 
 The exact recheck is recorded in `research/source_rights/bigballs_current_season_recheck_20261205.json`; an offline regression test prevents the derived 130-fixture denominator from being misrepresented as current team-stat completeness.
+
+
+## Official-source recheck — 2026-12-09 (documentation only)
+
+This recheck supersedes the earlier route-level entitlement wording, but it does **not** authorize integration.
+
+### What the current official contract now establishes
+
+- The current [OpenAPI operation](https://bigballsdata.com/openapi.json) declares `GET /v1/matches/{id}/statistics` with `x-bbs-min-plan: free`; its description says factual team-stat fields are Free, while the computed `expected_goals` field is omitted below Solo.
+- The current [league-endpoint registry](https://bigballsdata.com/league-endpoints.json) also labels that route Free.
+- The [2026-11-11 changelog](https://bigballsdata.com/whats-new) says the route moved to Free; expected goals remains Solo+.
+- The current soccer-hub FAQ says the route is Free, with expected goals Solo+.
+- The dedicated [Serie A capability matrix](https://bigballsdata.com/serie-a-api) still labels the broader advanced-statistics capability (possession, shots, cards and xG) as Edge. The route-level Free evidence is now stronger and machine-readable, but the field/capability presentation remains internally inconsistent. No authenticated Free response or provider clarification was obtained.
+
+The Free tier is advertised at $0, 1,000 requests/day and 100/minute, one selected sport, current season only. Serie A's current season is 2026-27. Odds are Edge-only and are explicitly excluded from this research.
+
+### Field and provenance fit
+
+The OpenAPI schema documents per-team `corner_kicks`, `yellow_cards`, `red_cards`, shots and per-team `stats_as_of`. The match endpoint supplies final score, from which the original points and goals feature families can be derived. This makes the documented field families a plausible fit for the unchanged V2 inputs, but **exact 19-feature parity and current-season per-fixture completeness remain unverified**.
+
+The endpoint is stored-only and post-match; the provider says the upstream feed generally posts within about 30 minutes after full time and the stored rows are persisted hourly. The `stats_as_of` field means when the producer last wrote the team's stat line. It is not an upstream first-observed timestamp and is not a per-field correction history. A future lawful capture would therefore need exact response-body bytes, local UTC receipt time, SHA-256, canonical match ID and a private immutable archive before the target quote snapshot. Missing fields must remain missing; they must never be converted to zero.
+
+### Rights remain the blocking issue
+
+The [Terms of Service](https://bigballsdata.com/legal/terms), effective 2026-08-10, expressly permit storing API responses in private systems, using them as inputs to internal models (training, evaluation and backtesting), and publishing/selling derived outputs. They prohibit resale or republication of the raw feed.
+
+That is a meaningful provider-level grant, but not a complete upstream rights chain. The OpenAPI describes 19+ free-tier upstream sources and 10 MCP scrapers. The public [licence notices](https://bigballsdata.com/attribution) name Football-Data.org for football data but do not map each required team-stat field to its upstream provider or establish field-level sublicensing rights. Those rights remain unverified.
+
+### Coverage remains insufficiently evidenced
+
+The current Serie A page lists 4,679 finished matches across 13 seasons and a standings snapshot dated 2026-12-02. Its 20 clubs with 13 matches played imply 130 fixtures, but this is a standings-derived denominator, not a direct fixture or statistics count. The latest separately published current-season quality snapshot remains 110 finished matches as of 2026-11-29, with 100% coverage for corners, yellow cards and red cards in that snapshot. Per-fixture/per-field completeness after that date is unknown. The global coverage page still labels soccer team statistics Partial and says its last refresh was 2026-11-06. Do not extrapolate the 110-match snapshot to 130 fixtures or fill missing values with zero.
+
+### Access-control note
+
+A public provider page was opened inadvertently while reviewing documentation and contained a current-season match preview with outcome content. No score/event value was copied into the audit, stored, scored, used as a feature, or used for model evaluation; no protected project outcome table was queried. This is recorded as an access-control incident. Keep the 30-primary-completed-event gate closed and do not treat that page as evaluation evidence.
+
+### Decision
+
+**HOLD — upstream field-level rights and current-season per-fixture completeness are unresolved.** No account or API key was created, no provider API request or source download was made, no authenticated response was examined, and no feature calculation or inference was performed. No Supabase operation, model change, production artifact change, paid request or schedule change occurred.

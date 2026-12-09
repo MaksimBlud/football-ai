@@ -562,3 +562,90 @@ def test_2026_12_05_fixture_denominator_is_not_misrepresented_as_team_stat_cover
     assert actions["feature_calculation_performed"] is False
     assert actions["inference_performed"] is False
     assert actions["individual_target_match_outcomes_read"] is False
+
+
+OFFICIAL_RECHECK_20261209 = (
+    ROOT / "research" / "source_rights" / "bigballs_official_recheck_20261209.json"
+)
+
+
+def test_2026_12_09_official_contract_is_free_route_but_upstream_and_coverage_remain_hold():
+    recheck = json.loads(OFFICIAL_RECHECK_20261209.read_text(encoding="utf-8"))
+
+    free = recheck["free_plan"]
+    assert free["monthly_price_usd"] == 0
+    assert free["requests_per_day"] == 1000
+    assert free["requests_per_minute"] == 100
+    assert free["season_scope"] == "CURRENT_SEASON_ONLY"
+    assert free["current_serie_a_season"] == "2026-27"
+    assert free["statistics_route_openapi_min_plan"] == "free"
+    assert free["statistics_route_registry_min_plan"] == "free"
+    assert free["statistics_route_changelog_claim"] == "free_from_2026-11-11"
+    assert free["expected_goals_field_min_plan"] == "solo"
+    assert free["statistics_route_serie_a_capability_matrix_claim"] == "edge"
+    assert free["route_plan_conflict_remains"] is True
+    assert free["odds_route_min_plan"] == "edge"
+    assert free["odds_used"] is False
+
+    terms = recheck["provider_terms"]
+    assert terms["private_response_storage_permitted"] is True
+    assert terms["internal_model_training_evaluation_backtesting_permitted"] is True
+    assert terms["derived_outputs_publish_and_sell_permitted"] is True
+    assert terms["raw_feed_resale_or_republication_permitted"] is False
+
+    upstream = recheck["upstream_rights"]
+    assert "19+ free-tier upstream sources" in upstream["openapi_claimed_upstream_sources"]
+    assert upstream["per_field_upstream_mapping_published"] is False
+    assert upstream["field_level_rights_independently_verified"] is False
+    assert upstream["provider_sublicensing_authority_independently_verified"] is False
+
+    endpoint = recheck["statistics_endpoint"]
+    assert endpoint["response_mode"] == "STORED_ONLY_POST_MATCH"
+    assert endpoint["persistence_cadence"] == "HOURLY"
+    assert endpoint["approximate_upstream_availability_after_full_time_minutes"] == 30
+    assert {"corner_kicks", "yellow_cards", "red_cards"}.issubset(set(endpoint["required_documented_fields"]))
+    assert endpoint["exact_original_19_feature_parity_verified"] is False
+
+    provenance = recheck["provenance"]
+    assert provenance["stats_as_of_is_upstream_first_observation"] is False
+    assert provenance["per_field_correction_history_documented"] is False
+    assert provenance["local_receipt_timestamp_and_exact_body_sha_can_prove_project_possession_before_quote"] is True
+
+    coverage = recheck["coverage"]
+    assert coverage["finished_matches_in_that_snapshot"] == 110
+    assert coverage["implied_completed_fixture_denominator"] == 130
+    assert coverage["denominator_is_derived_from_standings_not_direct_fixture_count"] is True
+    assert coverage["current_per_fixture_field_coverage_after_2026_11_29"] == "UNKNOWN"
+    assert coverage["completeness_for_current_serie_a_feature_inputs"] == "NOT_ESTABLISHED"
+
+    protocol = recheck["source_before_quote"]
+    assert protocol["exact_raw_response_body_sha256_required"] is True
+    assert protocol["local_receipt_timestamp_utc_required"] is True
+    assert protocol["source_archive_must_precede_target_quote_snapshot"] is True
+    assert protocol["quote_snapshot_and_created_at_must_precede_target_kickoff"] is True
+    assert protocol["immutable_private_archive_required"] is True
+    assert protocol["public_raw_artifact_upload_allowed"] is False
+    assert protocol["automated_capture_authorized"] is False
+
+    actions = recheck["project_actions"]
+    assert actions["provider_api_requests"] == 0
+    assert actions["provider_source_downloads"] == 0
+    assert actions["authenticated_free_response_examined"] is False
+    assert actions["supabase_writes"] == 0
+    assert actions["supabase_ddl"] == 0
+    assert actions["feature_calculation_performed"] is False
+    assert actions["inference_performed"] is False
+    assert actions["target_outcome_values_recorded_or_used"] is False
+    assert actions["public_provider_page_with_current_season_match_preview_opened_inadvertently"] is True
+    assert actions["preview_value_recorded_or_used"] is False
+
+    frozen = recheck["frozen_v2"]
+    assert frozen["candidate_sha256"] == "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6"
+    assert frozen["feature_count"] == 19
+    assert frozen["weight_shape"] == [20, 2]
+    assert frozen["active_lambda"] == 0
+    assert frozen["shadow_residual_lambda"] == 1
+    assert frozen["historical_stability_gate_passed"] is False
+    assert frozen["prospective_completed_event_gate"] == "CLOSED_0_OF_30"
+    assert frozen["automatic_promotion"] is False
+    assert recheck["decision"] == "HOLD_UPSTREAM_FIELD_RIGHTS_AND_CURRENT_SEASON_COVERAGE_UNRESOLVED"

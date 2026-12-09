@@ -1,0 +1,150 @@
+{
+  "schema_version": "MARKET_ANCHOR_1X2_V2_BIGBALLS_OFFICIAL_RECHECK_20261209_V1",
+  "provider": "Big Balls Sports Data",
+  "reviewed_at_utc": "2026-12-09T04:54:39Z",
+  "evidence_type": "PUBLIC_OFFICIAL_DOCUMENTATION_ONLY",
+  "official_sources": {
+    "terms_url": "https://bigballsdata.com/legal/terms",
+    "terms_effective_date": "2026-08-10",
+    "attribution_url": "https://bigballsdata.com/attribution",
+    "soccer_api_url": "https://bigballsdata.com/soccer-api",
+    "serie_a_page_url": "https://bigballsdata.com/serie-a-api",
+    "coverage_url": "https://bigballsdata.com/coverage",
+    "openapi_url": "https://bigballsdata.com/openapi.json",
+    "league_endpoint_registry_url": "https://bigballsdata.com/league-endpoints.json",
+    "changelog_url": "https://bigballsdata.com/whats-new",
+    "serie_a_page_sources_checked_at_utc": "2026-12-08T00:26:00Z",
+    "serie_a_standings_as_of_utc": "2026-12-02T17:12:00Z",
+    "latest_relevant_changelog_dates": [
+      "2026-11-11",
+      "2026-11-29"
+    ]
+  },
+  "free_plan": {
+    "monthly_price_usd": 0,
+    "requests_per_day": 1000,
+    "requests_per_minute": 100,
+    "sport_scope": "ONE_SELECTED_SPORT",
+    "season_scope": "CURRENT_SEASON_ONLY",
+    "current_serie_a_season": "2026-27",
+    "statistics_route_openapi_min_plan": "free",
+    "statistics_route_registry_min_plan": "free",
+    "statistics_route_changelog_claim": "free_from_2026-11-11",
+    "statistics_route_serie_a_faq_claim": "free",
+    "statistics_route_serie_a_capability_matrix_claim": "edge",
+    "route_plan_conflict_remains": true,
+    "expected_goals_field_min_plan": "solo",
+    "odds_route_min_plan": "edge",
+    "odds_used": false
+  },
+  "statistics_endpoint": {
+    "path": "/v1/matches/{id}/statistics",
+    "description": "Per-team post-match team-stat line, stored-only; it never fetches upstream on read.",
+    "response_mode": "STORED_ONLY_POST_MATCH",
+    "persistence_cadence": "HOURLY",
+    "approximate_upstream_availability_after_full_time_minutes": 30,
+    "required_documented_fields": [
+      "corner_kicks",
+      "yellow_cards",
+      "red_cards"
+    ],
+    "additional_documented_fields": [
+      "shots_on_target",
+      "shots_off_target",
+      "total_shots",
+      "final_score"
+    ],
+    "exact_original_19_feature_parity_verified": false,
+    "expected_goals_field_min_plan": "solo",
+    "missing_stats_contract": "HTTP 200 with meta.available=false and null team sides; missing values must not be converted to zero"
+  },
+  "provider_terms": {
+    "private_response_storage_permitted": true,
+    "internal_model_training_evaluation_backtesting_permitted": true,
+    "derived_outputs_publish_and_sell_permitted": true,
+    "raw_feed_resale_or_republication_permitted": false,
+    "retention_after_account_closure_explicitly_defined": false
+  },
+  "upstream_rights": {
+    "openapi_claimed_upstream_sources": "19+ free-tier upstream sources and 10 MCP scrapers",
+    "public_football_license_notice": "Football data provided by the Football-Data.org API",
+    "per_field_upstream_mapping_published": false,
+    "field_level_rights_independently_verified": false,
+    "provider_sublicensing_authority_independently_verified": false,
+    "decision_blocker": "Provider-level storage/model-use terms do not establish rights for every upstream source and each required statistic."
+  },
+  "coverage": {
+    "season": "2026-27",
+    "serie_a_finished_matches_advertised_across_archive": 4679,
+    "archive_seasons": 13,
+    "latest_public_current_season_quality_snapshot_date": "2026-11-29",
+    "finished_matches_in_that_snapshot": 110,
+    "field_coverage_percent_in_that_snapshot": {
+      "corners": 100,
+      "yellow_cards": 100,
+      "red_cards": 100
+    },
+    "standings_snapshot_as_of_utc": "2026-12-02T17:12:00Z",
+    "clubs_listed": 20,
+    "matches_played_per_club": 13,
+    "implied_completed_fixture_denominator": 130,
+    "denominator_is_derived_from_standings_not_direct_fixture_count": true,
+    "current_per_fixture_field_coverage_after_2026_11_29": "UNKNOWN",
+    "global_coverage_team_stats_status": "PARTIAL",
+    "global_coverage_last_refreshed": "2026-11-06",
+    "generic_soccer_hub_team_stats_last_ingested_date": "2026-09-16",
+    "generic_team_stats_freshness_is_serie_a_specific": false,
+    "completeness_for_current_serie_a_feature_inputs": "NOT_ESTABLISHED"
+  },
+  "provenance": {
+    "team_stats_as_of_semantics": "Per-team timestamp when the producer last wrote the stat line; describes the data, not response cache age.",
+    "stats_as_of_is_upstream_first_observation": false,
+    "per_field_correction_history_documented": false,
+    "source_corrections_after_full_time_possible": true,
+    "local_receipt_timestamp_and_exact_body_sha_can_prove_project_possession_before_quote": true,
+    "local_receipt_timestamp_and_sha_prove_upstream_first_observation": false
+  },
+  "source_before_quote": {
+    "exact_raw_response_body_sha256_required": true,
+    "local_receipt_timestamp_utc_required": true,
+    "immutable_private_archive_required": true,
+    "source_archive_must_precede_target_quote_snapshot": true,
+    "quote_snapshot_and_created_at_must_precede_target_kickoff": true,
+    "public_raw_artifact_upload_allowed": false,
+    "automated_capture_authorized": false
+  },
+  "project_actions": {
+    "provider_account_created": false,
+    "provider_api_key_created": false,
+    "provider_api_requests": 0,
+    "provider_source_downloads": 0,
+    "authenticated_free_response_examined": false,
+    "supabase_provider_audit_reads": 0,
+    "supabase_writes": 0,
+    "supabase_ddl": 0,
+    "feature_calculation_performed": false,
+    "inference_performed": false,
+    "target_outcome_values_recorded_or_used": false,
+    "public_provider_page_with_current_season_match_preview_opened_inadvertently": true,
+    "preview_value_recorded_or_used": false,
+    "model_refit_or_training_performed": false,
+    "production_pickle_changed": false
+  },
+  "frozen_v2": {
+    "experiment_id": "MARKET_ANCHOR_1X2_V2",
+    "candidate_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "training_fingerprint_sha256": "f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098",
+    "training_rows": 3799,
+    "feature_count": 19,
+    "weight_shape": [
+      20,
+      2
+    ],
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1,
+    "historical_stability_gate_passed": false,
+    "prospective_completed_event_gate": "CLOSED_0_OF_30",
+    "automatic_promotion": false
+  },
+  "decision": "HOLD_UPSTREAM_FIELD_RIGHTS_AND_CURRENT_SEASON_COVERAGE_UNRESOLVED"
+}
