@@ -8697,3 +8697,21 @@ Draft child [PR #1149](https://github.com/MaksimBlud/football-ai/pull/1149), cod
 ### Frozen V2 invariants
 
 Original candidate SHA-256 a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6; 19 ordered features; 20×2 weights; 3,799 training rows; active_lambda=0; shadow_lambda=1; historical stability FAILED; prospective outcome gate 0/30 and CLOSED. Brier/LogLoss not calculated. No model artifact, weight, scaler/imputer, feature contract, production .pkl, main, Supabase data, schedule or other-agent setting changed. No merge, paid request, bet, promotion, refit, threshold tuning or protected-outcome read.
+
+
+## 2026-12-09 19:30 UTC — fresh main current-form run confirms the unfiltered-artifact blocker
+
+A new scheduled run on unchanged main `84c9f61e0750e73d052a600b201c04a912edb5ae` completed after the prior checkpoint:
+
+- Source capture [run 48386307407](https://github.com/MaksimBlud/football-ai/actions/runs/48386307407) completed SUCCESS. Its log reported 140 strictly prior-day current-season rows, 10 frozen old-season CSVs, 11 source files total, candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, zero paid provider calls and zero Supabase writes. Artifact ID `16326493434`, 443,069 bytes, ZIP SHA-256 `e1cf80f3b4467c640e0d7a5e888a465fc48b92e1c05dc7fa7a29f604f1905f06`.
+- The exact main source script blob `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4` still calls full-file `pandas.read_csv(BytesIO(raw))` and writes the unfiltered response via `current_path.write_bytes(raw)`; it reparses the entire response to count rows. The uploaded artifact therefore retains the full current-season response rather than only strictly prior-day rows. The artifact contents were NOT downloaded or opened; no claim is made about the values in same-day/future row tails.
+- The automatically triggered Current-Form Forward run [48386511242](https://github.com/MaksimBlud/football-ai/actions/runs/48386511242) completed SUCCESS. It verified the exact parent source run, artifact SHA, 140 current-season rows and 3,940 total historical rows. It reported `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, zero paid calls and zero production/Supabase writes. It re-uploaded the source ZIP into artifact `16324044084` (444,235 bytes; SHA-256 `cc9e52c3763eca8fc6f80ca35b5a6aede998288b607ed60286eb856a70ffd8e9`).
+- This is a real source-before-quote runtime attestation with no quote present, NOT a forecast or quality result. The source run completed before the forward reader; there were no saved quotes to score.
+
+### Required disposition
+
+- Keep both new main-run artifacts quarantined; do not download or inspect their CSV contents.
+- Do not use the unfiltered main artifact as a source for V2. PR [#1143](https://github.com/MaksimBlud/football-ai/pull/1143) adds date-prefix-only parsing; child [#1144](https://github.com/MaksimBlud/football-ai/pull/1144) stores only validated strictly prior-day rows and separate raw-response/archived-CSV hashes. Both have dedicated PR validation SUCCESS (runs 48289133955/48289133113 and 48297304172/48297304114 respectively); no live source data was used in those tests.
+- Root [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) still default-denies source and forward access and suppresses artifact upload unless explicitly enabled. It remains HUMAN-MERGE and is not on main. The new scheduled main run proves the hold has not yet been applied.
+
+This checkpoint does not change model weights, feature contract, production artifacts, main, Supabase, schedules, or other agents. No target-outcome table/score fields were queried; no artifact contents were opened; no paid API or Supabase write was performed.
