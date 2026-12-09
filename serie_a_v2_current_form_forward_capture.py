@@ -458,6 +458,8 @@ def verify_and_load_archive(
             or current_item.get("same_day_or_future_result_fields_archived") is not False
             or manifest.get("current_season_raw_source_response_archived") is not False
             or manifest.get("current_season_same_day_or_future_result_fields_archived") is not False
+            or not isinstance(manifest.get("feature_policy"), dict)
+            or manifest["feature_policy"].get("same_day_or_future_result_fields_archived") is not False
             or manifest.get("current_season_archive_policy") != "COMPLETED_PRIOR_DAY_ROWS_ONLY"
         ):
             raise ValueError("current-season source audit or raw-response privacy attestation mismatch")
