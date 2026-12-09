@@ -1,0 +1,153 @@
+"""Offline regressions for the StrikerAPI source candidate; no network or credentials."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CANDIDATE_PATH = ROOT / "research" / "source_rights" / "strikerapi_v2_candidate.json"
+FROZEN_PATH = ROOT / "research" / "models" / "market_anchor_v2_serie_a_frozen_candidate.json"
+EXPECTED_SHA256 = "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6"
+EXPECTED_FEATURES = [
+    "diff_points_5",
+    "diff_points_10",
+    "diff_points_venue5",
+    "diff_goals_for_5",
+    "diff_goals_for_10",
+    "diff_goals_against_5",
+    "diff_goals_against_10",
+    "diff_corners_for_5",
+    "diff_corners_for_10",
+    "diff_corners_against_5",
+    "diff_corners_against_10",
+    "diff_yellow_5",
+    "diff_yellow_10",
+    "diff_red_5",
+    "diff_red_10",
+    "diff_goals_for_venue5",
+    "diff_goals_against_venue5",
+    "diff_corners_for_venue5",
+    "diff_corners_against_venue5",
+]
+
+
+def candidate():
+    return json.loads(CANDIDATE_PATH.read_text(encoding="utf-8"))
+
+
+def frozen():
+    return json.loads(FROZEN_PATH.read_text(encoding="utf-8"))
+
+
+def test_candidate_fails_closed_without_live_access():
+    data = candidate()
+    assert data["decision"] == "HOLD_UPSTREAM_RIGHTS_PER_FIXTURE_COMPLETENESS_AND_CARD_SEMANTICS_UNVERIFIED"
+    assert data["source_capture_allowed"] is False
+    assert data["frozen_inference_allowed"] is False
+    assert data["project_model_training_allowed"] is False
+    assert data["account_created"] is False
+    assert data["api_key_created"] is False
+    assert data["api_requests_performed"] is False
+    assert data["paid_requests_performed"] is False
+    assert data["the_odds_api_requests_performed"] == 0
+    assert data["supabase_writes"] == 0
+    assert data["target_outcomes_read"] is False
+
+
+def test_feature_order_and_frozen_artifact_are_unchanged():
+    data = candidate()
+    original = frozen()
+    assert data["feature_names"] == EXPECTED_FEATURES
+    assert original["experiment_id"] == "MARKET_ANCHOR_1X2_V2"
+    assert original["artifact_sha256"] == EXPECTED_SHA256
+    assert original["features"] == EXPECTED_FEATURES
+    assert len(original["weights"]) == 20
+    assert all(len(row) == 2 for row in original["weights"])
+    assert original["active_lambda"] == 0.0
+    assert original["shadow_residual_lambda"] == 1.0
+    assert original["automatic_promotion"] is False
+
+
+def test_documented_get_game_fields_cover_the_candidate_mapping_but_not_proven_parity():
+    data = candidate()
+    mapping = data["feature_mapping"]
+    assert sum(group["frozen_feature_count"] for group in mapping.values()) == 19
+    assert mapping["points"]["frozen_feature_count"] == 3
+    assert mapping["goals_rolling"]["frozen_feature_count"] == 4
+    assert mapping["corners_rolling"]["frozen_feature_count"] == 4
+    assert mapping["cards_rolling"]["frozen_feature_count"] == 4
+    assert mapping["goals_venue"]["frozen_feature_count"] == 2
+    assert mapping["corners_venue"]["frozen_feature_count"] == 2
+    assert data["coverage"]["per_fixture_team_stats_completeness_confirmed"] is False
+    assert data["coverage"]["second_yellow_card_accounting_confirmed"] is False
+    assert mapping["cards_rolling"]["status"] == "POTENTIAL_SEMANTICS_UNVERIFIED"
+
+
+def test_get_team_stats_aggregate_is_not_used_as_a_league_only_substitute():
+    data = candidate()
+    endpoint = data["endpoint_selection"]
+    assert endpoint["selected_match_detail_endpoint"] == "POST /v1/get_game"
+    assert endpoint["required_match_index_endpoint"] == "POST /v1/list_games"
+    assert endpoint["league_only_filter"] == "stage=league"
+    assert endpoint["excluded_aggregate_endpoint"] == "POST /v1/get_team_stats"
+    assert "league and cup stages alike" in endpoint["excluded_aggregate_endpoint_reason"]
+    assert endpoint["odds_payload_must_be_ignored"] is True
+
+
+def test_free_credit_budget_is_explicit_and_never_uses_paid_topups():
+    data = candidate()
+    budget = data["credit_budget"]
+    assert data["free_plan"]["monthly_credits"] == 500
+    assert data["free_plan"]["no_credit_card"] is True
+    assert data["credit_costs"]["POST /v1/get_game"] == 5
+    assert data["credit_costs"]["POST /v1/list_games"] == 2
+    assert budget["serie_a_2026_27_documented_match_count_as_of_2026_12_09"] == 140
+    assert budget["get_game_credits_for_full_match_detail_backfill"] == 700
+    assert budget["list_games_credits_for_140_matches"] == 6
+    assert budget["minimum_credits_for_full_backfill_at_documented_rates"] == 706
+    assert budget["minimum_months_at_free_allowance_for_full_backfill"] == 2
+    assert budget["paid_topups_or_paid_plan_allowed"] is False
+
+
+def test_provider_terms_allow_model_training_but_upstream_rights_remain_unresolved():
+    license_info = candidate()["license"]
+    assert license_info["terms_explicitly_allow_research"] is True
+    assert license_info["terms_explicitly_allow_model_training"] is True
+    assert license_info["terms_explicitly_allow_commercial_derived_outputs"] is True
+    assert license_info["raw_data_dataset_feed_or_api_redistribution"] == "PROHIBITED"
+    assert license_info["raw_odds_bulk_redistribution"] == "PROHIBITED"
+    assert license_info["underlying_sources_disclosed_per_dataset"] is False
+    assert license_info["third_party_source_restrictions_may_apply"] is True
+    assert license_info["project_specific_upstream_rights_clearance"] is False
+
+
+def test_point_in_time_archive_requires_project_receipt_sha_and_completed_source_run():
+    source_time = candidate()["source_time"]
+    assert source_time["provider_first_observed_timestamp_per_record_documented"] is False
+    assert source_time["provider_per_record_revision_history"] is False
+    assert source_time["local_received_at_utc_required"] is True
+    assert source_time["exact_raw_response_sha256_required"] is True
+    assert source_time["immutable_private_archive_required"] is True
+    assert source_time["source_artifact_created_at_utc_required"] is True
+    assert source_time["source_workflow_completed_at_utc_required"] is True
+    assert source_time["quote_snapshot_time_utc_required"] is True
+    assert source_time["strict_source_before_quote_required"] is True
+
+
+def test_credit_and_odds_fields_are_not_used_as_market_or_feature_inputs():
+    data = candidate()
+    endpoint = data["endpoint_selection"]
+    assert endpoint["match_detail_response_contains_odds"] is True
+    assert endpoint["odds_payload_must_be_ignored"] is True
+    assert endpoint["odds_must_not_enter_features_or_be_published_as_raw_data"] is True
+    assert data["the_odds_api_requests_performed"] == 0
+
+
+def test_candidate_manifest_contains_no_account_secret_or_live_response():
+    raw = CANDIDATE_PATH.read_text(encoding="utf-8").lower()
+    assert '"api_key":' not in raw
+    assert "x-api-key:" not in raw
+    assert "bearer " not in raw
+    assert "credits_remaining" not in raw
+    assert "your_key" not in raw
+    assert '"raw_response":' not in raw
