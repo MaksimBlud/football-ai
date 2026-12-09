@@ -33,6 +33,13 @@ UPSTREAM_RIGHTS_RECHECK_PATH = (
     / "bigballs_upstream_rights_recheck_20261204.json"
 )
 UPSTREAM_RIGHTS_RECHECK_GIT_BLOB_SHA1 = "b12283d9c22aa9c1355533ee701bf9e8061461b7"
+LATEST_OFFICIAL_RECHECK_PATH = (
+    Path(__file__).resolve().parent
+    / "research"
+    / "source_rights"
+    / "bigballs_official_recheck_20261209.json"
+)
+LATEST_OFFICIAL_RECHECK_GIT_BLOB_SHA1 = "0cc77f6ebe73674a19ea0f20ecd53c324dd02d01"
 
 
 def _git_blob_sha1(raw: bytes) -> str:
@@ -71,6 +78,23 @@ def _load_verified_upstream_rights_recheck() -> dict[str, Any]:
         raise ArchiveGateError("upstream-rights recheck is invalid JSON") from exc
     if not isinstance(value, dict):
         raise ArchiveGateError("upstream-rights recheck must be an object")
+    return value
+
+
+def _load_verified_latest_official_recheck() -> dict[str, Any]:
+    """Load the newest official provider/coverage decision by exact Git blob."""
+    path = LATEST_OFFICIAL_RECHECK_PATH
+    if path.is_symlink() or not path.is_file():
+        raise ArchiveGateError("latest official provider recheck is missing or unsafe")
+    raw = path.read_bytes()
+    if _git_blob_sha1(raw) != LATEST_OFFICIAL_RECHECK_GIT_BLOB_SHA1:
+        raise ArchiveGateError("latest official provider recheck Git blob SHA-1 mismatch")
+    try:
+        value = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ArchiveGateError("latest official provider recheck is invalid JSON") from exc
+    if not isinstance(value, dict):
+        raise ArchiveGateError("latest official provider recheck must be an object")
     return value
 
 
@@ -173,6 +197,33 @@ def validate_private_prequote_archive(
     if (upstream.get("licence_notice_source_mapping_field_level") is not True
             or upstream.get("bigballs_field_level_sublicense_independently_verified") is not True):
         raise ArchiveGateError("latest upstream field-level source mapping and sublicensing are not independently verified")
+
+    latest_official = _load_verified_latest_official_recheck()
+    if latest_official.get("provider") != "Big Balls Sports Data":
+        raise ArchiveGateError("latest official recheck provider does not match Big Balls Sports Data")
+    if latest_official.get("decision") != "APPROVED":
+        raise ArchiveGateError("latest official recheck decision is not APPROVED")
+    latest_terms = latest_official.get("provider_terms")
+    if not isinstance(latest_terms, dict):
+        raise ArchiveGateError("latest official provider terms are missing")
+    for key in (
+        "private_response_storage_permitted",
+        "internal_model_training_evaluation_backtesting_permitted",
+    ):
+        if latest_terms.get(key) is not True:
+            raise ArchiveGateError(f"latest official provider terms do not permit {key}")
+    if latest_terms.get("raw_feed_resale_or_republication_permitted") is not False:
+        raise ArchiveGateError("latest official terms must prohibit raw-feed republication")
+    latest_upstream = latest_official.get("upstream_rights")
+    if not isinstance(latest_upstream, dict):
+        raise ArchiveGateError("latest official upstream-rights evidence is missing")
+    if latest_upstream.get("per_field_upstream_mapping_published") is not True:
+        raise ArchiveGateError("latest official per-field upstream mapping is not published")
+    if (
+        latest_upstream.get("field_level_rights_independently_verified") is not True
+        or latest_upstream.get("provider_sublicensing_authority_independently_verified") is not True
+    ):
+        raise ArchiveGateError("latest official upstream field rights and sublicensing are not verified")
 
     if archive_manifest.get("provider") != "Big Balls Sports Data":
         raise ArchiveGateError("unexpected source provider")
@@ -324,6 +375,8 @@ def validate_private_prequote_archive(
         "candidate_sha256": expected,
         "provider_rights_manifest_git_blob_sha1": RIGHTS_MANIFEST_GIT_BLOB_SHA1,
         "upstream_rights_recheck_git_blob_sha1": UPSTREAM_RIGHTS_RECHECK_GIT_BLOB_SHA1,
+        "latest_official_recheck_git_blob_sha1": LATEST_OFFICIAL_RECHECK_GIT_BLOB_SHA1,
+        "latest_official_upstream_rights_verified": True,
         "upstream_field_level_sublicense_verified": True,
         "match_body_sha256": match_sha,
         "statistics_body_sha256": stats_sha,
