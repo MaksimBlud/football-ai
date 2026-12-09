@@ -8222,3 +8222,29 @@ No PR was merged. #1119 remains the root dependency; #1120 and trigger-path PRs 
 Candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, with 19 original features, 20×2 weights, `active_lambda=0` market and `shadow_lambda=1` research-only. Historical stability gate remains FAILED. Prospective target-outcome gate remains 0/30. No Brier/LogLoss comparison exists.
 
 No new admissible quote, feature row, V2 forecast, outcome read, training/refit, threshold change, production artifact change, paid provider request, Supabase write/DDL, schedule change, main mutation or merge occurred in this iteration.
+
+
+---
+
+## 2026-12-09 04:54 UTC — Big Balls official source recheck and access-control note
+
+The existing [Big Balls source audit PR #952](https://github.com/MaksimBlud/football-ai/pull/952) has been updated on its existing branch; no duplicate provider PR was opened.
+
+New exact commit: `672c636eb430c3358a4146d1cf96a772139e1ce5`.
+
+The updated offline audit records:
+- OpenAPI `x-bbs-min-plan=free`, the league-endpoint registry's Free label, and the 2026-11-11 changelog's Free entitlement for `/v1/matches/{id}/statistics`; `expected_goals` remains Solo+.
+- The dedicated Serie A capability matrix still labels the broader advanced-statistics capability Edge, so the public documentation remains internally inconsistent. No authenticated Free response was examined.
+- Provider Terms expressly permit private response storage and internal model training/evaluation/backtesting, and permit derived outputs; raw feed resale/republication is prohibited.
+- OpenAPI describes 19+ upstream sources and 10 MCP scrapers. Public attribution names Football-Data.org for football, but no per-field upstream mapping or field-level sublicensing rights are published. Rights remain unresolved.
+- `stats_as_of` is the per-team last-write time, not upstream first-observation time or a per-field correction history. A future authorized capture must preserve exact body bytes, local UTC receipt, SHA-256, canonical match ID, and a private immutable archive before the target quote.
+- The 2026-11-29 public quality snapshot covers 110 completed matches with 100% listed corner/yellow/red field coverage; the 2026-12-02 standings imply 130 fixtures, but do not prove statistics coverage. Per-fixture completeness after 2026-11-29 remains unknown. The global coverage page still labels team stats Partial.
+- Free quota is advertised as 1,000 requests/day and 100/minute, current season only, one selected sport. Odds remain Edge-only and are not used.
+
+**Decision remains HOLD — no integration, no key, no provider API request, no source download, no feature calculation, no inference.** The detailed evidence is in `research/source_rights/bigballs_official_recheck_20261209.json`; the offline test pins the decision and the missing rights/coverage gates.
+
+### Access-control incident
+
+A public provider page was opened inadvertently during documentation review and included a current-season match preview with outcome content. No score/event value was copied into the audit, stored, scored, used as a feature, or used for model evaluation; no protected project outcome table was queried. This is recorded as an access-control incident. Keep the 30-primary-completed-event gate closed and do not treat that page as evaluation evidence.
+
+No candidate, feature, weight, scaler, imputer, lambda, production artifact, Supabase table, schedule, or main branch was changed. No paid request or merge occurred.
