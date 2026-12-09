@@ -33,7 +33,7 @@ More importantly, even if those fields are free on match detail, the free plan o
 
 The [historical-data guide](https://footballsoccerapi.com/documentation/historical-data) says the archive rebuilds nightly and responses carry data_as_of. This is useful freshness metadata, but the reviewed docs do not provide a per-record first-observed timestamp or correction/version timestamp, nor an upstream field-level source map.
 
-A future local collector could preserve the exact response bytes, received-at time and SHA-256 before any later quote. That would prove when this project possessed the captured snapshot, but it would not prove when the provider first published or last corrected each individual field.
+A future local collector could preserve the exact response bytes, received-at time and SHA-256 before any later quote. That would prove when this project possessed the captured snapshot and could support a project-level source-before-quote check for subsequent quotes. It would not prove when the provider first published or last corrected each individual field.
 
 ## Frozen V2 invariants
 
