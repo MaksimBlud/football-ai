@@ -13,6 +13,12 @@
 - Match-statistics endpoint: https://sportstatsapi.com/docs/api/soccer-matches-id-stats/
 - Match-list endpoint: https://sportstatsapi.com/docs/api/soccer-matches/
 
+## Terms-version and private-research note
+
+The Terms page header says it was published on 2026-11-11, while the page identifies the current text as version 2026-12-11 and says the change applies to existing accounts from 11 December 2026. The version label is therefore future-dated relative to this 2026-12-09 audit; no account was created and no account-specific applicability is assumed. The key Free-plan/statistics restriction is independently stated on the API documentation pages.
+
+The provider FAQ says private model or own-bets analysis is allowed on the Free plan. That is consistent with the Free plan's non-commercial scope, but it does not grant access to the detailed match-statistics endpoint, which remains explicitly paid-only.
+
 ## Technical fit
 
 SportStatsAPI documents Serie A under competition code `l4b`. Its coverage page lists match history from 20 August 2016 and box scores from April 2026. That is a potentially relevant paid data surface, but it does not make the required statistics available on the free plan.
