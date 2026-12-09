@@ -347,6 +347,8 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["current_season_parser_mode"] == "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE"
     assert report["same_day_or_future_result_fields_tokenized"] is False
     assert report["source_files"][-1]["same_day_or_future_row_tails_tokenized"] is False
+    assert report["source_files"][-1]["parser_mode"] == "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE"
+    assert report["current_season_excluded_incomplete_same_day_or_future_rows"] == 0
     assert report["current_season_source_sha256"] == hashlib.sha256(raw).hexdigest()
     assert (tmp_path / CURRENT_FILENAME).read_bytes() == raw
     assert (tmp_path / MANIFEST_FILENAME).exists()
