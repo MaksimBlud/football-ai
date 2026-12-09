@@ -1,0 +1,160 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_AUDIT_V1",
+  "decision": "HOLD_INSUFFICIENT_FREE_FEATURE_COVERAGE",
+  "reviewed_at_utc": "2026-12-09T14:54:42Z",
+  "candidate": {
+    "experiment_id": "MARKET_ANCHOR_1X2_V2",
+    "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "weights_shape": [
+      20,
+      2
+    ],
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1
+  },
+  "source": {
+    "name": "Football Charts",
+    "developer_url": "https://www.football-charts.com/developers",
+    "terms_url": "https://www.football-charts.com/terms",
+    "open_dataset_url": "https://www.football-charts.com/dataset",
+    "terms_last_updated": "2026-11-09",
+    "free_tier": {
+      "requests_per_day_after_email_confirmation": 200,
+      "requests_per_day_before_email_confirmation": 100,
+      "seasons": "current_and_previous",
+      "fields": [
+        "finished_match_results",
+        "half_time_scores",
+        "goal_minutes",
+        "fixtures",
+        "league_tables",
+        "team_form",
+        "public_model_probabilities",
+        "season_projections"
+      ],
+      "per_match_team_statistics": false,
+      "corners": false,
+      "cards": false,
+      "shots": false,
+      "xg": false,
+      "bookmaker_odds": false,
+      "permitted_use": "personal analysis, research, learning and private projects",
+      "attribution_required": true,
+      "raw_response_redistribution_allowed": false
+    },
+    "paid_tiers": {
+      "personal": {
+        "price_eur_per_month": 19,
+        "adds": [
+          "historical seasons back to 2015 except 2019-2020",
+          "per_match_team_statistics",
+          "shots",
+          "corners",
+          "cards",
+          "possession",
+          "xg_where_available",
+          "market_average_closing_odds"
+        ],
+        "use": "personal and research",
+        "allowed_by_user": "false"
+      },
+      "commercial": {
+        "price_eur_per_month": 39,
+        "required_for": "apps, websites, bots or channels used by other people, whether paid or free",
+        "allowed_by_user": "false"
+      }
+    },
+    "open_dataset": {
+      "license": "CC BY 4.0",
+      "matches": 76991,
+      "leagues": 92,
+      "coverage": "2023-02 through 2026-07",
+      "fields": [
+        "match_date",
+        "kickoff_utc",
+        "home_team",
+        "away_team",
+        "half_time_score",
+        "full_time_score",
+        "result",
+        "goal_minutes"
+      ],
+      "per_match_team_statistics": false,
+      "bookmaker_odds": false
+    },
+    "update_cadence": "daily, approximately 06:00 UTC",
+    "per_record_first_observed_timestamp_documented": false,
+    "per_record_correction_timestamp_documented": false,
+    "field_level_upstream_mapping_documented": false,
+    "private_retention_duration_explicitly_documented": false
+  },
+  "schema_level_feature_mapping": {
+    "total_original_v2_features": 19,
+    "potentially_derivable_from_free_match_results": [
+      "diff_points_5",
+      "diff_points_10",
+      "diff_points_venue5",
+      "diff_goals_for_5",
+      "diff_goals_for_10",
+      "diff_goals_against_5",
+      "diff_goals_against_10",
+      "diff_goals_for_venue5",
+      "diff_goals_against_venue5"
+    ],
+    "potentially_derivable_count": 9,
+    "unavailable_without_paid_match_statistics": [
+      "diff_corners_for_5",
+      "diff_corners_for_10",
+      "diff_corners_against_5",
+      "diff_corners_against_10",
+      "diff_yellow_5",
+      "diff_yellow_10",
+      "diff_red_5",
+      "diff_red_10",
+      "diff_corners_for_venue5",
+      "diff_corners_against_venue5"
+    ],
+    "unavailable_count": 10,
+    "row_level_coverage_verified": false,
+    "exact_original_feature_builder_parity_verified": false,
+    "no_partial_vector_was_calculated": true
+  },
+  "rights_and_provenance": {
+    "free_private_research_use_documented": true,
+    "public_app_or_website_use_cleared": false,
+    "commercial_plan_required_for_public_app": true,
+    "raw_response_redistribution_permitted": false,
+    "upstream_rights_chain_independently_verified": false,
+    "source_before_quote_runtime_proven": false,
+    "local_receipt_sha_archive_implemented": false,
+    "authorization_evidence": null
+  },
+  "evidence_boundary": {
+    "documentation_only_review": true,
+    "api_key_created": false,
+    "api_calls": 0,
+    "dataset_assets_downloaded": false,
+    "dataset_rows_opened": false,
+    "supabase_access": false,
+    "protected_2026_27_target_outcomes_read": false,
+    "feature_calculation_run": false,
+    "inference_run": false,
+    "model_or_weight_changed": false
+  },
+  "reviewed_pages": [
+    {
+      "url": "https://www.football-charts.com/developers",
+      "reviewed_at_utc": "2026-12-09T14:54:42Z"
+    },
+    {
+      "url": "https://www.football-charts.com/terms",
+      "reviewed_at_utc": "2026-12-09T14:54:42Z",
+      "page_last_updated": "2026-11-09"
+    },
+    {
+      "url": "https://www.football-charts.com/dataset",
+      "reviewed_at_utc": "2026-12-09T14:54:42Z"
+    }
+  ]
+}

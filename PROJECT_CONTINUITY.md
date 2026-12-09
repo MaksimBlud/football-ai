@@ -1,3 +1,18 @@
+## 2026-12-09 — Football Charts free-tier source audit: HOLD
+
+A new official-documentation-only screen was added in child PR [#1147](https://github.com/MaksimBlud/football-ai/pull/1147), stacked on the current source-audit/continuity PR #1121. The source is not integrated.
+
+- Free key: 200 requests/day after email confirmation; current + previous season; results, fixtures, tables, team form and goal timing. Free use is personal research/private projects with attribution; raw response redistribution is prohibited.
+- Free API does **not** include per-match shots, corners, cards, possession, xG or bookmaker odds. Those match statistics are on Personal (€19/month); a public app/site/bot requires Commercial (€39/month). Neither paid plan is authorized.
+- The separate CC BY 4.0 open dataset contains 76,991 results/goal-minute rows across 92 leagues from 2023-02 to 2026-07; it does not contain the match-stat fields needed for current 2026/27 features.
+- Against the unchanged 19-feature V2 vector, match results could potentially derive 9 goal/points features; 10 corner/card features remain unavailable on the free tier. This is schema-level mapping only; no row-level coverage or feature parity was tested.
+- The official API updates daily around 06:00 UTC, but reviewed pages do not document per-record first-observed/correction timestamps or field-level upstream mapping. A future local receipt+SHA archive could prove custody before a quote, but no response was fetched and no source-before-quote runtime proof exists.
+- Decision: `HOLD_INSUFFICIENT_FREE_FEATURE_COVERAGE`. No key/API call, dataset download, Supabase access, feature calculation, inference or protected 2026/27 target-outcome read.
+
+Official evidence: [developer/API page](https://www.football-charts.com/developers), [terms of sale](https://www.football-charts.com/terms), [CC BY 4.0 open dataset](https://www.football-charts.com/dataset).
+
+Frozen candidate remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 features, 20×2 weights, `active_lambda=0`, `shadow_lambda=1` research-only. No model or production artifact changed.
+
 ## 2026-12-09 — current-form artifact minimization, exact-head CI, and live-workflow hold
 
 This checkpoint is for the unchanged original MARKET_ANCHOR_1X2_V2 only. It records read-only verification and the new child PR; it does not change main, model artifacts, Supabase, schedules, or another agent.
