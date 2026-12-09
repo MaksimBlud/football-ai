@@ -131,7 +131,7 @@ def make_archive():
             "completed_source_rows": 1,
         })
     current = make_current_csv()
-    current_frame, _ = validate_current_season_csv(
+    current_frame, _, _current_total_source_rows = validate_current_season_csv(
         current, captured_at=datetime.fromisoformat(SOURCE_OBSERVED)
     )
     current_identities = current_season_event_identities(current_frame)
@@ -147,6 +147,8 @@ def make_archive():
         "completed_source_rows": 30,
         "total_source_rows": 30,
         "excluded_incomplete_or_same_day_rows": 0,
+        "parser_mode": "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE",
+        "same_day_or_future_row_tails_tokenized": False,
     })
     manifest = {
         "schema_version": "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V1",
@@ -169,6 +171,8 @@ def make_archive():
         "current_season_completed_prior_day_rows": 30,
         "current_season_total_csv_rows": 30,
         "current_season_excluded_incomplete_or_same_day_rows": 0,
+        "current_season_parser_mode": "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE",
+        "same_day_or_future_result_fields_tokenized": False,
         "feature_source_gate": {
             "type": "CURRENT_FORM_FEATURE_INPUT_ONLY",
             "primary_league": "SERIE_A",
