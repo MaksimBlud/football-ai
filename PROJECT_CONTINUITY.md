@@ -8750,3 +8750,21 @@ No score, result, settlement, or protected outcome columns were selected.
 
 The original candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 ordered features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`; historical stability remains FAILED and the 30-primary-completed-event target-outcome gate remains CLOSED at 0/30. No Brier/LogLoss result exists. No target outcome, score, or settlement data was read. No production artifact, main, Supabase data/schema, schedule, or other-agent setting changed.
 
+
+
+## 2026-12-09 20:55 UTC — 140/143 current-form identity discrepancy resolved without outcome fields
+
+The prior 140-vs-143 count discrepancy is now explained by the exact identity canonicalization already used by `serie_a_v2_current_form_source_capture.py`.
+
+A read-only SELECT from `public.league_finished_results` selected only `match_date, home_team, away_team` for Serie A 2026/27 from 2026-07-01 through 2026-12-09. It returned 143 rows and 143 raw (date, home, away) identities. Applying the same runtime aliases as the source gate — `Inter -> Inter Milan`, `Milan -> AC Milan`, `Roma -> AS Roma`, `Verona -> Hellas Verona`, and V2-only `Atalanta BC -> Atalanta` — yields **140 canonical unique fixture identities**.
+
+Exactly three alias-collision groups account for the difference:
+
+- 2026-08-23: Atalanta vs Sassuolo / Atalanta BC vs Sassuolo;
+- 2026-08-31: Atalanta vs Bologna / Atalanta BC vs Bologna;
+- 2026-09-05: AS Roma vs Atalanta / AS Roma vs Atalanta BC.
+
+Thus the source-capture log's `completed_primary_events=140` matches the canonical identity gate exactly; the 143 raw rows are not 143 distinct canonical fixtures. The 30-event **feature-source gate** is therefore satisfied (140 >= 30) using identity metadata only. This does **not** open the separate target-outcome evaluation gate, which remains 0/30 eligible completed prospective forecasts and CLOSED.
+
+No score, goals, result, settlement, or other target-outcome columns were selected or inspected. No model feature, weight, alias contract, database row, or schema was changed. The current-form artifact #16326493434 remains quarantined because main archived the unfiltered upstream CSV; the #1143/#1144 filtered-archive correction is still not on main.
+
