@@ -514,7 +514,7 @@ def capture_source_archive(
         "source_observed_at_utc": observed_at.isoformat(),
         "completed_source_rows": len(current_rows),
         "total_source_rows": total_source_rows,
-        "excluded_incomplete_or_same_day_rows": excluded_rows,
+        "excluded_incomplete_same_day_or_future_rows": excluded_rows,
         "parser_mode": "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE",
         "same_day_or_future_row_tails_tokenized": False,
     }]
@@ -544,7 +544,7 @@ def capture_source_archive(
         "current_season_source_observed_at_utc": observed_at.isoformat(),
         "current_season_completed_prior_day_rows": len(current_rows),
         "current_season_total_csv_rows": total_source_rows,
-        "current_season_excluded_incomplete_or_same_day_rows": excluded_rows,
+        "current_season_excluded_incomplete_same_day_or_future_rows": excluded_rows,
         "current_season_parser_mode": "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE",
         "same_day_or_future_result_fields_tokenized": False,
         "feature_source_gate": {
