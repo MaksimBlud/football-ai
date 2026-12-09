@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/v2-outcome-read-audit-after-query-on-1129-20261209-run11
+      - research/v2-outcome-read-audit-nonempty-return-on-1145-20261209-run11
     paths:
       - "market_anchor_1x2_v2_prospective_runner.py"
       - "tests/test_market_anchor_1x2_v2_prospective_runner.py"
