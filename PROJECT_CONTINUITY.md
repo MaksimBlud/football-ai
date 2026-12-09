@@ -8282,3 +8282,39 @@ The updated offline audit records:
 A public provider page was opened inadvertently during documentation review and included a current-season match preview with outcome content. No score/event value was copied into the audit, stored, scored, used as a feature, or used for model evaluation; no protected project outcome table was queried. This is recorded as an access-control incident. Keep the 30-primary-completed-event gate closed and do not treat that page as evaluation evidence.
 
 No candidate, feature, weight, scaler, imputer, lambda, production artifact, Supabase table, schedule, or main branch was changed. No paid request or merge occurred.
+
+
+## 2026-12-09 06:51 UTC — fresh pre-match availability recheck (metadata-only)
+
+This checkpoint records only new read-only metadata evidence. It does not open match outcomes, use source archives, calculate features, run inference, or alter the frozen cohort.
+
+### Supabase pre-match availability
+
+Project `besxwboamipygwvrsblz`; project status `ACTIVE_HEALTHY`. The only database operations in this checkpoint were SELECTs.
+
+- `public.odds_snapshots`: 3,966 total rows across 327 event identities; 3,915 rows satisfy the strict chronology `snapshot_time_utc < created_at < commence_time_utc`.
+- Future quote rows with `commence_time_utc > now()`: **0**.
+- Future event identities with a strict pre-match quote: **0**.
+- Latest strict pre-match snapshot: **2026-10-13 14:48:53.042620 UTC**.
+- `public.matches` metadata-only query (`match_date` only, no score/result columns) found **0** fixture identities dated on or after 2026-12-09 UTC.
+
+The 0-row future result is specific to these two tables and this query window; it is not a claim that no fixtures exist in every external schedule. It does establish that the current saved odds table contains no upcoming quote capable of starting a prospective V2 observation. Do not synthesize or backfill one.
+
+### Latest inspected Original V2 runtime remains quote-empty
+
+The latest scheduled main runs remain the 2026-12-08 executions:
+
+- [Original Forward-Only #48151503238](https://github.com/MaksimBlud/football-ai/actions/runs/48151503238): exact main SHA `84c9f61e0750e73d052a600b201c04a912edb5ae`; source archive SHA verified (3,800 historical rows / 10 pre-prospective files), but `quotes_seen=0`, `future_quotes_checked=0`, `forecasts_created=0`, paid calls 0, Supabase writes 0.
+- [Current-Form Forward-Only #48154097679](https://github.com/MaksimBlud/football-ai/actions/runs/48154097679): source parent/artifact chronology verified, 140 current-season input identities present in the archived source, but `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, paid calls 0, Supabase writes 0. Its source artifact remains excluded/quarantined because the source-rights manifest denies automated capture/inference and the artifact was publicly uploaded by the unheld main workflow. Do not reuse or recapture it.
+
+No newer scheduled Original V2 run was returned for main after those two runs. Main still exposes the job-wide credentials and mutable action references recorded above; [root PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains the human-reviewed default-deny path and has not been merged.
+
+### Frozen candidate and gates unchanged
+
+- Candidate SHA-256: `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
+- 19 original features, 20×2 weights, 3,799 training rows through 2026-06-30.
+- `active_lambda=0`; `shadow_lambda=1` research-only.
+- Historical stability gate: FAILED. Prospective primary completed-event gate: **0/30**.
+- No Brier/LogLoss comparison or superiority claim.
+
+No PR merge, main write, production `.pkl` change, Supabase write/DDL, paid request, target-outcome read, schedule change, or other-agent configuration change occurred. HUMAN-MERGE remains mandatory.
