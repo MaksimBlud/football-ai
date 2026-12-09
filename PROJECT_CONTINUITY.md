@@ -8768,3 +8768,76 @@ Thus the source-capture log's `completed_primary_events=140` matches the canonic
 
 No score, goals, result, settlement, or other target-outcome columns were selected or inspected. No model feature, weight, alias contract, database row, or schema was changed. The current-form artifact #16326493434 remains quarantined because main archived the unfiltered upstream CSV; the #1143/#1144 filtered-archive correction is still not on main.
 
+
+
+## 2026-12-09 21:47 UTC — Original Forward workflow and security re-audit
+
+This checkpoint is limited to the unchanged original `MARKET_ANCHOR_1X2_V2`. It records a fresh read of main, the current Original Forward workflow, exact main runtime logs, open V2 PR heads, and read-only pre-match Supabase metadata. No model, main, Supabase row/schema, schedule, or other-agent setting was changed.
+
+### Main and continuity location
+
+- Fresh `main` remains `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- The `PROJECT_CONTINUITY.md` on main still ends with the 2026-10-10 website checkpoint. The December 9 V2 checkpoints currently exist only on the open research PR chain (including this #1149 branch); they are not yet part of main. Do not treat this branch's notes as merged main state.
+- The original frozen candidate on main remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 ordered features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`, historical stability FAILED, and prospective target-outcome gate CLOSED at 0/30.
+
+### Original Forward workflow audit
+
+Current main workflow: `.github/workflows/serie-a-v2-forward-preview.yml`, blob `48ce3b0d8e31c4cf293b94500e9c320047311467`.
+
+The fresh file read confirms:
+
+- triggers include `workflow_dispatch`, a `workflow_run` after the existing paid `Serie A Odds Snapshots` workflow only when that upstream event was itself `workflow_dispatch`, a free daily schedule at `08:08 UTC`, and a main-path push;
+- the job still exposes `SUPABASE_URL` and `SUPABASE_KEY` at job scope;
+- it still uses mutable `actions/checkout@v4` and `actions/setup-python@v5`;
+- the artifact upload step still uses `if: always()`.
+
+The current main script `serie_a_v2_forward_capture.py` is blob `5db02cbd1367ed25b994b152acf371421859a014`. It authenticates the exact successful source workflow path, parent run ID/head SHA, artifact digest and completion time, and requires source completion strictly before each quote. It reads only already-saved odds and contains no paid-provider call or Supabase write. This is a read-path property; it does not make the workflow's job-wide credentials or unconditional artifact-upload configuration safe.
+
+The root correction remains [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119), exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`, open/non-Draft and HUMAN-MERGE only. Its eight exact-head PR workflows all completed SUCCESS (runs 47703315336, 47703315277, 47703315329, 47703315324, 47703315333, 47703315440, 47703315303, 47703315294). It defaults live access off, scopes Supabase credentials to explicitly gated steps, gates live execution and artifact upload, and pins Actions. It is not on main.
+
+### Latest verified Original Forward runtime
+
+Main's latest Original Forward scheduled run found for this main SHA is [#48151503238](https://github.com/MaksimBlud/football-ai/actions/runs/48151503238), 2026-12-08 20:14:50–20:15:30 UTC:
+
+- workflow job SUCCESS; frozen/source-before-quote regression suite **71 passed**;
+- real source attestation SUCCESS: artifact `16197017789`, parent source run `48126956039`, 10 pre-prospective CSVs and 3,800 historical results verified;
+- source-only report: `SOURCE_ARCHIVE_ONLY_NO_PREDICTION_NO_BET`, forecasts 0, paid provider calls 0;
+- forward report: `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `supabase_writes=0`;
+- forward output artifact `16210657344`, 1,458 bytes, ZIP SHA-256 `0c27d25d4effb6da9408575bbb811ef00d11f37d6e8158f28be2675fae306366`.
+
+This proves the old-season source ZIP attestation and no-quote fail-closed path, not a prospective V2 prediction or quality result.
+
+The newer current-form path is separately confirmed by [Source Capture #48386307407](https://github.com/MaksimBlud/football-ai/actions/runs/48386307407) and [Current-Form Forward #48386511242](https://github.com/MaksimBlud/football-ai/actions/runs/48386511242). The latter verified the parent source run and SHA, 140 lagged current-season rows plus 3,940 total historical rows, but reported zero quotes and zero shadow rows. Its source artifact remains quarantined because main still archives the unfiltered current-season response. The proposed #1143/#1144 date-prefix and filtered-archive fixes remain open Draft children; exact-head offline PR validation is SUCCESS, but no live capture on the corrected branch has been authorized or proven.
+
+### Read-only Supabase pre-match checkpoint
+
+The fresh SELECT-only `public.odds_snapshots` aggregate returned:
+
+- 625 Serie A snapshots;
+- 620 strict pre-match rows under `snapshot_time_utc < created_at < commence_time_utc`;
+- 63 unique event IDs with strict pre-match snapshots;
+- 0 future-kickoff events with an admissible strict pre-match quote;
+- latest strict pre-match snapshot: `2026-10-13T14:48:53.042620Z`.
+
+A separate metadata-only SELECT from `public.league_finished_results` selected only `match_date, home_team, away_team` for Serie A 2026/27. It returned 143 raw rows and 140 canonical unique fixtures after the exact V2 aliases, including `Atalanta BC -> Atalanta`. No score, goals, result, settlement or prediction-correctness fields were selected. The feature-input gate is satisfied; the separate 30-forecast target-outcome gate remains CLOSED.
+
+### Confirmed critical Supabase security finding
+
+The current Supabase Security Issues response independently confirms one critical `rls_disabled_in_public` issue affecting five public tables:
+
+- `public.teams`;
+- `public.predictions`;
+- `public.match_statistics`;
+- `public.league_prediction_ledger`;
+- `public.epl_ai_market_pair_ledger`.
+
+The tables are exposed to the anon/authenticated PostgREST roles without RLS. This is not a V2 model-quality issue, but it is a real project security blocker. No SQL, DDL, policy, or write was executed. Do not enable RLS without first designing and validating least-privilege policies, because enabling it without policies can block application access.
+
+### Current disposition
+
+- Root live-workflow hold #1119: ready for HUMAN-MERGE review, not merged.
+- Original Forward source/quote verification: positive source-only proof; zero quotes and zero forecasts.
+- Current-form artifact filtering: #1143/#1144 exact offline CI passes, not merged, no live corrected-source proof.
+- Provider rights: Football Charts #1147, Live Football API #1148 and StrikerAPI #1149 remain HOLD; no account, key, API call, or download.
+- No future admissible Serie A quotes are currently available in Supabase.
+- No target outcomes were read. No Brier/LogLoss comparison exists. No production `.pkl`, original weights, feature order, lambda, main, Supabase data/schema, schedules or other-agent settings changed. No paid request, bet, refit, threshold tuning, promotion or merge occurred.
