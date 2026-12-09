@@ -1,3 +1,37 @@
+## 2026-12-09 05:59 UTC — Big Balls latest-official-rights gate repaired; exact-head CI green
+
+This is a follow-up to the existing Big Balls source audit, not a new provider integration or a new model cohort.
+
+- Updated existing [PR #952](https://github.com/MaksimBlud/football-ai/pull/952), exact new HEAD `2b6de75827f7e5fc5ccbf36328548eda5ce1c1e5`.
+- Exact-head check-runs: **10/10 SUCCESS**, all ten check runs report the same HEAD SHA. This includes the offline source audit on Python 3.11 and 3.12 and the broad targeted research test job.
+- Code review found that `market_anchor_v2_bigballs_archive_gate.py` pinned only the 2026-11-24 rights manifest and 2026-12-04 upstream recheck, while the same PR also contained a newer 2026-12-09 official recheck. The gate could therefore ignore a newer restrictive decision if older pinned evidence were later changed.
+- The validator now loads and verifies `research/source_rights/bigballs_official_recheck_20261209.json` by exact Git blob SHA-1 `0cc77f6ebe73674a19ea0f20ecd53c324dd02d01`. It requires the latest decision to be APPROVED, private response storage and internal model use, prohibition on raw-feed republication, published per-field upstream mapping, independently verified field-level rights, and sublicensing authority.
+- Three regression tests cover: latest HOLD blocking even when older rights fixtures are mocked APPROVED; missing per-field mapping; and latest-recheck Git blob SHA mismatch. The current official 2026-12-09 manifest is HOLD, so the real validator remains fail-closed.
+- No API account/key, API request, source download, source archive, feature calculation, inference, protected outcome read, Supabase write/DDL, model change, production artifact change, or schedule change occurred. The synthetic fixture tests do not represent real provider data.
+- The source chronology gate still distinguishes local receipt/immutable SHA before target quote from upstream first-observation time. Big Balls `stats_as_of` is last-written, not first-observed; that upstream chronology is not proven.
+- PR #952 remains Draft and its base is an older main commit; do not merge until it is safely restacked on current main. It is not authorization to integrate Big Balls.
+
+### Current read-only pre-match state
+
+- `public.odds_snapshots`: 3,966 rows across 9 leagues, 327 events, 3,915 strict pre-match snapshots; 0 future events with a strict snapshot. Strict condition: `snapshot_time_utc < created_at < commence_time_utc`.
+- Serie A last strict snapshot remains 2026-10-13 14:48:53 UTC.
+- Current-season fixture provenance aggregate: Serie A 143 identities, 132 missing source, 132 missing source_competition, 143 missing source_updated_at_utc. Other league-level gaps are retained in the SQL audit; do not infer missing result values from these metadata counts.
+- Supabase Security Advisor at 2026-12-09 05:54:52 UTC still reports five public tables with RLS disabled: `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, `epl_ai_market_pair_ledger`. Four other tables have RLS enabled but no policies. No remediation SQL was run.
+
+### Original V2 runtime and root hold
+
+- Latest inspected Original Forward #48151503238: `quotes_seen=0`, `future_quotes_checked=0`, `forecasts_created=0`, `paid_provider_calls=0`, `supabase_writes=0`.
+- Latest inspected Current-Form Forward #48154097679: `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, `paid_provider_calls=0`, `production_or_supabase_writes=0`.
+- Source Capture #48115920737 still published artifact `16193766261` (SHA-256 `de3a4401aeaffe17ea1dc5a546e524e7016eccf94c8b9fcc9285ef850bf369`) despite the source-rights manifest setting automated capture/inference false. Treat that public artifact as quarantined; do not reuse it.
+- Root [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119), HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`, has 9/9 exact-head checks SUCCESS and remains Ready for review, unmerged. It disables V2 live access by default, scopes credentials to guarded steps, pins actions and prevents public artifact upload while access is held.
+- [PR #1130](https://github.com/MaksimBlud/football-ai/pull/1130) overlaps the same four source/forward workflow paths and is an alternative root; do not merge it together with #1119. #1120 remains dependent on #1119.
+
+The frozen candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`; historical stability FAILED and prospective outcome gate 0/30. No Brier/LogLoss superiority claim is permitted.
+
+Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. HUMAN-MERGE remains mandatory. No merge, main write, production change, Supabase write/DDL, paid request, or schedule/other-agent change was performed.
+
+---
+
 ## 2026-12-09 04:02 UTC — new SportStatsAPI free-tier audit (#1141), offline only
 
 A separate provider candidate was screened because it had not appeared in the existing source-rights register or open PR search. This is an offline documentation audit only; it does not authorize integration.
