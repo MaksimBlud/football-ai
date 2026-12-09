@@ -115,6 +115,23 @@ def _approved_upstream_rights_recheck():
     }
 
 
+def _approved_latest_official_recheck():
+    return {
+        "provider": "Big Balls Sports Data",
+        "decision": "APPROVED",
+        "provider_terms": {
+            "private_response_storage_permitted": True,
+            "internal_model_training_evaluation_backtesting_permitted": True,
+            "raw_feed_resale_or_republication_permitted": False,
+        },
+        "upstream_rights": {
+            "per_field_upstream_mapping_published": True,
+            "field_level_rights_independently_verified": True,
+            "provider_sublicensing_authority_independently_verified": True,
+        },
+    }
+
+
 def _validate(bundle=None, **overrides):
     rights, archive, match_body, statistics_body, _, _ = bundle or _bundle()
     args = {
@@ -129,7 +146,8 @@ def _validate(bundle=None, **overrides):
     }
     args.update(overrides)
     with patch.object(gate, "_load_verified_rights_manifest", return_value=rights), \
-         patch.object(gate, "_load_verified_upstream_rights_recheck", return_value=_approved_upstream_rights_recheck()):
+         patch.object(gate, "_load_verified_upstream_rights_recheck", return_value=_approved_upstream_rights_recheck()), \
+         patch.object(gate, "_load_verified_latest_official_recheck", return_value=_approved_latest_official_recheck()):
         return validate_private_prequote_archive(**args)
 
 
@@ -419,6 +437,53 @@ def test_upstream_field_level_sublicense_must_be_verified_even_after_decision_ap
                 target_kickoff_utc="2026-11-11T18:00:00Z",
                 expected_candidate_sha256=CANDIDATE_SHA,
             )
+
+
+
+def test_latest_official_recheck_blocks_even_if_older_rechecks_are_approved():
+    rights, archive, match_body, statistics_body, *_ = _bundle()
+    with patch.object(gate, "_load_verified_rights_manifest", return_value=rights), \
+         patch.object(gate, "_load_verified_upstream_rights_recheck", return_value=_approved_upstream_rights_recheck()):
+        with pytest.raises(ArchiveGateError, match="latest official recheck decision is not APPROVED"):
+            validate_private_prequote_archive(
+                archive_manifest=archive,
+                match_body=match_body,
+                statistics_body=statistics_body,
+                quote_match_id="target-match-1",
+                quote_snapshot_time_utc="2026-11-11T08:00:00Z",
+                quote_created_at_utc="2026-11-11T08:00:01Z",
+                target_kickoff_utc="2026-11-11T18:00:00Z",
+                expected_candidate_sha256=CANDIDATE_SHA,
+            )
+
+
+def test_latest_official_recheck_requires_current_upstream_mapping_and_sublicense():
+    rights, archive, match_body, statistics_body, *_ = _bundle()
+    latest = _approved_latest_official_recheck()
+    latest["upstream_rights"]["per_field_upstream_mapping_published"] = False
+    with patch.object(gate, "_load_verified_rights_manifest", return_value=rights), \
+         patch.object(gate, "_load_verified_upstream_rights_recheck", return_value=_approved_upstream_rights_recheck()), \
+         patch.object(gate, "_load_verified_latest_official_recheck", return_value=latest):
+        with pytest.raises(ArchiveGateError, match="latest official per-field upstream mapping is not published"):
+            validate_private_prequote_archive(
+                archive_manifest=archive,
+                match_body=match_body,
+                statistics_body=statistics_body,
+                quote_match_id="target-match-1",
+                quote_snapshot_time_utc="2026-11-11T08:00:00Z",
+                quote_created_at_utc="2026-11-11T08:00:01Z",
+                target_kickoff_utc="2026-11-11T18:00:00Z",
+                expected_candidate_sha256=CANDIDATE_SHA,
+            )
+
+
+def test_latest_official_recheck_git_blob_sha_mismatch_fails_closed(tmp_path, monkeypatch):
+    copied = tmp_path / "latest-official-recheck.json"
+    copied.write_bytes(gate.LATEST_OFFICIAL_RECHECK_PATH.read_bytes())
+    monkeypatch.setattr(gate, "LATEST_OFFICIAL_RECHECK_PATH", copied)
+    monkeypatch.setattr(gate, "LATEST_OFFICIAL_RECHECK_GIT_BLOB_SHA1", "0" * 40)
+    with pytest.raises(ArchiveGateError, match="latest official provider recheck Git blob SHA-1 mismatch"):
+        gate._load_verified_latest_official_recheck()
 
 
 def test_upstream_rights_recheck_git_blob_sha_mismatch_fails_closed(tmp_path, monkeypatch):
