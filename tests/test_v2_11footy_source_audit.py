@@ -33,12 +33,12 @@ def test_11footy_candidate_is_explicitly_held():
     assert manifest["source"]["release_sha256_manifest_published"] is True
     assert manifest["source"]["release_signature_asset_published"] is True
     assert manifest["source"]["release_signature_verified"] is False
-    assert manifest["rights"]["project_noncommercial_scope_confirmed"] is False
-    assert manifest["rights"]["upstream_provider_rights_verified"] is False
-    assert manifest["rights"]["automated_capture_scope_cleared"] is False
-    assert manifest["rights"]["frozen_inference_scope_cleared"] is False
-    assert manifest["rights"]["public_artifact_upload_cleared"] is False
-    assert manifest["rights"]["authorization_evidence"] is None
+    assert manifest["rights_and_provenance"]["project_noncommercial_scope_confirmed"] is False
+    assert manifest["rights_and_provenance"]["upstream_provider_rights_verified"] is False
+    assert manifest["rights_and_provenance"]["automated_capture_scope_cleared"] is False
+    assert manifest["rights_and_provenance"]["frozen_inference_scope_cleared"] is False
+    assert manifest["rights_and_provenance"]["public_artifact_upload_cleared"] is False
+    assert manifest["rights_and_provenance"]["authorization_evidence"] is None
 
 
 def test_schema_mapping_is_not_misrepresented_as_observed_coverage():
