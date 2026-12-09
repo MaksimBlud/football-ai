@@ -1,0 +1,48 @@
+name: Market Anchor V2 Football Soccer API Source Audit
+
+on:
+  push:
+    branches:
+      - research/v2-footballsoccerapi-free-source-audit-20261209-run11
+    paths:
+      - "research/source_rights/footballsoccerapi_free_tier_20261209.json"
+      - "research/FOOTBALLSOCCERAPI_FREE_TIER_AUDIT_20261209.md"
+      - "tests/test_footballsoccerapi_v2_source_audit.py"
+      - ".github/workflows/market-anchor-v2-footballsoccerapi-source-audit.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "research/source_rights/footballsoccerapi_free_tier_20261209.json"
+      - "research/FOOTBALLSOCCERAPI_FREE_TIER_AUDIT_20261209.md"
+      - "tests/test_footballsoccerapi_v2_source_audit.py"
+      - ".github/workflows/market-anchor-v2-footballsoccerapi-source-audit.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: market-anchor-v2-footballsoccerapi-source-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  offline-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Compile and run offline source-audit contract
+        run: |
+          python -m py_compile tests/test_footballsoccerapi_v2_source_audit.py
+          python -m unittest discover -s tests -p "test_footballsoccerapi_v2_source_audit.py" -v
+      - name: Reject production model artifact changes
+        run: |
+          git fetch --no-tags origin main
+          git diff --exit-code origin/main...HEAD -- '*.pkl'
+          echo "PASS: original production .pkl artifacts unchanged"
