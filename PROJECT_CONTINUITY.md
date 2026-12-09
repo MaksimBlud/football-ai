@@ -8676,11 +8676,13 @@ This is a documentation/manifest/test-only source audit for the unchanged origin
 
 ### PR and CI evidence
 
-Draft child [PR #1149](https://github.com/MaksimBlud/football-ai/pull/1149), exact final HEAD ef80844d983d1d70ff771abcc3ad63290dfc63a3, base branch is the #1148 research branch. It adds the source audit, candidate JSON, nine offline regression tests and a pinned push-only workflow.
+Draft child [PR #1149](https://github.com/MaksimBlud/football-ai/pull/1149), code/workflow HEAD f3e96e19ac7a50161dc3002be4149619c8301202, based on the #1148 research branch. It adds the source audit, candidate JSON, nine offline regression tests and a pinned push-only workflow. This continuity-only update is pushed after that code/workflow commit; the dedicated workflow path filter includes PROJECT_CONTINUITY.md so the new exact head is revalidated.
 
 - Initial exact-head run [48379735510](https://github.com/MaksimBlud/football-ai/actions/runs/48379735510) failed 1 of 9 tests due to an overly literal assertion phrase; no product/code behavior failed.
 - Corrected test wording. Intermediate exact-head run [48379837867](https://github.com/MaksimBlud/football-ai/actions/runs/48379837867) passed 9/9.
-- Added the exact legal operator and terms effective/update dates. Final exact-head run [48379946767](https://github.com/MaksimBlud/football-ai/actions/runs/48379946767) passed 9/9 on the final HEAD above.
+- Added the exact legal operator and terms effective/update dates. Exact code-head run [48379946767](https://github.com/MaksimBlud/football-ai/actions/runs/48379946767) passed 9/9 on ef80844d983d1d70ff771abcc3ad63290dfc63a3.
+- Final code/workflow head f3e96e19ac7a50161dc3002be4149619c8301202 passed 9/9 in [48380217184](https://github.com/MaksimBlud/football-ai/actions/runs/48380217184).
+- The PR's pre-existing La Liga prospective validation also ran on that exact head and passed [48380230967](https://github.com/MaksimBlud/football-ai/actions/runs/48380230967): six tests passed, outcomes_available_to_runner=false, production_promotion=false, and tracked production .pkl hashes were unchanged. This was an automatic read-only path-triggered validation, not a change to that workflow or agent.
 - The dedicated workflow is offline only. No provider request, key, download or protected outcome was used.
 
 ### Fresh main / existing gates
