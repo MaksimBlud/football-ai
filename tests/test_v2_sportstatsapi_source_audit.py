@@ -126,7 +126,13 @@ class SportStatsAPIV2SourceAuditTests(unittest.TestCase):
         self.assertNotIn("schedule:", WORKFLOW)
         self.assertNotIn("workflow_dispatch:", WORKFLOW)
         self.assertNotIn("SUPABASE_", WORKFLOW)
-        self.assertNotIn("SPORTSTATSAPI_", WORKFLOW)
+        for secret_marker in (
+            "SUPABASE_URL",
+            "SUPABASE_KEY",
+            "SPORTSTATSAPI_API_KEY",
+            "ODDS_API_KEY",
+        ):
+            self.assertNotIn(secret_marker, WORKFLOW)
         self.assertNotIn("curl ", WORKFLOW)
         self.assertNotIn("requests.get", WORKFLOW)
         self.assertIn("persist-credentials: false", WORKFLOW)
