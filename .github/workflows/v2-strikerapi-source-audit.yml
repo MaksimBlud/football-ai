@@ -9,6 +9,7 @@ on:
       - "research/STRIKERAPI_V2_SOURCE_AUDIT_20261209.md"
       - "research/models/market_anchor_v2_serie_a_frozen_candidate.json"
       - "tests/test_v2_strikerapi_source_audit.py"
+      - "PROJECT_CONTINUITY.md"
       - ".github/workflows/v2-strikerapi-source-audit.yml"
 
 permissions:
