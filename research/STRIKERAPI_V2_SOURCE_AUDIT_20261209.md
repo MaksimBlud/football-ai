@@ -1,6 +1,6 @@
 # StrikerAPI source audit for the frozen MARKET_ANCHOR_1X2_V2
 
-Audit date: 2026-12-09. Scope: free, pre-match feature-input candidate for the existing frozen Serie A V2 only. No account, key, API call, download, Supabase write, target-outcome read, or model change was performed.
+Audit date: 2026-12-09. Operator: OWSH Unlimited LLC (New York LLC). The current terms are effective 2026-10-17 and were last updated 2026-12-07. Scope: free, pre-match feature-input candidate for the existing frozen Serie A V2 only. No account, key, API call, download, Supabase write, target-outcome read, or model change was performed.
 
 ## Decision
 
