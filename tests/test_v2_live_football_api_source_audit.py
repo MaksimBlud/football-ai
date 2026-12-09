@@ -122,3 +122,11 @@ def test_no_provider_secret_or_real_response_is_stored_in_candidate_manifest():
     assert "x-rapidapi-key" not in lowered
     assert "credits_remaining" not in lowered
     assert "home.score" in raw and "away.score" in raw
+
+
+def test_api_key_query_parameter_must_be_redacted_and_never_archived():
+    auth = load_candidate()["authentication"]
+    assert auth["api_key_transport"] == "query_parameter"
+    assert auth["raw_request_url_must_never_be_logged_or_archived"] is True
+    assert auth["credential_storage"] == "GitHub Actions secret or equivalent secret store only"
+    assert auth["audit_state"] == "NO_ACCOUNT_OR_KEY_CREATED"
