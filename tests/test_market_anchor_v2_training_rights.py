@@ -10,7 +10,7 @@ from market_anchor_v2_source_rights import (
     require_ai_model_training_permission,
 )
 
-NOW = datetime(2026, 12, 7, 17, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 9, 9, 0, tzinfo=timezone.utc)
 
 
 def _write_grant(
