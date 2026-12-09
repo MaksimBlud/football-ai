@@ -1,3 +1,21 @@
+## 2026-12-09 07:50 UTC — open-matchday free dataset screened; HOLD, no data rows opened
+
+A new free-source candidate was screened from public documentation only for the unchanged original `MARKET_ANCHOR_1X2_V2`.
+
+- Candidate: [open-matchday](https://github.com/oladeeayo/open-matchday), a daily CSV compilation covering Serie A and other leagues.
+- Official README states the compilation is for informational, non-commercial use; it may not be sold, sublicensed, or presented as a commercial feed. It says provider terms remain applicable and there is no OSI-approved licence file.
+- The official disclaimer identifies upstream sources and their own restrictions. For Serie A, the league index lists fixturedownload, ESPN, and football-data.co.uk; the README additionally says FotMob supplies top-10-league corner totals/splits.
+- The data dictionary has a per-row winning-provider `source` field, but no per-row first-observed or correction timestamp. The release/build summary has only a dataset-level build timestamp. That is insufficient to establish upstream first-seen chronology or correction history.
+- The published schema can represent goals/points, corners, yellow cards, and red cards, but the README estimates shots/fouls/cards and corner totals in only about 19% of all result rows. Per-fixture, per-field Serie A coverage and exact parity with the original 19-feature builder were not verified.
+- Metadata-only `build_summary.json` reports generated `2026-12-08T10:30:47Z`, Serie A latest date `2026-12-07`, 140 results rows and 240 fixture rows. No result CSV, fixture CSV, goal CSV, match page, or outcome row was opened.
+- Decision: `HOLD_NONCOMMERCIAL_AND_UPSTREAM_RIGHTS_AND_ROW_LEVEL_PROVENANCE_UNRESOLVED`. No dataset asset/row download, source capture, feature calculation, inference, or outcome read. Do not integrate or publish.
+
+The local receipt-time + SHA design could prove that a pinned compilation was in project custody before a later quote, but the available documentation does not prove first publication or corrections of each upstream field. The non-commercial compilation terms and unresolved underlying provider rights independently block use in a public/commercial product. See `research/OPEN_MATCHDAY_V2_SOURCE_AUDIT_20261209.md` and `research/source_rights/open_matchday_v2_candidate.json`.
+
+Frozen original V2 invariants remain unchanged: candidate SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 ordered features, 20×2 weights, `active_lambda=0`, `shadow_lambda=1`, historical stability FAILED, and prospective target-outcome gate 0/30. No merge or main change. HUMAN-MERGE only.
+
+---
+
 ## 2026-12-09 05:59 UTC — Big Balls latest-official-rights gate repaired; exact-head CI green
 
 This is a follow-up to the existing Big Balls source audit, not a new provider integration or a new model cohort.
