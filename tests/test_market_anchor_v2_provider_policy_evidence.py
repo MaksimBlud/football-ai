@@ -19,8 +19,8 @@ def test_checked_in_two_page_policy_evidence_is_current_and_sha_pinned():
         now_utc=NOW,
         repo_root=DEFAULT_RIGHTS_MANIFEST_PATH.parents[2],
     )
-    assert result["policy_page_updated_date"] == "2026-12-04"
-    assert result["fair_use_policy_page_updated_date"] == "2026-12-04"
+    assert result["policy_page_updated_date"] == "2026-12-08"
+    assert result["fair_use_policy_page_updated_date"] == "2026-12-08"
     assert result["policy_evidence_sha256"] == manifest["policy_evidence_sha256"]
     assert result["fair_use_policy_evidence_sha256"] == manifest["fair_use_policy_evidence_sha256"]
     assert manifest["research_source_capture_permitted"] is False
@@ -83,7 +83,7 @@ def test_page_update_later_than_review_clock_fails_closed(tmp_path):
 def test_policy_evidence_report_records_exact_review_timestamps_without_placeholders():
     manifest = json.loads(DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
     repo_root = DEFAULT_RIGHTS_MANIFEST_PATH.parents[2]
-    report_path = repo_root / "research" / "MARKET_ANCHOR_V2_PROVIDER_POLICY_EVIDENCE_20261207.md"
+    report_path = repo_root / "research" / "MARKET_ANCHOR_V2_PROVIDER_POLICY_EVIDENCE_20261209.md"
     report = report_path.read_text(encoding="utf-8")
 
     assert "${" not in report
