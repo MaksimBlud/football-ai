@@ -1,3 +1,41 @@
+## 2026-12-09 08:54 UTC — read-only pre-match refresh: 143 Serie A identities, no future quotes
+
+This checkpoint updates only evidence metadata for the unchanged original `MARKET_ANCHOR_1X2_V2`. It does not open target outcomes or source CSV rows, calculate features, run inference, or alter the frozen cohort.
+
+### Supabase — SELECT only, pre-match/identity metadata only
+
+Project `besxwboamipygwvrsblz` reports `ACTIVE_HEALTHY`. Two read-only aggregate queries were executed:
+
+- `public.odds_snapshots`, filtered to `league='SERIE_A'`: 625 rows; 620 satisfy strict chronology `snapshot_time_utc < created_at < commence_time_utc`; **0 future event identities** have a strict pre-match quote; latest strict pre-match snapshot is `2026-10-13 14:48:53.042620 UTC`.
+- `public.league_finished_results`, filtered to Serie A 2026/27 and dates before 2026-12-09, selected only `match_date, home_team, away_team`: 143 rows and 143 unique fixture identities, from 2026-08-22 through 2026-12-07. No score, goal, result, or settlement column was selected.
+
+The Serie A-only odds count is not the earlier all-league aggregate. The database currently has no future Serie A quote from which to begin a prospective observation.
+
+### Actual main-run artifacts inspected by manifest/report only
+
+- Original Forward artifact `16210657344`, generated 2026-12-08 20:15:27 UTC: `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `forecasts_created=0`; no 2026/27 results used. Its separate old-season attestation verifies 10 historical files / 3,800 rows and the frozen candidate SHA.
+- Current-form source artifact `16193766261`, parent run `48115920737`: the JSON manifest records 140 completed prior-day 2026/27 rows, a feature-input gate count of 140 (minimum 30), current-season source observation `2026-12-08T17:15:38.398941Z`, and CSV SHA-256 `5b6b35cdbb1b376daa0f4937222c48970c05adf14637349553e0142db1f67d6e`. Its target-outcome evaluation gate remains closed; `target_outcomes_read=false` and `target_outcomes_scored=false`. The artifact itself has SHA-256 `de3a4401aeaffe17ea1dc927b4d3be907d27478b27ccb48676c77a464f4cf71`.
+- Current-form forward artifact `16212890348`, as of 2026-12-08 20:28:53 UTC: source-parent/archive verification succeeded, but `quotes_seen=0`, `rows=[]`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, and `target_outcomes_scored=false`.
+
+Only artifact file names and JSON manifests/previews were inspected; no CSV bytes or individual match rows were opened. The source artifact and nested copy remain quarantined because the checked-in Football-Data rights manifest denies automated capture and inference and has `authorization=null`. The 140-row archive count and the later 143-identity Supabase metadata count differ by three; this is a count-level discrepancy only. No raw identity reconciliation was performed, so no claim is made about which fixtures differ.
+
+The 30-event prospective outcome-evaluation gate remains **0/30** and closed. The separate 140-event current-form feature-input gate is not an evaluation gate and does not authorize source use or publication.
+
+### Rights refresh and live-workflow blocker
+
+Both official Football-Data pages now display `Updated: 08/12/26` (2026-12-08). The data page continues to restrict the free dataset to private individuals and excludes commercial or AI/data-training products using bots/scrapers; the contact page limits intended use to personal betting or academic research and excludes commercial/AI data-training projects involving bots/scrapers. Neither page grants this project automated capture, frozen inference, or AI-training rights, and the data page provides no per-fixture/per-field first-observed or correction timestamps.
+
+- [PR #1142](https://github.com/MaksimBlud/football-ai/pull/1142) refreshes both SHA-pinned paraphrase notes and keeps all rights false. It is Draft, stacked on #1128; latest exact-head offline validation was still running at this checkpoint.
+- [Root PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains the human-reviewed default-deny fix for the six V2 source/forward/recovery workflows. Its exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f` has 8/8 successful PR workflow runs and is mergeable, but it is still open and unmerged. Main still contains the prior live workflow configuration; do not rely on the unmerged hold.
+
+### Frozen invariants
+
+Candidate SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features; 20×2 weights; 3,799 historical training rows; `active_lambda=0`; `shadow_lambda=1`; historical stability FAILED; prospective target-outcome gate 0/30. No Brier/LogLoss comparison or superiority claim is available.
+
+No main mutation, PR merge, Supabase write/DDL, paid request, production `.pkl` change, model-weight/feature-contract change, schedule change, or other-agent configuration change occurred. HUMAN-MERGE only.
+
+---
+
 ## 2026-12-09 07:50 UTC — open-matchday free dataset screened; HOLD, no data rows opened
 
 A new free-source candidate was screened from public documentation only for the unchanged original `MARKET_ANCHOR_1X2_V2`.
