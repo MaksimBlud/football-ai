@@ -277,13 +277,13 @@ def test_current_form_forward_rejects_same_day_or_future_rows_in_archived_csv():
         entries = {name: source_zip.read(name) for name in source_zip.namelist()}
     manifest = json.loads(entries[MANIFEST_FILENAME])
     bad_current = entries[CURRENT_FILENAME] + (
-        b"20/10/2026,Future Home,Future Away,1,0,FUTURE_OUTCOME_SENTINEL,4,2,1,0,0,0\\n"
+        b"20/10/2026,Future Home,Future Away,1,0,FUTURE_OUTCOME_SENTINEL,4,2,1,0,0,0\n"
     )
     bad_digest = hashlib.sha256(bad_current).hexdigest()
     entries[CURRENT_FILENAME] = bad_current
     manifest["current_season_archived_csv_sha256"] = bad_digest
     manifest["source_files"][-1]["csv_sha256"] = bad_digest
-    entries[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\\n").encode()
+    entries[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\n").encode()
     bio = BytesIO()
     with zipfile.ZipFile(bio, "w", zipfile.ZIP_DEFLATED) as target_zip:
         for name, body in entries.items():
