@@ -298,10 +298,9 @@ def _evaluate_live_market_only_from_supabase_unchecked(
         ):
             raise ValueError("evaluation observation clock must have a real UTC offset")
         observed_at = observed_at.astimezone(timezone.utc)
-        if on_outcome_read is not None:
-            on_outcome_read()
 
         outcomes: dict[tuple[str, str, str], str] = {}
+        outcome_query_returned = False
         selected_columns = "match_date,home_team,away_team,result,persisted_at_utc"
         for identity in sorted(identities):
             if not isinstance(identity, tuple) or len(identity) != 3:
@@ -334,6 +333,12 @@ def _evaluate_live_market_only_from_supabase_unchecked(
                 .in_("away_team", _raw_team_aliases(away))
                 .execute()
             )
+            # Report an outcome read only after the first exact result query returns.
+            # Pre-query validation errors and query transport failures must stay false.
+            if not outcome_query_returned:
+                outcome_query_returned = True
+                if on_outcome_read is not None:
+                    on_outcome_read()
             result_rows = getattr(response, "data", None)
             if not isinstance(result_rows, list) or not result_rows:
                 raise ValueError(f"no completed outcome row found for gated fixture {identity!r}")
