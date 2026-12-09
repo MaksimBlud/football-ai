@@ -62,3 +62,15 @@ Reconsider only after written confirmation of upstream data rights and the inten
 ## Safety record
 
 Zero API calls, zero account/API-key creation, zero source downloads, zero raw-response archives, zero Supabase access or writes, zero feature calculations, zero inference, zero protected outcome reads, zero training/refit, zero production artifact changes, zero schedule changes and zero main-branch mutation.
+
+
+## Additional upstream-rights review (2026-12-09)
+
+OpenScores' own changelog names Sofascore and Flashscore in its multi-source ingest path. Their official public terms introduce a material additional rights blocker:
+
+- **Sofascore official Terms:** https://www.sofascore.com/de/terms-and-conditions — the reviewed terms describe platform use as personal only, restrict commercial use, protect database content, and prohibit extraction/re-use of a substantial part or automated scraping/aggregation/reproduction without express consent.
+- **Flashscore/Livesport official Terms:** https://www.livesport.eu/terms-of-use/en — the reviewed terms describe application information as personal use only, protect database content, and prohibit substantial database extraction/re-use and automated requests/scraping/recreation without express consent.
+
+This does not establish that OpenScores lacks a private upstream agreement. It establishes that the public OpenScores materials reviewed do **not disclose a licence, consent or sublicensing chain from the named upstream sources** that would clear the intended use here. OpenScores' own permission for commercial use and caching its API responses cannot, by itself, prove that all upstream database rights have been cleared.
+
+Therefore the source remains HOLD. No scraping or direct requests to Sofascore/Flashscore were made, no OpenScores API call was made, and no response bytes were downloaded. Reconsider only after OpenScores supplies written confirmation of its upstream rights for the relevant statistics, commercial internal inference use, and the intended private raw retention period.

@@ -97,5 +97,22 @@
     "integration_allowed": false,
     "supabase_access_or_writes": false,
     "target_outcomes_read": false
+  },
+  "upstream_rights_review": {
+    "sources_named_by_openscores_changelog": [
+      "Sofascore",
+      "Flashscore"
+    ],
+    "sofascore_official_terms": "https://www.sofascore.com/de/terms-and-conditions",
+    "sofascore_personal_use_only": true,
+    "sofascore_commercial_use_without_consent": false,
+    "sofascore_substantial_database_extraction_or_reuse_without_express_consent": false,
+    "sofascore_automated_scraping_aggregation_or_reproduction_without_express_consent": false,
+    "flashscore_official_terms": "https://www.livesport.eu/terms-of-use/en",
+    "flashscore_personal_use_only": true,
+    "flashscore_substantial_database_extraction_or_reuse_without_explicit_consent": false,
+    "flashscore_automated_requests_scraping_or_recreation_without_express_consent": false,
+    "openscores_written_upstream_licence_or_sublicensing_rights_disclosed": false,
+    "assessment": "UPSTREAM_CONSENT_OR_LICENSE_CHAIN_NOT_ESTABLISHED"
   }
 }

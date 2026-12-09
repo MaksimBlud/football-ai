@@ -67,6 +67,19 @@ class OpenScoresV2SourceAuditTests(unittest.TestCase):
         self.assertFalse(surface["historical_last5_last10_venue5_reconstruction_verified"])
         self.assertFalse(surface["substitutions_or_alternate_imputation_permitted"])
 
+    def test_named_upstream_sources_have_not_been_cleared_for_this_project(self) -> None:
+        rights = MANIFEST["upstream_rights_review"]
+        self.assertEqual(rights["sources_named_by_openscores_changelog"], ["Sofascore", "Flashscore"])
+        self.assertTrue(rights["sofascore_personal_use_only"])
+        self.assertFalse(rights["sofascore_commercial_use_without_consent"])
+        self.assertFalse(rights["sofascore_substantial_database_extraction_or_reuse_without_express_consent"])
+        self.assertFalse(rights["sofascore_automated_scraping_aggregation_or_reproduction_without_express_consent"])
+        self.assertTrue(rights["flashscore_personal_use_only"])
+        self.assertFalse(rights["flashscore_substantial_database_extraction_or_reuse_without_explicit_consent"])
+        self.assertFalse(rights["flashscore_automated_requests_scraping_or_recreation_without_express_consent"])
+        self.assertFalse(rights["openscores_written_upstream_licence_or_sublicensing_rights_disclosed"])
+        self.assertEqual(rights["assessment"], "UPSTREAM_CONSENT_OR_LICENSE_CHAIN_NOT_ESTABLISHED")
+
     def test_upstream_provenance_and_source_first_are_not_overclaimed(self) -> None:
         provenance = MANIFEST["provenance"]
         self.assertEqual(
