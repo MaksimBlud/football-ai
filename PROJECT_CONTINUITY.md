@@ -1,3 +1,68 @@
+## 2026-12-09 — current-form artifact minimization, exact-head CI, and live-workflow hold
+
+This checkpoint is for the unchanged original MARKET_ANCHOR_1X2_V2 only. It records read-only verification and the new child PR; it does not change main, model artifacts, Supabase, schedules, or another agent.
+
+### Fresh main and current continuity
+
+- Fresh main HEAD remains `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- Main's `PROJECT_CONTINUITY.md` is still the 2026-10-18 checkpoint (blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`). This PR branch carries the newer 2026-12-09 continuity history.
+- Original frozen candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features, 20×2 weights, 3,799 historical training rows, `active_lambda=0`, `shadow_lambda=1`, historical stability FAILED. No Brier/LogLoss comparison is available.
+
+### Read-only Supabase pre-match/identity checks
+
+Project `besxwboamipygwvrsblz`; SELECT only:
+
+- `public.odds_snapshots`, `league='SERIE_A'`: 625 rows; 620 satisfy `snapshot_time_utc < created_at < commence_time_utc`; zero future event identities have a strict pre-match quote; latest strict pre-match persisted quote is `2026-10-13 14:48:53.157404+00`.
+- `public.league_finished_results`, Serie A 2026/27 before 2026-12-09: 143 rows / 143 unique identities. Selected only `match_date, home_team, away_team`; no score, goal, result, or settlement columns were selected.
+- The current-form archive's earlier feature-input gate count was 140. The later metadata count is 143. This remains a count-only discrepancy; no raw identity reconciliation or outcome read was performed.
+- The feature-input gate minimum is 30 completed primary identities and the metadata count exceeds it. This is distinct from the target-outcome evaluation gate, which remains 0/30 and CLOSED.
+
+### Actual main runs and artifact metadata (no artifact downloads)
+
+- Original Forward run [48151503238](https://github.com/MaksimBlud/football-ai/actions/runs/48151503238), main SHA `84c9f61e...`: 71 tests passed; historical source-only attestation verified 10 files / 3,800 historical rows; `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `forecasts_created=0`, `paid_provider_calls=0`, `supabase_writes=0`. Diagnostic artifact 16210657344, 1,458 bytes.
+- Current-form source run [48115920737](https://github.com/MaksimBlud/football-ai/actions/runs/48115920737), main SHA `84c9f61e...`: 19 tests passed; manifest reported 140 prior-day 2026/27 rows and feature-input gate count 140; source artifact 16193766261, 443,068 bytes, SHA-256 `de3a4401aeaffe17ea1dc5a546e524e7016eccf94c8b9fcc9285ef85080bf369`.
+- Current-form forward run [48154097679](https://github.com/MaksimBlud/football-ai/actions/runs/48154097679), main SHA `84c9f61e...`: 53 tests passed; verified source parent/artifact, but `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, `production_or_supabase_writes=0`; forward artifact 16212890348, 444,226 bytes.
+- Only workflow logs and artifact metadata/manifests were inspected. No CSV bytes, individual fixture rows, or target outcomes were opened or downloaded. The two current-form artifacts remain public GitHub Actions artifacts and must be treated as quarantined; their contents were not inspected.
+
+### Provider rights and main live-workflow blocker
+
+The refreshed rights manifest in stacked PR #1142 (HEAD `4a30808e02fa0cb745bc3ef4c66f8ccf6a1cadd8`, manifest blob `f3f0bf8523889b03c32b7074a8e1c4c1cbf9ed11`) explicitly sets:
+
+- `research_source_capture_permitted=false`;
+- `research_inference_permitted=false`;
+- `ai_model_training_permitted=false`;
+- `commercial_use_permitted=false`;
+- `public_product_use_permitted=false`;
+- `authorization=null`.
+
+The two-session weekly download ceiling is not authorization. No provider-issued automated capture/inference permission or field-level first-observed/correction timestamps are established.
+
+Fresh main's `serie-a-v2-current-form-source-capture.yml` and `serie-a-v2-current-form-forward-preview.yml` still have scheduled/dispatch live steps without the default-deny environment guard. Root PRs #1119 and #1130 both patch the four V2 source/forward/diagnostic workflow entrypoints to default-deny, remove job-level secrets, pin actions, and gate live steps/artifact uploads. Both are open, mergeable, and have 8/8 successful PR workflow runs; their workflow changes overlap substantially. They are alternative root holds, not two changes to merge independently. HUMAN-MERGE only; main has not been changed.
+
+### New current-form artifact minimization PR
+
+The #1143 prefix-only parser fixed tokenization of same-day/future row tails, but its source capture still wrote the full upstream current-season response into the artifact. A filtered feature frame alone did not minimize persisted bytes. New Draft child [PR #1144](https://github.com/MaksimBlud/football-ai/pull/1144), exact HEAD `c7a993541602b3af968eb80adcca5fc7bd715020`, based on #1143 HEAD `8b9ec8cf9f91a36e8baab7692a3ce28ed7414a8d`, now:
+
+- retains the upstream response SHA-256 and byte length as provenance only;
+- archives only validated completed prior-day rows;
+- stores a separate SHA-256 for the filtered CSV;
+- records explicit raw-response-not-archived and same-day/future-result-not-archived flags;
+- makes the forward reader verify those hashes, flags, and row accounting, and reject any excluded row in the artifact even if archive hashes are recomputed;
+- adds synthetic future-result sentinel and negative tamper regressions.
+
+Exact-head PR CI:
+- [Market Anchor 1X2 V2 Shadow Validation #48297304172](https://github.com/MaksimBlud/football-ai/actions/runs/48297304172): 355 passed; frozen V2 validation job and production `.pkl` guard passed.
+- [Current-Form Source Capture #48297304114](https://github.com/MaksimBlud/football-ai/actions/runs/48297304114): 99 passed; live rights/storage/capture/upload steps were skipped in the PR workflow.
+- Parent #1143 exact-head push validation [#48288906652](https://github.com/MaksimBlud/football-ai/actions/runs/48288906652): 414 passed; no production `.pkl` changes.
+
+PR #1144 is a Draft child of #1143 and must not merge independently of #1143 and its source-rights/root chain. These are synthetic/offline tests only; no live capture or inference was performed by this iteration.
+
+### Frozen safety state
+
+The separate target-outcome gate remains 0/30 and closed. No target outcomes, Brier, LogLoss, threshold tuning, refit, promotion, bets, paid provider calls, Supabase writes/DDL, production `.pkl` changes, main changes, merges, schedule changes, or other-agent configuration changes occurred in this iteration. Original active market fallback and research-only lambda-1 shadow remain unchanged.
+
+---
+
 ## 2026-12-09 08:54 UTC — read-only pre-match refresh: 143 Serie A identities, no future quotes
 
 This checkpoint updates only evidence metadata for the unchanged original `MARKET_ANCHOR_1X2_V2`. It does not open target outcomes or source CSV rows, calculate features, run inference, or alter the frozen cohort.
