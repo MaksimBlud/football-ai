@@ -453,8 +453,12 @@ def verify_and_load_archive(
             or current_item.get("completed_source_rows") != len(current_frame)
             or current_total_source_rows != manifest.get("current_season_total_csv_rows")
             or current_item.get("total_source_rows") != current_total_source_rows
+            or manifest.get("current_season_excluded_incomplete_same_day_or_future_rows")
+                != current_total_source_rows - len(current_frame)
+            or current_item.get("excluded_incomplete_same_day_or_future_rows")
+                != current_total_source_rows - len(current_frame)
         ):
-            raise ValueError("current-season completed or total source row count mismatch")
+            raise ValueError("current-season completed, excluded, or total source row count mismatch")
         current_identities = current_season_event_identities(current_frame)
         current_identity_sha256 = event_identity_set_sha256(current_identities)
         if (
