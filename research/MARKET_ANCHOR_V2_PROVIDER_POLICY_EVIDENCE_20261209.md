@@ -8,6 +8,9 @@ This is an offline-only evidence refresh after both official Football-Data polic
 - Fair-use/contact page: https://football-data.co.uk/contact.php — header displays `Updated: 08/12/26` (2026-12-08), reviewed 2026-12-09T08:53:00Z; local paraphrase note `research/source_rights/evidence/football_data_contact_fair_use_20261209.md`.
 - The notes are local paraphrases, not provider page bytes, a provider-issued licence, or proof of the upstream publication time of individual match fields.
 - SHA-256 values are stored in `research/source_rights/football_data_co_uk.json` and verified offline by `market_anchor_v2_provider_policy_evidence.py`.
+- Data-page note SHA-256: `e8e9cf45f8c18161be5697533f1712cfee925c1efe8e5834273175bdf4fbb7d6`.
+- Fair-use note SHA-256: `442881a16b2211405c08445df48526afefebc9c271d760d053078b1f281c614d`.
+- Updated rights-manifest Git blob SHA-1: `f3f0bf8523889b03c32b7074a8e1c4c1cbf9ed11`.
 
 ## Findings relevant to original V2
 
