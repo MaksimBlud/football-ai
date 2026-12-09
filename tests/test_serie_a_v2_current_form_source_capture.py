@@ -135,22 +135,25 @@ def test_live_feature_gate_query_selects_only_fixture_metadata_not_scores():
 
 def test_current_csv_uses_only_completed_rows_strictly_before_capture_day():
     raw = current_csv(n=30, same_day=True, future_unplayed=True)
-    frame, excluded = validate_current_season_csv(
+    frame, excluded, total_source_rows = validate_current_season_csv(
         raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
     )
     assert len(frame) == 30
     assert set(frame.columns) == set(REQUIRED_COLUMNS)
     assert excluded == 2
+    assert total_source_rows == 32
     assert not frame["Date"].str.contains("18/10/2026").any()
     assert not frame["Date"].str.contains("20/10/2026").any()
 
 
-def test_current_csv_rejects_completed_future_result_and_missing_stats():
-    with pytest.raises(ValueError, match="completed result after capture date"):
-        validate_current_season_csv(
-            current_csv(n=30, future_completed=True),
-            captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
-        )
+def test_current_csv_ignores_future_completed_rows_and_rejects_missing_stats():
+    frame, excluded, total_source_rows = validate_current_season_csv(
+        current_csv(n=30, future_completed=True),
+        captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+    )
+    assert len(frame) == 30
+    assert excluded == 1
+    assert total_source_rows == 31
     broken = current_csv(n=30).decode().replace(
         "01/08/2026,Home 0,Away 0,1,0,H,5,3,2,1,0,0",
         "01/08/2026,Home 0,Away 0,1,0,H,,,,,,",
@@ -159,6 +162,73 @@ def test_current_csv_rejects_completed_future_result_and_missing_stats():
         validate_current_season_csv(
             broken, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
         )
+
+
+def test_current_csv_does_not_tokenize_same_day_or_future_result_tails(monkeypatch):
+    sentinel = "FUTURE_OUTCOME_SENTINEL"
+    raw = current_csv(n=30).decode()
+    raw += (
+        f"18/10/2026,Same Day Home,Same Day Away,1,0,{sentinel},4,2,1,0,0,0\n"
+        f"20/10/2026,Future Home,Future Away,1,0,{sentinel},4,2,1,0,0,0\n"
+    )
+    observed_reader_inputs = []
+    original_reader = source_capture.csv.reader
+
+    def guarded_reader(rows, *args, **kwargs):
+        values = list(rows)
+        if any(sentinel in value for value in values):
+            pytest.fail("same-day/future result tail reached csv.reader")
+        observed_reader_inputs.extend(values)
+        return original_reader(values, *args, **kwargs)
+
+    monkeypatch.setattr(source_capture.csv, "reader", guarded_reader)
+    frame, excluded, total_source_rows = validate_current_season_csv(
+        raw.encode(),
+        captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+    )
+    assert len(frame) == 30
+    assert excluded == 2
+    assert total_source_rows == 32
+    assert all(sentinel not in value for value in observed_reader_inputs)
+
+
+def test_current_csv_supports_optional_div_before_date_without_parsing_future_tail(monkeypatch):
+    sentinel = "FUTURE_OUTCOME_SENTINEL"
+    lines = current_csv(n=30).decode().splitlines()
+    header = "Div," + lines[0]
+    prior_rows = ["I1," + line for line in lines[1:]]
+    prior_rows.append(
+        f"I1,20/10/2026,Future Home,Future Away,1,0,{sentinel},4,2,1,0,0,0"
+    )
+    raw = (header + "\n" + "\n".join(prior_rows) + "\n").encode()
+    original_reader = source_capture.csv.reader
+
+    def guarded_reader(rows, *args, **kwargs):
+        values = list(rows)
+        if any(sentinel in value for value in values):
+            pytest.fail("optional-Div future row tail reached csv.reader")
+        return original_reader(values, *args, **kwargs)
+
+    monkeypatch.setattr(source_capture.csv, "reader", guarded_reader)
+    frame, excluded, total_source_rows = validate_current_season_csv(
+        raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+    )
+    assert len(frame) == 30
+    assert excluded == 1
+    assert total_source_rows == 31
+
+
+def test_current_csv_rejects_outcome_columns_before_date_before_reading_rows():
+    header = ["FTR", "Date"] + [field for field in REQUIRED_COLUMNS if field not in {"FTR", "Date"}]
+    raw = (
+        ",".join(header)
+        + "\nH,20/10/2026,Future Home,Future Away,1,0,4,2,1,0,0\n"
+    ).encode()
+    with pytest.raises(ValueError, match="Date column must follow only the optional Div field"):
+        validate_current_season_csv(
+            raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
 
 
 
@@ -191,7 +261,7 @@ def test_current_csv_rejects_noncanonical_or_timestamp_date_tokens(bad_date):
 
 
 def test_current_season_identity_helper_rejects_noncanonical_date_tokens():
-    frame, _ = validate_current_season_csv(
+    frame, _, _total_source_rows = validate_current_season_csv(
         current_csv(n=30),
         captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
     )
@@ -219,8 +289,11 @@ def test_closed_feature_source_gate_stops_before_any_public_download(tmp_path):
     assert calls == []
 
 
-def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_path):
+def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_path, monkeypatch):
     raw = current_csv(n=30)
+    def forbidden_full_csv_parse(*_args, **_kwargs):
+        pytest.fail("current-season raw CSV must not be re-parsed by pandas")
+    monkeypatch.setattr(source_capture.pd, "read_csv", forbidden_full_csv_parse)
     source_times = iter([
         datetime(2026, 10, 18, 8, 1, tzinfo=timezone.utc),
         datetime(2026, 10, 18, 8, 2, tzinfo=timezone.utc),
@@ -270,6 +343,10 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["current_season_code"] == CURRENT_CODE == "2627"
     assert report["current_season"] == CURRENT_SEASON == "2026-2027"
     assert report["current_season_completed_prior_day_rows"] == 30
+    assert report["current_season_total_csv_rows"] == 30
+    assert report["current_season_parser_mode"] == "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE"
+    assert report["same_day_or_future_result_fields_tokenized"] is False
+    assert report["source_files"][-1]["same_day_or_future_row_tails_tokenized"] is False
     assert report["current_season_source_sha256"] == hashlib.sha256(raw).hexdigest()
     assert (tmp_path / CURRENT_FILENAME).read_bytes() == raw
     assert (tmp_path / MANIFEST_FILENAME).exists()
@@ -397,7 +474,7 @@ def test_completed_identity_parser_rejects_duplicate_and_conflicting_fixture_row
 
 
 def test_current_season_identity_hash_is_canonical_and_order_independent():
-    frame, _ = validate_current_season_csv(
+    frame, _, _total_source_rows = validate_current_season_csv(
         current_csv(n=30),
         captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
     )
