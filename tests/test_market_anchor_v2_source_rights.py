@@ -10,7 +10,7 @@ from market_anchor_v2_source_rights import (
     require_personal_research_inference_scope,
 )
 
-NOW = datetime(2026, 12, 9, 9, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 10, 1, 5, 30, tzinfo=timezone.utc)
 
 
 def _write_synthetic_grant(
@@ -19,7 +19,7 @@ def _write_synthetic_grant(
     policy_page_updated_date="2026-12-03",
     evidence_url="https://football-data.co.uk/data",
     valid_from="2026-11-10T00:00:00Z",
-    valid_until="2026-12-10T00:00:00Z",
+    valid_until="2026-12-11T00:00:00Z",
     scope=None,
 ):
     evidence = tmp_path / "provider-permission.txt"
@@ -108,7 +108,7 @@ def test_synthetic_provider_issued_frozen_inference_permission_is_sha_verified(t
     assert result["research_inference_scope"] == "FROZEN_AI_INFERENCE_AND_NONCOMMERCIAL_RESEARCH"
     assert result["authorization_evidence_sha256"] == hashlib.sha256(evidence.read_bytes()).hexdigest()
     assert result["authorization_valid_from_utc"] == "2026-11-10T00:00:00+00:00"
-    assert result["authorization_valid_until_utc"] == "2026-12-10T00:00:00+00:00"
+    assert result["authorization_valid_until_utc"] == "2026-12-11T00:00:00+00:00"
     assert result["ai_model_training_permitted"] is False
     assert result["commercial_use_permitted"] is False
     assert result["public_product_use_permitted"] is False
@@ -176,8 +176,8 @@ def test_policy_page_update_cannot_postdate_its_review(tmp_path):
 def test_current_manifest_pins_updated_fair_use_page_and_keeps_all_ai_permissions_closed():
     manifest = json.loads(DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
     assert manifest["fair_use_policy_url"] == "https://football-data.co.uk/contact.php"
-    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-08"
-    assert manifest["policy_page_updated_date"] == "2026-12-08"
+    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-09"
+    assert manifest["policy_page_updated_date"] == "2026-12-09"
     assert manifest["policy_evidence_kind"] == "LOCAL_PARAPHRASE_NOTE_NOT_PROVIDER_PAGE_BYTES"
     assert manifest["fair_use_policy_evidence_kind"] == "LOCAL_PARAPHRASE_NOTE_NOT_PROVIDER_PAGE_BYTES"
     assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261209.md")
