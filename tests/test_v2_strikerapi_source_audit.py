@@ -104,7 +104,12 @@ def test_free_credit_budget_is_explicit_and_never_uses_paid_topups():
     assert budget["serie_a_2026_27_documented_match_count_as_of_2026_12_09"] == 140
     assert budget["get_game_credits_for_full_match_detail_backfill"] == 700
     assert budget["list_games_credits_for_140_matches"] == 6
-    assert budget["minimum_credits_for_full_backfill_at_documented_rates"] == 706
+    assert budget["minimum_credits_without_status_preflight"] == 706
+    assert budget["get_data_status_preflight_calls"] == 1
+    assert budget["get_data_status_preflight_credits"] == 1
+    assert budget["minimum_credits_for_full_backfill_at_documented_rates"] == 707
+    assert budget["max_get_game_calls_per_month_if_all_credits_used_for_get_game"] == 99
+    assert budget["max_get_game_calls_after_three_list_games_pages"] == 98
     assert budget["minimum_months_at_free_allowance_for_full_backfill"] == 2
     assert budget["paid_topups_or_paid_plan_allowed"] is False
 
