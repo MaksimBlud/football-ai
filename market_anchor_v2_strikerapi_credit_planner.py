@@ -15,6 +15,7 @@ VENUE_LAST_N = 5
 LIST_GAMES_PAGE_SIZE = 50
 LIST_GAMES_CREDITS = 2
 GET_GAME_CREDITS = 5
+GET_DATA_STATUS_CREDITS = 1
 FREE_MONTHLY_CREDITS = 500
 
 _HISTORY_KEYS = {"match_id", "match_date", "home_team", "away_team", "league", "status"}
@@ -218,7 +219,8 @@ def plan_strikerapi_credit_budget(
     list_pages = ceil(list_games_match_count / LIST_GAMES_PAGE_SIZE)
     list_credits = list_pages * LIST_GAMES_CREDITS
     get_game_credits = len(required_all) * GET_GAME_CREDITS
-    total = list_credits + get_game_credits
+    data_status_credits = GET_DATA_STATUS_CREDITS
+    total = data_status_credits + list_credits + get_game_credits
 
     return {
         "schema_version": "MARKET_ANCHOR_1X2_V2_STRIKERAPI_CREDIT_PLAN_V1",
@@ -237,6 +239,8 @@ def plan_strikerapi_credit_budget(
             "list_games_match_count": list_games_match_count,
             "list_games_page_size": LIST_GAMES_PAGE_SIZE,
             "list_games_pages": list_pages,
+            "planned_get_data_status_calls": 1,
+            "get_data_status_credits": data_status_credits,
             "list_games_credits": list_credits,
             "get_game_calls": len(required_all),
             "get_game_credits_per_call": GET_GAME_CREDITS,
@@ -249,7 +253,7 @@ def plan_strikerapi_credit_budget(
             "remaining_credits": free_monthly_credits - total,
             "within_published_free_budget_before_retries": total <= free_monthly_credits,
             "maximum_get_game_calls_at_budget": max(
-                0, (free_monthly_credits - list_credits) // GET_GAME_CREDITS
+                0, (free_monthly_credits - data_status_credits - list_credits) // GET_GAME_CREDITS
             ),
         },
         "planned_timestamp_ordering_validated": True,

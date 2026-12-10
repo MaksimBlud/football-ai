@@ -58,12 +58,16 @@
     "list_games_default_page_size": 50,
     "list_games_pages_at_default_page_size": 3,
     "list_games_credits_for_140_matches": 6,
-    "minimum_credits_for_full_backfill_at_documented_rates": 706,
-    "max_get_game_calls_per_month_if_all_credits_used_for_get_game": 100,
+    "minimum_credits_for_full_backfill_at_documented_rates": 707,
+    "max_get_game_calls_per_month_if_all_credits_used_for_get_game": 99,
     "max_get_game_calls_after_three_list_games_pages": 98,
     "minimum_months_at_free_allowance_for_full_backfill": 2,
     "paid_topups_or_paid_plan_allowed": false,
-    "estimate_scope": "Upper bound for all 140 listed 2026/27 Serie A matches; the actual union of prior-match histories required for a 30-event cohort is not yet known. No API calls were made."
+    "estimate_scope": "Gross upper bound for all 140 listed 2026/27 Serie A matches: 140 get_game details, 3 list_games pages and one get_data_status preflight. The actual unique prior-match union for a 30-event cohort is not yet known. No API calls were made.",
+    "minimum_credits_without_status_preflight": 706,
+    "get_data_status_preflight_calls": 1,
+    "get_data_status_preflight_credits": 1,
+    "status_preflight_included_by_planner": true
   },
   "coverage": {
     "serie_a_match_history": "2001-02 through 2026-27",

@@ -8,6 +8,7 @@ import pytest
 
 from market_anchor_v2_strikerapi_credit_planner import (
     FROZEN_CANDIDATE_SHA256,
+    GET_DATA_STATUS_CREDITS,
     GET_GAME_CREDITS,
     LIST_GAMES_CREDITS,
     LIST_GAMES_PAGE_SIZE,
@@ -96,16 +97,18 @@ def test_credit_estimate_uses_one_get_game_per_unique_match_and_paged_list_games
     assert costs["list_games_page_size"] == LIST_GAMES_PAGE_SIZE == 50
     assert costs["list_games_pages"] == 3
     assert costs["list_games_credits"] == 3 * LIST_GAMES_CREDITS == 6
+    assert costs["planned_get_data_status_calls"] == 1
+    assert costs["get_data_status_credits"] == GET_DATA_STATUS_CREDITS == 1
     assert costs["get_game_calls"] == 19
     assert costs["get_game_credits_per_call"] == GET_GAME_CREDITS == 5
     assert costs["get_game_credits"] == 95
-    assert costs["total_credits"] == 101
+    assert costs["total_credits"] == 102
     assert costs["within_published_free_budget_before_retries"] is True
 
 
 def test_budget_overrun_is_reported_without_spending_or_changing_the_plan():
-    report = plan(budget=100)
-    assert report["costs"]["total_credits"] == 101
+    report = plan(budget=101)
+    assert report["costs"]["total_credits"] == 102
     assert report["costs"]["within_published_free_budget_before_retries"] is False
     assert report["costs"]["remaining_credits"] == -1
 

@@ -56,7 +56,9 @@ The Serie A coverage page lists 140 matches and 12,899 events for 2026/27 as of 
 A conservative full-season upper-bound calculation is:
 - 140 get_game calls × 5 = 700 credits;
 - 3 list_games pages at the documented default page size of 50 × 2 = 6 credits;
-- total 706 credits, before optional status checks or retries.
+- one get_data_status freshness preflight = 1 credit;
+- total 707 credits with the preflight (706 if deliberately omitted), before retries.
+- after three list pages and one preflight, at most 98 get_game calls fit inside the published 500-credit monthly allowance, before retries.
 
 That is at least two monthly free-credit periods at 500 credits each. It is not a one-month full-season backfill. The number of unique previous matches actually needed for a 30-primary-event feature cohort has not been computed; it may be smaller. No paid plan or top-up is allowed.
 
