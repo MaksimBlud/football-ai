@@ -37,9 +37,9 @@ LATEST_OFFICIAL_RECHECK_PATH = (
     Path(__file__).resolve().parent
     / "research"
     / "source_rights"
-    / "bigballs_official_recheck_20261210.json"
+    / "bigballs_official_recheck_20261209.json"
 )
-LATEST_OFFICIAL_RECHECK_GIT_BLOB_SHA1 = "10aa0cbcb5565c4cc19ad09b8273af0c802283f2"
+LATEST_OFFICIAL_RECHECK_GIT_BLOB_SHA1 = "0cc77f6ebe73674a19ea0f20ecd53c324dd02d01"
 
 
 def _git_blob_sha1(raw: bytes) -> str:
