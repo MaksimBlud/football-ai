@@ -14,10 +14,26 @@ LIVE_GATE = "env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true'"
 UPLOAD_GATE = "success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true'"
 
 
+def _condition_lines(block: str) -> list[str]:
+    return [
+        line.strip()
+        for line in block.splitlines()
+        if line.strip().startswith("if:")
+    ]
+
+
 def _has_live_gate(block: str) -> bool:
-    simple = f"if: {LIVE_GATE}"
-    expression = "if: ${{ " + LIVE_GATE + " }}"
-    return simple in block or expression in block
+    conditions = _condition_lines(block)
+    return len(conditions) == 1 and LIVE_GATE in conditions[0]
+
+
+def _has_upload_gate(block: str) -> bool:
+    conditions = _condition_lines(block)
+    return (
+        len(conditions) == 1
+        and "success()" in conditions[0]
+        and LIVE_GATE in conditions[0]
+    )
 
 WORKFLOWS = {
     ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": {
@@ -342,7 +358,7 @@ def test_candidate_recovery_cannot_download_or_publish_until_source_clearance():
     proof = _step_block(text, "Prove frozen checksum, immutable recipe and research-only status")
     assert _has_live_gate(proof)
     upload = _step_block(text, "Archive recovered frozen V2 research candidate")
-    assert f"if: {UPLOAD_GATE}" in upload
+    assert _has_upload_gate(upload)
     assert "--restore-candidate-only" in rebuild
     assert "--save-research-candidate" in rebuild
 
