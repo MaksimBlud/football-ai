@@ -8,6 +8,7 @@ on:
       - research/v2-current-form-exact-source-values-on-1131-20261207-run11
       - research/v2-reject-pandas-na-date-sentinels-on-1132-20261207-run11
       - research/v2-current-form-prefix-only-parser-on-1137-20261209-run11
+      - research/v2-current-form-source-job-provenance-on-1144-20261210-run11
     paths:
       - "market_anchor_1x2_v2_*.py"
       - "market_anchor_v2_artifact_privacy.py"
