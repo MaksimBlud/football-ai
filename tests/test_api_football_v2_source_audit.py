@@ -43,7 +43,7 @@ def test_documented_fixture_schema_is_not_claimed_as_exact_v2_parity():
     assert "Yellow Cards" in schema["per_fixture_statistics_documented"]
     assert "Red Cards" in schema["per_fixture_statistics_documented"]
     assert schema["multi_fixture_ids_max"] == 20
-    assert schema["league_coverage_true_guarantees_100_percent"] is False
+    assert schema["coverage_true_guarantees_100_percent"] is False
     assert schema["exact_original_v2_19_feature_parity_verified"] is False
     assert schema["serie_a_2026_27_field_completeness_verified"] is False
 
