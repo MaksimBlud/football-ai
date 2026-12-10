@@ -1,0 +1,69 @@
+# StrikerAPI cohort credit planner — original MARKET_ANCHOR_1X2_V2
+
+Date: 2026-12-10  
+Decision: **OFFLINE PLANNING ONLY — provider remains HOLD.**
+
+This companion utility extends the documentation-only source audit in PR #1149. It does not authorize an account, API key, request, capture, feature calculation, inference, or model use.
+
+## Why this planner exists
+
+The original frozen candidate requires exactly 19 features. The unchanged feature builder uses the previous 10 league matches overall and the previous 5 matches at the target venue for each team. A single prior match can contribute to both teams' histories and to several target fixtures, so the required match-detail IDs must be deduplicated before estimating credits.
+
+The planner computes that union from fixture identity metadata only. It never accepts scores, results, odds, statistics, or settlement fields. Its target fixture date is supplied separately from UTC kickoff so the original date semantics are not inferred from a UTC date boundary.
+
+## Published StrikerAPI costs used by the estimate
+
+Official documentation reviewed on 2026-12-10:
+
+- Plans and endpoint reference: https://strikerapi.com/docs — 500 free credits each month; no card; get_data_status 1 credit; list_games 2 credits; get_game 5 credits; get_events 10 credits; get_team_stats 5 credits.
+- get_game: https://strikerapi.com/docs/get-game — one match detail per call, with score, team/player box scores, key events and sportsbook lines.
+- get_events: https://strikerapi.com/docs/get-events — separate event endpoint, 10 credits per call.
+- get_team_stats: https://strikerapi.com/docs/get-team-stats — season/team aggregate averages; not a substitute for the original rolling 5/10 match and venue-specific feature construction.
+- Usage rights: https://strikerapi.com/docs/usage-rights and data timing and rights: https://strikerapi.com/docs/timing-and-rights — storage and model training are described as allowed while an account is open, but upstream source lists and revision history are not supplied.
+
+The planner includes one get_data_status freshness preflight (1 credit) per capture, then assumes the documented default list_games page size of 50 and 2 credits per page. It estimates one get_game call (5 credits) per unique prior match. It does not call get_events, get_team_stats, get_odds, or any market endpoint. It never consumes the odds object returned alongside get_game data; the model's market anchor remains the existing market with active_lambda=0.
+
+## Exact planner behavior
+
+Inputs are limited to:
+
+- target event ID, home/away team, Serie A label, source-local target match date, quote snapshot UTC and kickoff UTC;
+- prior match ID, date, home/away team, Serie A label and finished status;
+- planned source receipt UTC;
+- count of list_games match metadata rows used to resolve IDs.
+
+It calculates, for each target:
+
+1. last 10 completed Serie A matches for each team;
+2. last 5 completed home matches for the target home team;
+3. last 5 completed away matches for the target away team;
+4. the unique match-ID union across both teams and all target fixtures.
+
+It excludes unfinished rows and same-day-or-later history relative to the planned source receipt. Same-day team fixtures fail closed because this metadata-only input has no exact final-whistle timestamp. Duplicate same-day team histories and conflicting match IDs also fail closed.
+
+The timestamp check is strictly:
+
+planned_source_received_at_utc < quote_snapshot_utc < kickoff_utc
+
+The output is a gross estimate before retries. It counts one data-status preflight, every required unique get_game match once, and list_games page costs. For a synthetic 19-match union with three list pages, the estimate is 102 credits (1 + 6 + 95); this is not a real cohort measurement. It does not subtract previously archived matches, because this planner cannot independently verify their archive bytes or GitHub artifact metadata. A future incremental planner may count cached matches only after the actual source archive SHA and parent workflow have been independently verified.
+
+## Important limits
+
+- source_before_quote_proof_status is always PLAN_ONLY_NOT_ATTESTED.
+- The planner does not verify response bytes, archive SHA-256 contents, GitHub artifact digest, parent workflow completion, provider rights, or per-fixture statistics completeness.
+- The published 500-credit allowance is not a read of an account balance and does not guarantee that credits are available. With three list pages and one data-status preflight, the published allowance leaves room for at most 98 get_game calls before retries.
+- No retry allowance is included.
+- The get_game endpoint returns sportsbook lines as part of its documented response; those lines are not used. They must not replace the existing de-vigged market anchor.
+- The provider still does not disclose upstream dataset sources or a per-record correction history. Its terms and current source audit remain HOLD pending written clarification and per-fixture completeness/card-semantics proof.
+- No API account/key or requests; no paid calls; no Supabase reads/writes; no target-outcome reads; no feature calculation or model inference; no production .pkl change.
+
+## Frozen V2 invariants
+
+- Candidate SHA-256: a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6.
+- 19 ordered features; 20×2 weights; unchanged scaler/imputer.
+- active_lambda=0; shadow_lambda=1 research-only.
+- Historical stability remains FAILED.
+- The preregistered 30-primary-completed-forecast outcome gate remains CLOSED.
+- No refit, threshold tuning, feature substitution, promotion, or betting.
+
+The planner is a credit-estimation aid only. It does not make StrikerAPI an approved source and does not create prospective evidence.

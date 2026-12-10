@@ -1,0 +1,240 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_V1",
+  "provider": "StrikerAPI",
+  "service_url": "https://strikerapi.com",
+  "api_base_url": "https://mcp.strikerapi.com/v1",
+  "documentation": {
+    "overview": "https://strikerapi.com/docs",
+    "serie_a_coverage": "https://strikerapi.com/serie-a",
+    "get_game": "https://strikerapi.com/docs/get-game",
+    "get_events": "https://strikerapi.com/docs/get-events",
+    "list_games": "https://strikerapi.com/docs/list-games",
+    "get_team_stats": "https://strikerapi.com/docs/get-team-stats",
+    "get_data_status": "https://strikerapi.com/docs/get-data-status",
+    "timing_and_rights": "https://strikerapi.com/docs/timing-and-rights",
+    "usage_rights": "https://strikerapi.com/docs/usage-rights",
+    "terms": "https://strikerapi.com/terms"
+  },
+  "audit_date_utc": "2026-12-09",
+  "primary_league": "SERIE_A",
+  "feature_names": [
+    "diff_points_5",
+    "diff_points_10",
+    "diff_points_venue5",
+    "diff_goals_for_5",
+    "diff_goals_for_10",
+    "diff_goals_against_5",
+    "diff_goals_against_10",
+    "diff_corners_for_5",
+    "diff_corners_for_10",
+    "diff_corners_against_5",
+    "diff_corners_against_10",
+    "diff_yellow_5",
+    "diff_yellow_10",
+    "diff_red_5",
+    "diff_red_10",
+    "diff_goals_for_venue5",
+    "diff_goals_against_venue5",
+    "diff_corners_for_venue5",
+    "diff_corners_against_venue5"
+  ],
+  "free_plan": {
+    "monthly_credits": 500,
+    "no_credit_card": true,
+    "monthly_credits_roll_over": false,
+    "free_plan_terms_same_as_paid": true
+  },
+  "credit_costs": {
+    "POST /v1/list_games": 2,
+    "POST /v1/get_game": 5,
+    "POST /v1/get_data_status": 1,
+    "POST /v1/get_events": 10,
+    "POST /v1/get_team_stats": 5
+  },
+  "credit_budget": {
+    "serie_a_2026_27_documented_match_count_as_of_2026_12_09": 140,
+    "get_game_calls_for_full_match_detail_backfill": 140,
+    "get_game_credits_for_full_match_detail_backfill": 700,
+    "list_games_default_page_size": 50,
+    "list_games_pages_at_default_page_size": 3,
+    "list_games_credits_for_140_matches": 6,
+    "minimum_credits_for_full_backfill_at_documented_rates": 707,
+    "max_get_game_calls_per_month_if_all_credits_used_for_get_game": 99,
+    "max_get_game_calls_after_three_list_games_pages": 98,
+    "minimum_months_at_free_allowance_for_full_backfill": 2,
+    "paid_topups_or_paid_plan_allowed": false,
+    "estimate_scope": "Gross upper bound for all 140 listed 2026/27 Serie A matches: 140 get_game details, 3 list_games pages and one get_data_status preflight. The actual unique prior-match union for a 30-event cohort is not yet known. No API calls were made.",
+    "minimum_credits_without_status_preflight": 706,
+    "get_data_status_preflight_calls": 1,
+    "get_data_status_preflight_credits": 1,
+    "status_preflight_included_by_planner": true
+  },
+  "coverage": {
+    "serie_a_match_history": "2001-02 through 2026-27",
+    "documented_box_scores_from": "2007-08",
+    "documented_cards_in_match_events_from": "2011-12",
+    "documented_2026_27_match_count_as_of_2026_12_09": 140,
+    "documented_2026_27_event_count_as_of_2026_12_09": 12899,
+    "per_fixture_team_stats_completeness_confirmed": false,
+    "per_field_null_rate_for_2026_27_confirmed": false,
+    "second_yellow_card_accounting_confirmed": false,
+    "red_card_count_semantics_confirmed": false
+  },
+  "feature_mapping": {
+    "points": {
+      "frozen_feature_count": 3,
+      "feature_names": [
+        "diff_points_5",
+        "diff_points_10",
+        "diff_points_venue5"
+      ],
+      "get_game_fields": [
+        "game.result",
+        "game.home.score",
+        "game.away.score",
+        "team_stats[].home"
+      ],
+      "derivation": "Derive 3/1/0 points from each prior league match result, then use the unchanged original arithmetic means over the last 5, last 10, and last 5 at the fixture venue."
+    },
+    "goals_rolling": {
+      "frozen_feature_count": 4,
+      "feature_names": [
+        "diff_goals_for_5",
+        "diff_goals_for_10",
+        "diff_goals_against_5",
+        "diff_goals_against_10"
+      ],
+      "get_game_fields": [
+        "team_stats[].goals",
+        "team_stats[].home"
+      ],
+      "derivation": "Use the per-team goals in each prior league match to construct goals-for and goals-against, then apply the unchanged original last-5/last-10 arithmetic means."
+    },
+    "corners_rolling": {
+      "frozen_feature_count": 4,
+      "feature_names": [
+        "diff_corners_for_5",
+        "diff_corners_for_10",
+        "diff_corners_against_5",
+        "diff_corners_against_10"
+      ],
+      "get_game_fields": [
+        "team_stats[].corners",
+        "team_stats[].home"
+      ],
+      "derivation": "Use each prior league match's team corners for/against, then apply the unchanged original last-5/last-10 arithmetic means."
+    },
+    "cards_rolling": {
+      "frozen_feature_count": 4,
+      "feature_names": [
+        "diff_yellow_5",
+        "diff_yellow_10",
+        "diff_red_5",
+        "diff_red_10"
+      ],
+      "get_game_fields": [
+        "team_stats[].yellow_cards",
+        "team_stats[].red_cards"
+      ],
+      "derivation": "Potential mapping to the original yellow/red per-team match counts; exact second-yellow and red-card conventions must be confirmed before use.",
+      "status": "POTENTIAL_SEMANTICS_UNVERIFIED"
+    },
+    "goals_venue": {
+      "frozen_feature_count": 2,
+      "feature_names": [
+        "diff_goals_for_venue5",
+        "diff_goals_against_venue5"
+      ],
+      "get_game_fields": [
+        "team_stats[].goals",
+        "team_stats[].home"
+      ],
+      "derivation": "Filter each team's prior league matches to the same venue as the target fixture and apply the original last-5 venue arithmetic mean."
+    },
+    "corners_venue": {
+      "frozen_feature_count": 2,
+      "feature_names": [
+        "diff_corners_for_venue5",
+        "diff_corners_against_venue5"
+      ],
+      "get_game_fields": [
+        "team_stats[].corners",
+        "team_stats[].home"
+      ],
+      "derivation": "Filter each team's prior league matches to the same venue as the target fixture and apply the original last-5 venue arithmetic mean."
+    }
+  },
+  "endpoint_selection": {
+    "selected_match_detail_endpoint": "POST /v1/get_game",
+    "selected_match_detail_cost_credits": 5,
+    "required_match_index_endpoint": "POST /v1/list_games",
+    "league_only_filter": "stage=league",
+    "match_detail_response_contains_odds": true,
+    "odds_payload_must_be_ignored": true,
+    "odds_must_not_enter_features_or_be_published_as_raw_data": true,
+    "excluded_aggregate_endpoint": "POST /v1/get_team_stats",
+    "excluded_aggregate_endpoint_reason": "Its documented method averages every final match in the season including league and cup stages, and it does not expose points_5/points_10. It is not a drop-in replacement for the frozen league-only per-match builder."
+  },
+  "source_time": {
+    "provider_dataset_refresh_cadence": "Daily at about 10:00 UTC",
+    "provider_refetch_window_after_match_end": "About 1.5 days",
+    "provider_first_observed_timestamp_per_record_documented": false,
+    "provider_per_record_revision_history": false,
+    "provider_overwrites_corrected_records": true,
+    "get_data_status_has_dataset_level_last_updated": true,
+    "get_data_status_is_per_fixture_proof": false,
+    "local_received_at_utc_required": true,
+    "exact_raw_response_sha256_required": true,
+    "immutable_private_archive_required": true,
+    "source_artifact_created_at_utc_required": true,
+    "source_workflow_completed_at_utc_required": true,
+    "quote_snapshot_time_utc_required": true,
+    "strict_source_before_quote_required": true,
+    "required_order": "provider_dataset_last_updated_utc <= local_received_at_utc < source_artifact_created_at_utc <= source_workflow_completed_at_utc < quote_snapshot_time_utc < kickoff_utc",
+    "raw_response_visibility": "Private archive only; never publish raw responses or odds. Feature parser must use an explicit allowlist and ignore the response odds object."
+  },
+  "license": {
+    "terms_explicitly_allow_research": true,
+    "terms_explicitly_allow_model_training": true,
+    "terms_explicitly_allow_commercial_derived_outputs": true,
+    "terms_explicitly_allow_storage_while_account_active": true,
+    "raw_data_dataset_feed_or_api_redistribution": "PROHIBITED",
+    "raw_odds_bulk_redistribution": "PROHIBITED",
+    "account_closed_retention": "INTERNAL_USE_ONLY; a product serving users from stored data requires an open account",
+    "underlying_sources_disclosed_per_dataset": false,
+    "underlying_sources_include_public_sites_open_datasets_and_paid_providers": true,
+    "third_party_source_restrictions_may_apply": true,
+    "provider_grant_scope": "Only to the extent StrikerAPI is allowed to grant the rights",
+    "league_rights_or_marks_granted": false,
+    "project_specific_upstream_rights_clearance": false
+  },
+  "decision": "HOLD_UPSTREAM_RIGHTS_PER_FIXTURE_COMPLETENESS_AND_CARD_SEMANTICS_UNVERIFIED",
+  "source_capture_allowed": false,
+  "frozen_inference_allowed": false,
+  "project_model_training_allowed": false,
+  "account_created": false,
+  "api_key_created": false,
+  "api_requests_performed": false,
+  "paid_requests_performed": false,
+  "the_odds_api_requests_performed": 0,
+  "supabase_writes": 0,
+  "target_outcomes_read": false,
+  "target_outcomes_scored": false,
+  "production_model_changes": 0,
+  "automatic_promotion": false,
+  "notes": [
+    "Provider terms expressly permit research, model training, storage while the account is active, and commercial apps displaying derived outputs, but the terms also state that upstream sources may impose limits and that the provider grants rights only to the extent it can.",
+    "The source list is not disclosed per dataset and no Serie A-specific upstream rights confirmation is published; no account or API key was created.",
+    "The public Serie A page documents 140 matches and 12,899 events for 2026/27 as of the audit date and box scores from 2007-08, but does not publish per-fixture completeness for every frozen field.",
+    "The exact 19 feature definitions are arithmetic means over the last 5/10 matches and last 5 matches at venue; these remain unchanged.",
+    "get_game includes historical odds in its response. The odds object is explicitly excluded from all V2 feature extraction and public artifacts.",
+    "The provider does not publish per-record first-observed timestamps or revision history. Project-side received_at plus exact response SHA and a completed source artifact before the target quote can prove what the project possessed, but cannot prove the provider's original first-publication time."
+  ],
+  "operator": "OWSH Unlimited LLC (New York LLC), operator of StrikerAPI",
+  "terms": {
+    "effective_date": "2026-10-17",
+    "last_updated": "2026-12-07",
+    "current_terms_apply_to_accounts_created_before_2026_10_17_from": "2026-12-16",
+    "note": "No account was created in this audit; a future new account must accept the terms displayed at signup."
+  }
+}
