@@ -325,3 +325,8 @@ A separate read-only query of `public.odds_snapshots` selected only league, even
 **Access-control incident:** while navigating official provider documentation, the dedicated product page that displays individual current-season results was opened inadvertently. No outcome value was copied, recorded, calculated, or used. Do not revisit that page before the preregistered outcome gate. This is recorded as an incident, not evaluation evidence.
 
 **Decision remains HOLD — Free statistics entitlement, upstream rights and exact fixture-identity parity are unresolved.** No provider account/key, API request, download, source archive, feature calculation, inference, paid request, Supabase write/DDL, model change, production artifact change, main change, schedule change or other-agent configuration change occurred. Original V2 remains frozen at candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 features, 20×2 weights, `active_lambda=0`, `shadow_lambda=1`, stability gate FAILED and prospective gate CLOSED at 0/30.
+
+
+### 2026-12-10 Free-plan history-window boundary
+
+The published Free plan advertises only the last three months of results. On the 2026-12-10 review date, that window begins approximately 2026-09-10, while the 2026/27 Serie A season began 2026-08-23. The first 18 days of the season therefore fall outside the stated Free history window. Whether every club's last-10 and venue-last-5 windows remain fully reconstructable from 2026-09-10 onward is **not verified**; no fixture-level team-history inspection was performed. Do not assume the three-month entitlement is sufficient for all 19 frozen inputs. The earlier 2026-11-21 whole-season window calculation is no longer current.

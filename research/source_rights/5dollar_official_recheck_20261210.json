@@ -29,7 +29,18 @@
       "Ultra"
     ],
     "authenticated_free_statistics_entitlement_verified": false,
-    "free_statistics_entitlement": "UNRESOLVED_CONFLICT"
+    "free_statistics_entitlement": "UNRESOLVED_CONFLICT",
+    "results_window": {
+      "review_date": "2026-12-10",
+      "published_history_months": 3,
+      "approximate_lookback_start_date": "2026-09-10",
+      "current_season_start_date": "2026-08-23",
+      "season_days_before_lookback_start": 18,
+      "per_team_last10_window_coverage_verified": false,
+      "per_team_venue5_window_coverage_verified": false,
+      "complete_19_feature_history_within_free_window_verified": false,
+      "note": "A three-month window no longer covers the entire 2026/27 season; exact per-team rolling-window sufficiency requires fixture-level verification, which has not been performed."
+    }
   },
   "provider_terms": {
     "commercial_products_allowed": true,

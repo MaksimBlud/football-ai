@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 AUDIT = ROOT / "research" / "source_rights" / "5dollar_official_recheck_20261210.json"
 WORKFLOW = ROOT / ".github" / "workflows" / "v2-5dollar-official-recheck.yml"
-EXPECTED_GIT_BLOB_SHA1 = "de7d4848b95131e11248060efd6c81095240979d"
+EXPECTED_GIT_BLOB_SHA1 = "bde7a5ac297f41cead48bac1f7814838e2642a98"
 
 
 def git_blob_sha1(raw: bytes) -> str:
@@ -36,6 +36,13 @@ def test_official_recheck_is_pinned_and_current_coverage_is_aggregate_only():
     assert free["results_history_months"] == 3
     assert free["authenticated_free_statistics_entitlement_verified"] is False
     assert free["free_statistics_entitlement"] == "UNRESOLVED_CONFLICT"
+    window = free["results_window"]
+    assert window["approximate_lookback_start_date"] == "2026-09-10"
+    assert window["current_season_start_date"] == "2026-08-23"
+    assert window["season_days_before_lookback_start"] == 18
+    assert window["per_team_last10_window_coverage_verified"] is False
+    assert window["per_team_venue5_window_coverage_verified"] is False
+    assert window["complete_19_feature_history_within_free_window_verified"] is False
 
     terms = audit["provider_terms"]
     assert terms["models_and_internal_tools_allowed"] is True
