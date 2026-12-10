@@ -126,7 +126,13 @@ def test_every_live_v2_workflow_has_rights_and_private_storage_preflight_before_
         assert expected_condition in preflight_block, path
         assert "GITHUB_REPOSITORY: ${{ github.repository }}" in preflight_block, path
         assert "GITHUB_TOKEN: ${{ github.token }}" in preflight_block, path
-        assert "python market_anchor_v2_workflow_access_preflight.py" in preflight_block, path
+        if path == ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml":
+            # The source-only collector uses the narrower capture-only rights gate;
+            # inference permission is not required merely to archive historical inputs.
+            assert "require_v2_source_capture_access()" in preflight_block, path
+            assert "require_v2_inference_access" not in preflight_block, path
+        else:
+            assert "python market_anchor_v2_workflow_access_preflight.py" in preflight_block, path
         assert "continue-on-error" not in preflight_block, path
         last_live_at = text.index(f"- name: {LAST_LIVE_STEPS[path]}")
         recheck_at = text.index("- name: Recheck provider rights and private archive storage before any source artifact upload")

@@ -13,6 +13,28 @@ FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
 LIVE_GATE = "env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true'"
 UPLOAD_GATE = "success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true'"
 
+
+def _condition_lines(block: str) -> list[str]:
+    return [
+        line.strip()
+        for line in block.splitlines()
+        if line.strip().startswith("if:")
+    ]
+
+
+def _has_live_gate(block: str) -> bool:
+    conditions = _condition_lines(block)
+    return len(conditions) == 1 and LIVE_GATE in conditions[0]
+
+
+def _has_upload_gate(block: str) -> bool:
+    conditions = _condition_lines(block)
+    return (
+        len(conditions) == 1
+        and "success()" in conditions[0]
+        and LIVE_GATE in conditions[0]
+    )
+
 WORKFLOWS = {
     ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": {
         "Verify provider rights and private archive storage before any live access": {
@@ -284,7 +306,7 @@ def test_live_credentials_are_not_exposed_to_offline_steps():
             )
         for step_name, bindings in step_bindings.items():
             block = _step_block(text, step_name)
-            assert f"if: {LIVE_GATE}" in block, (
+            assert _has_live_gate(block), (
                 f"{path}: credential-bearing step must remain fail-closed: {step_name}"
             )
             assert "        env:" in block, (
@@ -332,11 +354,11 @@ def test_candidate_recovery_cannot_download_or_publish_until_source_clearance():
     assert "pytest -q tests/test_market_anchor_v2_saved_cohort_replay.py" not in text
     assert "py_compile market_anchor_v2_saved_cohort_replay.py" not in text
     rebuild = _step_block(text, "Rebuild September candidate from fixed 2016-2026 training input only")
-    assert f"if: {LIVE_GATE}" in rebuild
+    assert _has_live_gate(rebuild)
     proof = _step_block(text, "Prove frozen checksum, immutable recipe and research-only status")
-    assert f"if: {LIVE_GATE}" in proof
+    assert _has_live_gate(proof)
     upload = _step_block(text, "Archive recovered frozen V2 research candidate")
-    assert f"if: {UPLOAD_GATE}" in upload
+    assert _has_upload_gate(upload)
     assert "--restore-candidate-only" in rebuild
     assert "--save-research-candidate" in rebuild
 
