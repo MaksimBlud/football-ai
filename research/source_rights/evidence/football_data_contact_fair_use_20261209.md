@@ -1,8 +1,8 @@
 # Football-Data.co.uk fair-use/contact policy evidence
 
 - Provider fair-use/contact page: https://football-data.co.uk/contact.php
-- Displayed page-header update date: 2026-12-08 (the page displays `Updated: 08/12/26`).
-- Retrieved and reviewed: 2026-12-09T08:53:00Z
+- Displayed page-header update date: 2026-12-09 (the page displays `Updated: 09/12/26`).
+- Retrieved and reviewed: 2026-12-10T01:05:30Z
 - Evidence type: local paraphrase of the official provider page, not byte-for-byte provider page content.
 - Review scope: fair-use terms only. No CSV download, API request, or provider contact was made.
 
