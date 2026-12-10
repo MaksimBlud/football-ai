@@ -29,7 +29,7 @@ class PitchApiV2SourceAuditTests(unittest.TestCase):
     def test_frozen_candidate_and_lambda_contract_are_unchanged(self):
         self.assertEqual(
             MANIFEST["candidate_sha256"],
-            "a9d5abc2ee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+            "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
          )
         frozen = MANIFEST["frozen_contract"]
         self.assertEqual(frozen["feature_count"], 19)
