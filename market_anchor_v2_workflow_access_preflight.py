@@ -10,7 +10,7 @@ from market_anchor_v2_source_rights import require_personal_research_inference_s
 from market_anchor_v2_artifact_privacy import require_private_repository_for_source_artifacts
 
 RIGHTS_MANIFEST_PATH = Path(__file__).resolve().parent / "research" / "source_rights" / "football_data_co_uk.json"
-EXPECTED_RIGHTS_MANIFEST_GIT_BLOB_SHA1 = "72d2e4860791d20ded40ed93d7534089ffe297e3"
+EXPECTED_RIGHTS_MANIFEST_GIT_BLOB_SHA1 = "ab6ced3c3410dbf279725c41c51138134acf3b23"
 
 
 def git_blob_sha1(raw: bytes) -> str:

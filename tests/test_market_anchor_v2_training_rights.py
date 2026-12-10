@@ -10,7 +10,7 @@ from market_anchor_v2_source_rights import (
     require_ai_model_training_permission,
 )
 
-NOW = datetime(2026, 12, 7, 17, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 10, 1, 5, 30, tzinfo=timezone.utc)
 
 
 def _write_grant(
@@ -18,7 +18,7 @@ def _write_grant(
     *,
     evidence_url="https://football-data.co.uk/permission.pdf",
     valid_from="2026-11-10T00:00:00Z",
-    valid_until="2026-12-10T00:00:00Z",
+    valid_until="2026-12-11T00:00:00Z",
     scope=None,
     policy_page_updated_date="2026-12-03",
     provider_issued=True,
@@ -92,7 +92,7 @@ def test_synthetic_bounded_provider_training_grant_is_sha_verified(tmp_path):
     assert result["scope"] == ["AI_MODEL_TRAINING", "NONCOMMERCIAL_RESEARCH"]
     assert result["evidence_sha256"] == hashlib.sha256(evidence.read_bytes()).hexdigest()
     assert result["authorization_valid_from_utc"] == "2026-11-10T00:00:00+00:00"
-    assert result["authorization_valid_until_utc"] == "2026-12-10T00:00:00+00:00"
+    assert result["authorization_valid_until_utc"] == "2026-12-11T00:00:00+00:00"
 
 
 def test_tampered_training_permission_evidence_fails_sha_check(tmp_path):
