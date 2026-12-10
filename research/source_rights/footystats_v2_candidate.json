@@ -1,0 +1,92 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_AUDIT_V1",
+  "candidate": {
+    "experiment_id": "MARKET_ANCHOR_1X2_V2",
+    "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "weights_shape": [20, 2],
+    "active_lambda": 0.0,
+    "shadow_residual_lambda": 1.0
+  },
+  "source": {
+    "name": "FootyStats Soccer Stats API",
+    "operator": "Over-Under Digital Inc.",
+    "api_base": "https://api.football-data-api.com",
+    "official_api": "https://footystats.org/api",
+    "official_match_schema": "https://footystats.org/api/documentations/match-schedule-and-stats",
+    "official_faq": "https://footystats.org/api/documentations/faq",
+    "official_terms": "https://footystats.org/terms-and-conditions",
+    "review_time_utc": "2026-12-10T03:56:00Z",
+    "terms_last_updated": "2026-11-17",
+    "free_plan": {
+      "maximum_leagues": "Premier League only, old seasons",
+      "requests_per_hour": 180,
+      "api_endpoints": "limited",
+      "current_serie_a_access": false,
+      "current_2026_27_serie_a_access": false
+    },
+    "paid_plan": {
+      "hobby_price_gbp_per_month": 29.99,
+      "hobby_league_limit": 50,
+      "hobby_requests_per_hour": 1800
+    },
+    "match_endpoint": {
+      "path": "/league-matches",
+      "status_values_documented": ["complete", "suspended", "canceled", "incomplete"],
+      "max_time_query_parameter_supported": true,
+      "max_time_semantics": "API documentation describes an as-of cutoff for league/team statistics",
+      "documented_match_fields": [
+        "date_unix",
+        "homeGoalCount",
+        "awayGoalCount",
+        "team_a_corners",
+        "team_b_corners",
+        "team_a_yellow_cards",
+        "team_b_yellow_cards",
+        "team_a_red_cards",
+        "team_b_red_cards",
+        "team_a_shotsOnTarget",
+        "team_b_shotsOnTarget",
+        "team_a_shotsOffTarget",
+        "team_b_shotsOffTarget",
+        "team_a_shots",
+        "team_b_shots",
+        "team_a_fouls",
+        "team_b_fouls"
+      ],
+      "per_record_first_observed_timestamp_documented": false,
+      "per_record_correction_timestamp_documented": false,
+      "exact_original_v2_19_feature_parity_verified": false,
+      "serie_a_field_completeness_verified": false
+    }
+  },
+  "rights_and_provenance": {
+    "api_data_use_for_ai_models_permitted_by_faq": true,
+    "api_data_storage_in_own_database_permitted_by_faq": true,
+    "retention_after_subscription_cancellation_permitted_by_faq": true,
+    "raw_api_data_redistribution_permitted": false,
+    "public_raw_artifact_upload_permitted": false,
+    "automated_site_scraping_permitted": false,
+    "api_automated_access_excluded_from_site_scraping_prohibition": true,
+    "provider_issued_project_subscription_or_key": false,
+    "current_serie_a_free_tier_authorized": false,
+    "automated_source_capture_allowed_for_this_project": false,
+    "frozen_inference_allowed_for_this_project": false,
+    "ai_training_allowed_for_this_project": false,
+    "authorization_evidence": null
+  },
+  "decision": "HOLD_NO_FREE_CURRENT_SERIE_A_ACCESS_AND_NO_PROJECT_SUBSCRIPTION",
+  "evidence_boundary": {
+    "documentation_only_review": true,
+    "example_api_key_used": false,
+    "api_requests_made": false,
+    "account_or_key_created": false,
+    "dataset_assets_downloaded": false,
+    "match_rows_opened": false,
+    "2026_27_outcome_rows_read": false,
+    "feature_calculation_run": false,
+    "inference_run": false,
+    "supabase_accessed": false,
+    "paid_plan_or_provider_credit_used": false
+  }
+}
