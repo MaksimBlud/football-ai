@@ -9,7 +9,7 @@ import pytest
 from market_anchor_v2_provider_policy_evidence import verify_fair_use_policy_evidence
 from market_anchor_v2_source_rights import DEFAULT_RIGHTS_MANIFEST_PATH
 
-NOW = datetime(2026, 12, 9, 9, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 10, 1, 5, 30, tzinfo=timezone.utc)
 
 
 def test_checked_in_two_page_policy_evidence_is_current_and_sha_pinned():
@@ -19,8 +19,8 @@ def test_checked_in_two_page_policy_evidence_is_current_and_sha_pinned():
         now_utc=NOW,
         repo_root=DEFAULT_RIGHTS_MANIFEST_PATH.parents[2],
     )
-    assert result["policy_page_updated_date"] == "2026-12-08"
-    assert result["fair_use_policy_page_updated_date"] == "2026-12-08"
+    assert result["policy_page_updated_date"] == "2026-12-09"
+    assert result["fair_use_policy_page_updated_date"] == "2026-12-09"
     assert result["policy_evidence_sha256"] == manifest["policy_evidence_sha256"]
     assert result["fair_use_policy_evidence_sha256"] == manifest["fair_use_policy_evidence_sha256"]
     assert manifest["research_source_capture_permitted"] is False
@@ -71,7 +71,7 @@ def test_page_update_later_than_review_clock_fails_closed(tmp_path):
         "policy_evidence_sha256": hashlib.sha256(data_bytes).hexdigest(),
         "fair_use_policy_url": "https://football-data.co.uk/contact.php",
         "fair_use_policy_checked_at_utc": "2026-12-07T11:52:28Z",
-        "fair_use_policy_page_updated_date": "2026-12-08",
+        "fair_use_policy_page_updated_date": "2026-12-09",
         "fair_use_policy_evidence_file": "fair.md",
         "fair_use_policy_evidence_kind": "LOCAL_PARAPHRASE_NOTE_NOT_PROVIDER_PAGE_BYTES",
         "fair_use_policy_evidence_sha256": hashlib.sha256(fair_bytes).hexdigest(),
