@@ -136,18 +136,19 @@
     "provider_product_page_outcome_values_copied_recorded_or_used": false,
     "feature_calculation_performed": false,
     "inference_performed": false,
-    "protected_outcomes_read_or_used": false,
     "paid_requests": 0,
     "the_odds_api_requests": 0,
     "production_pickle_changed": false,
     "main_changed": false,
     "schedule_changed": false,
-    "other_agent_settings_changed": false
+    "other_agent_settings_changed": false,
+    "project_target_outcome_fields_selected_or_read": false
   },
   "access_control_incident": {
     "occurred": true,
     "description": "A provider product page displaying individual current-season results was opened inadvertently during navigation. No outcome values were copied, recorded, calculated, or used. Do not revisit that page before the preregistered outcome gate.",
-    "values_used": false
+    "values_used": false,
+    "public_outcome_content_was_displayed": true
   },
   "frozen_v2": {
     "experiment_id": "MARKET_ANCHOR_1X2_V2",

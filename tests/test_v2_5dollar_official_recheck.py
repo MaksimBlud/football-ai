@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 AUDIT = ROOT / "research" / "source_rights" / "5dollar_official_recheck_20261210.json"
 WORKFLOW = ROOT / ".github" / "workflows" / "v2-5dollar-official-recheck.yml"
-EXPECTED_GIT_BLOB_SHA1 = "b389f9e49333160fee09e2db86042402007d3259"
+EXPECTED_GIT_BLOB_SHA1 = "de7d4848b95131e11248060efd6c81095240979d"
 
 
 def git_blob_sha1(raw: bytes) -> str:
@@ -67,7 +67,8 @@ def test_official_recheck_is_pinned_and_current_coverage_is_aggregate_only():
     assert actions["supabase_ddl"] == 0
     assert actions["feature_calculation_performed"] is False
     assert actions["inference_performed"] is False
-    assert actions["protected_outcomes_read_or_used"] is False
+    assert actions["project_target_outcome_fields_selected_or_read"] is False
+    assert audit["access_control_incident"]["public_outcome_content_was_displayed"] is True
     assert actions["provider_product_page_outcome_values_copied_recorded_or_used"] is False
     assert audit["access_control_incident"]["occurred"] is True
     assert audit["access_control_incident"]["values_used"] is False
