@@ -9,6 +9,9 @@ on:
       - "research/STRIKERAPI_V2_SOURCE_AUDIT_20261209.md"
       - "research/models/market_anchor_v2_serie_a_frozen_candidate.json"
       - "tests/test_v2_strikerapi_source_audit.py"
+      - "market_anchor_v2_strikerapi_credit_planner.py"
+      - "tests/test_market_anchor_v2_strikerapi_credit_planner.py"
+      - "research/STRIKERAPI_V2_COHORT_CREDIT_PLANNER_20261210.md"
       - "PROJECT_CONTINUITY.md"
       - ".github/workflows/v2-strikerapi-source-audit.yml"
 
@@ -29,4 +32,4 @@ jobs:
       - name: Run offline source-rights and frozen-contract regressions
         run: |
           python -m pip install pytest==8.3.5
-          python -m pytest -q tests/test_v2_strikerapi_source_audit.py
+          python -m pytest -q tests/test_v2_strikerapi_source_audit.py tests/test_market_anchor_v2_strikerapi_credit_planner.py
