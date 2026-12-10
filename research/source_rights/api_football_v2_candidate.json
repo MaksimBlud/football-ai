@@ -1,0 +1,107 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_AUDIT_V1",
+  "candidate": {
+    "experiment_id": "MARKET_ANCHOR_1X2_V2",
+    "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "weights_shape": [
+      20,
+      2
+    ],
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1,
+    "stability_gate_passed": false,
+    "automatic_promotion": false
+  },
+  "source": {
+    "name": "API-Football / API-SPORTS",
+    "official_pricing": "https://www.api-football.com/pricing",
+    "official_coverage": "https://www.api-football.com/coverage",
+    "official_documentation": "https://www.api-football.com/documentation-v3",
+    "official_terms": "https://www.api-football.com/terms",
+    "rate_limit_reference": "https://www.api-football.com/news/post/how-ratelimit-works",
+    "multi_fixture_reference": "https://www.api-football.com/news/post/how-to-get-started-with-api-football",
+    "review_time_utc": "2026-12-10T06:53:00Z",
+    "terms_last_updated": "2025-05-21",
+    "documentation_version": "3.9.3",
+    "coverage_page_last_updated": "2026-12-09",
+    "free_plan": {
+      "price_usd_per_month": 0,
+      "requests_per_day": 100,
+      "requests_per_minute": 10,
+      "endpoints_listed": [
+        "fixtures",
+        "statistics",
+        "events",
+        "pre-match odds",
+        "standings",
+        "teams"
+      ],
+      "seasons_limited": true,
+      "italy_serie_a_listed_on_public_coverage_page": true,
+      "current_2026_27_serie_a_free_entitlement": "UNVERIFIED"
+    },
+    "fixture_schema": {
+      "fixture_id_stable": true,
+      "kickoff_and_status_documented": true,
+      "goals_documented": true,
+      "per_fixture_statistics_documented": [
+        "Corner Kicks",
+        "Yellow Cards",
+        "Red Cards"
+      ],
+      "fixture_detail_embeds_statistics": true,
+      "multi_fixture_ids_max": 20,
+      "multi_id_embedded_statistics_semantics": "Implied by the official getting-started guide; not measured for this project",
+      "league_coverage_field_documented": true,
+      "coverage_true_guarantees_100_percent": false,
+      "per_record_first_observed_timestamp_documented": false,
+      "per_record_correction_timestamp_documented": false,
+      "exact_original_v2_19_feature_parity_verified": false,
+      "serie_a_2026_27_field_completeness_verified": false
+    },
+    "estimated_request_budget": {
+      "scenario": "100 historical fixture details batched in groups of up to 20, plus one fixture-discovery call",
+      "estimated_calls": 6,
+      "free_daily_limit": 100,
+      "measured": false,
+      "assumptions": [
+        "fixture discovery returns required fixture IDs",
+        "multi-ID detail response includes the same embedded statistics as single-fixture detail"
+      ],
+      "decision_use": "feasibility estimate only; not permission or live proof"
+    }
+  },
+  "rights_and_provenance": {
+    "data_resale_permitted": false,
+    "internal_ai_ml_research_permission_documented": false,
+    "frozen_model_inference_permission_documented": false,
+    "durable_private_storage_or_retention_permission_documented": false,
+    "public_raw_data_artifact_permission_documented": false,
+    "third_party_competition_rights_cleared": false,
+    "provider_issued_project_authorization": false,
+    "current_serie_a_free_tier_authorized": false,
+    "automated_source_capture_allowed_for_this_project": false,
+    "frozen_inference_allowed_for_this_project": false,
+    "ai_training_allowed_for_this_project": false,
+    "authorization_evidence": null,
+    "source_before_quote_local_receipt_sha_feasible": true,
+    "upstream_first_publication_and_correction_history_documented": false
+  },
+  "decision": "HOLD_RIGHTS_AND_FREE_2026_27_SERIE_A_ENTITLEMENT_UNVERIFIED",
+  "evidence_boundary": {
+    "documentation_only_review": true,
+    "account_or_key_created": false,
+    "api_requests_made": false,
+    "free_quota_used": 0,
+    "paid_plan_or_provider_credit_used": false,
+    "dataset_assets_downloaded": false,
+    "match_rows_opened": false,
+    "2026_27_outcome_rows_read": false,
+    "feature_calculation_run": false,
+    "inference_run": false,
+    "supabase_accessed": false,
+    "main_updated": false,
+    "production_pickle_changed": false
+  }
+}
