@@ -1,0 +1,176 @@
+{
+  "schema_version": "MARKET_ANCHOR_1X2_V2_BIGBALLS_OFFICIAL_RECHECK_20261210_V1",
+  "provider": "Big Balls Sports Data",
+  "reviewed_at_utc": "2026-12-10T13:50:28Z",
+  "evidence_type": "PUBLIC_OFFICIAL_AGGREGATE_DOCUMENTATION_PLUS_PROJECT_READ_ONLY_METADATA",
+  "official_sources": {
+    "data_quality_url": "https://bigballsdata.com/docs/data-quality/3405541143",
+    "data_quality_json_url": "https://bigballsdata.com/docs/data-quality/3405541143.json",
+    "pricing_url": "https://5dollarfootballapi.com/pricing",
+    "terms_url": "https://5dollarfootballapi.com/terms",
+    "provider_data_quality_page_recount_display": "50 minutes ago",
+    "provider_data_quality_page_observed_at_utc": "2026-12-10T13:50:28Z",
+    "terms_last_updated_display": "December 2026"
+  },
+  "free_plan": {
+    "monthly_price_usd": 0,
+    "requests_per_hour": 60,
+    "leagues": [
+      "EPL",
+      "La Liga",
+      "Serie A",
+      "Bundesliga",
+      "Ligue 1"
+    ],
+    "results_history_months": 3,
+    "pricing_page_explicitly_lists_full_match_statistics": false,
+    "data_quality_page_plan_labels": [
+      "Pro",
+      "Ultra"
+    ],
+    "free_statistics_entitlement": "UNRESOLVED_CONFLICT",
+    "free_entitlement_verified_by_authenticated_response": false
+  },
+  "provider_terms": {
+    "commercial_products_allowed": true,
+    "models_and_internal_tools_allowed": true,
+    "api_response_caching_allowed": true,
+    "raw_feed_resale_or_redistribution_allowed": false,
+    "free_plan_public_product_attribution_required": true,
+    "retention_after_account_closure_explicitly_defined": false
+  },
+  "upstream_rights": {
+    "public_upstream_sources_identified": false,
+    "per_field_upstream_mapping_published": false,
+    "field_level_rights_independently_verified": false,
+    "provider_sublicensing_authority_independently_verified": false,
+    "decision_blocker": "Provider-level model-use and caching terms do not establish the upstream rights chain for each required football-statistics field."
+  },
+  "coverage": {
+    "season": "2026/27",
+    "provider_data_quality_page": {
+      "plan_labels": [
+        "Pro",
+        "Ultra"
+      ],
+      "finished_matches": 140,
+      "fixtures_recorded": 140,
+      "first_match_date": "2026-08-23",
+      "last_match_date": "2026-12-08",
+      "field_coverage_percent": {
+        "corners": 100,
+        "half_time_corners": 100,
+        "corner_line": 100,
+        "odds": 100,
+        "events": 100,
+        "live_stats": 100,
+        "cards": 100
+      },
+      "last_12_months_finished_matches": 380,
+      "last_12_months_fixtures_recorded": 380,
+      "last_12_months_field_coverage_percent": {
+        "corners": 100,
+        "half_time_corners": 100,
+        "corner_line": 100,
+        "odds": 100,
+        "events": 100,
+        "live_stats": 100,
+        "cards": 100
+      },
+      "note": "Aggregate provider-published coverage only; not a per-fixture response or source-first timestamp."
+    },
+    "supabase_identity_metadata": {
+      "table": "public.league_finished_results",
+      "filters": {
+        "league": "SERIE_A",
+        "season": "2026-2027"
+      },
+      "selected_columns": [
+        "match_date",
+        "home_team",
+        "away_team"
+      ],
+      "raw_identity_rows": 143,
+      "unique_exact_identities": 143,
+      "first_match_date": "2026-08-22",
+      "last_match_date": "2026-12-07",
+      "outcome_or_score_columns_selected": false
+    },
+    "aggregate_identity_count_difference": 3,
+    "exact_identity_set_comparison_performed": false,
+    "count_difference_interpretation": "The aggregate counts differ by three; no fixture-level comparison was performed, so this is not proof of exactly three missing provider records.",
+    "supabase_pre_match_quote_metadata": {
+      "table": "public.odds_snapshots",
+      "league": "SERIE_A",
+      "total_snapshot_rows": 625,
+      "strict_pre_match_rows": 620,
+      "strict_pre_match_events": 63,
+      "future_strict_pre_match_rows": 0,
+      "latest_strict_pre_match_snapshot_utc": "2026-10-13T14:48:53Z",
+      "odds_values_selected": false
+    }
+  },
+  "provenance": {
+    "provider_per_fixture_first_observed_timestamp_documented": false,
+    "provider_per_field_correction_history_documented": false,
+    "local_receipt_timestamp_and_exact_raw_body_sha_can_prove_project_possession_before_quote": true,
+    "local_receipt_timestamp_and_sha_prove_provider_first_observation": false,
+    "provider_stats_are_available_only_after_match_completion": true
+  },
+  "source_before_quote": {
+    "exact_raw_response_body_sha256_required": true,
+    "local_received_at_utc_required": true,
+    "immutable_private_archive_required": true,
+    "source_run_completion_and_exact_head_required": true,
+    "artifact_id_digest_and_created_at_required": true,
+    "source_archive_must_precede_quote_snapshot": true,
+    "quote_snapshot_and_created_at_must_precede_kickoff": true,
+    "provider_first_observed_time_must_not_be_inferred_from_local_receipt": true,
+    "public_raw_artifact_upload_allowed": false,
+    "automated_capture_authorized": false
+  },
+  "project_actions": {
+    "provider_account_created": false,
+    "provider_api_key_created": false,
+    "provider_api_requests": 0,
+    "provider_source_downloads": 0,
+    "supabase_read_only_select_queries": 2,
+    "supabase_writes": 0,
+    "supabase_ddl": 0,
+    "supabase_selected_result_or_score_fields": false,
+    "supabase_selected_odds_values": false,
+    "public_provider_product_page_with_individual_current_season_results_opened_inadvertently": true,
+    "public_provider_product_page_outcome_values_copied_recorded_or_used": false,
+    "feature_calculation_performed": false,
+    "inference_performed": false,
+    "target_outcome_values_recorded_or_used": false,
+    "paid_requests": 0,
+    "the_odds_api_requests": 0,
+    "production_pickle_changed": false,
+    "main_changed": false,
+    "schedule_changed": false,
+    "other_agent_settings_changed": false
+  },
+  "access_control_incident": {
+    "occurred": true,
+    "description": "A provider product page that displays individual current-season results was opened inadvertently during navigation. No outcome values were copied, recorded, calculated, or used. Do not revisit that page before the preregistered outcome gate.",
+    "values_used": false
+  },
+  "frozen_v2": {
+    "experiment_id": "MARKET_ANCHOR_1X2_V2",
+    "candidate_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "training_fingerprint_sha256": "f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098",
+    "training_rows": 3799,
+    "feature_count": 19,
+    "weight_shape": [
+      20,
+      2
+    ],
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1,
+    "historical_stability_gate_passed": false,
+    "prospective_completed_event_gate": "CLOSED_0_OF_30",
+    "automatic_promotion": false
+  },
+  "decision": "HOLD_FREE_STATISTICS_ENTITLEMENT_UPSTREAM_RIGHTS_AND_FIXTURE_IDENTITY_PARITY_UNVERIFIED"
+}

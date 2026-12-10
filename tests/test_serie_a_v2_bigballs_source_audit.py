@@ -649,3 +649,79 @@ def test_2026_12_09_official_contract_is_free_route_but_upstream_and_coverage_re
     assert frozen["prospective_completed_event_gate"] == "CLOSED_0_OF_30"
     assert frozen["automatic_promotion"] is False
     assert recheck["decision"] == "HOLD_UPSTREAM_FIELD_RIGHTS_AND_CURRENT_SEASON_COVERAGE_UNRESOLVED"
+
+
+
+CURRENT_OFFICIAL_RECHECK_20261210 = (
+    ROOT / "research" / "source_rights" / "bigballs_official_recheck_20261210.json"
+)
+
+
+def test_2026_12_10_current_season_coverage_refresh_does_not_clear_free_source():
+    recheck = json.loads(CURRENT_OFFICIAL_RECHECK_20261210.read_text(encoding="utf-8"))
+    coverage = recheck["coverage"]["provider_data_quality_page"]
+    assert coverage["season"] == "2026/27"
+    assert coverage["finished_matches"] == coverage["fixtures_recorded"] == 140
+    assert coverage["first_match_date"] == "2026-08-23"
+    assert coverage["last_match_date"] == "2026-12-08"
+    assert set(coverage["field_coverage_percent"].values()) == {100}
+    assert coverage["plan_labels"] == ["Pro", "Ultra"]
+
+    free = recheck["free_plan"]
+    assert free["monthly_price_usd"] == 0
+    assert free["requests_per_hour"] == 60
+    assert free["leagues"] == ["EPL", "La Liga", "Serie A", "Bundesliga", "Ligue 1"]
+    assert free["results_history_months"] == 3
+    assert free["free_statistics_entitlement"] == "UNRESOLVED_CONFLICT"
+    assert free["free_entitlement_verified_by_authenticated_response"] is False
+
+    terms = recheck["provider_terms"]
+    assert terms["commercial_products_allowed"] is True
+    assert terms["models_and_internal_tools_allowed"] is True
+    assert terms["api_response_caching_allowed"] is True
+    assert terms["raw_feed_resale_or_redistribution_allowed"] is False
+
+    upstream = recheck["upstream_rights"]
+    assert upstream["public_upstream_sources_identified"] is False
+    assert upstream["per_field_upstream_mapping_published"] is False
+    assert upstream["field_level_rights_independently_verified"] is False
+    assert upstream["provider_sublicensing_authority_independently_verified"] is False
+
+    identities = recheck["coverage"]["supabase_identity_metadata"]
+    assert identities["selected_columns"] == ["match_date", "home_team", "away_team"]
+    assert identities["raw_identity_rows"] == identities["unique_exact_identities"] == 143
+    assert identities["last_match_date"] == "2026-12-07"
+    assert identities["outcome_or_score_columns_selected"] is False
+    assert recheck["coverage"]["aggregate_identity_count_difference"] == 3
+    assert recheck["coverage"]["exact_identity_set_comparison_performed"] is False
+
+    market = recheck["coverage"]["supabase_pre_match_quote_metadata"]
+    assert market["total_snapshot_rows"] == 625
+    assert market["strict_pre_match_rows"] == 620
+    assert market["strict_pre_match_events"] == 63
+    assert market["future_strict_pre_match_rows"] == 0
+    assert market["latest_strict_pre_match_snapshot_utc"] == "2026-10-13T14:48:53Z"
+    assert market["odds_values_selected"] is False
+
+    actions = recheck["project_actions"]
+    assert actions["provider_api_requests"] == 0
+    assert actions["provider_source_downloads"] == 0
+    assert actions["supabase_writes"] == 0
+    assert actions["supabase_ddl"] == 0
+    assert actions["feature_calculation_performed"] is False
+    assert actions["inference_performed"] is False
+    assert actions["target_outcome_values_recorded_or_used"] is False
+    assert actions["public_provider_product_page_outcome_values_copied_recorded_or_used"] is False
+    assert recheck["access_control_incident"]["occurred"] is True
+    assert recheck["access_control_incident"]["values_used"] is False
+
+    frozen = recheck["frozen_v2"]
+    assert frozen["candidate_sha256"] == "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6"
+    assert frozen["feature_count"] == 19
+    assert frozen["weight_shape"] == [20, 2]
+    assert frozen["active_lambda"] == 0
+    assert frozen["shadow_residual_lambda"] == 1
+    assert frozen["historical_stability_gate_passed"] is False
+    assert frozen["prospective_completed_event_gate"] == "CLOSED_0_OF_30"
+    assert frozen["automatic_promotion"] is False
+    assert recheck["decision"] == "HOLD_FREE_STATISTICS_ENTITLEMENT_UPSTREAM_RIGHTS_AND_FIXTURE_IDENTITY_PARITY_UNVERIFIED"
