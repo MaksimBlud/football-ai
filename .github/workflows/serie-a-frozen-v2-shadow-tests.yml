@@ -1,6 +1,13 @@
 name: Serie A Frozen V2 Shadow Tests
 
 on:
+  push:
+    branches:
+      - research/v2-current-form-github-metadata-no-redirects-20261211-run11
+    paths:
+      - "serie_a_v2_current_form_forward_capture.py"
+      - "tests/test_serie_a_v2_current_form_forward_capture.py"
+      - ".github/workflows/serie-a-frozen-v2-shadow-tests.yml"
   pull_request:
     branches:
       - main
