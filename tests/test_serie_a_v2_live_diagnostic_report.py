@@ -162,8 +162,11 @@ def test_upstream_status_failure_is_not_filled_with_guessed_data():
     class BadResponse:
         status_code=503
         content=b""
+    def fail_get(url, timeout, allow_redirects):
+        assert allow_redirects is False
+        return BadResponse()
     with pytest.raises(RuntimeError,match="unavailable"):
-        fetch_public_history(get=lambda url,timeout: BadResponse())
+        fetch_public_history(get=fail_get)
 
 
 
