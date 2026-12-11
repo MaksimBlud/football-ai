@@ -486,6 +486,37 @@ def require_original_forward_main_context() -> None:
         raise RuntimeError("original V2 source archive access must run from refs/heads/main")
 
 
+def _read_bounded_artifact_body(response: Any, *, max_bytes: int) -> bytes:
+    """Consume an artifact response incrementally; never buffer beyond its cap."""
+    if type(max_bytes) is not int or max_bytes <= 0:
+        raise ValueError("invalid artifact byte limit")
+    headers = getattr(response, "headers", {}) or {}
+    if not hasattr(headers, "get"):
+        raise ValueError("artifact response headers are malformed")
+    declared_length = headers.get("Content-Length")
+    if declared_length is not None:
+        token = str(declared_length).strip()
+        if not token.isascii() or not token.isdecimal():
+            raise ValueError("artifact response has invalid Content-Length")
+        if int(token) > max_bytes:
+            raise ValueError("source archive exceeds byte limit")
+    iterator = getattr(response, "iter_content", None)
+    if not callable(iterator):
+        raise ValueError("artifact response does not support bounded streaming")
+    body = bytearray()
+    for chunk in iterator(chunk_size=64 * 1024):
+        if not chunk:
+            continue
+        if not isinstance(chunk, (bytes, bytearray)):
+            raise ValueError("artifact response yielded a non-byte chunk")
+        if len(body) + len(chunk) > max_bytes:
+            raise ValueError("source archive exceeds byte limit")
+        body.extend(chunk)
+    if not body:
+        raise ValueError("missing or empty source archive")
+    return bytes(body)
+
+
 def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
     require_original_forward_main_context()
     require_v2_live_access()
@@ -498,38 +529,45 @@ def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
     require_private_repository(token=token, get=get)
     url = f"{GITHUB_API}/actions/artifacts/{artifact_id}/zip"
 
-    # Do not let the HTTP client follow an API redirect while carrying the
-    # GitHub token. GitHub documents this endpoint as one 302 with a short-lived
-    # Location URL; the signed storage URL is fetched in a separate bare GET.
+    # Keep the authenticated API redirect separate from the signed storage GET.
     response = get(url, headers={
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-    }, timeout=90, allow_redirects=False)
-    response.raise_for_status()
-    if (
-        getattr(response, "status_code", None) != 302
-        or getattr(response, "url", url) != url
-        or getattr(response, "history", ())
-    ):
-        raise ValueError("GitHub artifact API must return one un-followed HTTP 302")
+    }, timeout=90, allow_redirects=False, stream=True)
+    try:
+        response.raise_for_status()
+        if (
+            getattr(response, "status_code", None) != 302
+            or getattr(response, "url", None) != url
+            or getattr(response, "history", ())
+        ):
+            raise ValueError("GitHub artifact API must return one un-followed HTTP 302")
+        location = _validated_artifact_download_location(
+            getattr(response, "headers", {}).get("Location")
+        )
+    finally:
+        close_response = getattr(response, "close", None)
+        if callable(close_response):
+            close_response()
 
-    location = _validated_artifact_download_location(
-        getattr(response, "headers", {}).get("Location")
+    # The signed URL is a bearer credential: do not forward GitHub headers.
+    download = get(
+        location, timeout=90, allow_redirects=False, stream=True
     )
-    download = get(location, timeout=90, allow_redirects=False)
-    download.raise_for_status()
-    if (
-        getattr(download, "status_code", None) != 200
-        or getattr(download, "url", location) != location
-        or getattr(download, "history", ())
-    ):
-        raise ValueError("GitHub artifact storage must return one un-followed HTTP 200")
-
-    raw = download.content
-    if not raw or len(raw) > MAX_ZIP_BYTES:
-        raise ValueError("missing or oversized source archive")
-    return raw
+    try:
+        download.raise_for_status()
+        if (
+            getattr(download, "status_code", None) != 200
+            or getattr(download, "url", None) != location
+            or getattr(download, "history", ())
+        ):
+            raise ValueError("GitHub artifact storage must return one un-followed HTTP 200")
+        return _read_bounded_artifact_body(download, max_bytes=MAX_ZIP_BYTES)
+    finally:
+        close_download = getattr(download, "close", None)
+        if callable(close_download):
+            close_download()
 
 def validate_forward_quote_identities(quotes: list[dict], *, as_of_utc: datetime) -> list[dict]:
     """Fail closed if a provider event ID is reused for another fixture.
