@@ -9069,3 +9069,13 @@ No live source request was made by this PR's CI. No Supabase access/write/DDL, q
 
 The candidate SHA, 19-feature order, 20×2 weights, scaler/imputer, training fingerprint, `active_lambda=0`, `shadow_residual_lambda=1`, historical stability gate and 30-primary-completed-event target-outcome gate remain unchanged. No source sample, paid data, score/result row, Supabase record, quote, inference, or production artifact was accessed or changed.
 
+
+
+## 2026-12-11 11:51 UTC — scheduled V2 workflow and merge-protection audit
+
+- Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. The three V2 workflows are still reported by GitHub as `active`; their main YAML schedules are Source Capture `50 5 * * *`, Original Forward `8 8 * * *`, and Current-Form Forward `18 8 * * *` (UTC).
+- Read the latest three pages of repository Actions runs and filtered by exact workflow path and `event`. The latest observed scheduled Source Capture remains [#48651440677](https://github.com/MaksimBlud/football-ai/actions/runs/48651440677), 2026-12-10 21:26:57 UTC. The latest observed scheduled Original Forward remains [#48689911080](https://github.com/MaksimBlud/football-ai/actions/runs/48689911080), 2026-12-11 01:24:44 UTC. The latest observed scheduled Current-Form Forward remains [#48691188516](https://github.com/MaksimBlud/football-ai/actions/runs/48691188516), 2026-12-11 01:34:02 UTC. No later `event=schedule` run for these three workflow paths was present in the checked run pages as of 11:51 UTC; no cause is inferred.
+- The 2026-12-11 04:03 Source Capture run [#48710322017](https://github.com/MaksimBlud/football-ai/actions/runs/48710322017) is a `pull_request` validation on #1156, not a scheduled live capture; its live source/artifact steps were skipped. The related Current-Form Forward run [#48710398555](https://github.com/MaksimBlud/football-ai/actions/runs/48710398555) is a `workflow_run` event and was skipped. Do not count either as new prospective data capture.
+- GitHub reports `protected=false` for main. Thus HUMAN-MERGE is not enforced by branch protection/required checks at the GitHub branch level. No repository settings were changed; the manual merge boundary remains mandatory.
+- Root default-deny [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, unmerged, and mergeable at exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; 9/9 exact-head checks remain SUCCESS. Main therefore still contains the prior live-capable workflow configuration until the user performs the manual merge.
+
