@@ -14,6 +14,7 @@ from serie_a_v2_current_form_source_capture import (
     CURRENT_SEASON,
     CURRENT_URL,
     MANIFEST_FILENAME,
+    MAX_CURRENT_CSV_BYTES,
     MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
     REQUIRED_COLUMNS,
     capture_source_archive,
@@ -331,18 +332,31 @@ def test_gate_open_captures_only_prior_day_rows_and_keeps_target_evaluation_clos
     class Response:
         status_code = 200
         url = CURRENT_URL
-        content = raw
+        headers = {"Content-Length": str(len(raw))}
+
+        def __init__(self):
+            self.closed = False
+
         def raise_for_status(self):
             return None
 
+        def iter_content(self, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield raw
+
+        def close(self):
+            self.closed = True
+
+    response = Response()
     report = capture_source_archive(
         output_dir=tmp_path,
         client=FakeQuery(event_rows(30)),
         now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
-        get=lambda url, timeout, **_kwargs: Response(),
+        get=lambda url, timeout, **_kwargs: response,
         history_fetch=fake_history,
         clock=lambda: next(source_times),
     )
+    assert response.closed is True
     assert report["feature_source_gate"]["passed"] is True
     assert report["feature_source_gate"]["observed_completed_primary_events"] == 30
     assert report["feature_source_gate"]["score_or_result_fields_selected_for_gate"] is False
@@ -521,10 +535,22 @@ def test_source_capture_rejects_same_count_different_fixture_identity_before_his
     class Response:
         status_code = 200
         url = CURRENT_URL
-        content = raw
+        headers = {"Content-Length": str(len(raw))}
+
+        def __init__(self):
+            self.closed = False
 
         def raise_for_status(self):
             return None
+
+        def iter_content(self, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield raw
+
+        def close(self):
+            self.closed = True
+
+    response = Response()
 
     def forbidden_history(**_kwargs):
         calls.append("history")
@@ -536,11 +562,12 @@ def test_source_capture_rejects_same_count_different_fixture_identity_before_his
             output_dir=output_dir,
             client=FakeQuery(event_rows(30)),
             now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
-            get=lambda url, timeout, **_kwargs: calls.append("current-csv") or Response(),
+            get=lambda url, timeout, **_kwargs: calls.append("current-csv") or response,
             history_fetch=forbidden_history,
         )
 
     assert calls == ["current-csv"]
+    assert response.closed is True
     assert not output_dir.exists()
 
 
@@ -655,18 +682,25 @@ def test_current_form_source_rejects_redirected_response_before_body_or_archive(
         def __init__(self):
             self.status_code = status_code
             self.url = response_url
+            self.headers = {}
+            self.closed = False
 
         def raise_for_status(self):
             return None
 
-        @property
-        def content(self):
+        def iter_content(self, chunk_size):
             pytest.fail("redirected response body must not be read")
 
-    def fake_get(url, *, timeout, allow_redirects):
-        calls.append((url, timeout, allow_redirects))
+        def close(self):
+            self.closed = True
+
+    redirected_response = RedirectedResponse()
+
+    def fake_get(url, *, timeout, allow_redirects, stream):
+        calls.append((url, timeout, allow_redirects, stream))
         assert allow_redirects is False
-        return RedirectedResponse()
+        assert stream is True
+        return redirected_response
 
     def forbidden_history(**_kwargs):
         pytest.fail("historical CSV downloads must not start after source-origin failure")
@@ -681,7 +715,96 @@ def test_current_form_source_rejects_redirected_response_before_body_or_archive(
             history_fetch=forbidden_history,
         )
 
-    assert calls == [(CURRENT_URL, 30, False)]
+    assert calls == [(CURRENT_URL, 30, False, True)]
+    assert redirected_response.closed is True
+    assert not output_dir.exists()
+
+
+def test_current_source_rejects_oversized_content_length_before_reading_body(tmp_path):
+    calls = []
+
+    class Response:
+        status_code = 200
+        url = CURRENT_URL
+        headers = {"Content-Length": str(MAX_CURRENT_CSV_BYTES + 1)}
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, chunk_size):
+            calls.append("body-read")
+            pytest.fail("oversized Content-Length must be rejected before body streaming")
+
+        def close(self):
+            self.closed = True
+
+    response = Response()
+
+    def fake_get(url, *, timeout, allow_redirects, stream):
+        calls.append((url, timeout, allow_redirects, stream))
+        return response
+
+    output_dir = tmp_path / "oversized-content-length"
+    with pytest.raises(ValueError, match="exceeds byte limit"):
+        capture_source_archive(
+            output_dir=output_dir,
+            client=FakeQuery(event_rows(30)),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=fake_get,
+            history_fetch=lambda **_kwargs: pytest.fail("history download must not start"),
+        )
+
+    assert calls == [(CURRENT_URL, 30, False, True)]
+    assert response.closed is True
+    assert not output_dir.exists()
+
+
+def test_current_source_rejects_oversized_chunked_body_at_first_excess_chunk(tmp_path):
+    expected_chunk_size = 64 * 1024
+    expected_chunks = MAX_CURRENT_CSV_BYTES // expected_chunk_size + 1
+    state = {"yielded": 0}
+
+    class Response:
+        status_code = 200
+        url = CURRENT_URL
+        headers = {}
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, *, chunk_size):
+            assert chunk_size == expected_chunk_size
+            for _ in range(expected_chunks + 5):
+                state["yielded"] += 1
+                yield b"x" * expected_chunk_size
+
+        def close(self):
+            self.closed = True
+
+    response = Response()
+
+    def fake_get(url, *, timeout, allow_redirects, stream):
+        assert (url, timeout, allow_redirects, stream) == (CURRENT_URL, 30, False, True)
+        return response
+
+    output_dir = tmp_path / "oversized-chunked-body"
+    with pytest.raises(ValueError, match="exceeds byte limit"):
+        capture_source_archive(
+            output_dir=output_dir,
+            client=FakeQuery(event_rows(30)),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=fake_get,
+            history_fetch=lambda **_kwargs: pytest.fail("history download must not start"),
+        )
+
+    assert state["yielded"] == expected_chunks
+    assert response.closed is True
     assert not output_dir.exists()
 
 @pytest.mark.parametrize("bad_result", ["", "X", "P"])

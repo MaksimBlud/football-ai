@@ -56,6 +56,39 @@ REQUIRED_COLUMNS = (
 NUMERIC_COLUMNS = ("FTHG", "FTAG", "HC", "AC", "HY", "AY", "HR", "AR")
 V2_ONLY_ALIASES = {"Atalanta BC": "Atalanta"}
 
+
+def _read_bounded_current_season_response(response: Any) -> bytes:
+    """Read the current-season CSV incrementally without buffering an oversized body."""
+    headers = getattr(response, "headers", {})
+    if headers is None:
+        headers = {}
+    if not isinstance(headers, Mapping):
+        raise ValueError("current-season source response headers are malformed")
+    declared_length = headers.get("Content-Length")
+    if declared_length is not None:
+        length_token = str(declared_length).strip()
+        if not length_token.isascii() or not length_token.isdecimal():
+            raise ValueError("current-season source response has invalid Content-Length")
+        if int(length_token) > MAX_CURRENT_CSV_BYTES:
+            raise ValueError("current-season source response exceeds byte limit")
+
+    iter_content = getattr(response, "iter_content", None)
+    if not callable(iter_content):
+        raise ValueError("current-season source response does not support bounded streaming")
+
+    body = bytearray()
+    for chunk in iter_content(chunk_size=64 * 1024):
+        if not chunk:
+            continue
+        if not isinstance(chunk, (bytes, bytearray)):
+            raise ValueError("current-season source response yielded a non-byte chunk")
+        if len(body) + len(chunk) > MAX_CURRENT_CSV_BYTES:
+            raise ValueError("current-season source response exceeds byte limit")
+        body.extend(chunk)
+    if not body:
+        raise ValueError("current-season source response is empty")
+    return bytes(body)
+
 _CURRENT_DATE_TOKEN = re.compile(
     r"(?:0[1-9]|[12][0-9]|3[01])/(?:0[1-9]|1[0-2])/[0-9]{4}"
 )
@@ -486,11 +519,16 @@ def capture_source_archive(
 
     # Fetch and match the current-season fixture identities before spending any
     # historical-source download budget or creating an output directory.
-    response = get(CURRENT_URL, timeout=30, allow_redirects=False)
-    response.raise_for_status()
-    if getattr(response, "status_code", None) != 200 or getattr(response, "url", None) != CURRENT_URL:
-        raise ValueError("current-season source response URL or status mismatch")
-    raw = response.content
+    response = get(CURRENT_URL, timeout=30, allow_redirects=False, stream=True)
+    try:
+        response.raise_for_status()
+        if getattr(response, "status_code", None) != 200 or getattr(response, "url", None) != CURRENT_URL:
+            raise ValueError("current-season source response URL or status mismatch")
+        raw = _read_bounded_current_season_response(response)
+    finally:
+        close_response = getattr(response, "close", None)
+        if callable(close_response):
+            close_response()
     observed_raw = clock()
     if not isinstance(observed_raw, datetime) or observed_raw.tzinfo is None or observed_raw.utcoffset() is None:
         raise ValueError("current-season source observation clock must have a real UTC offset")
