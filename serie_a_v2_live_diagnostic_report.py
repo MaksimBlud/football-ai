@@ -92,8 +92,10 @@ def _source_codes() -> list[str]:
     return historical
 
 
-def _read_bounded_public_csv(response, *, max_bytes: int = MAX_HISTORICAL_CSV_BYTES) -> bytes:
+def _read_bounded_public_csv(response, *, max_bytes: int | None = None) -> bytes:
     """Read public source bytes incrementally and enforce the cap before buffering."""
+    if max_bytes is None:
+        max_bytes = MAX_HISTORICAL_CSV_BYTES
     if type(max_bytes) is not int or max_bytes <= 0:
         raise ValueError("invalid historical CSV byte limit")
     headers = getattr(response, "headers", {}) or {}
