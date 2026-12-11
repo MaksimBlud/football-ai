@@ -626,3 +626,60 @@ def test_current_form_identity_metadata_reader_rejects_noncanonical_context_befo
 
     assert calls == []
 
+
+
+@pytest.mark.parametrize(
+    "response_kind",
+    ["http_downgrade", "cross_host", "different_path", "missing_url", "redirect_status"],
+)
+def test_current_form_source_rejects_redirected_response_before_body_or_archive(
+    tmp_path, response_kind
+):
+    expected_url = CURRENT_URL
+    if response_kind == "http_downgrade":
+        response_url, status_code = expected_url.replace("https://", "http://", 1), 200
+    elif response_kind == "cross_host":
+        response_url, status_code = expected_url.replace(
+            "www.football-data.co.uk", "untrusted.example", 1
+        ), 200
+    elif response_kind == "different_path":
+        response_url, status_code = expected_url.replace("/I1.csv", "/other.csv", 1), 200
+    elif response_kind == "missing_url":
+        response_url, status_code = None, 200
+    else:
+        response_url, status_code = expected_url, 302
+
+    calls = []
+
+    class RedirectedResponse:
+        def __init__(self):
+            self.status_code = status_code
+            self.url = response_url
+
+        def raise_for_status(self):
+            return None
+
+        @property
+        def content(self):
+            pytest.fail("redirected response body must not be read")
+
+    def fake_get(url, *, timeout, allow_redirects):
+        calls.append((url, timeout, allow_redirects))
+        assert allow_redirects is False
+        return RedirectedResponse()
+
+    def forbidden_history(**_kwargs):
+        pytest.fail("historical CSV downloads must not start after source-origin failure")
+
+    output_dir = tmp_path / "redirected-current-source"
+    with pytest.raises(ValueError, match="source response URL or status mismatch"):
+        capture_source_archive(
+            output_dir=output_dir,
+            client=FakeQuery(event_rows(30)),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=fake_get,
+            history_fetch=forbidden_history,
+        )
+
+    assert calls == [(CURRENT_URL, 30, False)]
+    assert not output_dir.exists()
