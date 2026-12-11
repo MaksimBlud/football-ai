@@ -142,13 +142,17 @@ def test_public_free_history_never_downloads_protected_2026_27_outcomes():
     class Response:
         status_code = 200
         content = csv_completed
-    def fake_get(url, timeout):
-        calls.append((url, timeout))
+        def __init__(self, url):
+            self.url = url
+    def fake_get(url, timeout, allow_redirects):
+        calls.append((url, timeout, allow_redirects))
+        assert allow_redirects is False
         assert url.startswith(PUBLIC_BASE + "/") and url.endswith("/I1.csv")
         assert f"/{current}/" not in url
-        return Response()
+        return Response(url)
     history, audit = fetch_public_history(get=fake_get)
     assert len(calls) == 10
+    assert all(call[2] is False for call in calls)
     assert len(audit) == len(calls)
     assert len(history) == 3*len(calls)
     assert all(x["csv_sha256"] and x["source_observed_at_utc"] for x in audit)
@@ -188,3 +192,31 @@ def test_real_quote_diagnostic_refuses_both_teams_without_prior_match_history():
     assert report["per_fixture_feature_coverage"][0]["observed_frozen_feature_count"] == 0
     assert report["no_bet"] is True
     assert report["supabase_writes"] == report["paid_provider_requests"] == 0
+
+
+@pytest.mark.parametrize("wrong_url_kind", ["http_downgrade", "cross_host", "different_path"])
+def test_public_history_rejects_redirected_response_url_before_archiving(tmp_path, wrong_url_kind):
+    expected_url = f"{PUBLIC_BASE}/{_source_codes()[0]}/I1.csv"
+    if wrong_url_kind == "http_downgrade":
+        response_url = expected_url.replace("https://", "http://", 1)
+    elif wrong_url_kind == "cross_host":
+        response_url = expected_url.replace("www.football-data.co.uk", "evil.example", 1)
+    else:
+        response_url = expected_url.replace("/I1.csv", "/unexpected.csv", 1)
+    csv_bytes = history_fixture().to_csv(index=False).encode()
+    calls = []
+
+    class RedirectedResponse:
+        status_code = 200
+        content = csv_bytes
+        url = response_url
+
+    def fake_get(url, timeout, allow_redirects):
+        calls.append((url, timeout, allow_redirects))
+        return RedirectedResponse()
+
+    with pytest.raises(RuntimeError, match="response URL mismatch"):
+        fetch_public_history(get=fake_get, capture_dir=tmp_path)
+
+    assert calls == [(expected_url, 30, False)]
+    assert list(tmp_path.iterdir()) == []
