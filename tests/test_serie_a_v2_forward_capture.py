@@ -248,6 +248,44 @@ def test_future_quote_clock_rejected_without_external_requests():
         )
 
 
+@pytest.mark.parametrize(
+    ("status_code", "response_url", "history"),
+    [
+        (302, "https://api.github.com/repos/MaksimBlud/football-ai/actions/artifacts?name=serie-a-v2-free-real-quote-diagnostic&per_page=100&page=1", ()),
+        (200, "https://attacker.example/forged-github-metadata", (object(),)),
+        (200, "https://api.github.com/repos/MaksimBlud/football-ai/actions/artifacts?name=serie-a-v2-free-real-quote-diagnostic&per_page=100&page=1", (object(),)),
+    ],
+)
+def test_github_source_metadata_rejects_redirects_and_noncanonical_responses(
+    monkeypatch, status_code, response_url, history
+):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+
+    class Response:
+        def __init__(self):
+            self.status_code = status_code
+            self.url = response_url
+            self.history = history
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            raise AssertionError("redirected or noncanonical metadata must not be parsed")
+
+    calls = []
+
+    def redirect_get(url, headers, timeout, **kwargs):
+        calls.append((url, kwargs))
+        return Response()
+
+    with pytest.raises(ValueError, match="exact HTTP 200 without redirects"):
+        discover_archives(token="synthetic-token", get=redirect_get)
+
+    assert len(calls) == 1
+    assert calls[0][1] == {"allow_redirects": False}
+
+
 def test_github_source_catalog_requires_main_sha_and_does_not_trust_missing_digest(monkeypatch):
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     class Response:
@@ -256,7 +294,7 @@ def test_github_source_catalog_requires_main_sha_and_does_not_trust_missing_dige
         def raise_for_status(self): pass
         def json(self): return self.data
     calls=[]
-    def get(url,headers,timeout):
+    def get(url,headers,timeout, **kwargs):
         calls.append(url)
         return Response({"total_count": 2, "artifacts": [
             {"id": 123, "name": ARTIFACT_NAME,"expired":False,
@@ -272,7 +310,7 @@ def test_github_source_catalog_requires_main_sha_and_does_not_trust_missing_dige
     assert [x["artifact_id"] for x in rows] == [123]
     assert len(calls) == 1
 
-    def invalid(url,headers,timeout):
+    def invalid(url,headers,timeout, **kwargs):
         return Response({"total_count": 1, "artifacts": [
             {"id": 125, "name": ARTIFACT_NAME,"expired":False,
              "workflow_run":{"head_branch":"main", "id":456,"head_sha":"a"*40},
@@ -336,7 +374,7 @@ def test_successful_exact_source_workflow_and_prequote_completion_required(monke
     )
     hits = []
 
-    def get(url, headers, timeout):
+    def get(url, headers, timeout, **kwargs):
         hits.append(url)
         if url.endswith("/actions/runs/456"):
             return Response(valid_run)
@@ -376,7 +414,7 @@ def test_successful_exact_source_workflow_and_prequote_completion_required(monke
         ({"event": "workflow_run"}, "verified original V2 collector"),
         ({"run_attempt": 0}, "invalid attempt"),
     ]:
-        def bad_run_get(url, headers, timeout):
+        def bad_run_get(url, headers, timeout, **kwargs):
             if url.endswith("/actions/runs/456"):
                 return Response({**valid_run, **altered})
             return Response({"total_count": 1, "jobs": [valid_job]})
@@ -398,7 +436,7 @@ def test_successful_exact_source_workflow_and_prequote_completion_required(monke
         ({"id": 0}, "invalid id"),
         ({"completed_at": "2026-10-14T06:00:00Z"}, "finished before quote"),
     ]:
-        def bad_job_get(url, headers, timeout):
+        def bad_job_get(url, headers, timeout, **kwargs):
             if url.endswith("/actions/runs/456"):
                 return Response(valid_run)
             return Response({"total_count": 1, "jobs": [{**valid_job, **altered}]})
@@ -413,7 +451,7 @@ def test_successful_exact_source_workflow_and_prequote_completion_required(monke
         {"type": "dir"},
         {"sha": "0" * 40},
     ]:
-        def bad_workflow_get(url, headers, timeout):
+        def bad_workflow_get(url, headers, timeout, **kwargs):
             if url.endswith("/actions/runs/456"):
                 return Response(valid_run)
             if url.endswith("/actions/runs/456/jobs?per_page=100"):
@@ -434,7 +472,7 @@ def test_successful_exact_source_workflow_and_prequote_completion_required(monke
         {"type": "dir"},
         {"sha": "0" * 40},
     ]:
-        def bad_script_get(url, headers, timeout):
+        def bad_script_get(url, headers, timeout, **kwargs):
             if url.endswith("/actions/runs/456"):
                 return Response(valid_run)
             if url.endswith("/actions/runs/456/jobs?per_page=100"):
@@ -448,7 +486,7 @@ def test_successful_exact_source_workflow_and_prequote_completion_required(monke
                 token="test-token", get=bad_script_get,
             )
 
-    def truncated_jobs_get(url, headers, timeout):
+    def truncated_jobs_get(url, headers, timeout, **kwargs):
         if url.endswith("/actions/runs/456"):
             return Response(valid_run)
         return Response({"total_count": 2, "jobs": [valid_job]})
@@ -458,7 +496,7 @@ def test_successful_exact_source_workflow_and_prequote_completion_required(monke
             token="test-token", get=truncated_jobs_get,
         )
 
-    def duplicate_jobs_get(url, headers, timeout):
+    def duplicate_jobs_get(url, headers, timeout, **kwargs):
         if url.endswith("/actions/runs/456"):
             return Response(valid_run)
         return Response({"total_count": 2, "jobs": [valid_job, valid_job]})
@@ -516,7 +554,7 @@ def test_catalog_rejects_missing_parent_run_identity_even_with_valid_digest(monk
             ]}
     with pytest.raises(ValueError,match="missing GitHub parent run identity"):
         discover_archives(token="test-token",
-                          get=lambda url,headers,timeout:Response())
+                          get=lambda url,headers,timeout, **kwargs:Response())
 
 
 def _fully_verified_parent(archive, quote_time, completed="2026-10-13T15:01:00Z"):
@@ -1401,7 +1439,7 @@ def test_discover_quote_capture_runs_uses_exact_successful_snapshot_job_window(m
         def raise_for_status(self): pass
         def json(self): return self.data
 
-    def get(url, headers, timeout):
+    def get(url, headers, timeout, **kwargs):
         calls.append(url)
         return Response(responses.pop(0))
 
@@ -1440,7 +1478,7 @@ def test_discover_quote_capture_runs_rejects_incomplete_run_catalog_before_job_l
         def json(self):
             return catalog
 
-    def get(url, headers, timeout):
+    def get(url, headers, timeout, **kwargs):
         calls.append(url)
         return Response()
 
@@ -1862,7 +1900,7 @@ def test_discover_quote_capture_runs_rejects_quote_workflow_blob_mismatch(monkey
         def __init__(self, data): self.data = data
         def raise_for_status(self): pass
         def json(self): return self.data
-    def get(_url, headers, timeout): return Response(responses.pop(0))
+    def get(_url, headers, timeout, **kwargs): return Response(responses.pop(0))
     with pytest.raises(ValueError, match="quote capture workflow YAML blob"):
         discover_quote_capture_runs(token="test-token", get=get)
 
@@ -2077,7 +2115,7 @@ def test_original_source_artifact_catalog_rejects_truncated_page_before_parent_l
     url = f"{forward_capture.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
     calls = []
 
-    def get(requested_url, headers, timeout):
+    def get(requested_url, headers, timeout, **kwargs):
         calls.append(requested_url)
         assert requested_url == url
         return Response()
@@ -2107,7 +2145,7 @@ def test_original_source_artifact_catalog_rejects_duplicate_ids_across_pages():
     }
     calls = []
 
-    def get(url, headers, timeout):
+    def get(url, headers, timeout, **kwargs):
         calls.append(url)
         return Response(pages[url])
 
