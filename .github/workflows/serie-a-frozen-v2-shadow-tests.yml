@@ -17,7 +17,6 @@ on:
       - research/v2-reject-populated-prior-day-current-form-on-1160-20261211-run11
       - research/v2-bounded-current-form-csv-stream-on-1161-20261211-run11
       - research/v2-verify-and-bound-current-form-artifact-zip-on-1162-20261211-run11
-      - research/v2-verify-and-bound-current-form-artifact-zip-on-1162-20261211-run11
       - research/v2-bound-original-forward-zip-on-1163-20261211-run11
     paths:
       - "research/locks/market-anchor-v2-forward-py312.lock"
@@ -81,6 +80,7 @@ on:
       - research/v2-current-form-origin-regressions-on-1159-20261211-run11
       - research/v2-reject-populated-prior-day-current-form-on-1160-20261211-run11
       - research/v2-bounded-current-form-csv-stream-on-1161-20261211-run11
+      - research/v2-verify-and-bound-current-form-artifact-zip-on-1162-20261211-run11
     paths:
       - "research/locks/market-anchor-v2-forward-py312.lock"
       - "tests/test_serie_a_v2_frozen_runtime_lock.py"
