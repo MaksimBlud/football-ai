@@ -9051,3 +9051,21 @@ No artifact bytes, target outcomes, scores or settlements were opened. No new so
 - PR #1159 remains Draft and mergeable, but it is a child of #1156 and must not be merged ahead of its source-rights dependency chain. It is not on main.
 
 No live source request was made by this PR's CI. No Supabase access/write/DDL, quote read, target-outcome read, paid provider request, model inference/training, production `.pkl` change, model/feature/weight/contract change, or merge occurred.
+
+
+## 2026-12-11 11:51 UTC — DataWorld Sports source candidate HOLD
+
+### New public-source audit
+
+- Reviewed only the official [DataWorld homepage](https://sports.data-world.app/), [sample description](https://sports.data-world.app/sample), [pricing/schema page](https://sports.data-world.app/pricing), and [terms](https://sports.data-world.app/terms), last updated 2026-12-09. No sample or paid dataset was downloaded; no account, licence key, provider API, or purchase was used.
+- The public schema has a plausible structural mapping to the unchanged V2 families: match goals/points in `matches.csv` / `team_matches.csv`, and corners/cards in `team_stats.csv`. The public page lists shots, corners, fouls, yellow/red cards, saves and other team statistics. This is schema-level fit only; per-fixture completeness and exact original 19-feature field-definition parity are unverified.
+- The free sample is described as the newest days of each dataset in the same format as paid files, but its exact date span and automated capture/private retention/model-use licence are not explicit on the reviewed pages. It is not proven to contain the complete last-5/last-10 rolling history for every club.
+- The only listed football purchase is a 2026/27 snapshot for **US$12**. Terms say the files are as built on the purchase day; later matches are not included and a newer build requires another purchase. This is not a free continuous source. No purchase was made.
+- Purchased-file terms permit research, analysis and the buyer's own models, including internal business models, but are personal and non-transferable; reselling, republishing, sharing the files and building a competing data product are prohibited. Public terms do not name upstream football providers and state DataWorld is not affiliated with or licensed by leagues, clubs, federations or data providers. Public-output scope remains unresolved.
+- No per-record first-observed/correction timestamps or public SHA manifest were verified. A future authorized local capture would still need its own exact source bytes, capture timestamp and SHA-256 before quote admission.
+- Decision: `HOLD_NO_FREE_CONTINUOUS_SOURCE_AUTHORIZED`. No source integration, capture, feature calculation or inference is authorized by this screen.
+
+### Exact frozen and safety boundary
+
+The candidate SHA, 19-feature order, 20×2 weights, scaler/imputer, training fingerprint, `active_lambda=0`, `shadow_residual_lambda=1`, historical stability gate and 30-primary-completed-event target-outcome gate remain unchanged. No source sample, paid data, score/result row, Supabase record, quote, inference, or production artifact was accessed or changed.
+
