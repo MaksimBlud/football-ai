@@ -1,0 +1,92 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_AUDIT_V1",
+  "candidate": {
+    "experiment_id": "MARKET_ANCHOR_1X2_V2",
+    "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "weights_shape": [
+      20,
+      2
+    ],
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1,
+    "stability_gate_passed": false,
+    "automatic_promotion": false
+  },
+  "source": {
+    "name": "Sports Data Vault football datasets",
+    "official_data_url": "https://sportsdatavault.com/en/data/",
+    "official_terms_url": "https://sportsdatavault.com/en/terms",
+    "review_time_utc": "2026-12-11T04:52:00Z",
+    "data_page_last_updated": "2026-12-10",
+    "refresh": {
+      "stated_cadence": "daily at 09:00 Hong Kong time with previous day's data",
+      "free_sample_refresh_cadence": "UNVERIFIED"
+    },
+    "free_sample": {
+      "price_usd": 0,
+      "stated_window_days": 7,
+      "stated_size_mb": 9.9,
+      "exact_serie_a_coverage_verified": false,
+      "includes_full_season_history": false,
+      "repeatable_daily_access_verified": false,
+      "explicit_sample_specific_license_terms": false
+    },
+    "full_current_season": {
+      "season": "2026-2027",
+      "single_season_price_usd": 19,
+      "monthly_price_usd": 10,
+      "full_archive_price_usd": 99,
+      "published_file_size_mb": 136.5,
+      "published_match_rows": 44585,
+      "published_match_stats_rows": 29778,
+      "published_raw_snapshot_days": 98,
+      "raw_snapshot_range": "2026-09-03 through 2026-12-09",
+      "price_and_coverage_are_page_metadata_not_downloaded_data": true
+    },
+    "schema": {
+      "matches_include_kickoff_utc_and_full_time_score": true,
+      "match_stats_include_corners_and_cards": true,
+      "top_five_league_coverage_back_to": "2025-08",
+      "all_competition_coverage_from": "2026-09",
+      "exact_serie_a_per_fixture_coverage_verified": false,
+      "exact_original_v2_19_feature_parity_verified": false,
+      "per_record_first_observed_timestamp_documented": false,
+      "per_record_correction_timestamp_documented": false,
+      "raw_daily_snapshots_in_full_dataset": true,
+      "raw_daily_snapshots_in_free_sample_verified": false
+    }
+  },
+  "rights_and_provenance": {
+    "data_page_claims_single_user_research_use": true,
+    "data_page_prohibits_redistribution_resale_public_rehosting": true,
+    "terms_license_explicitly_covers_purchased_files": true,
+    "free_sample_specific_license_scope_explicit": false,
+    "internal_ai_ml_research_permission_documented": false,
+    "frozen_model_inference_permission_documented": false,
+    "durable_private_raw_storage_retention_permission_documented": false,
+    "automated_daily_capture_permission_documented": false,
+    "third_party_upstream_rights_cleared": false,
+    "provider_affiliation_or_license_from_livescore": false,
+    "authorization_evidence": null,
+    "source_before_quote_local_receipt_sha_feasible": true,
+    "source_before_quote_local_receipt_sha_tested": false,
+    "upstream_first_publication_and_correction_history_documented": false
+  },
+  "decision": "HOLD_FREE_SAMPLE_SCOPE_AND_AUTOMATION_RIGHTS_AND_HISTORY_COVERAGE_UNVERIFIED",
+  "evidence_boundary": {
+    "documentation_only_review": true,
+    "account_or_key_created": false,
+    "api_requests_made": false,
+    "free_sample_downloaded": false,
+    "paid_plan_or_provider_credit_used": false,
+    "dataset_assets_downloaded": false,
+    "match_rows_opened": false,
+    "feature_calculation_run": false,
+    "inference_run": false,
+    "supabase_accessed": false,
+    "target_outcomes_read": false,
+    "main_updated": false,
+    "production_pickle_changed": false
+  }
+}
