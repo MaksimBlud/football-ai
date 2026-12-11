@@ -1,3 +1,40 @@
+## 2026-12-11 17:02 UTC — current-form row-integrity restack and exact-head CI
+
+This addendum covers only the original `MARKET_ANCHOR_1X2_V2`. It records source-integrity work and pre-match metadata; it does not open or evaluate any target outcome.
+
+### Fresh main and actual scheduled V2 runs
+
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; main `PROJECT_CONTINUITY.md` still has the 2026-10-18 checkpoint.
+- Latest main Current-Form Source Capture remains run [#48651440677](https://github.com/MaksimBlud/football-ai/actions/runs/48651440677), completed 2026-12-10 21:27:57 UTC. Its log reports 140 prior-day current-season rows, 10 frozen old-season CSVs, 11 source files, candidate SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, and archive ZIP SHA-256 `7e8a8ae278350f84bdf646315b3e31d465ba7a4edca5e43626618ffc90d0ce2d`.
+- Original Forward-Only [#48689911080](https://github.com/MaksimBlud/football-ai/actions/runs/48689911080) completed SUCCESS on exact main SHA: 71 tests, 3,800 historical results, 10 pre-prospective source files, source SHA verified, `quotes_seen=0`, `future_quotes_checked=0`, `forecasts_created=0`, zero paid calls and zero Supabase writes.
+- Current-Form Forward-Only [#48691188516](https://github.com/MaksimBlud/football-ai/actions/runs/48691188516) completed SUCCESS on exact main SHA: 53 tests, 140 current-form rows, 3,940 total historical rows; verified parent #48651440677 and source artifact #16458926010; `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, zero paid calls and zero production/Supabase writes. Output ZIP SHA-256 `4662962e628eaa7d0c10edc881e956f1c1d9e95c3dff04a0eb6ab04d27f957b5`.
+- No newer scheduled main V2 Source Capture / Original Forward / Current-Form Forward run was visible in the checked schedule history by 2026-12-11 17:00 UTC. Workflows remain active; this is an absence-of-run observation, not proof they are disabled. No dispatch or schedule edit was made.
+- The current-form source artifact remains quarantined and unopened because source authorization and private-retention rights remain unresolved.
+
+### Read-only Supabase pre-match/identity audit
+
+- `public.odds_snapshots`: 3,966 total rows; 3,915 satisfy `snapshot_time_utc < created_at < commence_time_utc`; 327 unique strictly pre-match event identities; zero future events have a strictly pre-kickoff quote. Latest strict snapshot: 2026-10-13 14:48:53 UTC.
+- `public.league_finished_results`, Serie A 2026/27: 143 raw rows and 143 raw fixture identities; 140 canonical identities after the existing V2 alias `Atalanta BC → Atalanta`; 3 rows contain that alias; dates 2026-08-22 through 2026-12-07. Only date and home/away identity metadata were selected; no score/result/settlement fields were selected.
+- The 140 count is a feature-input/source gate only. The separate prospective target-outcome evaluation gate remains 0/30 and CLOSED.
+
+### New source-row integrity restack: PR #1161
+
+- Existing PR #1076 contains this fix but is stacked on the older #1074 chain. The current #1160 source parser still skipped every strictly prior-day row whose `FTR` was not H/D/A, even when score/stat cells were populated.
+- New Draft [PR #1161](https://github.com/MaksimBlud/football-ai/pull/1161) restacks the same narrow correction onto #1160 exact HEAD `4f3f5c21e41f9625259b0af1d4e569a48d946f4c`. New exact HEAD: `8523830aa094c3ef277e7425aeae02f8481266fc`.
+- A prior-day row with invalid/blank result is now skipped only if all eight score/stat count cells are blank. If any count is populated without valid H/D/A, the source parser fails closed. Same-day/future row tails remain un-tokenized.
+- Added three parameterized invalid-result cases (blank, X, P) and one genuinely blank incomplete-row case. Updated the forward reader's exact source-capture script blob pin to `e25ed0e16f10c166bf3ca3d51703e6aa52942718`.
+- Exact-head CI: [push Frozen V2 Shadow Tests #48831313426](https://github.com/MaksimBlud/football-ai/actions/runs/48831313426) SUCCESS (375 source-first/regression tests, 52 rights/preflight tests, production `.pkl` diff guard PASS); [PR Frozen V2 Shadow Tests #48831322842](https://github.com/MaksimBlud/football-ai/actions/runs/48831322842) SUCCESS; [Market Anchor V2 Shadow Validation #48831322817](https://github.com/MaksimBlud/football-ai/actions/runs/48831322817) SUCCESS (12 frozen-contract tests, 388 prospective/source-first tests, production artifact guard PASS); [Current-Form Source Capture #48831322792](https://github.com/MaksimBlud/football-ai/actions/runs/48831322792) SUCCESS (111 tests). Live rights preflight, download budget, source capture, and artifact upload steps were SKIPPED in PR CI.
+- PR #1161 remains Draft/open, based on #1160, and is HUMAN-MERGE only. It is not model-performance evidence.
+
+### Merge and scientific status
+
+- Root [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119), exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`, remains open/unmerged with 8/8 exact-head checks SUCCESS. Main reports `protected=false`; manual review is therefore not technically enforced by branch protection.
+- Source rights remain HOLD; authorization is null. Do not open/reuse the quarantined raw source archive.
+- Frozen candidate remains unchanged: 19 ordered features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`, historical stability FAILED. Prospective gate remains 0/30. No Brier/LogLoss comparison or V2-over-market claim is available.
+- No merge, main update, production `.pkl` change, model weight/contract change, Supabase write/DDL, paid API call, target-outcome read, schedule edit, or other-agent configuration change occurred.
+
+---
+
 ## 2026-12-11 09:06 UTC — fresh main, exact-head replay hold, and pre-match quote recheck
 
 This addendum covers only the original `MARKET_ANCHOR_1X2_V2`. It does not change the frozen model or evaluate any target outcome.
