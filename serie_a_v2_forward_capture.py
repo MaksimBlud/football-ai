@@ -174,7 +174,13 @@ def _github_json(url: str, *, token: str, get=requests.get) -> dict:
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-    }, timeout=30)
+    }, timeout=30, allow_redirects=False)
+    if (
+        getattr(r, "status_code", 200) != 200
+        or getattr(r, "url", url) != url
+        or getattr(r, "history", ())
+    ):
+        raise ValueError("GitHub metadata API must return exact HTTP 200 without redirects")
     r.raise_for_status()
     data = r.json()
     if not isinstance(data, dict):
