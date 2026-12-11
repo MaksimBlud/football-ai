@@ -8789,3 +8789,55 @@ This checkpoint is restricted to the unchanged original `MARKET_ANCHOR_1X2_V2`. 
 - Frozen candidate remains unchanged at SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`: 19 ordered features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`, historical stability FAILED. No independent prospective Brier/LogLoss comparison exists and no superiority claim is supported.
 
 No main update/merge, production `.pkl` change, Supabase write/DDL, paid request, target-outcome read, refit, threshold tuning, promotion, schedule change, or other-agent configuration change occurred in this checkpoint.
+
+
+## 2026-12-11 run11 — fresh Original V2 runtime, rights and source-candidate recheck
+
+This is a documentation-only update on the existing continuity PR branch. Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; no main update or merge was performed.
+
+### Exact main runtime evidence
+
+- Original Forward-Only [run #48689911080](https://github.com/MaksimBlud/football-ai/actions/runs/48689911080), main SHA above, completed SUCCESS at 2026-12-11 01:24:44 UTC. Its log reports `forecasts_created=0`, `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `eligible_for_frozen_prospective_cohort=false`, `supabase_writes=0`, and `paid_provider_calls=0`. It verified 3,800 historical results and 10 pre-prospective source files. The run output artifact is #16476625106, SHA-256 `ab73dfcd91992fb6427b7d957a6a0e4aa5fe65f80d72fc5e8d268a4ab1157c9e`.
+- Current-Form Forward-Only [run #48691188516](https://github.com/MaksimBlud/football-ai/actions/runs/48691188516), same main SHA, completed SUCCESS at 2026-12-11 01:34:02 UTC. Its log reports `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, `production_or_supabase_writes=0`, and `paid_provider_calls=0`. The source parent is run #48651440677, artifact #16458926010, with 140 current-season history rows and 3,940 total historical rows. The forward output artifact is #16477350413, SHA-256 `4662962e628eaa7d0c10edc881e956f1c1d9e95c3dff04a0eb6ab04d27f957b5`.
+- Current-Form Source Capture [run #48651440677](https://github.com/MaksimBlud/football-ai/actions/runs/48651440677) completed SUCCESS at 2026-12-10 21:27:57 UTC. This was an actual main-branch source capture; its rights remain unapproved by the project rights manifest. Do not treat workflow success as source authorization.
+- Free Real-Quote Diagnostic [run #48662895184](https://github.com/MaksimBlud/football-ai/actions/runs/48662895184) completed SUCCESS, but the Original Forward log shows zero quotes and zero forecasts. No paid quota was used.
+
+### Unchanged pre-match-only Supabase check
+
+A fresh read-only aggregate over `public.odds_snapshots` selected only league and timestamp metadata; it did not select odds, probabilities, results, or settlement.
+
+Strict predicate: `snapshot_time_utc < created_at AND created_at < commence_time_utc`.
+
+- Total snapshots: 3,966.
+- Strict pre-match snapshots: 3,915.
+- Distinct strict pre-match events: 327.
+- Future events with a strict pre-match quote: 0.
+- Latest strict Serie A snapshot: 2026-10-13 14:48:53 UTC.
+
+No protected 2026/27 outcome rows were queried. No Supabase write or DDL occurred.
+
+### Main workflow rights blocker
+
+Main file `.github/workflows/serie-a-v2-current-form-source-capture.yml` has blob SHA `9722416862b42d55ff7181003353c39620f23cf2`. It still has cron `50 5 * * *`, job-wide `SUPABASE_URL` / `SUPABASE_KEY` secrets, and no explicit `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`. Its existing schedule was not changed in this run.
+
+Root default-deny PR [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-draft, mergeable, and unmerged. Exact HEAD: `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; exact pull-request checks: 8/8 SUCCESS. It remains the manual safety handoff before the next scheduled source-capture trigger. No automatic merge is permitted.
+
+### New free-source candidate audit
+
+New Draft PR [#1157](https://github.com/MaksimBlud/football-ai/pull/1157), HEAD `7663caec638aba196d9c2b6cd24fa23cd84c67aa`, adds a documentation-only Sports Data Vault candidate audit. Exact PR checks: 7/7 SUCCESS; branch-push audit: 1/1 SUCCESS.
+
+The official pages show a free Football sample limited to seven days (9.9 MB), while the full 2026/27 season file is paid (US$19 single season; US$10/month; US$99 full archive). The page claims single-user research use and prohibits redistribution/public re-hosting. The Terms explicitly license purchased files for internal research and say the dataset is not affiliated with or licensed by upstream sources such as Livescore. Free-sample repeat access, its specific licence scope, automated capture, durable private retention, internal AI/ML inference, upstream rights, and exact Serie A field coverage remain unverified. Decision: HOLD. No sample or dataset was downloaded.
+
+### Exact open V2 PR checks
+
+- #1119 root default-deny: 8/8 PR checks SUCCESS; open and unmerged.
+- #1154 source-job provenance: 2/2 PR-event checks and 4/4 push-event checks SUCCESS (6 total); Draft, child of #1144.
+- #1156 direct-helper main guards: 3/3 PR-event checks and 3/3 push-event checks SUCCESS (6 total); Draft, child of #1154.
+- #1157 Sports Data Vault source audit: 7/7 PR checks SUCCESS and 1/1 push audit SUCCESS; Draft, independent documentation-only branch from main.
+- #1121 continuity refresh before this update: 7/7 PR-event checks SUCCESS on prior HEAD `d64f594c93bef2d29bb9ee579e9a34f9c281d869`; this new documentation commit requires fresh exact-head CI.
+
+### Frozen V2 state
+
+Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 features; 20×2 weights; `active_lambda=0` market; `shadow_residual_lambda=1` research-only. The latest main forward runs created zero eligible prospective forecasts, so the preregistered 30-primary-completed-forecast outcome gate remains closed. No independent Brier/LogLoss comparison exists and no superiority claim is supported.
+
+No legacy XGBoost revival, model refit, threshold tuning, candidate/production `.pkl` change, paid The Odds API call, betting, Supabase write/DDL, protected outcome read, schedule change, other-agent setting change, or main update occurred.
