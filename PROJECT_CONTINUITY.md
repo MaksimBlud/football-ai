@@ -9140,3 +9140,74 @@ No PR was merged. The root live-workflow hold remains unmerged; the provider-rig
 The original candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, with 19 ordered features, 20×2 weights, `active_lambda=0`, `shadow_lambda=1`, historical stability FAILED and prospective target-outcome gate **0/30**. No Brier/LogLoss comparison is available and no V2-over-market claim is made.
 
 No model/feature/weight/threshold/contract change, production `.pkl` change, Supabase write/DDL, paid API request, target-outcome read, workflow dispatch, merge, main update or schedule/other-agent change occurred.
+
+
+## 2026-12-11 14:50 UTC — exact-head current-form redirect regression and pre-match checkpoint
+
+### Main and frozen candidate
+
+- Fresh canonical main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- Main `PROJECT_CONTINUITY.md` blob: `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`.
+- Frozen candidate blob: `ac1303f6b096664983fbf52443bd0a381b23ba21`; artifact SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
+- Original feature builder blob remains `401b3a0893371bfa4a488ec92a4a54af2678c8f7`; 19 ordered features, 20×2 weights, 3,799 training rows through 2026-06-30, `active_lambda=0`, `shadow_lambda=1`, historical stability FAILED.
+- No feature, weight, scaler, imputer, threshold, candidate, training fingerprint, production `.pkl`, or model contract changed.
+
+### Main workflow and raw-archive blocker
+
+Fresh reads of the exact main workflows confirm:
+- Original Forward cron remains `8 8 * * *`; its only `workflow_run` source is the existing Serie A Odds Snapshots workflow and its job condition requires a successful main `workflow_dispatch` event. This run did not invoke any paid provider.
+- Current-Form Forward cron remains `18 8 * * *`.
+- Current-Form Source Capture cron remains `50 5 * * *`.
+- No schedule was changed.
+
+Main current-form source writer blob `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4` still contains `current_path.write_bytes(raw)` at line 202. Thus the main writer archives the full upstream response rather than only the validated prior-day frame. Keep the existing source artifact quarantined. PR #1144 contains the filtered-archive correction, but it is not on main.
+
+The last actual main scheduled runs remain:
+- Source Capture #48651440677, 2026-12-10 21:26:57 UTC — SUCCESS; capture and artifact-upload steps actually completed.
+- Original Forward #48689911080, 2026-12-11 01:24:44 UTC — SUCCESS; attestation and forward preview steps completed.
+- Current-Form Forward #48691188516, 2026-12-11 01:34:02 UTC — SUCCESS; forward and archive steps completed.
+
+No later V2 scheduled run appeared in the checked schedule-event results for main SHA `84c9f61e...`. All workflow definitions remain active; absence of a later run does not prove they are disabled. The root default-deny hold #1119 is still open/unmerged, so do not trigger any live V2 source/forward path while rights remain unresolved.
+
+### New exact-head PR #1160
+
+[PR #1160](https://github.com/MaksimBlud/football-ai/pull/1160) is a Draft child of #1159. A duplicate parent-branch allowlist entry in its offline validation workflow was removed without changing test behavior.
+
+- Final exact HEAD: `4f3f5c21e41f9625259b0af1d4e569a48d946f4c`.
+- Push #48806943344 — SUCCESS: 371 original V2/source tests and 52 provider-rights/preflight tests passed; production `.pkl` diff guard passed.
+- PR shadow validation #48806953010 — SUCCESS: 12 frozen candidate/runtime tests passed; production model artifact guard passed.
+- PR current-form source workflow #48806953051 — SUCCESS: 107 source-capture tests passed. Rights/private-storage, download-budget, source-capture, and archive-upload steps were SKIPPED; no live source request or artifact upload occurred in this PR run.
+- The allowlist now contains one entry for the exact #1159 parent branch.
+
+### Open dependency chain status
+
+- #1119 root default-deny live-workflow hold: HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; 8/8 exact-head PR workflow runs SUCCESS; open, non-Draft, mergeable; HUMAN-MERGE blocker.
+- #1121 continuity/source-audit PR: HEAD before this addendum `52d34997f107488b6b8a4f7eb652dbadc462d7cf`; 7/7 exact-head PR validation and 2/2 dedicated source-audit push runs SUCCESS; open/unmerged.
+- #1154 source-job completion provenance: HEAD `6b4407c010125b0f162be208a4652de71f25113f`; 4 push and 2 PR exact-head runs SUCCESS; Draft/open.
+- #1156 canonical-main direct-helper guards: HEAD `fa8d0ecadae75777ae063e8e037428f0765740f9`; 3 push and 3 PR exact-head runs SUCCESS; Draft/open.
+- #1159 historical source response-origin guard: HEAD `45823fdf76b6cb84ae2df3cc499365c062403ceb`; push and PR exact-head runs SUCCESS; Draft/open.
+- #1160 current-form response-origin regressions: exact-head 3/3 workflow runs SUCCESS; Draft/open, stacked on #1159.
+- #1144 filtered current-form archive and its ancestors remain unmerged; do not merge children out of order.
+
+### Pre-match-only Supabase checkpoint
+
+One aggregate read-only query selected only league, event identity, snapshot/created/kickoff timestamps from `public.odds_snapshots`. No odds, score, result, settlement, or target-outcome fields were selected.
+
+| League | Snapshots | Strict pre-match | Events | Future strict-quote events |
+|---|---:|---:|---:|---:|
+| Bundesliga | 404 | 394 | 35 | 0 |
+| EPL | 1,151 | 1,135 | 70 | 0 |
+| Eredivisie | 412 | 410 | 39 | 0 |
+| La Liga | 806 | 798 | 52 | 0 |
+| Ligue 1 | 394 | 387 | 35 | 0 |
+| Primeira Liga | 9 | 9 | 9 | 0 |
+| RPL | 156 | 153 | 15 | 0 |
+| Serie A | 625 | 620 | 63 | 0 |
+| Turkey Super Lig | 9 | 9 | 9 | 0 |
+| **Total** | **3,966** | **3,915** | **327** | **0** |
+
+Strict chronology remains `snapshot_time_utc < created_at < commence_time_utc`. Latest strict Serie A quote remains 2026-10-13 14:48:53 UTC. There are no future events with an eligible quote.
+
+### Binding evaluation status and safety
+
+The prospective target-outcome evaluation gate remains **0/30**. No protected 2026/27 outcome was read. Brier Score and LogLoss are not available; no V2-over-market superiority claim is supported. Provider-issued automated source-capture, retention, inference and AI-training rights remain unresolved/unauthorized. No paid request, Supabase write/DDL, workflow dispatch, PR merge, main change, production artifact change, schedule change, or other-agent setting change occurred in this cycle.
