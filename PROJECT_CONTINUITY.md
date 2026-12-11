@@ -8970,3 +8970,51 @@ This checkpoint is limited to the original frozen `MARKET_ANCHOR_1X2_V2`. Main w
 - Prospective eligible forecasts remain 0/30. Independent Brier/LogLoss versus the de-vigged market and frozen incumbent are not calculable; no V2 superiority claim is supported.
 
 No merge or main update, no Supabase write/DDL, no paid provider call, no protected target-outcome evaluation read, no model refit, threshold tuning, promotion, production `.pkl` change, schedule change, or other-agent configuration change occurred in this checkpoint.
+
+
+## 2026-12-11 09:56 UTC — all-league pre-match quote audit and exact V2 PR checks
+
+This checkpoint is restricted to the original `MARKET_ANCHOR_1X2_V2`; all database reads below are metadata/quote-only and no target outcomes were selected.
+
+### Fresh main and live workflow state
+
+- Canonical main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; main `PROJECT_CONTINUITY.md` still ends at the 2026-10-18 checkpoint. This update is on the existing documentation PR branch only.
+- Original Forward-Only scheduled run [#48689911080](https://github.com/MaksimBlud/football-ai/actions/runs/48689911080) completed SUCCESS on that exact main at 2026-12-11 01:24:44 UTC.
+- Current-Form Forward-Only scheduled run [#48691188516](https://github.com/MaksimBlud/football-ai/actions/runs/48691188516) completed SUCCESS on that exact main at 2026-12-11 01:34:02 UTC.
+- Free Real-Quote Diagnostic [#48662895184](https://github.com/MaksimBlud/football-ai/actions/runs/48662895184) completed SUCCESS on 2026-12-10 22:29:30 UTC.
+- Latest observed scheduled Current-Form Source Capture is [#48651440677](https://github.com/MaksimBlud/football-ai/actions/runs/48651440677), 2026-12-10 21:26:57 UTC. The schedule-event run listing contains no 2026-12-11 scheduled source-capture run. Do not infer a cause.
+- On PR #1156 exact HEAD, source workflow PR run [#48710322017](https://github.com/MaksimBlud/football-ai/actions/runs/48710322017) completed SUCCESS, but the live-rights, source-download, and artifact-upload steps were explicitly SKIPPED; this was offline guard validation, not a live capture.
+
+### Read-only Supabase pre-match snapshot audit
+
+One aggregate SELECT on `public.odds_snapshots` read only league, event identity, snapshot/created/kickoff timestamps. Strict validity remained:
+
+`snapshot_time_utc < created_at < commence_time_utc`.
+
+| League | Snapshot rows | Strict pre-match rows | Latest strict snapshot (UTC date) |
+|---|---:|---:|---|
+| Bundesliga | 404 | 394 | 2026-09-11 |
+| EPL | 1,151 | 1,135 | 2026-10-09 |
+| Eredivisie | 412 | 410 | 2026-09-11 |
+| La Liga | 806 | 798 | 2026-09-11 |
+| Ligue 1 | 394 | 387 | 2026-09-11 |
+| Primeira Liga | 9 | 9 | 2026-09-11 |
+| RPL | 156 | 153 | 2026-09-05 |
+| Serie A | 625 | 620 | 2026-10-13 |
+| Turkey Super Lig | 9 | 9 | 2026-09-11 |
+| **Total** | **3,966** | **3,915** | — |
+
+The query found **0 future events with a strict pre-match quote** across all nine leagues. It did not select scores, results, settlement, or post-kickoff fields. The Serie A count independently remains 625/620, with latest strict snapshot 2026-10-13 14:48:53.042620 UTC.
+
+### Exact-head PR checks and merge boundary
+
+- [#1119](https://github.com/MaksimBlud/football-ai/pull/1119): exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`, **8/8 SUCCESS**, open and unmerged. Main still has the live-capable workflow configuration; the default-deny root remains a HUMAN-MERGE blocker.
+- [#1156](https://github.com/MaksimBlud/football-ai/pull/1156): exact HEAD `fa8d0ecadae75777ae063e8e037428f0765740f9`, **7/7 SUCCESS**, Draft; its source/forward live steps were skipped in PR validation.
+- [#1158](https://github.com/MaksimBlud/football-ai/pull/1158): exact HEAD `76919b767d0887176e37c9b0d1fd4064def22a8a`, **2/2 SUCCESS** (Python 3.11 and 3.12; 19 offline tests per job), Draft, stacked on #1120.
+- Existing documentation PR [#1121](https://github.com/MaksimBlud/football-ai/pull/1121) before this append had exact HEAD `3775a12d71cf034ba5a13214000fb20fcc029dfd`, **9/9 SUCCESS**. This append creates a new HEAD and requires fresh exact-head CI; the prior 9/9 does not validate the new commit.
+
+### Frozen and scientific status
+
+The candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, original 19-feature order and 20×2 weights unchanged, `active_lambda=0`, `shadow_lambda=1`, historical stability gate FAILED. No new admissible prospective V2 forecasts or quotes were observed; target-outcome gate remains **0/30**. No Brier/LogLoss comparison or market-superiority claim is available.
+
+No source capture, provider request, quote write, Supabase write/DDL, production `.pkl` modification, model refit, threshold change, or merge occurred in this checkpoint.
