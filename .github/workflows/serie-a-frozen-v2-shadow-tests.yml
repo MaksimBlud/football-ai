@@ -11,6 +11,7 @@ on:
       - research/v2-runtime-lock-restack-on-1120-20261207-run11
       - research/v2-artifact-catalog-completeness-restack-on-1133-20261207-run11
       - research/v2-current-form-source-job-provenance-on-1144-20261210-run11
+      - research/v2-direct-entrypoint-main-guards-on-1154-20261211-run11
     paths:
       - "research/locks/market-anchor-v2-forward-py312.lock"
       - "tests/test_serie_a_v2_frozen_runtime_lock.py"
@@ -68,6 +69,7 @@ on:
       - research/v2-provider-rights-preflight-restack-on-1119-20261206-run11
       - research/v2-artifact-catalog-completeness-restack-on-1133-20261207-run11
       - research/v2-current-form-filtered-archive-on-1143-20261209-run11
+      - research/v2-current-form-source-job-provenance-on-1144-20261210-run11
     paths:
       - "research/locks/market-anchor-v2-forward-py312.lock"
       - "tests/test_serie_a_v2_frozen_runtime_lock.py"

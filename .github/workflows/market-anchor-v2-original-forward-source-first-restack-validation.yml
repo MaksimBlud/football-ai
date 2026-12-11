@@ -10,6 +10,7 @@ on:
       - research/v2-provider-policy-evidence-on-1127-20261207-run11
       - research/v2-artifact-catalog-completeness-restack-on-1133-20261207-run11
       - research/v2-current-form-source-job-provenance-on-1144-20261210-run11
+      - research/v2-direct-entrypoint-main-guards-on-1154-20261211-run11
     paths:
       - "serie_a_v2_forward_capture.py"
       # Keep the shared validator covered by exact-head source-first tests.

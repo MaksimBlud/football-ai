@@ -41,6 +41,8 @@ from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes
 def _allow_synthetic_current_form_forward_rights(monkeypatch):
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     monkeypatch.setenv("GITHUB_TOKEN", "synthetic-read-only-token")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
     monkeypatch.setattr(
         direct_access, "require_v2_source_capture_access",
         lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
@@ -1421,3 +1423,19 @@ def test_current_form_source_artifact_catalog_rejects_duplicate_ids_across_pages
     with pytest.raises(ValueError, match="duplicate current-form artifact catalog id"):
         forward_module.discover_archives(token="synthetic-token", get=get)
     assert calls == [first_url, second_url]
+
+@pytest.mark.parametrize(
+    ("repository", "ref", "message"),
+    [
+        ("attacker/football-ai", "refs/heads/main", "original GitHub repository"),
+        ("MaksimBlud/football-ai", "refs/heads/research/untrusted", "refs/heads/main"),
+    ],
+)
+def test_current_form_source_archive_download_rejects_noncanonical_context_before_rights_or_http(monkeypatch, repository, ref, message):
+    calls = []
+    monkeypatch.setenv("GITHUB_REPOSITORY", repository)
+    monkeypatch.setenv("GITHUB_REF", ref)
+    monkeypatch.setattr(forward_module, "_require_current_form_forward_rights", lambda: calls.append("rights"))
+    with pytest.raises(RuntimeError, match=message):
+        forward_module.get_archive(123, token="synthetic-token", get=lambda *_args, **_kwargs: calls.append("http"))
+    assert calls == []

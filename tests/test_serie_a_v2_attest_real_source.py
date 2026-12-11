@@ -6,6 +6,7 @@ import json
 import zipfile
 
 import pytest
+import serie_a_v2_attest_real_source as attest_module
 
 from serie_a_v2_attest_real_source import attest_latest_source
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
@@ -15,6 +16,13 @@ from serie_a_v2_prequote_source_archive_gate import ARCHIVE_REPORT, SOURCE_DIR
 
 
 NOW = datetime(2026, 10, 14, 16, tzinfo=timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def allow_synthetic_source_attestation(monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setattr(attest_module, "require_v2_live_source_capture_access", lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"})
 
 
 def source_fixture():
@@ -134,3 +142,40 @@ def test_invalid_datetime_is_not_silently_assumed_utc():
             discover=lambda **kwargs:meta,
             load=lambda *a,**kw:raw,verify_run=valid_parent,
         )
+
+@pytest.mark.parametrize(
+    ("repository", "ref", "message"),
+    [
+        ("attacker/football-ai", "refs/heads/main", "original GitHub repository"),
+        ("MaksimBlud/football-ai", "refs/heads/research/untrusted", "refs/heads/main"),
+    ],
+)
+def test_attestation_rejects_noncanonical_context_before_rights_or_artifact_discovery(monkeypatch, repository, ref, message):
+    calls = []
+    monkeypatch.setenv("GITHUB_REPOSITORY", repository)
+    monkeypatch.setenv("GITHUB_REF", ref)
+    monkeypatch.setattr(attest_module, "require_v2_live_source_capture_access", lambda: calls.append("rights"))
+    with pytest.raises(RuntimeError, match=message):
+        attest_latest_source(
+            token="synthetic-token", now=NOW,
+            discover=lambda **_kwargs: calls.append("discover") or [],
+            load=lambda *_args, **_kwargs: calls.append("load"),
+            verify_run=lambda *_args, **_kwargs: calls.append("verify"),
+        )
+    assert calls == []
+
+
+def test_attestation_requires_owner_and_provider_source_clearance_before_artifact_discovery(monkeypatch):
+    calls = []
+    def deny():
+        calls.append("source-rights")
+        raise PermissionError("original V2 source capture is default-denied")
+    monkeypatch.setattr(attest_module, "require_v2_live_source_capture_access", deny)
+    with pytest.raises(PermissionError, match="default-denied"):
+        attest_latest_source(
+            token="synthetic-token", now=NOW,
+            discover=lambda **_kwargs: calls.append("discover") or [],
+            load=lambda *_args, **_kwargs: calls.append("load"),
+            verify_run=lambda *_args, **_kwargs: calls.append("verify"),
+        )
+    assert calls == ["source-rights"]

@@ -2059,3 +2059,19 @@ def test_artifact_catalog_helper_is_covered_by_offline_validation_workflows():
         compile_start = workflow.index("python -m py_compile")
         compile_end = workflow.index("\n      - name:", compile_start)
         assert "serie_a_v2_artifact_catalog.py" in workflow[compile_start:compile_end]
+
+@pytest.mark.parametrize(
+    ("repository", "ref", "message"),
+    [
+        ("attacker/football-ai", "refs/heads/main", "original GitHub repository"),
+        ("MaksimBlud/football-ai", "refs/heads/research/untrusted", "refs/heads/main"),
+    ],
+)
+def test_original_source_archive_download_rejects_noncanonical_context_before_live_gate_or_http(monkeypatch, repository, ref, message):
+    calls = []
+    monkeypatch.setenv("GITHUB_REPOSITORY", repository)
+    monkeypatch.setenv("GITHUB_REF", ref)
+    monkeypatch.setattr(forward_capture, "require_v2_live_access", lambda: calls.append("live-access"))
+    with pytest.raises(RuntimeError, match=message):
+        get_archive(123, token="synthetic-token", get=lambda *_args, **_kwargs: calls.append("http"))
+    assert calls == []

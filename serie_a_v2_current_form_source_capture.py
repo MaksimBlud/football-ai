@@ -29,6 +29,14 @@ from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes, fetch_public_history
 
 REPOSITORY = "MaksimBlud/football-ai"
+
+
+def require_current_form_source_main_context() -> None:
+    """Reject direct current-form source capture outside the canonical repository main ref."""
+    if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
+        raise RuntimeError("current-form source capture must run in the original GitHub repository")
+    if os.environ.get("GITHUB_REF") != "refs/heads/main":
+        raise RuntimeError("current-form source capture must run from refs/heads/main")
 WORKFLOW_PATH = ".github/workflows/serie-a-v2-current-form-source-capture.yml"
 SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V1"
 CURRENT_CODE = SERIE_A_RUNTIME_CONFIG.finished_results_source.season_code
@@ -237,7 +245,8 @@ def _read_completed_primary_event_metadata_unchecked(
 
 
 def read_completed_primary_event_metadata(client: Any, *, now: datetime) -> list[dict[str, Any]]:
-    """Read only fixture identity metadata after owner flag, provider rights and privacy checks."""
+    """Read only fixture identity metadata on canonical main after owner/provider/privacy checks."""
+    require_current_form_source_main_context()
     require_v2_live_source_capture_access()
     from supabase import create_client
     return _read_completed_primary_event_metadata_unchecked(
@@ -450,7 +459,8 @@ def capture_source_archive(
     history_fetch=fetch_public_history,
     clock=lambda: datetime.now(timezone.utc),
 ) -> dict:
-    """Capture only when the exact current-season fixture set matches identity-only metadata."""
+    """Capture only on canonical main after rights checks and exact fixture-identity matching."""
+    require_current_form_source_main_context()
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("source capture clock must have a real UTC offset")
     at = now.astimezone(timezone.utc)
