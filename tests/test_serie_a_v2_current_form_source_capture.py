@@ -683,3 +683,40 @@ def test_current_form_source_rejects_redirected_response_before_body_or_archive(
 
     assert calls == [(CURRENT_URL, 30, False)]
     assert not output_dir.exists()
+
+@pytest.mark.parametrize("bad_result", ["", "X", "P"])
+def test_current_csv_rejects_prior_day_populated_counts_without_valid_result(bad_result):
+    lines = current_csv(n=30).decode().splitlines()
+    row = lines[1].split(",")
+    row[REQUIRED_COLUMNS.index("FTR")] = bad_result
+    lines[1] = ",".join(row)
+    raw = ("\n".join(lines) + "\n").encode()
+
+    with pytest.raises(
+        ValueError,
+        match="populated score/stat fields but no valid H/D/A result",
+    ):
+        validate_current_season_csv(
+            raw,
+            captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+        )
+
+
+def test_current_csv_skips_prior_day_row_only_when_result_and_all_counts_are_blank():
+    lines = current_csv(n=30).decode().splitlines()
+    row = lines[1].split(",")
+    row[REQUIRED_COLUMNS.index("FTR")] = ""
+    for field in source_capture.NUMERIC_COLUMNS:
+        row[REQUIRED_COLUMNS.index(field)] = ""
+    lines[1] = ",".join(row)
+    raw = ("\n".join(lines) + "\n").encode()
+
+    frame, excluded, total = validate_current_season_csv(
+        raw,
+        captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+    )
+
+    assert len(frame) == 29
+    assert excluded == 1
+    assert total == 30
+    assert "Home 0" not in set(frame["HomeTeam"])
