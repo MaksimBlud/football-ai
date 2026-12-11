@@ -946,16 +946,30 @@ def test_original_forward_cli_invalid_archive_sha_blocks_database_import_and_quo
 
 
 class _FakeArtifactResponse:
-    def __init__(self, status_code, url, *, headers=None, content=b"", history=()):
+    def __init__(self, status_code, url, *, headers=None, content=b"", history=(), chunks=None):
         self.status_code = status_code
         self.url = url
         self.headers = headers or {}
         self.content = content
         self.history = list(history)
+        self.chunks = list(chunks) if chunks is not None else None
+        self.closed = False
+        self.iterated_chunks = 0
 
     def raise_for_status(self):
         if self.status_code >= 400:
             raise RuntimeError(f"HTTP {self.status_code}")
+
+    def iter_content(self, chunk_size):
+        source = self.chunks if self.chunks is not None else [
+            self.content[i:i + chunk_size] for i in range(0, len(self.content), chunk_size)
+        ]
+        for chunk in source:
+            self.iterated_chunks += 1
+            yield chunk
+
+    def close(self):
+        self.closed = True
 
 class _FakeRepositoryResponse:
     def __init__(self, url, *, private=True, full_name="MaksimBlud/football-ai"):
@@ -1007,23 +1021,75 @@ def test_get_archive_fetches_signed_storage_url_without_forwarding_github_token(
     )
     archive_bytes = bytes.fromhex("504b0304") + b"synthetic-zip"
     calls = []
+    api_response = _FakeArtifactResponse(
+        302, api_url, headers={"Location": signed_url}
+    )
+    storage_response = _FakeArtifactResponse(200, signed_url, content=archive_bytes)
 
     def fake_get(url, **kwargs):
         calls.append((url, kwargs))
         if len(calls) == 1:
-            return _FakeArtifactResponse(
-                302, api_url, headers={"Location": signed_url}
-            )
-        return _FakeArtifactResponse(200, signed_url, content=archive_bytes)
+            return api_response
+        return storage_response
 
     assert get_archive(123, token="synthetic-token", get=_with_private_repository(fake_get)) == archive_bytes
     assert len(calls) == 2
     assert calls[0][0] == api_url
     assert calls[0][1]["allow_redirects"] is False
+    assert calls[0][1]["stream"] is True
     assert calls[0][1]["headers"]["Authorization"] == "Bearer synthetic-token"
     assert calls[1][0] == signed_url
     assert calls[1][1]["allow_redirects"] is False
+    assert calls[1][1]["stream"] is True
     assert "headers" not in calls[1][1]
+    assert api_response.closed is True
+    assert storage_response.closed is True
+
+
+def test_get_archive_rejects_oversized_content_length_before_streaming(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setattr(forward_capture, "MAX_ZIP_BYTES", 10)
+    api_url = "https://api.github.com/repos/MaksimBlud/football-ai/actions/artifacts/123/zip"
+    signed_url = (
+        "https://productionresultssa0.blob.core.windows.net/"
+        "actions-results/container/archive.zip?sig=synthetic"
+    )
+    api_response = _FakeArtifactResponse(302, api_url, headers={"Location": signed_url})
+    storage_response = _FakeArtifactResponse(
+        200, signed_url, headers={"Content-Length": "11"}, content=b"x" * 11
+    )
+
+    def fake_get(url, **kwargs):
+        return api_response if url == api_url else storage_response
+
+    with pytest.raises(ValueError, match="exceeds byte limit"):
+        get_archive(123, token="synthetic-token", get=_with_private_repository(fake_get))
+    assert storage_response.iterated_chunks == 0
+    assert api_response.closed is True
+    assert storage_response.closed is True
+
+
+def test_get_archive_stops_chunked_body_at_first_over_limit_chunk(monkeypatch):
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setattr(forward_capture, "MAX_ZIP_BYTES", 10)
+    api_url = "https://api.github.com/repos/MaksimBlud/football-ai/actions/artifacts/123/zip"
+    signed_url = (
+        "https://productionresultssa0.blob.core.windows.net/"
+        "actions-results/container/archive.zip?sig=synthetic"
+    )
+    api_response = _FakeArtifactResponse(302, api_url, headers={"Location": signed_url})
+    storage_response = _FakeArtifactResponse(
+        200, signed_url, chunks=[b"123456", b"78901", b"must-not-be-read"]
+    )
+
+    def fake_get(url, **kwargs):
+        return api_response if url == api_url else storage_response
+
+    with pytest.raises(ValueError, match="exceeds byte limit"):
+        get_archive(123, token="synthetic-token", get=_with_private_repository(fake_get))
+    assert storage_response.iterated_chunks == 2
+    assert api_response.closed is True
+    assert storage_response.closed is True
 
 
 @pytest.mark.parametrize(
