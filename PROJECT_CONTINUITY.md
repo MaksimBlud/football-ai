@@ -1,3 +1,42 @@
+## 2026-12-11 09:06 UTC — fresh main, exact-head replay hold, and pre-match quote recheck
+
+This addendum covers only the original `MARKET_ANCHOR_1X2_V2`. It does not change the frozen model or evaluate any target outcome.
+
+### Main and real Original V2 workflow runs
+
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- Main `PROJECT_CONTINUITY.md` is still the 2026-10-18 checkpoint; this PR branch carries the newer continuity history.
+- Original Forward-Only [run #48689911080](https://github.com/MaksimBlud/football-ai/actions/runs/48689911080), on exact main SHA, completed SUCCESS at 2026-12-11 01:24:44 UTC. Its log reports 71 tests passed, 3,800 verified historical results, 10 pre-prospective source files, source archive SHA verified, `quotes_seen=0`, `future_quotes_checked=0`, `forecasts_created=0`, `v2_diagnostic_previews_captured=0`, `eligible_for_frozen_prospective_cohort=false`, zero paid calls and zero Supabase writes. Output artifact #16476625106 has ZIP SHA-256 `ab73dfcd91992fb6427b7d957a6a0e4aa5fe65f80d72fc5e8d268a4ab1157c9e`.
+- Current-Form Forward-Only [run #48691188516](https://github.com/MaksimBlud/football-ai/actions/runs/48691188516), same main SHA, completed SUCCESS at 2026-12-11 01:34:02 UTC. Its log reports 53 tests passed, candidate SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 140 current-season history rows and 3,940 total history rows. It verified source parent #48651440677 and artifact #16458926010, ZIP SHA-256 `7e8a8ae278350f84bdf646315b3e31d465ba7a4edca5e43626618ffc90d0ce2d`; `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, zero paid calls and zero production/Supabase writes. Output artifact #16477350413 has ZIP SHA-256 `4662962e628eaa7d0c10edc881e956f1c1d9e95c3dff04a0eb6ab04d27f957b5`.
+- Latest main Current-Form Source Capture remains [run #48651440677](https://github.com/MaksimBlud/football-ai/actions/runs/48651440677), completed 2026-12-10 21:27:57 UTC. It passed 19 tests and archived 140 prior-day rows, 10 old-season CSVs, 11 files total; artifact #16458926010 has the SHA above. No 2026-12-11 05:50 scheduled source-capture run was visible by 2026-12-11 09:06 UTC. This is an absence-of-run observation only; no workflow was dispatched and no schedule was edited. The source archive remains quarantined and unopened because provider authorization and private-retention rights remain unresolved.
+
+### Read-only Supabase pre-match/identity audit
+
+- Across nine leagues, `public.odds_snapshots` has 3,966 rows, 3,915 satisfying `snapshot_time_utc < created_at < commence_time_utc`, and 327 event identities; zero future events have a strictly pre-kickoff quote.
+- Serie A has 625 rows, 620 satisfying the strict chronology, 63 event identities, and zero future events with a strict quote. Latest strict Serie A snapshot remains 2026-10-13 14:48:53 UTC.
+- A separate metadata-only query of `public.league_finished_results` selected only `season, match_date, home_team, away_team`: 143 Serie A 2026/27 rows reduce to 140 canonical fixture identities under the existing V2 alias `Atalanta BC → Atalanta`, from 2026-08-22 through 2026-12-07. No score, goals, result, or settlement columns were selected.
+- No odds/probability values or target-outcome fields were selected in the timestamp audit.
+
+### Outcome-blind replay hold restacked on the current rights chain
+
+- The older [PR #914](https://github.com/MaksimBlud/football-ai/pull/914) is based on stale parent #913 and is not the current merge target.
+- New [PR #1158](https://github.com/MaksimBlud/football-ai/pull/1158) restacks the existing replay/training-rights hold on #1120's exact HEAD `5a38cd338f4b89db4735374835d84b6d6eaaf84b`. New exact HEAD: `76919b767d0887176e37c9b0d1fd4064def22a8a`.
+- Exact branch-push run [#48750823376](https://github.com/MaksimBlud/football-ai/actions/runs/48750823376) completed SUCCESS: Python 3.11 and 3.12 both passed; each matrix job reports 19 tests passed, compile passed, and the production `.pkl` diff guard passed.
+- The restack removes the embedded legacy post-outcome target list from the replay source and places an unconditional `PermissionError` hold on retrospective target access, replay, feature building, validation, and report comparison. Historical CSV/training access also requires the provider AI-training and source-capture rights checks. CI uses outcome-blind AST checks and synthetic rights fixtures; it does not import the replay module or read target rows.
+- During code review, the existing main replay module was found to contain a static legacy post-outcome target list. The replay was not executed and no metrics were computed from it. This is an existing main-branch exposure, not prospective evidence; #1158 removes that embedded list on its branch and hard-blocks the replay entrypoints.
+- #1158 is Draft, open and unmerged. Required HUMAN-MERGE order: #1119 → #1120 → #1158. Do not merge #1158 independently of its parent rights chain.
+
+### Exact-head PR state and frozen gate
+
+- #1119 root live-workflow default-deny: 8/8 exact-head PR workflows SUCCESS; still open/unmerged.
+- #1120 provider-rights preflight child of #1119: 1/1 observed exact-head workflow SUCCESS; still Draft/open.
+- #1121 continuity/source-audit PR: current HEAD `ad54237f51a11c1fc368c4b912ded9cc0757ecb1`, 7/7 exact-head repository checks SUCCESS; still open/unmerged.
+- #1157 Sports Data Vault audit: 7/7 exact-head checks SUCCESS; candidate remains HOLD, not integrated.
+- The source-rights disposition remains HOLD: current Football-Data policy evidence does not authorize this automated capture/inference/training workflow; authorization remains null. Do not reuse the quarantined raw source artifact.
+- Feature-input/source gate: 140 canonical completed events. Separate prospective target-outcome evaluation gate: **0/30**, CLOSED. Frozen candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 ordered features, 20×2 weights, `active_lambda=0`, `shadow_lambda=1`, historical stability FAILED. No Brier/LogLoss comparison or V2-over-market claim is available.
+
+No PR was merged, main was not changed, no Supabase writes/DDL, paid API calls, production `.pkl` changes, threshold/weight/contract changes, workflow dispatches, or schedule edits occurred.
+
 ## 2026-12-09 23:53 UTC — fresh main runs, forwarded raw-source archive, and identity reconciliation
 
 This checkpoint is restricted to the unchanged original `MARKET_ANCHOR_1X2_V2`. It records current main/runtime evidence and the exact open safeguards. No target outcome fields were queried or read.
