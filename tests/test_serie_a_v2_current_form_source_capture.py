@@ -603,3 +603,26 @@ def test_current_form_source_capture_rejects_noncanonical_context_before_rights_
     assert calls == []
     assert not output_dir.exists()
 
+def test_current_form_identity_metadata_reader_rejects_noncanonical_context_before_rights_or_supabase(monkeypatch):
+    calls = []
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/research/untrusted")
+    monkeypatch.setattr(
+        source_capture,
+        "require_v2_live_source_capture_access",
+        lambda: calls.append("rights"),
+    )
+
+    class ForbiddenClient:
+        def table(self, *_args, **_kwargs):
+            calls.append("supabase")
+            raise AssertionError("Supabase identity metadata must not be read outside canonical main")
+
+    with pytest.raises(RuntimeError, match="refs/heads/main"):
+        source_capture.read_completed_primary_event_metadata(
+            ForbiddenClient(),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+        )
+
+    assert calls == []
+

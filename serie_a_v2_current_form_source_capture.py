@@ -245,7 +245,8 @@ def _read_completed_primary_event_metadata_unchecked(
 
 
 def read_completed_primary_event_metadata(client: Any, *, now: datetime) -> list[dict[str, Any]]:
-    """Read only fixture identity metadata after owner flag, provider rights and privacy checks."""
+    """Read only fixture identity metadata on canonical main after owner/provider/privacy checks."""
+    require_current_form_source_main_context()
     require_v2_live_source_capture_access()
     from supabase import create_client
     return _read_completed_primary_event_metadata_unchecked(
