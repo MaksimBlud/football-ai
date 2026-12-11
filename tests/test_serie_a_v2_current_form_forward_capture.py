@@ -10,6 +10,8 @@ from serie_a_v2_current_form_forward_capture import (
     ARTIFACT_NAME,
     MANIFEST_FILENAME,
     SOURCE_WORKFLOW_PATH,
+    GITHUB_API,
+    discover_archives,
     prepare_forward_capture,
     verify_latest_source_archive,
 )
@@ -317,3 +319,69 @@ def test_unverified_parent_cannot_admit_quote():
     assert report["v2_current_form_shadow_captured"] == 0
     assert report["blocked"]["SOURCE_PARENT_UNVERIFIED"] == 1
     assert report["rows"][0]["status"] == "SOURCE_PARENT_UNVERIFIED"
+
+
+@pytest.mark.parametrize(
+    ("status_code", "response_url", "history"),
+    [
+        (302, f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1", []),
+        (200, "https://attacker.example/forged-github-metadata", [object()]),
+        (200, f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1", [object()]),
+        (200, None, []),
+    ],
+)
+def test_current_form_github_metadata_rejects_redirects_and_noncanonical_responses(
+    status_code, response_url, history
+):
+    requested_url = f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+
+    class Response:
+        def __init__(self):
+            self.status_code = status_code
+            self.url = response_url
+            self.history = history
+
+        def raise_for_status(self):
+            raise AssertionError("invalid metadata response must fail before status parsing")
+
+        def json(self):
+            raise AssertionError("invalid metadata response must not be parsed")
+
+    calls = []
+
+    def fake_get(url, *, headers, timeout, **kwargs):
+        calls.append((url, timeout, kwargs))
+        return Response()
+
+    with pytest.raises(ValueError, match="exact HTTP 200 without redirects"):
+        discover_archives(token="synthetic-token", get=fake_get)
+
+    assert len(calls) == 1
+    assert calls[0][0] == requested_url
+    assert calls[0][1] == 30
+    assert calls[0][2] == {"allow_redirects": False}
+
+
+def test_current_form_github_metadata_accepts_exact_nonredirected_response():
+    requested_url = f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+
+    class Response:
+        status_code = 200
+        url = requested_url
+        history = []
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"artifacts": []}
+
+    calls = []
+
+    def fake_get(url, *, headers, timeout, **kwargs):
+        calls.append((url, timeout, kwargs))
+        return Response()
+
+    assert discover_archives(token="synthetic-token", get=fake_get) == []
+    assert len(calls) == 1
+    assert calls[0][2] == {"allow_redirects": False}
