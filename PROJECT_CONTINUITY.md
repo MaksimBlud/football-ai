@@ -9036,3 +9036,18 @@ No source capture, provider request, quote write, Supabase write/DDL, production
 - Main therefore remains exposed until the root default-deny [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) is manually merged, and the filtered archive correction remains unavailable on main until its full source-rights dependency chain is reviewed and merged in order.
 
 No artifact bytes, target outcomes, scores or settlements were opened. No new source capture, provider request, quote read, Supabase write/DDL, model inference, production `.pkl` change, model/weight/feature change, or merge occurred.
+
+
+## 2026-12-11 10:08 UTC — historical-source redirect guard PR
+
+### New independent source-provenance hardening
+
+- Created Draft [PR #1159](https://github.com/MaksimBlud/football-ai/pull/1159), stacked on #1156. Exact head: `45823fdf76b6cb84ae2df3cc499365c062403ceb`; exact base: `fa8d0ecadae75777ae063e8e037428f0765740f9`.
+- Finding: the shared historical Football-Data fetcher used default redirect-following behavior and checked HTTP 200, but did not require the final response URL to equal the configured HTTPS CSV URL. This affected the ten frozen historical CSV requests used by original source capture and by current-form lagged-history capture. The current-season URL already had an exact URL check.
+- Change: historical requests now set `allow_redirects=False` and fail closed unless `response.url == expected_url`, before reading the body, hashing, or writing the archive. Synthetic regressions cover HTTP downgrade, cross-host redirect, changed path, and prove no source file is written on mismatch.
+- Exact-head push run [#48760508680](https://github.com/MaksimBlud/football-ai/actions/runs/48760508680): **SUCCESS**; 366 V2/source tests and 52 provider-rights/preflight tests passed; production `.pkl` diff guard passed.
+- Exact-head PR run [#48760516929](https://github.com/MaksimBlud/football-ai/actions/runs/48760516929): **SUCCESS** on the same head; runtime, synthetic V2 tests, offline-only rights preflight, and production `.pkl` guard all passed.
+- The first attempt on stale head `a4b623bd20d2f4ee1633c18e4a8309020ba9c650` found one test-double signature mismatch (365 passed, 1 failed). The fake was corrected to accept and assert `allow_redirects=False`; no production code was weakened. Both final exact-head runs above are green.
+- PR #1159 remains Draft and mergeable, but it is a child of #1156 and must not be merged ahead of its source-rights dependency chain. It is not on main.
+
+No live source request was made by this PR's CI. No Supabase access/write/DDL, quote read, target-outcome read, paid provider request, model inference/training, production `.pkl` change, model/feature/weight/contract change, or merge occurred.
