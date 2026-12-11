@@ -356,6 +356,7 @@ def test_gate_open_captures_only_prior_day_rows_and_keeps_target_evaluation_clos
         history_fetch=fake_history,
         clock=lambda: next(source_times),
     )
+    assert response.closed is True
     assert report["feature_source_gate"]["passed"] is True
     assert report["feature_source_gate"]["observed_completed_primary_events"] == 30
     assert report["feature_source_gate"]["score_or_result_fields_selected_for_gate"] is False
@@ -762,8 +763,8 @@ def test_current_source_rejects_oversized_content_length_before_reading_body(tmp
 
 
 def test_current_source_rejects_oversized_chunked_body_at_first_excess_chunk(tmp_path):
-    chunk_size = 64 * 1024
-    expected_chunks = MAX_CURRENT_CSV_BYTES // chunk_size + 1
+    expected_chunk_size = 64 * 1024
+    expected_chunks = MAX_CURRENT_CSV_BYTES // expected_chunk_size + 1
     state = {"yielded": 0}
 
     class Response:
@@ -777,11 +778,11 @@ def test_current_source_rejects_oversized_chunked_body_at_first_excess_chunk(tmp
         def raise_for_status(self):
             return None
 
-        def iter_content(self, chunk_size_arg):
-            assert chunk_size_arg == chunk_size
+        def iter_content(self, *, chunk_size):
+            assert chunk_size == expected_chunk_size
             for _ in range(expected_chunks + 5):
                 state["yielded"] += 1
-                yield b"x" * chunk_size
+                yield b"x" * expected_chunk_size
 
         def close(self):
             self.closed = True
