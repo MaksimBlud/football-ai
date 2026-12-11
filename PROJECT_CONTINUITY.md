@@ -1,3 +1,60 @@
+## 2026-12-11 20:02 UTC — bounded original-forward ZIP and historical CSV readers
+
+This checkpoint covers only the unchanged original `MARKET_ANCHOR_1X2_V2`. It records code-integrity work and pre-match metadata; it does not open or evaluate any target outcome.
+
+### Exact main and frozen candidate
+
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. Main `PROJECT_CONTINUITY.md` is still the 2026-10-18 checkpoint; this open continuity PR carries the newer addenda.
+- Frozen candidate blob: `ac1303f6b096664983fbf52443bd0a381b23ba21`; candidate SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; training fingerprint `f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098`.
+- Contract remains exactly 19 features, 20×2 weights, 3,799 training rows through 2026-06-30 23:59:59 UTC, `active_lambda=0`, `shadow_residual_lambda=1`, historical stability FAILED, and automatic promotion false.
+
+### New source-download hardening PRs
+
+**PR #1164 — original forward artifact ZIP bounded streaming**
+
+- Parent #1163 exact HEAD: `f593a2be4eea82655f06a9957d61db57277d896e`.
+- PR #1164 exact HEAD: `a039652d2bfbb4eb3f54c08abf6887cdcd95bb18`.
+- Finding: the original old-season-only forward reader still buffered the entire GitHub artifact ZIP via `download.content` before enforcing its 12 MB cap, and did not close API/storage responses on every failure path.
+- Change: exact one-step 302 validation, separate bare signed-URL GET, `stream=True`, no automatic redirects, 64 KiB bounded reads, preflight Content-Length, 12 MB hard cap, and response closure in `finally`.
+- Synthetic regressions cover stream options, token isolation, Content-Length rejection, chunked early stop, and response closure.
+- Exact-head push [#48863540568](https://github.com/MaksimBlud/football-ai/actions/runs/48863540568) and PR [#48863597958](https://github.com/MaksimBlud/football-ai/actions/runs/48863597958) both SUCCESS. Each ran 383 V2/source regression tests and 52 rights/preflight tests; production `.pkl` diff guard PASS.
+
+**PR #1165 — shared historical source CSV bounded streaming**
+
+- Parent #1164 exact HEAD: `a039652d2bfbb4eb3f54c08abf6887cdcd95bb18`.
+- PR #1165 final exact HEAD: `a69dba1829b87f4455276e384892be4ac60a59f4`.
+- Finding: the shared `fetch_public_history()` still used `response.content` for each of the ten pre-2026/27 Football-Data CSVs, without a body cap or response closure. Both original and current-form source capture call this function.
+- Change: exact URL/status/no-redirect check, `stream=True`, malformed/oversized Content-Length rejection, 64 KiB bounded reads with a 2 MB per-CSV cap, and guaranteed response closure. SHA-256 is calculated only after the bounded body is complete. The protected 2026/27 season remains excluded.
+- Three synthetic regressions cover declared oversize, chunked early stop, malformed Content-Length; existing source tests now also assert streaming and closure.
+- The first test attempt at head `ff44886d` failed two new tests because the helper's default argument captured the size limit at import time. This was corrected by resolving the limit at call time; the failed attempt is not treated as evidence.
+- Final exact-head push [#48864201350](https://github.com/MaksimBlud/football-ai/actions/runs/48864201350) and PR [#48864221214](https://github.com/MaksimBlud/football-ai/actions/runs/48864221214) both SUCCESS. Each ran 386 V2/source regression tests and 52 rights/preflight tests; production `.pkl` diff guard PASS.
+
+Both PRs are Draft, open, and HUMAN-MERGE only. All live source, provider-rights, quote, and artifact-upload steps were absent/skipped; these are synthetic/offline code validations, not real source downloads or prospective predictions.
+
+### Current source-rights disposition
+
+- Provider rights manifest in the #1120 chain records `rights_status=V2_FROZEN_INFERENCE_SCOPE_UNRESOLVED`, `research_source_capture_permitted=false`, `research_inference_permitted=false`, `ai_model_training_permitted=false`, and `authorization=null`.
+- The stated two-downloads-per-week limit is a ceiling, not permission. Do not fetch, archive, infer from, or train on Football-Data until explicit provider clarification and private-retention rights are established.
+- The current-form source artifact #16458926010 remains quarantined and unopened.
+
+### Read-only pre-match ledger check
+
+- `public.odds_snapshots`: 3,966 total rows; 3,915 satisfy `snapshot_time_utc < created_at < commence_time_utc`; 327 unique strictly pre-match events; zero future events have a valid strictly pre-kickoff quote.
+- Latest strictly pre-match snapshot remains 2026-10-13 14:48:53 UTC.
+- No odds/probability values, score/result, or settlement fields were selected in this aggregate query. No Supabase write/DDL occurred.
+
+### Merge order and scientific status
+
+- Root default-deny [#1119](https://github.com/MaksimBlud/football-ai/pull/1119), exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`, remains open/unmerged with 8/8 PR runs plus 1/1 push run SUCCESS. Main is not protected by branch rules; HUMAN-MERGE remains a human action.
+- Provider-rights [#1120](https://github.com/MaksimBlud/football-ai/pull/1120) and outcome-blind replay hold [#1158](https://github.com/MaksimBlud/football-ai/pull/1158) remain stacked on #1119/#1120.
+- Current-form integrity chain remains #1143 → #1144 → #1154 → #1156 → #1159 → #1160 → #1161 → #1162 → #1163 → #1164 → #1165. No child is to be merged ahead of its parents.
+- Prospective target-outcome gate remains **0/30 and CLOSED**. Brier Score and LogLoss are not calculated; V2 superiority over market is not established.
+
+No PR was merged; main, schedules, and other-agent settings were not changed. Production `.pkl`, original weights/features, and model contract were not changed. Supabase writes/DDL, paid API calls, target-outcome reads, training/refit, betting, and promotion: zero.
+
+
+---
+
 ## 2026-12-11 17:02 UTC — current-form row-integrity restack and exact-head CI
 
 This addendum covers only the original `MARKET_ANCHOR_1X2_V2`. It records source-integrity work and pre-match metadata; it does not open or evaluate any target outcome.
