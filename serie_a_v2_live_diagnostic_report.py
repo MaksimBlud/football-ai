@@ -24,6 +24,7 @@ from serie_a_v2_frozen_shadow_preview import parse_utc, shadow_preview
 PUBLIC_BASE = "https://www.football-data.co.uk/mmz4281"
 PAID_PROVIDER_REQUESTS = 0
 MAX_PUBLIC_SOURCE_FILES = len(SERIE_A_RUNTIME_CONFIG.historical_source.season_codes)
+MAX_HISTORICAL_CSV_BYTES = 2_000_000
 
 REPOSITORY = "MaksimBlud/football-ai"
 GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
@@ -91,6 +92,39 @@ def _source_codes() -> list[str]:
     return historical
 
 
+def _read_bounded_public_csv(response, *, max_bytes: int | None = None) -> bytes:
+    """Read public source bytes incrementally and enforce the cap before buffering."""
+    if max_bytes is None:
+        max_bytes = MAX_HISTORICAL_CSV_BYTES
+    if type(max_bytes) is not int or max_bytes <= 0:
+        raise ValueError("invalid historical CSV byte limit")
+    headers = getattr(response, "headers", {}) or {}
+    if not hasattr(headers, "get"):
+        raise ValueError("historical CSV response headers are malformed")
+    declared_length = headers.get("Content-Length")
+    if declared_length is not None:
+        token = str(declared_length).strip()
+        if not token.isascii() or not token.isdecimal():
+            raise ValueError("historical CSV response has invalid Content-Length")
+        if int(token) > max_bytes:
+            raise ValueError("historical CSV response exceeds byte limit")
+    iterator = getattr(response, "iter_content", None)
+    if not callable(iterator):
+        raise ValueError("historical CSV response does not support bounded streaming")
+    body = bytearray()
+    for chunk in iterator(chunk_size=64 * 1024):
+        if not chunk:
+            continue
+        if not isinstance(chunk, (bytes, bytearray)):
+            raise ValueError("historical CSV response yielded a non-byte chunk")
+        if len(body) + len(chunk) > max_bytes:
+            raise ValueError("historical CSV response exceeds byte limit")
+        body.extend(chunk)
+    if not body:
+        raise ValueError("historical CSV response is empty")
+    return bytes(body)
+
+
 def fetch_public_history(*, get=requests.get, capture_dir: Path | None = None) -> tuple[pd.DataFrame, list[dict]]:
     """Explicit, bounded configured public URLs after source-capture rights preflight."""
     require_v2_source_capture_access()
@@ -103,14 +137,26 @@ def fetch_public_history(*, get=requests.get, capture_dir: Path | None = None) -
             raise ValueError("unexpected historical season code")
         url = f"{PUBLIC_BASE}/{code}/{SERIE_A_RUNTIME_CONFIG.historical_source.competition_code}.csv"
         # Never follow a redirect for a source whose URL is part of the frozen
-        # provenance record. A 200 response from a different final URL is not
-        # evidence that these bytes came from the declared Football-Data resource.
-        response = get(url, timeout=30, allow_redirects=False)
-        if response.status_code != 200:
-            raise RuntimeError(f"Public Serie A CSV unavailable: season={code}, http={response.status_code}")
-        if getattr(response, "url", None) != url:
-            raise RuntimeError(f"Public Serie A source response URL mismatch: season={code}")
-        body = response.content
+        # provenance record. The final response must be the exact declared URL.
+        response = get(url, timeout=30, allow_redirects=False, stream=True)
+        try:
+            if getattr(response, "status_code", None) != 200:
+                raise RuntimeError(
+                    f"Public Serie A CSV unavailable: season={code}, "
+                    f"http={getattr(response, 'status_code', None)}"
+                )
+            if (
+                getattr(response, "url", None) != url
+                or getattr(response, "history", ())
+            ):
+                raise RuntimeError(
+                    f"Public Serie A source response URL mismatch: season={code}"
+                )
+            body = _read_bounded_public_csv(response)
+        finally:
+            close_response = getattr(response, "close", None)
+            if callable(close_response):
+                close_response()
         capture = datetime.now(timezone.utc)
         if capture_dir is not None:
             (capture_dir / f"serie_a_{code}.csv").write_bytes(body)
