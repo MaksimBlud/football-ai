@@ -9018,3 +9018,21 @@ The query found **0 future events with a strict pre-match quote** across all nin
 The candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, original 19-feature order and 20×2 weights unchanged, `active_lambda=0`, `shadow_lambda=1`, historical stability gate FAILED. No new admissible prospective V2 forecasts or quotes were observed; target-outcome gate remains **0/30**. No Brier/LogLoss comparison or market-superiority claim is available.
 
 No source capture, provider request, quote write, Supabase write/DDL, production `.pkl` modification, model refit, threshold change, or merge occurred in this checkpoint.
+
+
+## 2026-12-11 10:02 UTC — main source artifact quarantine and filtered-archive correction
+
+### Actual main source-capture artifact and privacy correction
+
+- Main scheduled Source Capture [run #48651440677](https://github.com/MaksimBlud/football-ai/actions/runs/48651440677) completed SUCCESS. Its sole job completed the live `Capture frozen historical seasons plus gated current-form source` step and the artifact upload step.
+- GitHub reports artifact **#16458926010**, name `serie-a-v2-current-form-source-capture`, size **443,069 bytes**, created 2026-12-10 21:27:53 UTC. Artifact bytes were **not downloaded or opened** in this checkpoint.
+- Exact main source-capture script blob is `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4`. Static code inspection shows `validate_current_season_csv(raw, ...)` creates the prior-day completed `current_rows` frame, but the main writer then executes `current_path.write_bytes(raw)`. Therefore the public Actions artifact stores the complete upstream current-season response rather than only the validated prior-day rows. This is a code-path finding; no claim is made about the unopened artifact's row contents.
+- This is a real data-minimization/provenance defect: excluded same-day/incomplete/future fixture rows remain in the uploaded archive even though the feature frame excludes them. Keep artifact #16458926010 quarantined; do not treat it as a clean filtered archive or use it to create forecasts.
+
+### Existing correction — do not duplicate
+
+- [PR #1144](https://github.com/MaksimBlud/football-ai/pull/1144), exact HEAD `c7a993541602b3af968eb80adcca5fc7bd715020`, changes the archive writer to serialize only the validated prior-day `current_rows`. It stores the raw upstream response SHA-256 and byte length separately from the filtered archived-CSV SHA-256 and row count. The forward reader verifies both digests, exact row accounting and explicit privacy flags, and rejects any same-day/future/incomplete row reintroduced into the archived CSV even if ZIP and CSV digests are recomputed. Its exact-head CI is **3/3 SUCCESS**.
+- This correction is already in the dependency ancestry of [PR #1156](https://github.com/MaksimBlud/football-ai/pull/1156), whose exact HEAD `fa8d0ecadae75777ae063e8e037428f0765740f9` has **7/7 SUCCESS**. PR #1156 remains Draft and stacked; none of this is on main.
+- Main therefore remains exposed until the root default-deny [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) is manually merged, and the filtered archive correction remains unavailable on main until its full source-rights dependency chain is reviewed and merged in order.
+
+No artifact bytes, target outcomes, scores or settlements were opened. No new source capture, provider request, quote read, Supabase write/DDL, model inference, production `.pkl` change, model/weight/feature change, or merge occurred.
