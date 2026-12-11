@@ -17,6 +17,16 @@ from serie_a_v2_forward_capture import (
     REPOSITORY, discover_archives, get_archive, verify_source_run,
 )
 from serie_a_v2_prequote_source_archive_gate import verify_archive
+from market_anchor_v2_direct_access import require_v2_live_source_capture_access
+
+
+def _require_source_attestation_context() -> dict:
+    """Require canonical main plus explicit owner/provider/private-storage clearance before artifact discovery."""
+    if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
+        raise RuntimeError("source proof must run in original GitHub repository")
+    if os.environ.get("GITHUB_REF") != "refs/heads/main":
+        raise RuntimeError("source proof must run from refs/heads/main")
+    return require_v2_live_source_capture_access()
 
 
 def attest_latest_source(*, token: str, now: datetime, discover=discover_archives,
@@ -24,6 +34,7 @@ def attest_latest_source(*, token: str, now: datetime, discover=discover_archive
     if now.tzinfo is None:
         raise ValueError("source attestation needs an aware UTC clock")
     at = now.astimezone(timezone.utc)
+    _require_source_attestation_context()
     archives = discover(token=token)
     eligible = [x for x in archives if x["created_at"] < at]
     if not eligible:

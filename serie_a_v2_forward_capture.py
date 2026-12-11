@@ -478,7 +478,16 @@ def verify_source_run(archive: dict, *, quote_time: datetime,
     }
 
 
+def require_original_forward_main_context() -> None:
+    """Reject direct original-source ZIP access outside the canonical repository main ref."""
+    if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
+        raise RuntimeError("original V2 source archive access must run in the original GitHub repository")
+    if os.environ.get("GITHUB_REF") != "refs/heads/main":
+        raise RuntimeError("original V2 source archive access must run from refs/heads/main")
+
+
 def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
+    require_original_forward_main_context()
     require_v2_live_access()
     if type(artifact_id) is not int or artifact_id <= 0:
         raise ValueError("invalid GitHub artifact id")

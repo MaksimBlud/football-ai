@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - research/v2-current-form-source-job-provenance-on-1144-20261210-run11
+      - research/v2-direct-entrypoint-main-guards-on-1154-20261211-run11
     paths:
       - "research/locks/market-anchor-v2-forward-py312.lock"
       - "tests/test_serie_a_v2_live_runtime_lock.py"

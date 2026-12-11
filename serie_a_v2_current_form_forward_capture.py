@@ -372,7 +372,16 @@ def verify_source_run(
         "run_completed_at_utc": job_completed.isoformat(),
     }
 
+def require_current_form_forward_main_context() -> None:
+    """Reject direct current-form source ZIP access outside the canonical repository main ref."""
+    if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
+        raise RuntimeError("current-form source archive access must run in the original GitHub repository")
+    if os.environ.get("GITHUB_REF") != "refs/heads/main":
+        raise RuntimeError("current-form source archive access must run from refs/heads/main")
+
+
 def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
+    require_current_form_forward_main_context()
     _require_current_form_forward_rights()
     if type(artifact_id) is not int or artifact_id <= 0:
         raise ValueError("invalid source artifact id")
