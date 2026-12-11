@@ -31,6 +31,7 @@ from serie_a_v2_forward_capture import (
     QUOTE_CAPTURE_WORKFLOW_PATH,
     _quote_row_sha256,
     _ORIGINAL_FORWARD_INTERNAL_AUTHORITY,
+    _validated_artifact_download_location,
     discover_quote_capture_runs,
     require_v2_live_access,
 )
@@ -42,6 +43,7 @@ from serie_a_v2_current_form_source_capture import (
     MANIFEST_FILENAME, MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
     REQUIRED_COLUMNS, current_season_event_identities,
     event_identity_set_sha256, validate_current_season_csv,
+    _read_bounded_response_body,
 )
 from serie_a_v2_frozen_shadow_preview import (
     FROZEN_SHA, fetch_saved_upcoming_serie_a_quotes, parse_utc, shadow_preview, _guard_outcome_free,
@@ -57,7 +59,7 @@ SOURCE_CAPTURE_SCRIPT_PATH = "serie_a_v2_current_form_source_capture.py"
 SOURCE_CAPTURE_WORKFLOW_NAME = "Serie A V2 Current-Form Source Capture"
 SOURCE_CAPTURE_JOB_NAME = "capture-current-form"
 EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1 = "47afce08b3775e7bf8a5f0cb41ef84712593af30"
-EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "0f1f5def3e6a92678afc13622c091147dc222e0e"
+EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "de79cca531426fffd2ebfa30a7c9e4e8a20cff65"
 SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V1"
 MAX_QUOTE_AGE = timedelta(hours=24)
 MAX_SOURCE_AGE = timedelta(hours=24)
@@ -385,19 +387,57 @@ def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
     _require_current_form_forward_rights()
     if type(artifact_id) is not int or artifact_id <= 0:
         raise ValueError("invalid source artifact id")
-    response = get(
-        f"{GITHUB_API}/actions/artifacts/{artifact_id}/zip",
+    if not token:
+        raise ValueError("GitHub Actions read token required")
+    api_url = f"{GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+    api_response = get(
+        api_url,
         headers={
             "Authorization": f"Bearer {token}",
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
         },
         timeout=90,
+        allow_redirects=False,
+        stream=True,
     )
-    response.raise_for_status()
-    raw = response.content
-    if not raw or len(raw) > MAX_ARCHIVE_BYTES:
-        raise ValueError("current-form source archive is empty or too large")
+    try:
+        api_response.raise_for_status()
+        if (
+            getattr(api_response, "status_code", None) != 302
+            or getattr(api_response, "url", None) != api_url
+            or getattr(api_response, "history", ())
+        ):
+            raise ValueError("GitHub artifact API must return one un-followed HTTP 302")
+        location = _validated_artifact_download_location(
+            getattr(api_response, "headers", {}).get("Location")
+        )
+    finally:
+        close_api_response = getattr(api_response, "close", None)
+        if callable(close_api_response):
+            close_api_response()
+
+    download = get(
+        location,
+        timeout=90,
+        allow_redirects=False,
+        stream=True,
+    )
+    try:
+        download.raise_for_status()
+        if (
+            getattr(download, "status_code", None) != 200
+            or getattr(download, "url", None) != location
+            or getattr(download, "history", ())
+        ):
+            raise ValueError("GitHub artifact storage must return one un-followed HTTP 200")
+        raw = _read_bounded_response_body(
+            download, max_bytes=MAX_ARCHIVE_BYTES, label="current-form source archive"
+        )
+    finally:
+        close_download = getattr(download, "close", None)
+        if callable(close_download):
+            close_download()
     return raw
 
 

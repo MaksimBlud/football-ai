@@ -1439,3 +1439,221 @@ def test_current_form_source_archive_download_rejects_noncanonical_context_befor
     with pytest.raises(RuntimeError, match=message):
         forward_module.get_archive(123, token="synthetic-token", get=lambda *_args, **_kwargs: calls.append("http"))
     assert calls == []
+
+
+def test_current_form_get_archive_uses_validated_bare_redirect_and_bounded_stream(monkeypatch):
+    raw = b"PK\\x03\\x04synthetic-current-form-archive"
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/123/zip"
+    location = (
+        "https://productionresultssa1.blob.core.windows.net/"
+        "actions-results/synthetic/archive.zip?sig=synthetic-signature"
+    )
+
+    class ApiResponse:
+        status_code = 302
+        url = api_url
+        history = ()
+        headers = {"Location": location}
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def close(self):
+            self.closed = True
+
+    class StorageResponse:
+        status_code = 200
+        url = location
+        history = ()
+        headers = {"Content-Length": str(len(raw))}
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, *, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield raw
+
+        def close(self):
+            self.closed = True
+
+    api_response = ApiResponse()
+    storage_response = StorageResponse()
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append((url, kwargs))
+        if url == api_url:
+            return api_response
+        if url == location:
+            return storage_response
+        pytest.fail("unexpected artifact download URL")
+
+    assert forward_module.get_archive(123, token="synthetic-token", get=fake_get) == raw
+    assert len(calls) == 2
+    assert calls[0][0] == api_url
+    assert calls[0][1]["allow_redirects"] is False
+    assert calls[0][1]["stream"] is True
+    assert calls[0][1]["headers"]["Authorization"] == "Bearer synthetic-token"
+    assert calls[1][0] == location
+    assert calls[1][1]["allow_redirects"] is False
+    assert calls[1][1]["stream"] is True
+    assert "headers" not in calls[1][1]
+    assert api_response.closed is True
+    assert storage_response.closed is True
+
+
+def test_current_form_get_archive_rejects_untrusted_redirect_before_storage_request():
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/123/zip"
+
+    class ApiResponse:
+        status_code = 302
+        url = api_url
+        history = ()
+        headers = {"Location": "https://evil.example/attacker.zip?sig=x"}
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def close(self):
+            self.closed = True
+
+    api_response = ApiResponse()
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        return api_response
+
+    with pytest.raises(ValueError, match="redirect origin or URL shape is not allowed"):
+        forward_module.get_archive(123, token="synthetic-token", get=fake_get)
+
+    assert calls == [api_url]
+    assert api_response.closed is True
+
+
+def test_current_form_get_archive_rejects_oversized_content_length_before_body_read(monkeypatch):
+    monkeypatch.setattr(forward_module, "MAX_ARCHIVE_BYTES", 128)
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/123/zip"
+    location = (
+        "https://productionresultssa1.blob.core.windows.net/"
+        "actions-results/synthetic/large.zip?sig=synthetic-signature"
+    )
+
+    class ApiResponse:
+        status_code = 302
+        url = api_url
+        history = ()
+        headers = {"Location": location}
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def close(self):
+            self.closed = True
+
+    class StorageResponse:
+        status_code = 200
+        url = location
+        history = ()
+        headers = {"Content-Length": "129"}
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, *, chunk_size):
+            pytest.fail("oversized Content-Length must be rejected before body read")
+
+        def close(self):
+            self.closed = True
+
+    api_response = ApiResponse()
+    storage_response = StorageResponse()
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        return api_response if url == api_url else storage_response
+
+    with pytest.raises(ValueError, match="exceeds byte limit"):
+        forward_module.get_archive(123, token="synthetic-token", get=fake_get)
+
+    assert calls == [api_url, location]
+    assert api_response.closed is True
+    assert storage_response.closed is True
+
+
+def test_current_form_get_archive_stops_chunked_body_at_first_excess_chunk(monkeypatch):
+    max_bytes = 70_000
+    monkeypatch.setattr(forward_module, "MAX_ARCHIVE_BYTES", max_bytes)
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/123/zip"
+    location = (
+        "https://productionresultssa1.blob.core.windows.net/"
+        "actions-results/synthetic/chunked.zip?sig=synthetic-signature"
+    )
+    expected_chunks = max_bytes // (64 * 1024) + 1
+    state = {"yielded": 0}
+
+    class ApiResponse:
+        status_code = 302
+        url = api_url
+        history = ()
+        headers = {"Location": location}
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def close(self):
+            self.closed = True
+
+    class StorageResponse:
+        status_code = 200
+        url = location
+        history = ()
+        headers = {}
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, *, chunk_size):
+            assert chunk_size == 64 * 1024
+            for _ in range(expected_chunks + 3):
+                state["yielded"] += 1
+                yield b"x" * chunk_size
+
+        def close(self):
+            self.closed = True
+
+    api_response = ApiResponse()
+    storage_response = StorageResponse()
+
+    def fake_get(url, **kwargs):
+        return api_response if url == api_url else storage_response
+
+    with pytest.raises(ValueError, match="exceeds byte limit"):
+        forward_module.get_archive(123, token="synthetic-token", get=fake_get)
+
+    assert state["yielded"] == expected_chunks
+    assert api_response.closed is True
+    assert storage_response.closed is True

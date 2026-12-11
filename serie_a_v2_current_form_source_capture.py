@@ -57,36 +57,40 @@ NUMERIC_COLUMNS = ("FTHG", "FTAG", "HC", "AC", "HY", "AY", "HR", "AR")
 V2_ONLY_ALIASES = {"Atalanta BC": "Atalanta"}
 
 
-def _read_bounded_current_season_response(response: Any) -> bytes:
-    """Read the current-season CSV incrementally without buffering an oversized body."""
+def _read_bounded_response_body(
+    response: Any, *, max_bytes: int, label: str
+) -> bytes:
+    """Read an HTTP response incrementally, enforcing a cap before buffering."""
+    if type(max_bytes) is not int or max_bytes <= 0 or not isinstance(label, str) or not label:
+        raise ValueError("invalid bounded-response byte limit or label")
     headers = getattr(response, "headers", {})
     if headers is None:
         headers = {}
     if not isinstance(headers, Mapping):
-        raise ValueError("current-season source response headers are malformed")
+        raise ValueError(f"{label} response headers are malformed")
     declared_length = headers.get("Content-Length")
     if declared_length is not None:
         length_token = str(declared_length).strip()
         if not length_token.isascii() or not length_token.isdecimal():
-            raise ValueError("current-season source response has invalid Content-Length")
-        if int(length_token) > MAX_CURRENT_CSV_BYTES:
-            raise ValueError("current-season source response exceeds byte limit")
+            raise ValueError(f"{label} response has invalid Content-Length")
+        if int(length_token) > max_bytes:
+            raise ValueError(f"{label} response exceeds byte limit")
 
     iter_content = getattr(response, "iter_content", None)
     if not callable(iter_content):
-        raise ValueError("current-season source response does not support bounded streaming")
+        raise ValueError(f"{label} response does not support bounded streaming")
 
     body = bytearray()
     for chunk in iter_content(chunk_size=64 * 1024):
         if not chunk:
             continue
         if not isinstance(chunk, (bytes, bytearray)):
-            raise ValueError("current-season source response yielded a non-byte chunk")
-        if len(body) + len(chunk) > MAX_CURRENT_CSV_BYTES:
-            raise ValueError("current-season source response exceeds byte limit")
+            raise ValueError(f"{label} response yielded a non-byte chunk")
+        if len(body) + len(chunk) > max_bytes:
+            raise ValueError(f"{label} response exceeds byte limit")
         body.extend(chunk)
     if not body:
-        raise ValueError("current-season source response is empty")
+        raise ValueError(f"{label} response is empty")
     return bytes(body)
 
 _CURRENT_DATE_TOKEN = re.compile(
@@ -524,7 +528,9 @@ def capture_source_archive(
         response.raise_for_status()
         if getattr(response, "status_code", None) != 200 or getattr(response, "url", None) != CURRENT_URL:
             raise ValueError("current-season source response URL or status mismatch")
-        raw = _read_bounded_current_season_response(response)
+        raw = _read_bounded_response_body(
+            response, max_bytes=MAX_CURRENT_CSV_BYTES, label="current-season source"
+        )
     finally:
         close_response = getattr(response, "close", None)
         if callable(close_response):
