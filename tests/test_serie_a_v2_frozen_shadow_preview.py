@@ -24,6 +24,10 @@ def market(**overrides):
         "home_odds": 2.4, "draw_odds": 3.2, "away_odds": 3.0,
     }
     row.update(overrides)
+    if "created_at" not in overrides:
+        row["created_at"] = (
+            v2_preview.parse_utc(row["snapshot_time_utc"]) + timedelta(seconds=1)
+        ).isoformat()
     return row
 
 
@@ -171,7 +175,7 @@ def test_read_only_saved_supabase_query_does_not_call_provider():
     class Q:
         def __init__(self):
             self.calls = []
-        def select(self, v): self.calls.append("select");return self
+        def select(self, v): self.calls.append("select");self.selected = v;return self
         def eq(self, k, v): self.calls.append("eq");assert (k,v)==("league","SERIE_A");return self
         def gt(self, k, v): self.calls.append("gt"); assert k=="commence_time_utc";return self
         def order(self, *a, **kw): self.calls.append("order");return self
@@ -184,7 +188,45 @@ def test_read_only_saved_supabase_query_does_not_call_provider():
             return self.query
     db=DB()
     assert v2_preview.fetch_saved_upcoming_serie_a_quotes(db,now=NOW)==[market()]
+    assert "created_at" in db.query.selected.split(",")
     assert db.query.calls==["select","eq","gt","order","limit","execute"]
+
+
+
+@pytest.mark.parametrize("created_at,message", [
+    ("2026-10-13T14:00:00Z", "at or before snapshot time"),
+    ("2026-10-13T13:59:59Z", "at or before snapshot time"),
+    ("2026-10-19T19:00:00Z", "at or after kickoff"),
+    ("2026-10-13T15:00:01Z", "after capture clock"),
+])
+def test_shadow_preview_rejects_non_strict_persisted_quote_chronology(created_at, message):
+    with pytest.raises(ValueError, match=message):
+        v2_preview.shadow_preview(
+            [market(created_at=created_at)], [features()], as_of_utc=NOW
+        )
+
+
+def test_shadow_preview_rejects_missing_quote_persistence_timestamp():
+    row = market()
+    del row["created_at"]
+    with pytest.raises(ValueError, match="missing created_at"):
+        v2_preview.shadow_preview([row], [features()], as_of_utc=NOW)
+
+
+def test_saved_quote_reader_rejects_created_at_equal_to_snapshot():
+    class Result:
+        data = [market(created_at=QUOTE)]
+    class Query:
+        def select(self, _value): return self
+        def eq(self, *_args): return self
+        def gt(self, *_args): return self
+        def order(self, *_args, **_kwargs): return self
+        def limit(self, _value): return self
+        def execute(self): return Result()
+    class DB:
+        def table(self, _name): return Query()
+    with pytest.raises(ValueError, match="persisted at or before snapshot time"):
+        v2_preview.fetch_saved_upcoming_serie_a_quotes(DB(), now=NOW)
 
 
 def test_research_no_promotion_or_outcome_read_source():
