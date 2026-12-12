@@ -17,6 +17,7 @@ on:
       - research/v2-reject-populated-prior-day-current-form-on-1160-20261211-run11
       - research/v2-bounded-current-form-csv-stream-on-1161-20261211-run11
       - research/v2-verify-and-bound-current-form-artifact-zip-on-1162-20261211-run11
+      - research/v2-current-form-github-metadata-no-redirects-on-1163-20261212-run11
     paths:
       - "research/locks/market-anchor-v2-forward-py312.lock"
       - "tests/test_serie_a_v2_frozen_runtime_lock.py"
@@ -67,8 +68,10 @@ on:
       - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
       - ".github/workflows/recover-market-anchor-v2-candidate.yml"
   pull_request:
+    # Validate direct child restacks against their exact parent branch as well as main.
     branches:
       - main
+      - research/v2-verify-and-bound-current-form-artifact-zip-on-1162-20261211-run11
       - research/v2-workflow-live-access-hold-20261110-run11
       - research/v2-root-hold-restack-main-20261206-run11
       - research/v2-provider-rights-preflight-restack-on-1119-20261206-run11
