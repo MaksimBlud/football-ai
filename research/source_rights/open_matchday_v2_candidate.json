@@ -1,0 +1,107 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_AUDIT_V1",
+  "candidate": {
+    "experiment_id": "MARKET_ANCHOR_1X2_V2",
+    "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "weights_shape": [
+      20,
+      2
+    ],
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1,
+    "stability_gate_passed": false,
+    "automatic_promotion": false
+  },
+  "source": {
+    "name": "open-matchday 2026/27 football CSV compilation",
+    "repository_url": "https://github.com/oladeeayo/open-matchday",
+    "reviewed_commit_sha": "13ff67568fb58b8920f7c1615ae6420066c10149",
+    "reviewed_commit_committed_at_utc": "2026-12-11T14:30:05Z",
+    "reviewed_at_utc": "2026-12-12T02:57:00Z",
+    "current_season": "2026/27",
+    "competition_count_claimed": 75,
+    "serie_a_folder": "ITA_1_serie-a",
+    "serie_a_sources": [
+      "fixturedownload",
+      "ESPN",
+      "fd.co.uk"
+    ],
+    "refresh": {
+      "stated_cadence": "daily at 00:00 UTC via GitHub Actions",
+      "statistics_may_lag": "one or two gameweeks",
+      "refresh_timestamp_scope": "repository build time; not per-row or per-field first-observed time"
+    },
+    "schema": {
+      "result_fields": [
+        "ft_home",
+        "ft_away",
+        "ft_result"
+      ],
+      "v2_relevant_stat_fields": [
+        "home_corners",
+        "away_corners",
+        "home_yellow",
+        "away_yellow",
+        "home_red",
+        "away_red"
+      ],
+      "other_documented_stat_fields": [
+        "home_shots",
+        "away_shots",
+        "home_target",
+        "away_target",
+        "home_fouls",
+        "away_fouls"
+      ],
+      "row_source_field": "source",
+      "row_source_field_semantics": "winning provider for the row; no documented per-field provenance",
+      "stats_coverage_claims": {
+        "shots_fouls_cards": "approximately 19% of result rows",
+        "total_corners": "approximately 19% of result rows",
+        "first_and_second_half_corners": "claimed for every played match in the top-10 leagues"
+      },
+      "exact_serie_a_per_fixture_coverage_verified": false,
+      "exact_original_v2_19_feature_parity_verified": false,
+      "per_record_first_observed_timestamp_documented": false,
+      "per_record_correction_timestamp_documented": false,
+      "summer_kickoff_time_warning": "time uses fixed CET-1 convention and may be one hour off in summer; date is documented as UTC"
+    }
+  },
+  "rights_and_provenance": {
+    "compilation_use_scope": "informational non-commercial use; personal projects, research, journalism, dashboards and open-source tools with attribution",
+    "noncommercial_public_display_permitted_by_compilation_terms": true,
+    "commercial_use_permitted": false,
+    "sell_or_charge_for_access_permitted": false,
+    "upstream_rights_remain_with_publishers": true,
+    "third_party_upstream_rights_cleared": false,
+    "automated_source_capture_permission_documented": false,
+    "frozen_model_inference_permission_documented": false,
+    "ai_model_training_permission_documented": false,
+    "durable_private_raw_storage_retention_permission_documented": false,
+    "provider_issued_authorization": null,
+    "local_source_before_quote_receipt_sha_feasible": true,
+    "local_source_before_quote_receipt_sha_tested": false,
+    "upstream_first_publication_and_correction_history_documented": false
+  },
+  "decision": "HOLD_NONCOMMERCIAL_SCOPE_UPSTREAM_RIGHTS_FEATURE_COVERAGE_AND_POINT_IN_TIME_PROVENANCE_UNRESOLVED",
+  "evidence_boundary": {
+    "documentation_only_review": true,
+    "source_csv_or_dataset_asset_downloaded": false,
+    "dataset_rows_opened": false,
+    "account_or_api_key_created": false,
+    "api_requests_made": false,
+    "provider_contacted": false,
+    "paid_provider_or_odds_api_used": false,
+    "feature_calculation_run": false,
+    "model_inference_run": false,
+    "target_outcomes_read": false,
+    "supabase_accessed": false,
+    "supabase_written": false,
+    "main_updated": false,
+    "production_pickle_changed": false,
+    "frozen_candidate_changed": false,
+    "model_weights_or_contract_changed": false,
+    "schedule_changed": false
+  }
+}
