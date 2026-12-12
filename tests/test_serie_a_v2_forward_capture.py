@@ -2,7 +2,7 @@
 import hashlib
 from io import BytesIO
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import zipfile
 
 import pytest
@@ -26,6 +26,7 @@ def quote(ts="2026-10-14T06:00:00Z"):
         "league": "SERIE_A", "event_id": "new-fixture-original-v2",
         "home_team": "Juventus", "away_team": "Napoli",
         "snapshot_time_utc": ts,
+        "created_at": (parse_utc(ts) + timedelta(seconds=1)).isoformat(),
         "commence_time_utc": "2026-10-20T18:00:00Z",
         "home_odds": 1.92, "draw_odds": 3.45, "away_odds": 4.22,
     }
@@ -105,6 +106,33 @@ def test_forward_v2_scores_only_after_real_prior_archive_and_never_promotes():
         row["v2_preview"]["active_market_fallback_1x2"]
     )
     assert row["v2_preview"]["eligible_for_frozen_prospective_cohort"] is False
+
+
+
+@pytest.mark.parametrize("created_at,message", [
+    (None, "missing created_at"),
+    ("2026-10-14T06:00:00Z", "at or before declared snapshot time"),
+    ("2026-10-14T05:59:59Z", "at or before declared snapshot time"),
+    ("2026-10-20T18:00:00Z", "at or after kickoff"),
+    ("2026-10-14T07:00:01Z", "after capture clock"),
+])
+def test_original_forward_rejects_unproven_persisted_quote_time_before_source_io(
+    created_at, message
+):
+    raw, metadata = make_source_archive()
+    q = quote()
+    if created_at is None:
+        del q["created_at"]
+    else:
+        q["created_at"] = created_at
+    downloads = []
+    with pytest.raises(ValueError, match=message):
+        prepare_forward_capture(
+            [q], metadata, as_of_utc=NOW,
+            load_archive=lambda artifact_id: downloads.append(artifact_id) or raw,
+            verify_parent_run=fake_verified_parent_run,
+        )
+    assert downloads == []
 
 
 def test_original_october_13_quote_is_not_backfilled_from_later_archive():
