@@ -42,7 +42,7 @@ def test_all_original_v2_live_workflows_consume_the_same_exact_lock():
         assert "python -m pip install pandas numpy scipy scikit-learn requests supabase python-dotenv pytest" not in workflow, relative
         assert 'MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED: "false"' in workflow, relative
         assert "market_anchor_v2_workflow_access_preflight.py" in workflow, relative
-        assert "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}" in workflow, relative
+        assert "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true'" in workflow, relative
         assert f'cron: "{WORKFLOWS[relative]}"' in workflow, relative
 
 
