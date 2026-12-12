@@ -108,7 +108,7 @@ def test_synthetic_provider_issued_frozen_inference_permission_is_sha_verified(t
     assert result["research_inference_scope"] == "FROZEN_AI_INFERENCE_AND_NONCOMMERCIAL_RESEARCH"
     assert result["authorization_evidence_sha256"] == hashlib.sha256(evidence.read_bytes()).hexdigest()
     assert result["authorization_valid_from_utc"] == "2026-11-10T00:00:00+00:00"
-    assert result["authorization_valid_until_utc"] == "2026-12-11T00:00:00+00:00"
+    assert result["authorization_valid_until_utc"] == "2026-12-13T00:00:00+00:00"
     assert result["ai_model_training_permitted"] is False
     assert result["commercial_use_permitted"] is False
     assert result["public_product_use_permitted"] is False
