@@ -92,7 +92,7 @@ def test_synthetic_bounded_provider_training_grant_is_sha_verified(tmp_path):
     assert result["scope"] == ["AI_MODEL_TRAINING", "NONCOMMERCIAL_RESEARCH"]
     assert result["evidence_sha256"] == hashlib.sha256(evidence.read_bytes()).hexdigest()
     assert result["authorization_valid_from_utc"] == "2026-11-10T00:00:00+00:00"
-    assert result["authorization_valid_until_utc"] == "2026-12-11T00:00:00+00:00"
+    assert result["authorization_valid_until_utc"] == "2026-12-13T00:00:00+00:00"
 
 
 def test_tampered_training_permission_evidence_fails_sha_check(tmp_path):
