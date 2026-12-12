@@ -18,6 +18,7 @@ on:
       - research/v2-bounded-current-form-csv-stream-on-1161-20261211-run11
       - research/v2-verify-and-bound-current-form-artifact-zip-on-1162-20261211-run11
       - research/v2-current-form-github-metadata-no-redirects-on-1163-20261212-run11
+      - research/v2-current-form-zip-expanded-size-guard-on-1173-20261212-run11
     paths:
       - "research/locks/market-anchor-v2-forward-py312.lock"
       - "tests/test_serie_a_v2_frozen_runtime_lock.py"
