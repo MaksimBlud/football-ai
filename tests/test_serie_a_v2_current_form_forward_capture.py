@@ -1734,7 +1734,7 @@ def test_current_form_github_metadata_accepts_exact_nonredirected_response(monke
             return None
 
         def json(self):
-            return {"artifacts": []}
+            return {"total_count": 0, "artifacts": []}
 
     calls = []
 
