@@ -263,13 +263,19 @@ def test_preserve_exact_frozen_predictions_with_explicit_imputation_diagnostics(
     assert row["market_1x2"] == pytest.approx(row["active_market_fallback_1x2"])
     assert row["no_bet"] is True
 
-def test_canonical_serie_a_quote_writer_leaves_persistence_time_to_database_default():
+def test_canonical_serie_a_quote_writer_leaves_persistence_time_to_database_default(monkeypatch):
     """The canonical Serie A writer omits DB-generated persistence metadata.
 
     Live schema inspection confirms created_at DEFAULT now(). The writer must
     not send a caller-controlled created_at or id that could weaken the
     persisted-before-kickoff chronology checked by the V2 reader.
     """
+    import sys
+    from types import SimpleNamespace
+
+    # The collector module imports dotenv only for local .env loading; this
+    # offline test deliberately supplies no environment or provider secrets.
+    monkeypatch.setitem(sys.modules, "dotenv", SimpleNamespace(load_dotenv=lambda: None))
     import pandas as pd
     import save_serie_a_odds_snapshot as writer
 
