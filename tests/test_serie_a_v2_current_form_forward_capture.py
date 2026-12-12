@@ -32,12 +32,14 @@ def quote(
     snapshot="2026-10-19T05:30:00Z",
     kickoff="2026-10-19T18:00:00Z",
 ):
+    snapshot_dt = datetime.fromisoformat(snapshot.replace("Z", "+00:00"))
     return {
         "event_id": "v2-current-form-test-event",
         "league": "SERIE_A",
         "home_team": "Juventus",
         "away_team": "Napoli",
         "snapshot_time_utc": snapshot,
+        "created_at": (snapshot_dt + timedelta(seconds=1)).isoformat(),
         "commence_time_utc": kickoff,
         "home_odds": 2.2,
         "draw_odds": 3.4,
@@ -275,6 +277,35 @@ def test_source_archive_digest_tampering_fails_closed():
             load_archive=lambda _artifact_id: raw + b"tampered",
             verify_parent_run=valid_parent,
         )
+
+
+
+@pytest.mark.parametrize("created_at,message", [
+    (None, "missing created_at"),
+    ("2026-10-19T05:30:00Z", "at or before declared snapshot time"),
+    ("2026-10-19T05:29:59Z", "at or before declared snapshot time"),
+    ("2026-10-19T18:00:00Z", "at or after kickoff"),
+    ("2026-10-19T05:40:01Z", "after capture clock"),
+])
+def test_current_form_forward_rejects_unproven_persisted_quote_time_before_source_io(
+    created_at, message, tmp_path
+):
+    raw, archives = make_archive()
+    q = quote()
+    if created_at is None:
+        del q["created_at"]
+    else:
+        q["created_at"] = created_at
+    downloads = []
+    with pytest.raises(ValueError, match=message):
+        prepare_forward_capture(
+            [q], archives,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda artifact_id: downloads.append(artifact_id) or raw,
+            verify_parent_run=valid_parent,
+            write_sources_to=tmp_path,
+        )
+    assert downloads == []
 
 
 def test_current_form_quote_cannot_contain_target_outcome_fields():
