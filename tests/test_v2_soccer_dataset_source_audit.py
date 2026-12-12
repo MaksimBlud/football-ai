@@ -38,8 +38,19 @@ def test_candidate_remains_held_without_upstream_rights():
 def test_candidate_cannot_pass_source_before_quote_or_sha_gate():
     source = CANDIDATE["source"]
     rights = CANDIDATE["rights_and_provenance"]
-    assert source["reviewed_commit_sha"] is None
-    assert source["reviewed_commit_sha_verified"] is False
+    assert source["reviewed_commit_sha"] == (
+        "af71e692edbda9e4697ce1bda2e06b551f3a0052"
+    )
+    assert source["reviewed_commit_sha_verified"] is True
+    assert source["reviewed_commit_date_utc"] == "2026-07-05T07:52:32Z"
+    assert source["reviewed_file_blob_shas_verified"] is True
+    assert source["reviewed_file_blob_shas"] == {
+        "README.md": "7a893bb3ef14290ba99d62d3ea9ce0e2febe2c10",
+        "docs/data_dictionary.md": "6e62c290e47b6fe0f8d25461a841ca3343668070",
+        "docs/PIPELINE.md": "2a69242f16b7909fb6e5ebdf4fe9b2efd335c1e6",
+        "QUALITY_REPORT.md": "806e78b0b9694951c371c452e33a81eefef72166",
+        "LICENSE": "ed5575539ae83318a6726b0866b110a5e6b9737b",
+    }
     assert source["schema"]["per_field_first_observed_timestamp_documented"] is False
     assert source["schema"]["per_field_correction_timestamp_documented"] is False
     assert source["schema"]["stats_known_at_semantics"] == (
@@ -47,6 +58,7 @@ def test_candidate_cannot_pass_source_before_quote_or_sha_gate():
     )
     assert rights["source_before_quote_provenance_passed"] is False
     assert rights["source_first_observed_and_correction_history_verified"] is False
+    # Git commit/blob IDs pin the docs only; no dataset-content SHA was obtained.
     assert rights["sha256_pinned_source_revision_verified"] is False
 
 

@@ -53,6 +53,22 @@ The repository About metadata and the v1.0.0 README/metadata report different he
 - API-Football terms: https://www.api-football.com/terms
 - Football-Data fair-use notice: https://football-data.co.uk/contact.php and https://football-data.co.uk/data
 
+## Immutable documentation revision pinned — 2026-12-12 07:55:54 UTC
+
+The upstream GitHub repository's current `main` resolved to commit
+[`af71e692edbda9e4697ce1bda2e06b551f3a0052`](https://github.com/v-eatpizzanot/soccer-dataset/commit/af71e692edbda9e4697ce1bda2e06b551f3a0052),
+dated **2026-07-05 07:52:32 UTC**. The following documentation blobs were fetched at that exact commit:
+
+| File | Git blob SHA-1 |
+|---|---|
+| `README.md` | `7a893bb3ef14290ba99d62d3ea9ce0e2febe2c10` |
+| `docs/data_dictionary.md` | `6e62c290e47b6fe0f8d25461a841ca3343668070` |
+| `docs/PIPELINE.md` | `2a69242f16b7909fb6e5ebdf4fe9b2efd335c1e6` |
+| `QUALITY_REPORT.md` | `806e78b0b9694951c371c452e33a81eefef72166` |
+| `LICENSE` | `ed5575539ae83318a6726b0866b110a5e6b9737b` |
+
+This pins the **documentation revision**, not the dataset bytes. No CSV/Parquet data, Hugging Face shards, or source rows were downloaded or opened. The repository snapshot and its quality report are dated 2026-07-05; the future fixture date range in its metadata is not evidence of fresh 2026/27 match-stat coverage. The dataset-content SHA, upstream rights, per-field first-observed/correction history, and source-before-quote proof therefore remain **unverified**; the HOLD decision is unchanged.
+
 ## Decision and permitted next step
 
 Keep this candidate at **HOLD**. Reconsider only after (a) provider-issued written rights cover automated capture, storage, research inference and any intended publication; (b) an immutable upstream revision and per-record/per-field first-observed plus correction history are available; (c) strict source-before-quote receipts and SHA verification are demonstrated; and (d) exact Serie A 2026/27 coverage for the frozen 19 inputs is independently proven.

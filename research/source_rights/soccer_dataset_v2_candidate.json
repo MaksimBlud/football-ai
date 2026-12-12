@@ -17,9 +17,9 @@
     "name": "Global Football Soccer Data Lake (v-eatpizzanot/soccer-dataset)",
     "repository_url": "https://github.com/v-eatpizzanot/soccer-dataset",
     "huggingface_dataset_url": "https://huggingface.co/datasets/eatpizzanot/soccer-dataset",
-    "reviewed_commit_sha": null,
-    "reviewed_commit_sha_verified": false,
-    "reviewed_at_utc": "2026-12-12T06:52:00Z",
+    "reviewed_commit_sha": "af71e692edbda9e4697ce1bda2e06b551f3a0052",
+    "reviewed_commit_sha_verified": true,
+    "reviewed_at_utc": "2026-12-12T07:55:54Z",
     "claimed_license": "CC-BY-4.0",
     "repository_metadata_claims": {
       "fixtures": 673966,
@@ -71,7 +71,16 @@
       "additional_provider": "Cloudbet coverage is used in discovery/QA",
       "source_snapshots": "CSV + Parquet",
       "immutable_source_revision_pinned": false
-    }
+    },
+    "reviewed_commit_date_utc": "2026-07-05T07:52:32Z",
+    "reviewed_file_blob_shas": {
+      "README.md": "7a893bb3ef14290ba99d62d3ea9ce0e2febe2c10",
+      "docs/data_dictionary.md": "6e62c290e47b6fe0f8d25461a841ca3343668070",
+      "docs/PIPELINE.md": "2a69242f16b7909fb6e5ebdf4fe9b2efd335c1e6",
+      "QUALITY_REPORT.md": "806e78b0b9694951c371c452e33a81eefef72166",
+      "LICENSE": "ed5575539ae83318a6726b0866b110a5e6b9737b"
+    },
+    "reviewed_file_blob_shas_verified": true
   },
   "rights_and_provenance": {
     "dataset_publisher_license_claim": "CC-BY-4.0",
