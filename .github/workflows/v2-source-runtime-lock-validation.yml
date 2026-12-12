@@ -3,6 +3,7 @@ name: V2 Source Runtime Lock Validation
 on:
   push:
     branches:
+      - main
       - research/v2-source-runtime-lock-on-1119-20261212-run11
     paths:
       - "requirements/v2-source-py312.lock"
