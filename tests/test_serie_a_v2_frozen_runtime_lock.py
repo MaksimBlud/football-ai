@@ -58,13 +58,14 @@ def test_original_frozen_shadow_validation_workflows_use_the_same_pinned_runtime
 
 def test_frozen_shadow_workflow_push_and_pr_path_filters_list_runtime_tests_individually():
     workflow = (ROOT / WORKFLOWS[1]).read_text(encoding="utf-8")
-    push_paths = workflow.split("  push:\\n", 1)[1].split("  pull_request:\\n", 1)[0]
-    pull_request_paths = workflow.split("  pull_request:\\n", 1)[1].split("\\npermissions:\\n", 1)[0]
+    newline = chr(10)
+    push_paths = workflow.split("  push:" + newline, 1)[1].split("  pull_request:" + newline, 1)[0]
+    pull_request_paths = workflow.split("  pull_request:" + newline, 1)[1].split(newline + "permissions:" + newline, 1)[0]
 
     for section_name, section in (
         ("push", push_paths),
         ("pull_request", pull_request_paths),
     ):
-        assert '      - "tests/test_serie_a_v2_workflow_external_access_hold.py"\\n' in section, section_name
-        assert '      - "tests/test_serie_a_v2_frozen_runtime_lock.py"\\n' in section, section_name
+        assert '      - "tests/test_serie_a_v2_workflow_external_access_hold.py"' + newline in section, section_name
+        assert '      - "tests/test_serie_a_v2_frozen_runtime_lock.py"' + newline in section, section_name
         assert '      - "tests/test_serie_a_v2_workflow_external_access_hold.py tests/test_serie_a_v2_frozen_runtime_lock.py"' not in section, section_name
