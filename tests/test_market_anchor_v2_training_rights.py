@@ -10,7 +10,7 @@ from market_anchor_v2_source_rights import (
     require_ai_model_training_permission,
 )
 
-NOW = datetime(2026, 12, 10, 1, 5, 30, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 12, 2, 1, 32, tzinfo=timezone.utc)
 
 
 def _write_grant(
@@ -18,7 +18,7 @@ def _write_grant(
     *,
     evidence_url="https://football-data.co.uk/permission.pdf",
     valid_from="2026-11-10T00:00:00Z",
-    valid_until="2026-12-11T00:00:00Z",
+    valid_until="2026-12-13T00:00:00Z",
     scope=None,
     policy_page_updated_date="2026-12-03",
     provider_issued=True,
