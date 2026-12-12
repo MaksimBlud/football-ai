@@ -68,6 +68,7 @@ on:
       - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
       - ".github/workflows/recover-market-anchor-v2-candidate.yml"
   pull_request:
+    # Validate direct child restacks against their exact parent branch as well as main.
     branches:
       - main
       - research/v2-verify-and-bound-current-form-artifact-zip-on-1162-20261211-run11
