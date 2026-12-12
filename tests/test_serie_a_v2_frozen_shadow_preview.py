@@ -262,3 +262,35 @@ def test_preserve_exact_frozen_predictions_with_explicit_imputation_diagnostics(
     assert row["historical_team_coverage"] is None
     assert row["market_1x2"] == pytest.approx(row["active_market_fallback_1x2"])
     assert row["no_bet"] is True
+
+def test_canonical_serie_a_quote_writer_leaves_persistence_time_to_database_default():
+    """The canonical Serie A writer omits DB-generated persistence metadata.
+
+    Live schema inspection confirms created_at DEFAULT now(). The writer must
+    not send a caller-controlled created_at or id that could weaken the
+    persisted-before-kickoff chronology checked by the V2 reader.
+    """
+    import pandas as pd
+    import save_serie_a_odds_snapshot as writer
+
+    row = {
+        "league": writer.LEAGUE,
+        "snapshot_time_utc": "2026-10-13T14:00:00+00:00",
+        "event_id": "writer-clock-regression",
+        "commence_time_utc": "2026-10-19T19:00:00+00:00",
+        "home_team": "Inter",
+        "away_team": "Napoli",
+        "bookmakers_count": 3,
+        "home_odds": 2.4,
+        "draw_odds": 3.2,
+        "away_odds": 3.0,
+        "home_probability": 0.40,
+        "draw_probability": 0.30,
+        "away_probability": 0.30,
+    }
+    payload = writer.build_db_rows(pd.DataFrame([row], columns=writer.DB_COLUMNS))
+
+    assert "created_at" not in writer.DB_COLUMNS
+    assert "id" not in writer.DB_COLUMNS
+    assert payload == [row]
+
