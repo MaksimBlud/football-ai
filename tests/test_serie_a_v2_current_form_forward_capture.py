@@ -16,6 +16,8 @@ from serie_a_v2_current_form_forward_capture import (
     SOURCE_CAPTURE_SCRIPT_PATH,
     SOURCE_CAPTURE_WORKFLOW_NAME,
     SOURCE_CAPTURE_JOB_NAME,
+    GITHUB_API,
+    discover_archives,
     EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1,
     EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1,
     prepare_forward_capture,
@@ -314,8 +316,14 @@ def valid_parent(archive, *, quote_time):
     }
 
 
-def _github_response(payload):
+def _github_response(payload, *, url):
     class Response:
+        status_code = 200
+        history = []
+
+        def __init__(self):
+            self.url = url
+
         def raise_for_status(self):
             return None
 
@@ -388,11 +396,11 @@ def test_verify_source_run_pins_exact_workflow_and_capture_script_at_parent_comm
     }
     calls = []
 
-    def get(url, headers, timeout):
+    def get(url, headers, timeout, **kwargs):
         calls.append(url)
         assert headers["Accept"] == "application/vnd.github+json"
         assert timeout == 30
-        return _github_response(responses[url])
+        return _github_response(responses[url], url=url)
 
     quote_time = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
     cache = {}
@@ -437,8 +445,8 @@ def test_verify_source_run_rejects_changed_source_workflow_or_capture_script(pat
     if path == SOURCE_CAPTURE_SCRIPT_PATH:
         responses.append(_source_component_metadata(SOURCE_CAPTURE_SCRIPT_PATH, **altered))
 
-    def get(_url, headers, timeout):
-        return _github_response(responses.pop(0))
+    def get(_url, headers, timeout, **kwargs):
+        return _github_response(responses.pop(0), url=_url)
 
     quote_time = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
     with pytest.raises(ValueError, match=message):
@@ -462,8 +470,8 @@ def test_verify_source_run_uses_exact_source_job_completion_not_workflow_updated
             _source_component_metadata(SOURCE_CAPTURE_SCRIPT_PATH),
     }
 
-    def get(url, headers, timeout):
-        return _github_response(responses[url])
+    def get(url, headers, timeout, **kwargs):
+        return _github_response(responses[url], url=url)
 
     proof = verify_source_run(
         archive, quote_time=quote_time, token="synthetic-github-token", get=get
@@ -493,8 +501,8 @@ def test_verify_source_run_rejects_wrong_or_unsuccessful_source_job(field, value
         _source_jobs_payload(_source_job_payload(**{field: value})),
     ]
 
-    def get(_url, headers, timeout):
-        return _github_response(responses.pop(0))
+    def get(_url, headers, timeout, **kwargs):
+        return _github_response(responses.pop(0), url=_url)
 
     with pytest.raises(ValueError, match=message):
         verify_source_run(
@@ -518,8 +526,8 @@ def test_verify_source_run_fails_closed_on_ambiguous_or_truncated_job_catalog(jo
     archive = {"run_id": 123, "head_sha": HEAD, "created_at": ARTIFACT_CREATED}
     responses = [_source_run_payload(), jobs_payload]
 
-    def get(_url, headers, timeout):
-        return _github_response(responses.pop(0))
+    def get(_url, headers, timeout, **kwargs):
+        return _github_response(responses.pop(0), url=_url)
 
     with pytest.raises(ValueError, match=message):
         verify_source_run(
@@ -556,8 +564,8 @@ def test_verify_source_run_requires_artifact_inside_job_and_job_before_quote(
     archive = {"run_id": 123, "head_sha": HEAD, "created_at": artifact_created}
     responses = [_source_run_payload(), _source_jobs_payload()]
 
-    def get(_url, headers, timeout):
-        return _github_response(responses.pop(0))
+    def get(_url, headers, timeout, **kwargs):
+        return _github_response(responses.pop(0), url=_url)
 
     with pytest.raises(ValueError, match=message):
         verify_source_run(
@@ -572,8 +580,8 @@ def test_verify_source_run_rejects_missing_or_naive_artifact_timestamp():
         archive = {"run_id": 123, "head_sha": HEAD, "created_at": artifact_created}
         responses = [_source_run_payload(), _source_jobs_payload()]
 
-        def get(_url, headers, timeout):
-            return _github_response(responses.pop(0))
+        def get(_url, headers, timeout, **kwargs):
+            return _github_response(responses.pop(0), url=_url)
 
         with pytest.raises(ValueError, match="timezone-aware"):
             verify_source_run(
@@ -605,8 +613,8 @@ def test_verify_source_run_rejects_missing_or_invalid_source_job_timestamps():
     ):
         responses = [_source_run_payload(), _source_jobs_payload(job)]
 
-        def get(_url, headers, timeout):
-            return _github_response(responses.pop(0))
+        def get(_url, headers, timeout, **kwargs):
+            return _github_response(responses.pop(0), url=_url)
 
         with pytest.raises(ValueError, match="timestamps are missing or invalid"):
             verify_source_run(
@@ -1377,14 +1385,20 @@ def test_current_form_archive_rejects_inconsistent_metadata_identity_attestation
 def test_current_form_source_artifact_catalog_rejects_truncated_page_before_parent_lookup(monkeypatch):
     monkeypatch.setattr(forward_module, "_require_current_form_forward_rights", lambda: None)
 
+    url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+
     class Response:
+        status_code = 200
+        history = []
+
+        def __init__(self):
+            self.url = url
+
         def raise_for_status(self): pass
         def json(self): return {"total_count": 150, "artifacts": [{} for _ in range(50)]}
-
-    url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
     calls = []
 
-    def get(requested_url, headers, timeout):
+    def get(requested_url, headers, timeout, **kwargs):
         calls.append(requested_url)
         assert requested_url == url
         return Response()
@@ -1397,13 +1411,19 @@ def test_current_form_source_artifact_catalog_rejects_truncated_page_before_pare
 def test_current_form_source_artifact_catalog_rejects_duplicate_ids_across_pages(monkeypatch):
     monkeypatch.setattr(forward_module, "_require_current_form_forward_rights", lambda: None)
 
-    class Response:
-        def __init__(self, data): self.data = data
-        def raise_for_status(self): pass
-        def json(self): return self.data
-
     first_url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
     second_url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=2"
+
+    class Response:
+        status_code = 200
+        history = []
+
+        def __init__(self, data, response_url):
+            self.data = data
+            self.url = response_url
+
+        def raise_for_status(self): pass
+        def json(self): return self.data
     pages = {
         first_url: {"total_count": 101, "artifacts": [
             {"id": i, "name": ARTIFACT_NAME, "expired": True} for i in range(1, 101)
@@ -1416,9 +1436,9 @@ def test_current_form_source_artifact_catalog_rejects_duplicate_ids_across_pages
     }
     calls = []
 
-    def get(url, headers, timeout):
+    def get(url, headers, timeout, **kwargs):
         calls.append(url)
-        return Response(pages[url])
+        return Response(pages[url], url)
 
     with pytest.raises(ValueError, match="duplicate current-form artifact catalog id"):
         forward_module.discover_archives(token="synthetic-token", get=get)
@@ -1657,3 +1677,71 @@ def test_current_form_get_archive_stops_chunked_body_at_first_excess_chunk(monke
     assert state["yielded"] == expected_chunks
     assert api_response.closed is True
     assert storage_response.closed is True
+
+
+@pytest.mark.parametrize(
+    ("status_code", "response_url", "history"),
+    [
+        (302, f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1", []),
+        (200, "https://attacker.example/forged-github-metadata", [object()]),
+        (200, f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1", [object()]),
+        (200, None, []),
+    ],
+)
+def test_current_form_github_metadata_rejects_redirects_and_noncanonical_responses(
+    monkeypatch, status_code, response_url, history
+):
+    monkeypatch.setattr(forward_module, "_require_current_form_forward_rights", lambda: None)
+    requested_url = f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+
+    class Response:
+        def __init__(self):
+            self.status_code = status_code
+            self.url = response_url
+            self.history = history
+
+        def raise_for_status(self):
+            raise AssertionError("invalid metadata response must fail before status parsing")
+
+        def json(self):
+            raise AssertionError("invalid metadata response must not be parsed")
+
+    calls = []
+
+    def fake_get(url, *, headers, timeout, **kwargs):
+        calls.append((url, timeout, kwargs))
+        return Response()
+
+    with pytest.raises(ValueError, match="exact HTTP 200 without redirects"):
+        discover_archives(token="synthetic-token", get=fake_get)
+
+    assert len(calls) == 1
+    assert calls[0][0] == requested_url
+    assert calls[0][1] == 30
+    assert calls[0][2] == {"allow_redirects": False}
+
+
+def test_current_form_github_metadata_accepts_exact_nonredirected_response(monkeypatch):
+    monkeypatch.setattr(forward_module, "_require_current_form_forward_rights", lambda: None)
+    requested_url = f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+
+    class Response:
+        status_code = 200
+        url = requested_url
+        history = []
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"artifacts": []}
+
+    calls = []
+
+    def fake_get(url, *, headers, timeout, **kwargs):
+        calls.append((url, timeout, kwargs))
+        return Response()
+
+    assert discover_archives(token="synthetic-token", get=fake_get) == []
+    assert len(calls) == 1
+    assert calls[0][2] == {"allow_redirects": False}
