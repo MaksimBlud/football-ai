@@ -1,0 +1,61 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_AUDIT_V1",
+  "candidate": {
+    "experiment_id": "MARKET_ANCHOR_1X2_V2",
+    "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "weights_shape": [20, 2],
+    "active_lambda": 0.0,
+    "shadow_residual_lambda": 1.0
+  },
+  "source": {
+    "name": "11footy football dataset",
+    "repository": "https://github.com/fm-devlab/11footy-dataset",
+    "main_commit": "37db9c77c4509b9dcf4915b60b058cdeb1a6a772",
+    "main_commit_at_utc": "2026-11-10T22:08:24Z",
+    "readme_blob_sha1": "25bd2f50a0ebe9ad370c299ce90634e613f0e1f0",
+    "license_blob_sha1": "aa6e256e9aa538925ad2dc33709370f3d7fd2ae5",
+    "format_document_blob_sha1": "9e91c517774f8e9ceb45ea803bd50e8e057db31a",
+    "dataset_license": "CC BY-NC 4.0",
+    "required_attribution": "11footy",
+    "noncommercial_only": true,
+    "latest_release_tag": "11footy-2026-11-10",
+    "latest_release_published_at_utc": "2026-11-11T00:13:37Z",
+    "release_age_days_at_review": 28,
+    "newer_release_or_main_commit_found_by_2026_12_09": false,
+    "release_sha256_manifest_published": true,
+    "release_signature_asset_published": true,
+    "release_signature_verified": false,
+    "upstream_provider_names_disclosed": false,
+    "per_record_first_observed_timestamp": false,
+    "per_record_correction_timestamp": false,
+    "release_level_built_at_field_documented": true
+  },
+  "schema_level_feature_mapping": {
+    "goals_for_against": "matches.home_goals and matches.away_goals",
+    "points": "derived from matches.home_goals and matches.away_goals",
+    "corners": "match_team_statistics.corners",
+    "yellow_cards": "match_team_statistics.yellow_cards",
+    "red_cards": "match_team_statistics.red_cards",
+    "possible_original_v2_input_coverage": true,
+    "row_level_19_feature_coverage_verified": false,
+    "exact_original_v2_feature_builder_parity_verified": false
+  },
+  "rights_and_provenance": {
+    "project_noncommercial_scope_confirmed": false,
+    "upstream_provider_rights_verified": false,
+    "automated_capture_scope_cleared": false,
+    "frozen_inference_scope_cleared": false,
+    "ai_training_scope_cleared": false,
+    "public_artifact_upload_cleared": false,
+    "authorization_evidence": null
+  },
+  "decision": "HOLD_RESEARCH_ONLY_NOT_INTEGRABLE",
+  "evidence_boundary": {
+    "dataset_assets_downloaded": false,
+    "dataset_rows_opened": false,
+    "2026_27_outcome_rows_read": false,
+    "feature_calculation_run": false,
+    "inference_run": false
+  }
+}

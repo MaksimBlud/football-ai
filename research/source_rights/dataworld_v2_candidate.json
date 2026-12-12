@@ -1,0 +1,82 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_AUDIT_V1",
+  "candidate": {
+    "experiment_id": "MARKET_ANCHOR_1X2_V2",
+    "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "weights_shape": [20, 2],
+    "active_lambda": 0.0,
+    "shadow_residual_lambda": 1.0
+  },
+  "source": {
+    "name": "DataWorld Sports football CSV",
+    "home_url": "https://sports.data-world.app/",
+    "sample_url": "https://sports.data-world.app/sample",
+    "pricing_url": "https://sports.data-world.app/pricing",
+    "terms_url": "https://sports.data-world.app/terms",
+    "reviewed_at_utc": "2026-12-11T11:51:06Z",
+    "homepage_last_updated": "2026-12-11",
+    "homepage_refresh_cadence": "daily at 09:00 HKT",
+    "football_competition_count": 13,
+    "published_current_season": "2026/27",
+    "published_current_season_snapshot_price_usd": 12,
+    "free_sample_description": "newest days of each dataset, in the same format as paid files",
+    "free_sample_exact_date_span_documented": false,
+    "free_sample_license_scope_explicit": false,
+    "purchased_file_license": "personal, non-transferable licence for research, analysis and own models, including models used inside the purchaser's business",
+    "purchased_file_redistribution_allowed": false,
+    "purchased_file_competing_data_product_allowed": false,
+    "purchased_file_new_matches_after_purchase_included": false,
+    "newer_build_requires_new_purchase": true,
+    "upstream_provider_names_disclosed_on_public_pages": false,
+    "public_terms_state_not_affiliated_or_licensed_by_upstream": true,
+    "per_record_first_observed_timestamp_documented": false,
+    "per_record_correction_timestamp_documented": false,
+    "source_before_quote_proven": false,
+    "public_sha256_manifest_verified": false
+  },
+  "feature_compatibility": {
+    "schema_level_mapping_possible": true,
+    "original_feature_count": 19,
+    "goals_and_points_source": "matches.csv / team_matches.csv",
+    "corners_cards_source": "team_stats.csv",
+    "team_stats_documented_fields": [
+      "shots_on_target",
+      "shots_off_target",
+      "shots_blocked",
+      "corners",
+      "fouls",
+      "offsides",
+      "yellow_cards",
+      "red_cards",
+      "saves",
+      "goal_kicks",
+      "throw_ins"
+    ],
+    "per_fixture_19_feature_completeness_verified": false,
+    "exact_original_v2_field_definition_parity_verified": false,
+    "historical_training_archive_2016_17_to_2025_26_available_as_free_product": false,
+    "odds_or_market_quotes_provided": false
+  },
+  "decision": "HOLD_NO_FREE_CONTINUOUS_SOURCE_AUTHORIZED",
+  "blockers": [
+    "The free sample is described only as the newest days; its exact date span and licence for automated capture, private retention, and model use are not explicit.",
+    "The free sample's published scope does not establish enough prior match history to calculate all frozen rolling 5/10-match features for every club.",
+    "The only listed football purchase is a 2026/27 snapshot for USD 12. It is built on the purchase date; later matches are not included and a newer build requires another purchase.",
+    "Purchased-file terms allow internal own-model use but prohibit redistribution, republishing, sharing, and building a competing data product; public prediction-site use is not expressly cleared.",
+    "Public terms do not name upstream football data providers and state that DataWorld is not affiliated with or licensed by any league, club, federation, or data provider.",
+    "No per-record first-observed or correction timestamps are documented; source-before-quote would still require an authorized local capture before each quote.",
+    "The provider's 2026/27 snapshot cannot replace the original historical training archive or the frozen source contract."
+  ],
+  "evidence_boundary": {
+    "free_sample_downloaded": false,
+    "paid_product_purchased": false,
+    "dataset_assets_downloaded": false,
+    "dataset_rows_opened": false,
+    "provider_api_requested": false,
+    "supabase_accessed": false,
+    "feature_calculation_run": false,
+    "inference_run": false,
+    "target_outcomes_read": false
+  }
+}
