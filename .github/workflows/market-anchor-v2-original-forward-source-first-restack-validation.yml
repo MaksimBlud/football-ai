@@ -9,6 +9,7 @@ on:
       - research/v2-current-form-identity-join-on-1126-20261207-run11
       - research/v2-provider-policy-evidence-on-1127-20261207-run11
       - research/v2-football-data-policy-refresh-20261209-run11
+      - research/v2-football-data-policy-refresh-20261211-run11
     paths:
       - "serie_a_v2_forward_capture.py"
       - "serie_a_v2_frozen_shadow_preview.py"
@@ -45,6 +46,7 @@ on:
       - "research/source_rights/football_data_co_uk.json"
       - "research/source_rights/evidence/**"
       - "research/MARKET_ANCHOR_V2_PROVIDER_POLICY_EVIDENCE_20261209.md"
+      - "research/MARKET_ANCHOR_V2_PROVIDER_POLICY_EVIDENCE_20261211.md"
       - "tests/test_market_anchor_v2_provider_policy_evidence.py"
       - "tests/test_market_anchor_v2_training_rights.py"
       - "tests/test_serie_a_v2_workflow_rights_preflight.py"
