@@ -11,8 +11,10 @@ on:
       - research/v2-artifact-catalog-completeness-restack-on-1133-20261207-run11
       - research/v2-current-form-source-job-provenance-on-1144-20261210-run11
       - research/v2-direct-entrypoint-main-guards-on-1154-20261211-run11
+      - research/v2-original-forward-zip-expansion-guard-on-1166-20261212-run11
     paths:
       - "serie_a_v2_forward_capture.py"
+      - "serie_a_v2_prequote_source_archive_gate.py"
       # Keep the shared validator covered by exact-head source-first tests.
       - "serie_a_v2_artifact_catalog.py"
       - "serie_a_v2_frozen_shadow_preview.py"
@@ -89,6 +91,7 @@ jobs:
           # Keep the shared artifact-catalog validator compiled in exact-head checks.
           python -m py_compile \
             serie_a_v2_forward_capture.py \
+            serie_a_v2_prequote_source_archive_gate.py \
             serie_a_v2_frozen_shadow_preview.py \
             serie_a_v2_live_diagnostic_report.py \
             serie_a_v2_historical_source_capture.py \
