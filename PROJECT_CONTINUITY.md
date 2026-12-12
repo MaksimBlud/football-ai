@@ -1,3 +1,54 @@
+## 2026-12-12 06:52 UTC — fresh main runtime, credential-scope proof, and no prospective quotes
+
+This addendum covers only the unchanged original `MARKET_ANCHOR_1X2_V2`. It uses exact GitHub run logs and pre-match-only Supabase quote metadata. No target-outcome columns or rows were read.
+
+### Canonical main and frozen model
+
+- Canonical `main` remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; `main/PROJECT_CONTINUITY.md` is still the 2026-10-18 checkpoint. This open PR carries the newer continuity addenda.
+- Frozen candidate artifact SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; training fingerprint `f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098`.
+- Contract remains exactly 19 ordered features, 20×2 weights, 3,799 training rows through 2026-06-30 23:59:59 UTC, `active_lambda=0`, `shadow_residual_lambda=1`, historical stability FAILED, and automatic promotion false. No candidate/weight/feature/scaler/imputer/threshold or production `.pkl` change.
+
+### Fresh main V2 workflow executions
+
+All three runs below use exact main SHA `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+
+- Current-Form Source Capture [run #48889288572](https://github.com/MaksimBlud/football-ai/actions/runs/48889288572), completed 2026-12-11 22:29 UTC: 19 offline tests passed; feature-input metadata gate reports 140 completed prior-day rows; 10 frozen old-season CSVs plus one current-form CSV; 11 source files; candidate SHA matches frozen candidate; `paid_provider_calls=0`, `supabase_writes=0`, `target_outcomes_scored=false`. Artifact #16574184757, 443,067 bytes, ZIP SHA-256 `ebcead4febcc449f45090f55d8b9e28f6102002ea547932e72013e692318f160`. Artifact bytes remain unopened/quarantined.
+- Original Forward-Only [run #48912511746](https://github.com/MaksimBlud/football-ai/actions/runs/48912511746), completed 2026-12-12 01:24 UTC: 71 tests passed; original historical source archive SHA verified (10 old-season CSVs / 3,800 historical matches); `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `forecasts_created=0`, zero paid calls and zero Supabase writes. Output artifact #16589185761 is only 1,458 bytes.
+- Current-Form Forward-Only [run #48913368723](https://github.com/MaksimBlud/football-ai/actions/runs/48913368723), completed 2026-12-12 01:32 UTC: 53 tests passed; verifies exact source artifact #16574184757 and parent run #48889288572 completed before the forward audit; 140 current-form rows and 3,940 total historical rows across 11 source files; `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, zero paid calls and zero production/Supabase writes. Output artifact #16589406916 ZIP SHA-256 `2f5e8244ec65a49d67c1a4a8d2cbe8a83d6d962bd86418d96d6743a9f957fb85`. Artifact bytes remain unopened/quarantined.
+
+The 140-row feature-input gate is not the separate prospective outcome-evaluation gate. It does not authorize reading target outcomes and does not create 140 forecasts.
+
+### Newly confirmed live-workflow credential exposure
+
+The actual job log for Source Capture #48889288572 shows `SUPABASE_URL` and `SUPABASE_KEY` in the job-wide environment, not only in the capture step. The run reports zero writes, but those credentials are inherited by earlier setup/test steps. This confirms a real exposure in current main, not merely a static YAML concern.
+
+The open root default-deny PR [#1119](https://github.com/MaksimBlud/football-ai/pull/1119), exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`, removes job-wide credentials, scopes them only to the explicitly gated live step (workflow flag defaults false), gates artifact upload on successful authorized execution, pins Actions by immutable SHA, and keeps offline tests/schedules. Exact-head PR validation is 8/8 SUCCESS; separate push validation is SUCCESS. It remains open/unmerged and HUMAN-MERGE only. Main branch protection is still reported disabled; this PR does not change repository settings.
+
+### Read-only pre-match odds ledger
+
+One aggregate SELECT used only `public.odds_snapshots` league, event identity, snapshot, created and kickoff timestamps. It did not select odds values, probabilities, scores, results, settlement, or target-outcome fields.
+
+Across nine leagues:
+- 3,966 total snapshot rows;
+- 3,915 satisfy strict chronology `snapshot_time_utc < created_at < commence_time_utc`;
+- 327 unique events;
+- 0 upcoming events with a strict pre-match quote;
+- 0 upcoming events with a strict quote created during the last 24 hours.
+
+Serie A: 625 rows, 620 strict rows, 63 unique events; latest strict snapshot remains 2026-10-13 14:48:53.042620 UTC. No fresh prospective quote is available.
+
+### Provider rights and merge dependency state
+
+- Football-Data policy refresh #1168 still does not grant automated capture/inference/training rights; authorization remains unresolved.
+- Open-Matchday #1169, DataWorld Sports #1121, 11Footy #1121, and Sports Data Vault #1157 remain HOLD; no sample or paid file was downloaded.
+- Current-form integrity chain #1143 → #1144 → #1154 → #1156 → #1159 → #1160 → #1161 → #1162 → #1163 → #1164 → #1165 remains unmerged; children must not be merged before parents.
+- Prospective target-outcome evaluation gate remains 0/30 and CLOSED. Brier Score and LogLoss are not calculated; V2 superiority over market is not established.
+
+No artifact bytes were opened; no Supabase writes/DDL, paid requests, target-outcome reads, workflow dispatch, merge, main change, schedule change, production `.pkl` change, or other-agent setting change occurred.
+
+
+---
+
 ## 2026-12-11 20:02 UTC — bounded original-forward ZIP and historical CSV readers
 
 This checkpoint covers only the unchanged original `MARKET_ANCHOR_1X2_V2`. It records code-integrity work and pre-match metadata; it does not open or evaluate any target outcome.
