@@ -9,7 +9,7 @@ import market_anchor_v2_artifact_privacy as privacy
 import market_anchor_v2_direct_access as direct_access
 import market_anchor_v2_source_capture_rights as capture_rights
 
-NOW = datetime(2026, 12, 10, 1, 5, 30, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 12, 2, 1, 32, tzinfo=timezone.utc)
 
 
 def _synthetic_capture_grant(
@@ -18,7 +18,7 @@ def _synthetic_capture_grant(
     page_updated="2026-12-03",
     evidence_url="https://football-data.co.uk/contact.php",
     valid_from="2026-11-10T00:00:00Z",
-    valid_until="2026-12-11T00:00:00Z",
+    valid_until="2026-12-13T00:00:00Z",
     scope=None,
 ):
     evidence = tmp_path / "provider-capture-permission.txt"
@@ -190,10 +190,10 @@ def test_direct_source_capture_checks_private_storage_after_rights(monkeypatch):
 def test_current_manifest_pins_updated_fair_use_page_and_keeps_capture_denied():
     manifest = json.loads(capture_rights.DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
     assert manifest["fair_use_policy_url"] == "https://football-data.co.uk/contact.php"
-    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-09"
-    assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261209.md")
-    assert manifest["fair_use_policy_evidence_file"].endswith("football_data_contact_fair_use_20261209.md")
-    assert manifest["policy_page_updated_date"] == "2026-12-09"
+    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-11"
+    assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261211.md")
+    assert manifest["fair_use_policy_evidence_file"].endswith("football_data_contact_fair_use_20261211.md")
+    assert manifest["policy_page_updated_date"] == "2026-12-11"
     assert manifest["fair_use_policy_evidence_kind"] == "LOCAL_PARAPHRASE_NOTE_NOT_PROVIDER_PAGE_BYTES"
     assert manifest["research_source_capture_permitted"] is False
     assert manifest["provider_issued_source_capture_license"] is False
