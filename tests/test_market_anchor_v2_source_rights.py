@@ -10,7 +10,7 @@ from market_anchor_v2_source_rights import (
     require_personal_research_inference_scope,
 )
 
-NOW = datetime(2026, 12, 10, 1, 5, 30, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 12, 2, 1, 32, tzinfo=timezone.utc)
 
 
 def _write_synthetic_grant(
@@ -19,7 +19,7 @@ def _write_synthetic_grant(
     policy_page_updated_date="2026-12-03",
     evidence_url="https://football-data.co.uk/data",
     valid_from="2026-11-10T00:00:00Z",
-    valid_until="2026-12-11T00:00:00Z",
+    valid_until="2026-12-13T00:00:00Z",
     scope=None,
 ):
     evidence = tmp_path / "provider-permission.txt"
@@ -176,12 +176,12 @@ def test_policy_page_update_cannot_postdate_its_review(tmp_path):
 def test_current_manifest_pins_updated_fair_use_page_and_keeps_all_ai_permissions_closed():
     manifest = json.loads(DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
     assert manifest["fair_use_policy_url"] == "https://football-data.co.uk/contact.php"
-    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-09"
-    assert manifest["policy_page_updated_date"] == "2026-12-09"
+    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-11"
+    assert manifest["policy_page_updated_date"] == "2026-12-11"
     assert manifest["policy_evidence_kind"] == "LOCAL_PARAPHRASE_NOTE_NOT_PROVIDER_PAGE_BYTES"
     assert manifest["fair_use_policy_evidence_kind"] == "LOCAL_PARAPHRASE_NOTE_NOT_PROVIDER_PAGE_BYTES"
-    assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261209.md")
-    assert manifest["fair_use_policy_evidence_file"].endswith("football_data_contact_fair_use_20261209.md")
+    assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261211.md")
+    assert manifest["fair_use_policy_evidence_file"].endswith("football_data_contact_fair_use_20261211.md")
     assert manifest["research_source_capture_permitted"] is False
     assert manifest["research_inference_permitted"] is False
     assert manifest["ai_model_training_permitted"] is False
