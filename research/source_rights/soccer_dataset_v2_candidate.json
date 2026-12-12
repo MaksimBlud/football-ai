@@ -1,0 +1,122 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_AUDIT_V1",
+  "candidate": {
+    "experiment_id": "MARKET_ANCHOR_1X2_V2",
+    "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "weights_shape": [
+      20,
+      2
+    ],
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1,
+    "stability_gate_passed": false,
+    "automatic_promotion": false
+  },
+  "source": {
+    "name": "Global Football Soccer Data Lake (v-eatpizzanot/soccer-dataset)",
+    "repository_url": "https://github.com/v-eatpizzanot/soccer-dataset",
+    "huggingface_dataset_url": "https://huggingface.co/datasets/eatpizzanot/soccer-dataset",
+    "reviewed_commit_sha": "af71e692edbda9e4697ce1bda2e06b551f3a0052",
+    "reviewed_commit_sha_verified": true,
+    "reviewed_at_utc": "2026-12-12T07:55:54Z",
+    "claimed_license": "CC-BY-4.0",
+    "repository_metadata_claims": {
+      "fixtures": 673966,
+      "played_fixtures": 644901,
+      "leagues": 271,
+      "teams": 11104,
+      "players": 182125,
+      "date_range_claimed": [
+        "2008-06-07",
+        "2027-06-06"
+      ],
+      "match_stats_rows": 283834,
+      "odds_rows": 213983,
+      "quality_report_generated_at_utc": "2026-07-05T07:51:06.750766Z"
+    },
+    "schema": {
+      "stats_fields": [
+        "home_shots_total",
+        "away_shots_total",
+        "home_shots_on_goal",
+        "away_shots_on_goal",
+        "home_corners",
+        "away_corners",
+        "home_yellow_cards",
+        "away_yellow_cards",
+        "home_red_cards",
+        "away_red_cards",
+        "home_fouls",
+        "away_fouls"
+      ],
+      "match_stats_missing_rates": {
+        "shots_on_goal": 0.231,
+        "corners": 0.227,
+        "yellow_cards": 0.209,
+        "stats_fetched_at": 0.74
+      },
+      "stats_known_at_semantics": "documented as kickoff + 105 minutes, not provider first-observed time",
+      "odds_known_at_semantics": "documented as at/around kickoff (closing line), not a verified pre-match quote timestamp",
+      "fixture_created_at_missing_rate": 0.118,
+      "fixture_updated_at_missing_rate": 0.105,
+      "per_field_first_observed_timestamp_documented": false,
+      "per_field_correction_timestamp_documented": false,
+      "exact_original_v2_19_feature_mapping_verified": false,
+      "exact_serie_a_2026_27_pre_match_coverage_verified": false
+    },
+    "pipeline": {
+      "described_as": "one-time re-runnable restoration pipeline, not a scheduled service",
+      "api_stages": "--with-ingest runs API-Football ingest/backfill",
+      "additional_provider": "Cloudbet coverage is used in discovery/QA",
+      "source_snapshots": "CSV + Parquet",
+      "immutable_source_revision_pinned": false
+    },
+    "reviewed_commit_date_utc": "2026-07-05T07:52:32Z",
+    "reviewed_file_blob_shas": {
+      "README.md": "7a893bb3ef14290ba99d62d3ea9ce0e2febe2c10",
+      "docs/data_dictionary.md": "6e62c290e47b6fe0f8d25461a841ca3343668070",
+      "docs/PIPELINE.md": "2a69242f16b7909fb6e5ebdf4fe9b2efd335c1e6",
+      "QUALITY_REPORT.md": "806e78b0b9694951c371c452e33a81eefef72166",
+      "LICENSE": "ed5575539ae83318a6726b0866b110a5e6b9737b"
+    },
+    "reviewed_file_blob_shas_verified": true
+  },
+  "rights_and_provenance": {
+    "dataset_publisher_license_claim": "CC-BY-4.0",
+    "upstream_sources": [
+      "API-Football",
+      "football-data.co.uk"
+    ],
+    "upstream_rights_cleared": false,
+    "api_football_publication_or_redistribution_permission_documented": false,
+    "football_data_automated_ml_use_permission_documented": false,
+    "automated_capture_permission_documented": false,
+    "frozen_model_inference_permission_documented": false,
+    "durable_private_raw_storage_retention_permission_documented": false,
+    "provider_issued_authorization": null,
+    "source_before_quote_provenance_passed": false,
+    "source_first_observed_and_correction_history_verified": false,
+    "sha256_pinned_source_revision_verified": false
+  },
+  "decision": "HOLD_UPSTREAM_RIGHTS_AND_POINT_IN_TIME_PROVENANCE_UNRESOLVED",
+  "evidence_boundary": {
+    "documentation_only_review": true,
+    "source_csv_or_parquet_downloaded": false,
+    "dataset_rows_opened": false,
+    "api_key_created": false,
+    "api_requests_made": false,
+    "provider_contacted": false,
+    "paid_provider_or_odds_api_used": false,
+    "feature_calculation_run": false,
+    "model_inference_run": false,
+    "target_outcomes_read": false,
+    "supabase_accessed": false,
+    "supabase_written": false,
+    "main_updated": false,
+    "production_pickle_changed": false,
+    "frozen_candidate_changed": false,
+    "model_weights_or_contract_changed": false,
+    "schedule_changed": false
+  }
+}
