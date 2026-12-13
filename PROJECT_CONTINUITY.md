@@ -9572,3 +9572,38 @@ The frozen candidate, 19-feature order, 20×2 weights, scaler/imputer, training 
 - The attestation's frozen candidate SHA matches the main candidate manifest `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`. No protected 2026/27 outcome was read, no quote was read, and no Supabase/provider request was made for this byte-level check.
 - This remains provenance evidence only; it does not qualify the archive for integration while provider rights/private-retention approval is unresolved.
 
+
+
+## 2026-12-13 06:51 UTC — current-form source schedule and exact-head CI reconciliation
+
+### Source/forward workflow state
+- Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; the original V2 candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
+- Main's `Serie A V2 Current-Form Source Capture` workflow is still **active**, with its existing `50 5 * * *` UTC schedule. No 2026-12-13 schedule-triggered run for this workflow was visible in the Actions schedule-run listing through 06:51 UTC.
+- The latest source artifact remains #16639106786 from run #49026231695, created 2026-12-12 21:06:40 UTC. At 06:51 UTC on Dec 13 it is about 9h45m old, inside the unchanged 24-hour age bound, but it is not a new Dec 13 capture. Do not manually dispatch while source rights and private-retention approval remain unresolved.
+- Latest current-form forward run #49044018538 succeeded on main at 2026-12-13 00:08:47 UTC (artifact #16646725238); latest original forward run #49043014583 succeeded at 2026-12-12 23:57:58 UTC (artifact #16645078685). The reports remain empty of eligible quotes/forecasts: no new quote, no V2 shadow forecast, no target-outcome read or scoring.
+- The next existing original-forward and current-form-forward schedules are 08:08 and 08:18 UTC respectively. No manual dispatch or schedule change was made.
+
+### Fresh pre-match-only Supabase aggregate
+A read-only aggregate over `public.odds_snapshots` selected only timestamps, event IDs and aggregate counts (no odds values, match results or settlement):
+- snapshots: **3,966**; distinct events: **327**;
+- strict `snapshot_time_utc < created_at < commence_time_utc`: **3,915**;
+- excluded non-strict chronology rows: **51**;
+- future events with a strict saved quote: **0**;
+- latest strict snapshot: **2026-10-13 14:48:53.042620 UTC**; latest strict persisted time: **2026-10-13 14:48:53.157404 UTC**.
+No Supabase write or DDL occurred.
+
+### Unrelated scheduled failure, kept out of V2 scope
+Main run [#49077611963](https://github.com/MaksimBlud/football-ai/actions/runs/49077611963), workflow `serie-a-live-cycle.yml`, failed at `serie_a_live_cycle.py:73` with `No future Serie A fixtures available`. Its secrets and MARKET_ONLY preflight passed. This is not an original V2 source/forward workflow and does not establish a V2 regression; no unrelated live-cycle code or schedule was changed.
+
+### Exact-head check-run reconciliation
+Queried GitHub's check-runs endpoint for each exact PR HEAD, rather than inferring check count from workflow-run count:
+- #1119 `2ad94f559a4e43a65379d9857d7c625e6908bf6f`: **9/9 checks SUCCESS**.
+- #1121 `8d4eedfe11406b9149ec72451236cad08b65a889`: **9/9 checks SUCCESS**.
+- #1171 `a75d8a360ee441ce58c1f0a048df2021d1c5e0fd`: **7/7 checks SUCCESS**.
+- #1175 `c262472481c2b2e278fd401894e04b199a1c106e`: **9/9 checks SUCCESS**.
+- #1176 `0bbccd145f4487798969c9b04f72377814839d0d`: **5/5 check runs SUCCESS**. The earlier 4/4 figure counted four Actions workflow runs; GitHub exposes five individual check runs across them. This is a count distinction, not a failing check.
+
+PR #1119 remains open, non-Draft, clean/mergeable and based directly on current main; it is the default-deny hold for all five V2 live workflows and their artifact uploads. PR #1171 remains an independent direct-main CI runtime lock. No PR was merged and main was not changed.
+
+### Frozen-model boundary
+The 19-feature order, 20×2 weights, scaler/imputer, training fingerprint/cutoff, candidate SHA, `active_lambda=0`, `shadow_lambda=1`, historical stability result and prospective evaluation gate are unchanged. Prospective evaluation remains **0/30**; no Brier/LogLoss comparison or V2-over-market claim is available. Protected target outcomes were not read.
