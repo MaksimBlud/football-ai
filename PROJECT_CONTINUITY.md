@@ -9927,3 +9927,31 @@ Feature-input metadata is not the prospective evaluation gate. The prospective c
 - Separate target-outcome evaluation gate remains **0/30 eligible completed prospective forecasts**. No protected target outcome was read or scored in this audit; no prospective Brier/LogLoss or superiority claim exists.
 - Original candidate SHA, 19-feature order, weights, scaler/imputer, `active_lambda=0`, `shadow_lambda=1`, failed historical stability gate, NO_BET and no-promotion contract remain unchanged.
 - No merge, main write, Supabase write/DDL, paid API call, production artifact change, or schedule/agent-setting change was performed.
+
+
+## 2026-12-13 23:56 UTC — fresh original and current-form forward runtime checkpoint
+
+### Fresh main and exact source evidence
+- Re-read `main`: `84c9f61e0750e73d052a600b201c04a912edb5ae`. Main `PROJECT_CONTINUITY.md` blob: `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`.
+- Original Forward-Only Preview run [#49180302957](https://github.com/MaksimBlud/football-ai/actions/runs/49180302957) completed SUCCESS on that exact main SHA. The job log confirms the real source attestation: source artifact `16698320290`, parent source run `49165667636`, SHA verification true, 10 historical source files / 3,800 historical matches. The forward report is `RESTORED_ORIGINAL_V2_RESEARCH_ONLY_NO_BET`: 0 quotes seen, 0 future quotes checked, 0 diagnostic previews, 0 forecasts, `eligible_for_frozen_prospective_cohort=false`, 0 paid calls and 0 Supabase writes. Output artifact `16703702743`, size 1,455 bytes, GitHub artifact ZIP digest `sha256:cd879504c2027536b6dfc716fd7f6e9474cdd24566cdf5ab32a3a9b16a9555ad`.
+- Current-Form Forward-Only Preview run [#49180949036](https://github.com/MaksimBlud/football-ai/actions/runs/49180949036) completed SUCCESS on the same main SHA. Its log verifies source artifact `16695372223`, digest `sha256:fb1168e4a7383fabb937ed1064990e5eff571f8787d58d31c203ac5998ba2cbf`, parent run `49159555865` / exact main SHA, parent completed `2026-12-13T20:27:14Z`, artifact created `20:27:10Z), 11 source files, 140 prior-day current-season history rows, 3,940 total historical rows, and source age 12,111 seconds at verification. The forward report has 0 quotes and 0 current-form shadow forecasts; target-outcome evaluation gate remains closed; target outcomes read/scored false; paid calls and writes 0. Output artifact `16704386182`, size 444,244 bytes, digest `sha256:23cd51979be1bae22296e359910347526d4e32247d943e4172c5f5e0f8bc4f0c`.
+- Neither new forward artifact was downloaded or opened. The current-form forward job includes its `sources_used` directory in the output artifact; because main's current-form source capture still uses the unfiltered raw response, both current-form source artifacts remain quarantined for any later feature/evaluation use until the existing date-prefix/filtered-archive fixes #1143/#1144 are integrated. The latest run did not create a quote or forecast and is not prospective evidence.
+
+### Read-only Supabase pre-match checkpoint
+- Serie A `odds_snapshots`: 625 rows / 63 event IDs; 620 satisfy `snapshot_time_utc < created_at < commence_time_utc`; 5 do not; 0 future events have a strict saved quote; latest strict snapshot `2026-10-13T14:48:53.042620Z`.
+- Serie A 2026/27 completed-fixture metadata query selected only `match_date,home_team,away_team` and aggregate identity/date fields: 143 rows / 143 unique identities, 2026-08-22 through 2026-12-07. No score, result, settlement or target-outcome column was selected.
+- No new usable quote is present. The old October 13 quote set is stale and cannot be backfilled into the frozen prospective cohort.
+
+### Exact-head PR checks refreshed
+- #1121 `d64e666f021b67794c0fa2421099596b499442f3`: 7/7 PR workflow runs SUCCESS.
+- #1119 `2ad94f559a4e43a65379d9857d7c625e6908bf6f`: 8/8 SUCCESS; direct-main default-deny root hold, open/non-Draft, HUMAN-MERGE.
+- #1094 `bf9a7308bf85a7074246c60c0b523b9e68eec107`: 14/14 SUCCESS; persisted quote timestamp guard, open/non-Draft, HUMAN-MERGE.
+- #1143 `8b9ec8cf9f91a36e8baab7692a3ce28ed7414a8d` and #1144 `c7a993541602b3af968eb80adcca5fc7bd715020`: 2/2 each; both remain Draft and stacked; do not merge #1144 without its full parent chain.
+- #1175: 7/7; #1176: 2/2; #1177: 3/3; #1178: 1/1; #1180: 1/1 at their exact currently open heads. These are dependency-stacked transport/catalog guards, not independent main-ready PRs.
+
+### Binding interpretation
+- Real original forward source attestation now executes successfully against an actual GitHub source artifact, but no saved quotes exist and no V2 preview was generated.
+- Current-form source archive verification is technically successful, but raw current-form archive retention remains quarantined pending #1143/#1144. The successful run is not proof of safe current-form archive integration.
+- Feature-input gate metadata remains 143 identities; prospective target-outcome gate remains 0/30. No Brier/LogLoss on a new independent prospective cohort is available.
+- Frozen candidate `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19-feature contract, original weights/scaler/imputer, `active_lambda=0`, `shadow_lambda=1`, failed historical stability gate and NO_BET/no-promotion remain unchanged.
+- No merge, main write, Supabase write/DDL, paid API call, production artifact change, protected target-outcome read, or schedule/agent-setting change was performed.
