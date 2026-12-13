@@ -9955,3 +9955,14 @@ Feature-input metadata is not the prospective evaluation gate. The prospective c
 - Feature-input gate metadata remains 143 identities; prospective target-outcome gate remains 0/30. No Brier/LogLoss on a new independent prospective cohort is available.
 - Frozen candidate `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19-feature contract, original weights/scaler/imputer, `active_lambda=0`, `shadow_lambda=1`, failed historical stability gate and NO_BET/no-promotion remain unchanged.
 - No merge, main write, Supabase write/DDL, paid API call, production artifact change, protected target-outcome read, or schedule/agent-setting change was performed.
+
+
+## 2026-12-13 23:59 UTC — source-job attestation chain cross-check
+
+A fresh PR-chain review found that the current-form source-job completion control already exists and must not be reimplemented:
+- [#1154](https://github.com/MaksimBlud/football-ai/pull/1154), exact HEAD `6b4407c010125b0f162be208a4652de71f25113f`, Draft child of #1144. Its patch authenticates the exact `capture-current-form` job, one-job catalog cardinality and `total_count`, parent run attempt/head SHA, job start/completion, artifact creation inside that job, and strict job completion before quote. It also checks the exact source workflow/script blob SHAs. Exact-head CI: 2/2 SUCCESS.
+- [#1156](https://github.com/MaksimBlud/football-ai/pull/1156), exact HEAD `fa8d0ecadae75777ae063e8e037428f0765740f9`, Draft child of #1154. It restacks canonical repository/main and owner-access checks onto direct source helper entrypoints. Exact-head CI: 3/3 SUCCESS.
+- Current-form transport controls also exist: #1162 `cf9999b8bf2e6700710a78d7686bb09e94b04896` (3/3), #1163 `f593a2be4eea82655f06a9957d61db57277d896e` (3/3), and #1167 `eeca8a72c0378da717b522f9b990549daf594f8a` (7/7). These remain Draft/stacked; #1173/#1174 are subsequent restacks. Do not treat any child as independently mergeable.
+- The analogous original-forward exact source-job fix remains #1098 (Draft child of #1095); main's current `serie_a_v2_forward_capture.py` still uses workflow `updated_at` as its completion value. Do not duplicate #1098; its dependency/rights chain must be reconciled before use.
+
+No new source provider is admitted by these code changes. Current-form source rights remain unresolved and root default-deny #1119 remains the human gate. The fresh runs #49180302957 and #49180949036 both produced zero quotes and zero shadow forecasts, so none of these source/job controls has yet yielded a prospective V2 observation. The separate target-outcome gate remains 0/30.
