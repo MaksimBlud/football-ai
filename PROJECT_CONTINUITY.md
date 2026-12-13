@@ -1,3 +1,60 @@
+## 2026-12-13 08:55 UTC — scheduled-run absence, current PR ancestry, and fresh read-only gate
+
+This addendum covers only the original `MARKET_ANCHOR_1X2_V2`. It records the fresh main, source/forward schedules, exact PR ancestry, and pre-match-only database evidence.
+
+### Fresh main / continuity
+- Re-read GitHub `main`: `84c9f61e0750e73d052a600b201c04a912edb5ae`; latest main commit message remains `revert accidental V2 test-file addition from research automation` (2026-12-06).
+- Main `PROJECT_CONTINUITY.md` blob remains `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`; its top entry is still 2026-10-18. This PR branch carries the newer 2026-12-13 audit trail.
+- Frozen original candidate remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 inputs, 20×2 weights, `active_lambda=0`, `shadow_lambda=1`.
+
+### V2 scheduled source/forward runs — no new Dec 13 execution visible
+Read the active workflow definitions on main and the latest 100 repository Actions runs through 2026-12-13 08:56 UTC. Existing cron expressions remain unchanged:
+- Current-form source capture: `50 5 * * *` UTC; no Dec 13 scheduled run found.
+- Free real-quote diagnostic: `13 6 * * *` UTC; no Dec 13 scheduled run found.
+- Original forward-only preview: `8 8 * * *` UTC; no Dec 13 scheduled run found.
+- Current-form forward-only preview: `18 8 * * *` UTC; no Dec 13 scheduled run found.
+
+Latest visible successful runs remain:
+- Current-form source capture #49026231695, Dec 12 21:05:56 UTC; artifact #16639106786.
+- Free real-quote diagnostic #49031586711, Dec 12 21:59:36 UTC.
+- Original forward-only #49043014583, Dec 12 23:57:58 UTC.
+- Current-form forward-only #49044018538, Dec 13 00:08:47 UTC.
+
+The source archive is still the Dec 12 artifact; no manual dispatch was made. Workflow definitions and schedules were not changed. The source/forward reports still show zero eligible new quotes and zero V2 prospective shadow forecasts; successful archive verification is not a forecast or a source-before-quote matched pair.
+
+### Current source rights remain unresolved
+The latest official Football-Data policy observation is pinned by Draft PR #1168 (official pages dated 2026-12-11). Its explicit deny remains: automated source capture=false, frozen inference=false, AI training=false, commercial/public product use=false, provider authorization=null. The public CSV source must remain HOLD until written scope/rights and private-retention approval are resolved. No new source bytes were collected or downloaded in this audit.
+
+Other screened free candidates remain HOLD:
+- #1170 soccer-dataset: upstream rights and actual first-observed provenance not established.
+- #1169 Open-Matchday: non-commercial compilation terms, upstream sublicensing unresolved, no per-field first-seen timestamps.
+- #1157 Sports Data Vault: free seven-day sample scope, repeat access and upstream rights unresolved.
+
+### Fresh read-only Supabase evidence
+Only metadata/aggregate columns were selected:
+- `public.odds_snapshots`: 3,966 rows, 327 event IDs, 3,915 satisfying strict `snapshot_time_utc < created_at < commence_time_utc`, 51 excluded, 0 future events with a strict saved quote.
+- Latest strict snapshot: 2026-10-13 14:48:53.042620 UTC; latest strict persisted time: 14:48:53.157404 UTC.
+- `public.league_finished_results` metadata-only Serie A 2026/27 query: 143 rows / 143 raw fixture identities / 140 canonical identities after the V2 Atalanta alias; dates 2026-08-22 through 2026-12-07. No goals, results, scores or settlement fields selected.
+- No Supabase write or DDL occurred.
+
+### Exact-head PR checks and ancestry correction
+- #1119 HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`: 8 pull-request workflow runs plus 1 push run, all completed SUCCESS (9 total). Open, non-Draft, direct-main root default-deny hold; HUMAN-MERGE only.
+- #1121 prior HEAD `5f72ec1d2052a564ead136aca012b4291a178026`: 7 PR runs plus 2 push audit runs, all SUCCESS (9 total).
+- #1171: 7/7 exact-head PR runs SUCCESS.
+- #1175: 7 PR validations plus 2 push validations, all SUCCESS (9 total).
+- #1176: 2 PR-event plus 2 push-event workflow runs SUCCESS; its PR body records four workflow runs and five individual check-runs.
+
+**Correction to the earlier “diverged” note for #1175/#1176:** GitHub compare proves #1176 is not divergent from #1175. #1176 base `52e521ed2e4dc6c444b219e70b2882af64cc459f` is 12 commits ahead of #1175 HEAD `c262472481c2b2e278fd401894e04b199a1c106e`, with #1175 HEAD as the merge base. #1176 HEAD `0bbccd145f4487798969c9b04f72377814839d0d` is 20 commits ahead of #1175 HEAD. Therefore #1176 already contains the bounded original-forward ZIP work from #1175 plus the artifact-catalog pagination guard. It remains Draft behind its #1133 parent chain; no branch restack or merge was needed in this run.
+
+### Scientific boundary
+- Feature-input metadata gate: 140 canonical fixtures; this only allows lagged feature inputs.
+- Prospective evaluation gate: **0/30** eligible completed forecasts.
+- Historical stability gate remains FAILED.
+- No prospective Brier/LogLoss result; no V2-over-market claim.
+- No target outcomes, result fields, quotes or odds values were read in the new Supabase queries. No paid provider request, inference, training/refit, production `.pkl` change, main update, merge, bet or promotion occurred.
+
+---
+
 ## 2026-12-12 06:52 UTC — fresh main runtime, credential-scope proof, and no prospective quotes
 
 This addendum covers only the unchanged original `MARKET_ANCHOR_1X2_V2`. It uses exact GitHub run logs and pre-match-only Supabase quote metadata. No target-outcome columns or rows were read.
