@@ -22,6 +22,8 @@ import requests
 
 from serie_a_v2_artifact_catalog import validate_artifact_catalog_page
 
+from serie_a_v2_artifact_catalog import validate_artifact_catalog_page
+
 import market_anchor_v2_direct_access as direct_access
 
 from serie_a_v2_forward_capture import (
@@ -31,6 +33,7 @@ from serie_a_v2_forward_capture import (
     QUOTE_CAPTURE_WORKFLOW_PATH,
     _quote_row_sha256,
     _ORIGINAL_FORWARD_INTERNAL_AUTHORITY,
+    _validated_artifact_download_location,
     discover_quote_capture_runs,
     require_v2_live_access,
 )
@@ -42,6 +45,7 @@ from serie_a_v2_current_form_source_capture import (
     MANIFEST_FILENAME, MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
     REQUIRED_COLUMNS, current_season_event_identities,
     event_identity_set_sha256, validate_current_season_csv,
+    _read_bounded_response_body,
 )
 from serie_a_v2_frozen_shadow_preview import (
     FROZEN_SHA, fetch_saved_upcoming_serie_a_quotes, parse_utc, shadow_preview, _guard_outcome_free,
@@ -54,12 +58,17 @@ GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
 ARTIFACT_NAME = "serie-a-v2-current-form-source-capture"
 SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-current-form-source-capture.yml"
 SOURCE_CAPTURE_SCRIPT_PATH = "serie_a_v2_current_form_source_capture.py"
+SOURCE_CAPTURE_WORKFLOW_NAME = "Serie A V2 Current-Form Source Capture"
+SOURCE_CAPTURE_JOB_NAME = "capture-current-form"
 EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1 = "47afce08b3775e7bf8a5f0cb41ef84712593af30"
-EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "daf48dde3dce689ba7d6068e33bcc67dca9642d9"
+EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "de79cca531426fffd2ebfa30a7c9e4e8a20cff65"
 SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V1"
 MAX_QUOTE_AGE = timedelta(hours=24)
 MAX_SOURCE_AGE = timedelta(hours=24)
 MAX_ARCHIVE_BYTES = 16_000_000
+MAX_ARCHIVE_CSV_MEMBER_BYTES = 2_000_000
+MAX_ARCHIVE_MANIFEST_MEMBER_BYTES = 3_000_000
+MAX_ARCHIVE_UNCOMPRESSED_BYTES = 25_000_000
 OLD_CUTOFF = pd.Timestamp("2026-07-01")
 
 
@@ -105,7 +114,16 @@ def _github_json_unchecked(
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-    }, timeout=30)
+    }, timeout=30, allow_redirects=False)
+    history = getattr(response, "history", None)
+    if (
+        type(getattr(response, "status_code", None)) is not int
+        or response.status_code != 200
+        or getattr(response, "url", None) != url
+        or not isinstance(history, (list, tuple))
+        or len(history) != 0
+    ):
+        raise ValueError("GitHub metadata API must return exact HTTP 200 without redirects")
     response.raise_for_status()
     data = response.json()
     if not isinstance(data, dict):
@@ -251,7 +269,10 @@ def verify_source_run(
     get=requests.get,
     blob_cache: dict[tuple[str, str], str] | None = None,
 ) -> dict:
+    """Authenticate the exact source-producing job and its true completion boundary."""
     _require_current_form_forward_rights()
+    if not isinstance(quote_time, datetime) or quote_time.tzinfo is None or quote_time.utcoffset() is None:
+        raise ValueError("source quote time must be timezone-aware")
     run_id = archive.get("run_id")
     head_sha = archive.get("head_sha")
     if type(run_id) is not int or run_id <= 0:
@@ -264,16 +285,67 @@ def verify_source_run(
     )
     if (run.get("id") != run_id
             or run.get("path") != SOURCE_WORKFLOW_PATH
+            or run.get("name") != SOURCE_CAPTURE_WORKFLOW_NAME
             or run.get("head_branch") != "main"
             or run.get("head_sha") != head_sha
             or run.get("status") != "completed"
             or run.get("conclusion") != "success"
             or run.get("event") not in ("push", "schedule", "workflow_dispatch")):
         raise ValueError("artifact parent is not a successful main current-form source run")
-    created = parse_utc(run["created_at"])
-    completed = parse_utc(run["updated_at"])
-    if not (created <= archive["created_at"] <= completed < quote_time):
-        raise ValueError("source workflow/artifact did not finish strictly before quote")
+    run_attempt = run.get("run_attempt")
+    if type(run_attempt) is not int or run_attempt <= 0:
+        raise ValueError("current-form source workflow has an invalid run attempt")
+    try:
+        run_created = parse_utc(run["created_at"])
+        run_started = parse_utc(run["run_started_at"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("current-form source workflow timestamps are missing or invalid") from exc
+    if run_created > run_started:
+        raise ValueError("current-form source workflow timestamps are not ordered")
+
+    jobs_url = f"{GITHUB_API}/actions/runs/{run_id}/jobs?per_page=100"
+    jobs_data = _github_json_unchecked(
+        jobs_url, token=token, get=get,
+        _authorization=_FORWARD_INTERNAL_AUTHORITY,
+    )
+    jobs = jobs_data.get("jobs")
+    total_count = jobs_data.get("total_count")
+    if (not isinstance(jobs, list) or type(total_count) is not int
+            or total_count != len(jobs)):
+        raise ValueError("current-form source job list is malformed or truncated")
+    if len(jobs) != 1 or not isinstance(jobs[0], dict):
+        raise ValueError("current-form source workflow must contain exactly one capture job")
+    job = jobs[0]
+    if (job.get("name") != SOURCE_CAPTURE_JOB_NAME
+            or job.get("workflow_name") != SOURCE_CAPTURE_WORKFLOW_NAME
+            or job.get("run_id") != run_id
+            or job.get("run_attempt") != run_attempt
+            or job.get("head_branch") != "main"
+            or job.get("head_sha") != head_sha):
+        raise ValueError("current-form source job identity mismatch")
+    if job.get("status") != "completed" or job.get("conclusion") != "success":
+        raise ValueError("current-form source job is not completed successfully")
+    job_id = job.get("id")
+    if type(job_id) is not int or job_id <= 0:
+        raise ValueError("current-form source job has an invalid id")
+    try:
+        job_created = parse_utc(job["created_at"])
+        job_started = parse_utc(job["started_at"])
+        job_completed = parse_utc(job["completed_at"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("current-form source job timestamps are missing or invalid") from exc
+    if not (run_created <= job_created <= job_started
+            and run_started <= job_started < job_completed):
+        raise ValueError("current-form source job timestamps are not strictly ordered")
+    artifact_created = archive.get("created_at")
+    if (not isinstance(artifact_created, datetime)
+            or artifact_created.tzinfo is None
+            or artifact_created.utcoffset() is None):
+        raise ValueError("current-form source artifact creation time must be timezone-aware")
+    if not job_started < artifact_created <= job_completed:
+        raise ValueError("current-form source artifact was not created inside its verified job")
+    if not job_completed < quote_time:
+        raise ValueError("current-form source job did not finish strictly before quote")
 
     workflow_blob_sha1 = _verify_source_component_blob_unchecked(
         SOURCE_WORKFLOW_PATH,
@@ -299,31 +371,137 @@ def verify_source_run(
         "run_id": run_id,
         "run_head_sha": head_sha,
         "workflow_path": SOURCE_WORKFLOW_PATH,
+        "workflow_name": SOURCE_CAPTURE_WORKFLOW_NAME,
         "source_workflow_blob_sha1": workflow_blob_sha1,
         "source_capture_script_path": SOURCE_CAPTURE_SCRIPT_PATH,
         "source_capture_script_blob_sha1": capture_script_blob_sha1,
-        "run_created_at_utc": created.isoformat(),
-        "run_completed_at_utc": completed.isoformat(),
+        "run_attempt": run_attempt,
+        "run_created_at_utc": run_created.isoformat(),
+        "run_started_at_utc": run_started.isoformat(),
+        "source_job_id": job_id,
+        "source_job_name": SOURCE_CAPTURE_JOB_NAME,
+        "source_job_run_attempt": run_attempt,
+        "source_job_head_sha": head_sha,
+        "source_job_started_at_utc": job_started.isoformat(),
+        "source_job_completed_at_utc": job_completed.isoformat(),
+        "source_artifact_created_at_utc": artifact_created.isoformat(),
+        "run_completed_at_utc": job_completed.isoformat(),
     }
 
+def require_current_form_forward_main_context() -> None:
+    """Reject direct current-form source ZIP access outside the canonical repository main ref."""
+    if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
+        raise RuntimeError("current-form source archive access must run in the original GitHub repository")
+    if os.environ.get("GITHUB_REF") != "refs/heads/main":
+        raise RuntimeError("current-form source archive access must run from refs/heads/main")
+
+
 def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
+    require_current_form_forward_main_context()
     _require_current_form_forward_rights()
     if type(artifact_id) is not int or artifact_id <= 0:
         raise ValueError("invalid source artifact id")
-    response = get(
-        f"{GITHUB_API}/actions/artifacts/{artifact_id}/zip",
+    if not token:
+        raise ValueError("GitHub Actions read token required")
+    api_url = f"{GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+    api_response = get(
+        api_url,
         headers={
             "Authorization": f"Bearer {token}",
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
         },
         timeout=90,
+        allow_redirects=False,
+        stream=True,
     )
-    response.raise_for_status()
-    raw = response.content
-    if not raw or len(raw) > MAX_ARCHIVE_BYTES:
-        raise ValueError("current-form source archive is empty or too large")
+    try:
+        api_response.raise_for_status()
+        if (
+            getattr(api_response, "status_code", None) != 302
+            or getattr(api_response, "url", None) != api_url
+            or getattr(api_response, "history", ())
+        ):
+            raise ValueError("GitHub artifact API must return one un-followed HTTP 302")
+        location = _validated_artifact_download_location(
+            getattr(api_response, "headers", {}).get("Location")
+        )
+    finally:
+        close_api_response = getattr(api_response, "close", None)
+        if callable(close_api_response):
+            close_api_response()
+
+    download = get(
+        location,
+        timeout=90,
+        allow_redirects=False,
+        stream=True,
+    )
+    try:
+        download.raise_for_status()
+        if (
+            getattr(download, "status_code", None) != 200
+            or getattr(download, "url", None) != location
+            or getattr(download, "history", ())
+        ):
+            raise ValueError("GitHub artifact storage must return one un-followed HTTP 200")
+        raw = _read_bounded_response_body(
+            download, max_bytes=MAX_ARCHIVE_BYTES, label="current-form source archive"
+        )
+    finally:
+        close_download = getattr(download, "close", None)
+        if callable(close_download):
+            close_download()
     return raw
+
+
+def _validate_current_form_archive_members(z: zipfile.ZipFile, expected: set[str]) -> None:
+    """Reject oversized or unsupported ZIP members before any decompression."""
+    infos = z.infolist()
+    if len(infos) != len(expected) or {info.filename for info in infos} != expected:
+        raise ValueError("current-form archive has unexpected/missing files")
+    total_uncompressed = 0
+    for info in infos:
+        if info.is_dir():
+            raise ValueError("current-form archive directory entries are forbidden")
+        if (
+            type(info.file_size) is not int or info.file_size < 0
+            or type(info.compress_size) is not int or info.compress_size < 0
+        ):
+            raise ValueError("current-form archive member sizes are malformed")
+        if info.flag_bits & 0x1:
+            raise ValueError("encrypted current-form archive members are forbidden")
+        if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+            raise ValueError("unsupported current-form archive compression method")
+        member_limit = (
+            MAX_ARCHIVE_MANIFEST_MEMBER_BYTES
+            if info.filename == MANIFEST_FILENAME
+            else MAX_ARCHIVE_CSV_MEMBER_BYTES
+        )
+        if info.file_size > member_limit:
+            raise ValueError("current-form archive member exceeds uncompressed byte limit")
+        total_uncompressed += info.file_size
+        if total_uncompressed > MAX_ARCHIVE_UNCOMPRESSED_BYTES:
+            raise ValueError("current-form archive exceeds aggregate uncompressed byte limit")
+
+
+def _read_bounded_zip_member(z: zipfile.ZipFile, filename: str, *, max_bytes: int) -> bytes:
+    """Read one ZIP member incrementally, enforcing the cap on actual decompressed bytes."""
+    if type(max_bytes) is not int or max_bytes <= 0:
+        raise ValueError("invalid current-form ZIP member byte limit")
+    body = bytearray()
+    with z.open(filename, "r") as stream:
+        while True:
+            remaining = max_bytes - len(body)
+            chunk = stream.read(min(64 * 1024, remaining + 1))
+            if not chunk:
+                break
+            if not isinstance(chunk, (bytes, bytearray)):
+                raise ValueError("current-form ZIP member yielded a non-byte chunk")
+            if len(body) + len(chunk) > max_bytes:
+                raise ValueError("current-form archive member exceeds uncompressed byte limit")
+            body.extend(chunk)
+    return bytes(body)
 
 
 def verify_and_load_archive(
@@ -338,10 +516,10 @@ def verify_and_load_archive(
     with zipfile.ZipFile(BytesIO(raw), "r") as z:
         old_names = {f"serie_a_{code}.csv" for code in _source_codes()}
         expected = old_names | {CURRENT_FILENAME, MANIFEST_FILENAME}
-        names = z.namelist()
-        if len(names) != len(expected) or set(names) != expected:
-            raise ValueError("current-form archive has unexpected/missing files")
-        manifest = json.loads(z.read(MANIFEST_FILENAME))
+        _validate_current_form_archive_members(z, expected)
+        manifest = json.loads(_read_bounded_zip_member(
+            z, MANIFEST_FILENAME, max_bytes=MAX_ARCHIVE_MANIFEST_MEMBER_BYTES
+        ))
         if (manifest.get("schema_version") != "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V1"
                 or manifest.get("experiment_id") != "MARKET_ANCHOR_1X2_V2_CURRENT_FORM_FORWARD_ONLY"
                 or manifest.get("workflow_path") != SOURCE_WORKFLOW_PATH
@@ -410,7 +588,9 @@ def verify_and_load_archive(
             if (item.get("archived_source_name") != filename
                     or item.get("source_url") != expected_url):
                 raise ValueError("unexpected frozen historical source URL/file")
-            body = z.read(filename)
+            body = _read_bounded_zip_member(
+                z, filename, max_bytes=MAX_ARCHIVE_CSV_MEMBER_BYTES
+            )
             if hashlib.sha256(body).hexdigest() != item.get("csv_sha256"):
                 raise ValueError("frozen historical source CSV hash mismatch")
             observed = parse_utc(item["source_observed_at_utc"])
@@ -427,23 +607,69 @@ def verify_and_load_archive(
                 raise ValueError("old-season archive contains protected-season rows")
             old_frames.append(frame.loc[:, list(REQUIRED_COLUMNS)].copy())
         current_item = by_code[CURRENT_CODE]
-        if (current_item.get("archived_source_name") != CURRENT_FILENAME
-                or current_item.get("source_url") != CURRENT_URL
-                or current_item.get("csv_sha256") != manifest.get("current_season_source_sha256")
-                or current_item.get("source_observed_at_utc") != manifest.get("current_season_source_observed_at_utc")):
-            raise ValueError("current-season source audit mismatch")
-        current_raw = z.read(CURRENT_FILENAME)
+        source_response_sha256 = manifest.get("current_season_source_sha256")
+        archived_current_sha256 = manifest.get("current_season_archived_csv_sha256")
+        source_response_bytes = manifest.get("current_season_source_response_bytes")
+        raw_total_rows = manifest.get("current_season_total_csv_rows")
+        raw_completed_rows = manifest.get("current_season_completed_prior_day_rows")
+        raw_excluded_rows = manifest.get("current_season_excluded_incomplete_same_day_or_future_rows")
+        if (
+            current_item.get("archived_source_name") != CURRENT_FILENAME
+            or current_item.get("source_url") != CURRENT_URL
+            or current_item.get("csv_sha256") != archived_current_sha256
+            or current_item.get("source_response_sha256") != source_response_sha256
+            or current_item.get("source_response_bytes") != source_response_bytes
+            or current_item.get("source_observed_at_utc") != manifest.get("current_season_source_observed_at_utc")
+            or not isinstance(source_response_sha256, str)
+            or re.fullmatch(r"[0-9a-f]{64}", source_response_sha256) is None
+            or not isinstance(archived_current_sha256, str)
+            or re.fullmatch(r"[0-9a-f]{64}", archived_current_sha256) is None
+            or type(source_response_bytes) is not int or source_response_bytes <= 0
+            or type(raw_total_rows) is not int or raw_total_rows <= 0
+            or type(raw_completed_rows) is not int or raw_completed_rows < MIN_COMPLETED_FEATURE_SOURCE_EVENTS
+            or type(raw_excluded_rows) is not int or raw_excluded_rows < 0
+            or raw_total_rows != raw_completed_rows + raw_excluded_rows
+            or manifest.get("current_season_archived_csv_rows") != raw_completed_rows
+            or current_item.get("completed_source_rows") != raw_completed_rows
+            or current_item.get("archived_rows") != raw_completed_rows
+            or current_item.get("total_source_rows") != raw_total_rows
+            or current_item.get("excluded_incomplete_same_day_or_future_rows") != raw_excluded_rows
+            or current_item.get("raw_source_response_archived") is not False
+            or current_item.get("same_day_or_future_result_fields_archived") is not False
+            or manifest.get("current_season_raw_source_response_archived") is not False
+            or manifest.get("current_season_same_day_or_future_result_fields_archived") is not False
+            or not isinstance(manifest.get("feature_policy"), dict)
+            or manifest["feature_policy"].get("same_day_or_future_result_fields_archived") is not False
+            or manifest.get("current_season_archive_policy") != "COMPLETED_PRIOR_DAY_ROWS_ONLY"
+        ):
+            raise ValueError("current-season source audit or raw-response privacy attestation mismatch")
+        current_raw = _read_bounded_zip_member(
+            z, CURRENT_FILENAME, max_bytes=MAX_ARCHIVE_CSV_MEMBER_BYTES
+        )
         if hashlib.sha256(current_raw).hexdigest() != current_item.get("csv_sha256"):
-            raise ValueError("current-season source CSV hash mismatch")
+            raise ValueError("current-season archived CSV SHA256 mismatch")
         current_observed = parse_utc(current_item["source_observed_at_utc"])
         if current_observed > archive["created_at"]:
             raise ValueError("current-season source observed after artifact upload")
-        current_frame, _excluded = validate_current_season_csv(
+        if (
+            manifest.get("current_season_parser_mode") != "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE"
+            or manifest.get("same_day_or_future_result_fields_tokenized") is not False
+            or current_item.get("parser_mode") != "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE"
+            or current_item.get("same_day_or_future_row_tails_tokenized") is not False
+        ):
+            raise ValueError("current-season source parser provenance mismatch")
+        current_frame, archived_excluded_rows, archived_total_rows = validate_current_season_csv(
             current_raw, captured_at=current_observed
         )
-        if (len(current_frame) != manifest.get("current_season_completed_prior_day_rows")
-                or current_item.get("completed_source_rows") != len(current_frame)):
-            raise ValueError("current-season completed row count mismatch")
+        if (
+            len(current_frame) != raw_completed_rows
+            or current_item.get("completed_source_rows") != len(current_frame)
+            or current_item.get("archived_rows") != len(current_frame)
+            or archived_total_rows != manifest.get("current_season_archived_csv_rows")
+            or archived_total_rows != len(current_frame)
+            or archived_excluded_rows != 0
+        ):
+            raise ValueError("archived current-form CSV contains non-lagged or incomplete rows")
         current_identities = current_season_event_identities(current_frame)
         current_identity_sha256 = event_identity_set_sha256(current_identities)
         if (
