@@ -1,3 +1,42 @@
+## 2026-12-13 20:02 UTC — bounded artifact download, exact live evidence, and PR relationship correction
+
+This addendum covers only the original `MARKET_ANCHOR_1X2_V2`. It supersedes earlier contradictory wording in this continuity file about #1094 and #1119.
+
+### Fresh main and frozen candidate
+- Fresh GitHub main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; main `PROJECT_CONTINUITY.md` blob remains `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b` (top entry 2026-10-18).
+- Original frozen candidate file blob on main: `ac1303f6b096664983fbf52443bd0a381b23ba21`; embedded candidate SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
+- Frozen contract remains 19 ordered features, 20×2 weights, 3,799 training rows through 2026-06-30, unchanged scaler/imputer and training fingerprint, `active_lambda=0`, `shadow_lambda=1`, historical stability gate FAILED, automatic promotion false.
+
+### Corrected relationship of direct-main PRs
+- #1119 is the workflow-only default-deny root hold, direct-main base `84c9f61e...`, exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; 9/9 exact-head checks SUCCESS. It gates the six V2 source/forward/recovery workflows and removes job-wide Supabase credentials without changing schedules.
+- #1094 is a separate direct-main Python chronology change, exact HEAD `bf9a7308bf85a7074246c60c0b523b9e68eec107`; 7/7 exact-head PR validations SUCCESS. It requires persisted quote `created_at` strictly after snapshot, strictly before kickoff, and not after capture time across the original/current-form readers.
+- These PRs are **complementary, not superseding**. #1119 does not contain #1094's quote-reader chronology code. Manual review order remains #1119 first, then #1094 after the default-deny hold is on main. HUMAN-MERGE only.
+- #1171 remains an independent direct-main core runtime-lock PR, HEAD `a75d8a360ee441ce58c1f0a048df2021d1c5e0fd`, 7/7 exact-head checks SUCCESS.
+- PRs #657, #659 and #660 were rechecked as merged; no duplicate work is proposed for them.
+
+### New compressed-artifact response gap and fix
+- The #1175 ZIP expansion guard and its #1178 transport restack bounded decompressed ZIP members, but the signed artifact download still read `download.content` and checked `MAX_ZIP_BYTES` only after buffering the complete compressed response.
+- New Draft child PR [#1180](https://github.com/MaksimBlud/football-ai/pull/1180), exact HEAD `9fda8e7bc882dd1474aa0e734ab9be324edb0b91`, is based on #1178 exact HEAD `e02d17d5481d1b82b4ad272c60fe010910bdfdce`. Its one exact-head `Serie A Frozen V2 Shadow Tests` check passed: [run #49156788960](https://github.com/MaksimBlud/football-ai/actions/runs/49156788960).
+- #1180 fetches the signed URL with `stream=True`, validates a present `Content-Length` before reading, streams 64-KiB chunks with an incremental `MAX_ZIP_BYTES` ceiling, verifies declared-vs-received length, closes both redirect and storage responses, and does not forward GitHub bearer headers to storage. Synthetic tests cover declared oversize, chunked overflow/early stop, truncated bodies, closure and no `.content` buffering.
+- #1180 changes only `serie_a_v2_forward_capture.py` and its offline test. It remains Draft and stacked on #1178 → #1177 → #1176; do not merge it separately or ahead of its parents.
+
+### Latest real V2 Actions evidence
+- Current-form source capture [run #49026231695](https://github.com/MaksimBlud/football-ai/actions/runs/49026231695) completed SUCCESS on main at 2026-12-12 21:06:43 UTC. Artifact ID `16639106786`, 443,068 bytes, GitHub artifact digest `1cb0066717c20da307f798fd78c0dde027b1ba187e7e8cf685d406608f4b1f75`.
+- Original forward-only [run #49043014583](https://github.com/MaksimBlud/football-ai/actions/runs/49043014583) completed SUCCESS at 2026-12-12 23:58:28 UTC; artifact ID `16645078685`, digest `b11415ec27fc26cc2da8ef497b8b1bf01c7b8149747604d65c1b5ce227e4addd`.
+- Current-form forward-only [run #49044018538](https://github.com/MaksimBlud/football-ai/actions/runs/49044018538) completed SUCCESS at 2026-12-13 00:09:27 UTC; artifact ID `16646725238`, digest `248a9b27537fa399774b74855ccbe085902878cd33a6cfbcdba05d9bc5d4dc8c`.
+- All three run job step sequences were re-read and every step concluded SUCCESS. Artifact digests above are GitHub artifact digests, not assertions about a provider signature. No protected target-outcome fields were read in this check.
+
+### Fresh Supabase SELECT-only metadata
+- Serie A `odds_snapshots`: 625 rows / 63 event IDs; 620 satisfy `snapshot_time_utc < created_at < commence_time_utc`; 5 were persisted at or after kickoff; 0 strict future rows; newest snapshot remains `2026-10-13 14:48:53.042620+00` UTC.
+- Serie A 2026/27 `league_finished_results` identity-only query (`match_date,home_team,away_team`): 143 rows / 143 unique fixture identities, 2026-08-22 through 2026-12-07. No score, result, odds or settlement fields selected.
+- Thus the feature-input metadata count exceeds the 30-event input minimum, but there are no new strict future quotes. The separate prospective target-outcome evaluation gate remains 0/30.
+
+### Source rights, database security and scientific boundary
+- 11footy remains HOLD (CC BY-NC 4.0, undisclosed upstream lineage, signature key not verified); open-matchday remains HOLD (noncommercial terms and row-level provenance unresolved); DataWorld remains HOLD (no authorized free continuous source). No source assets were downloaded in these audits.
+- Supabase table inspection continues to report RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. This is a critical security advisory; no DDL or policy change was performed.
+- No new eligible prospective V2 forecasts, no independent Brier/LogLoss, and no evidence that V2 beats the market. No paid provider request, Supabase write/DDL, production `.pkl` change, model/weight/feature/lambda/gate change, schedule edit, main update or merge was performed.
+
+
 ## 2026-12-13 08:55 UTC — scheduled-run absence, current PR ancestry, and fresh read-only gate
 
 This addendum covers only the original `MARKET_ANCHOR_1X2_V2`. It records the fresh main, source/forward schedules, exact PR ancestry, and pre-match-only database evidence.
