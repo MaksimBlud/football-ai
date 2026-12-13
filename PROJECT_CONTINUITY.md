@@ -9607,3 +9607,32 @@ PR #1119 remains open, non-Draft, clean/mergeable and based directly on current 
 
 ### Frozen-model boundary
 The 19-feature order, 20×2 weights, scaler/imputer, training fingerprint/cutoff, candidate SHA, `active_lambda=0`, `shadow_lambda=1`, historical stability result and prospective evaluation gate are unchanged. Prospective evaluation remains **0/30**; no Brier/LogLoss comparison or V2-over-market claim is available. Protected target outcomes were not read.
+
+
+## 2026-12-13 07:56 UTC — independent current-form source and forward-artifact byte verification
+
+### Current-form source archive: independent SHA confirmed
+- Source run [#49026231695](https://github.com/MaksimBlud/football-ai/actions/runs/49026231695) completed successfully on main at **2026-12-12 21:06:43 UTC**. Its artifact **#16639106786** was created at 21:06:40 UTC, is 443,068 bytes, and contains 11 source CSVs plus the manifest (12 ZIP members).
+- Downloaded the ZIP as raw bytes and independently computed SHA-256 **`1cb0066717c20da307f798fd78c0dde027b1ba187e7e8cf685d406608f4b1f75`**. This exactly matches the GitHub Actions artifact API digest `sha256:1cb0066717c20da307f798fd78c0dde027b1ba187e7e8cf685d406608f4b1f75`.
+- Inspected only the ZIP central-directory listing and `serie_a_v2_current_form_source_manifest.json`; **no CSV member was opened**, including `serie_a_2627.csv`. The current-season source bytes were not parsed or exposed in this verification.
+- The manifest records: current season `2026-2027`, 140 prior-day rows, feature-input metadata gate 140/30 passed, metadata fields `match_date,home_team,away_team`, ten old-season files, original candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, original feature-builder blob `401b3a0893371bfa4a488ec92a4a54af2678c8f7`, paid calls 0, Supabase writes 0, and target-outcome evaluation gate closed.
+- The archive's manifest source observation time is 21:06:39.401 UTC; artifact creation is 21:06:40 UTC; successful parent-run completion is 21:06:43 UTC. The parent run therefore completed after artifact creation, and both were available before the later forward check. This proves source archive integrity and chronology, **not** a source-before-quote forecast pair.
+
+### Current-form forward artifact: independently verified, no quote to score
+- Forward run [#49044018538](https://github.com/MaksimBlud/football-ai/actions/runs/49044018538) completed successfully at 2026-12-13 00:09 UTC. Artifact **#16646725238** is 444,233 bytes; independent SHA-256 is **`248a9b27537fa399774b74855ccbe085902878cd33a6cfbcdba05d9bc5d4dc8c`**, matching GitHub's artifact digest.
+- The ZIP contains the JSON forward report and the verified source archive. Only the JSON report and ZIP member listing were inspected; no CSV was opened.
+- Report confirms source archive status `VERIFIED`, exact source artifact SHA, parent run #49026231695 completed before the forward check, source age 10,962 seconds, and candidate SHA unchanged. It also confirms `quotes_seen=0`, `v2_current_form_shadow_captured=0`, zero rows, and no source artifacts used for a quote. `active_lambda=0` remains exact de-vigged market; `shadow_residual_lambda=1` remains research-only. Target outcomes read/scored 0; paid provider calls 0; Supabase/production writes 0.
+- Thus the successful workflow proves source verification, but no actual pre-kickoff quote existed and no V2 forecast was created.
+
+### Fresh read-only database metadata checkpoint
+- `public.odds_snapshots` aggregate remains: 3,966 snapshots, 327 event IDs, 3,915 rows satisfying `snapshot_time_utc < created_at < commence_time_utc`, 51 chronology failures excluded, and 0 future events with a strict saved quote. Latest strict snapshot remains 2026-10-13 14:48:53.042620 UTC.
+- A separate metadata-only query to `public.league_finished_results` using `league='SERIE_A'`, `season='2026-2027'`, and dates from 2026-07-01 through before 2026-12-13 returned 143 rows / 143 raw `(match_date,home_team,away_team)` identities, 2026-08-22 through 2026-12-07. It selected no goals, result, score, settlement, or prediction fields. This is a feature-input metadata count only; it is not the 30-forecast evaluation gate and is not directly interchangeable with the archive manifest's canonicalized count.
+
+### Exact-head PR checks
+- #1119 HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`: **9/9 individual check-runs SUCCESS**; open, non-Draft, based directly on main. HUMAN-MERGE only.
+- #1121 current HEAD before this documentation commit `0efd694d8bc767047651418a15f36d05cd615b39`: **9/9 GitHub Actions check-runs SUCCESS**; the separate Render check suite is queued and remains pending.
+- #1171: 7/7 exact-head check-runs SUCCESS; #1175: 9/9; #1176: 5/5. These counts are individual GitHub check-runs, not workflow-run counts.
+- No PR was merged. Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+
+### Scientific boundary
+The 140-event feature-input gate permits current-season history only as lagged inputs for future quotes. It does **not** open target-outcome evaluation. The independent prospective evaluation gate remains **0/30 eligible completed forecasts**; Brier/LogLoss on a new prospective cohort remain unavailable. No protected target outcome was read or scored, no source CSV was opened in this verification, and no model weights, feature definitions, scaler/imputer, lambda, production artifact, schedule, or main branch was changed.
