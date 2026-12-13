@@ -867,6 +867,59 @@ Original candidate, 19-feature order, 20×2 weights, scaler/imputer, protocol, a
 
 # Football AI — Project Continuity
 
+## 2026-12-13 18:48 UTC — Fresh exact-head and pre-match checkpoint
+
+Fresh read of canonical `main`:
+- Main commit: `84c9f61e0750e73d052a600b201c04a912edb5ae` (committed 2026-12-06 11:05:01 UTC).
+- Main `PROJECT_CONTINUITY.md` blob: `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`.
+- The current documentation branch is separate; no main update or merge was made.
+
+### Frozen original candidate re-read
+
+- Protocol: `experiments/market_anchor_1x2_v2_protocol.json`, blob `65729e9639720e67624c1481190aa22ae606f151`.
+- Frozen candidate manifest: `research/models/market_anchor_v2_serie_a_frozen_candidate.json`, blob `ac1303f6b096664983fbf52443bd0a381b23ba21`.
+- Candidate artifact SHA-256: `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
+- Exact ordered feature count: 19; weight matrix: 20×2; training rows: 3,799; training cutoff: 2026-06-30.
+- `active_lambda=0` / `MARKET_FALLBACK`; `shadow_residual_lambda=1`; historical stability gate remains FAILED.
+- Protocol requires 30 eligible completed primary Serie A prospective forecasts before the first target-outcome read. No target outcomes were read in this checkpoint.
+
+### Read-only Supabase pre-match aggregate — 2026-12-13 18:48:18 UTC
+
+Only `public.odds_snapshots` timestamp/event metadata was selected; no odds prices, score, result, settlement or target-outcome columns were selected:
+- 3,966 total snapshots across 327 event IDs.
+- 3,915 rows / 327 event IDs satisfy strict `snapshot_time_utc < created_at < commence_time_utc`.
+- 51 rows do not satisfy that strict chronology and are not admissible as proven pre-match observations.
+- 0 future events have a strict saved quote.
+- Latest strict snapshot: `2026-10-13 14:48:53.042620 UTC`.
+- Query observation time: `2026-12-13 18:48:18.461913 UTC`.
+- Supabase writes/DDL: 0.
+
+### Main runtime and root-hold status
+
+- The latest 100 main-branch Actions runs contained no successful run for the four target V2 source/diagnostic/forward workflow paths. The only matching target-path run in that sample was Current-Form Forward-Only run [49112364919](https://github.com/MaksimBlud/football-ai/actions/runs/49112364919), event `workflow_run`, conclusion `skipped`; its only job was skipped and no live step executed. The event payload does not establish which upstream condition caused the skip, so no more specific cause is claimed.
+- Main's current-form source/forward workflow definitions still have live access enabled by default and job-level credentials. They remain unmerged.
+- PR [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) exact HEAD `2ad94f559a4e43a65379d9857c7d625e6908bf6f` is open, non-Draft, direct-main and mergeable. Its branch sets `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`, scopes Supabase/GitHub credentials only to gated live steps, preserves existing cron expressions, and uses immutable checkout/setup-python SHAs. Exact-head PR workflow runs independently re-read: **8/8 SUCCESS**. This supersedes older 9/9 wording in earlier notes; use the raw 8-run result.
+- PR [#1094](https://github.com/MaksimBlud/football-ai/pull/1094) exact HEAD `bf9a7308bf85a7074246c60c0b523b9e68eec107`: **7/7 exact-head PR workflow runs SUCCESS**. It enforces `snapshot_time_utc < created_at < kickoff` and `created_at <= capture_clock`; it does not make privileged direct service-role timestamp edits impossible.
+- PR [#1171](https://github.com/MaksimBlud/football-ai/pull/1171) exact HEAD `a75d8a360ee441ce58c1f0a048df2021d1c5e0fd`: **7/7 exact-head PR workflow runs SUCCESS**. It pins the core Python 3.11.18 regression runtime only; it does not claim to reproduce the original training environment.
+- PR [#1175](https://github.com/MaksimBlud/football-ai/pull/1175) exact HEAD `c262472481c2b2e278fd401894e04b199a1c106e`: **7/7 exact-head PR workflow runs SUCCESS**; stacked on #1146, not a standalone merge candidate.
+- PR [#1177](https://github.com/MaksimBlud/football-ai/pull/1177) exact HEAD `37246d53f632f7f888c0a31686db08ea1dcf272b`: **3/3 exact-head PR workflow runs SUCCESS**; Draft and stacked on #1176.
+- PR [#1178](https://github.com/MaksimBlud/football-ai/pull/1178) exact HEAD `e02d17d5481d1b82b4ad272c60fe010910bdfdce`: **1/1 exact-head PR workflow run SUCCESS**; Draft child of #1177.
+- PR [#1179](https://github.com/MaksimBlud/football-ai/pull/1179) exact HEAD `62a1cc7d7df92100c1b3c9d89004c4291e5e1047`: **7/7 exact-head PR workflow runs SUCCESS**; Draft, source remains HOLD.
+- PR [#1170](https://github.com/MaksimBlud/football-ai/pull/1170) exact HEAD `42b2bb30694be66db46fcc0da2161d9f06ad9049`: **6/6 exact-head PR workflow runs SUCCESS**; non-Draft source audit remains HOLD.
+
+### New source-candidate evidence: soccer-dataset (#1170)
+
+The repository's CC-BY-4.0 claim does not clear upstream API-Football / football-data.co.uk rights for automated capture, durable storage or V2 inference. Its `match_stats.known_at` is kickoff +105 minutes, `stats_fetched_at` is absent on 74% of rows, and odds `known_at` is described as at/around kickoff. It cannot prove `source_observed_at < quote_observed_at < kickoff`. No dataset rows were downloaded or opened. Decision: HOLD, no integration.
+
+### Scientific status
+
+- No new strict future quote; no new prospective shadow forecast.
+- Prospective primary evaluation gate remains 0/30.
+- No prospective Brier/LogLoss is available; no V2-over-market claim is supported.
+- Original candidate, feature order, weights, scaler/imputer, lambdas, thresholds, production artifacts and all evaluation gates remain unchanged.
+
+HUMAN-MERGE only. No PR was merged, no main ref was changed, no Supabase write/DDL or paid provider request occurred, no production `.pkl` was changed, no schedule or other agent setting was changed.
+
 ## 2026-12-07 17:02 UTC — provider-page date correction and exact source-rights CI
 
 ### Fresh official-policy recheck and correction in #1128
