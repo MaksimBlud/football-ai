@@ -9488,3 +9488,27 @@ No Supabase write or DDL occurred.
 ### Frozen scientific boundary
 
 Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features and 20×2 weights unchanged; `active_lambda=0` remains the market and `shadow_lambda=1` remains research-only. The target-outcome evaluation gate remains **0/30**. No protected target outcomes were read or scored, Brier/LogLoss are unavailable, and no V2 superiority claim is supported. No training/refit, threshold tuning, production `.pkl` change, paid API request, bet, publication, promotion, schedule change, main update or merge occurred.
+
+
+## 2026-12-13 — clean artifact-catalog restack and exact-head validation
+
+Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. This addendum records a clean replacement for the dirty catalog branch; no main change or model-artifact change occurred.
+
+### Clean restack replacing the dirty catalog attempt
+
+- [PR #1176](https://github.com/MaksimBlud/football-ai/pull/1176) is a Draft child of #1133, based on exact base SHA `52e521ed2e4dc6c444b219e70b2882af64cc459f`.
+- Exact head: `0bbccd145f4487798969c9b04f72377814839d0d`; compare is 8 commits ahead / 0 behind and merge-base equals the base SHA. GitHub reports mergeable=true; no merge was performed.
+- #1176 cleanly replays only the unique artifact-catalog work from dirty #1134: shared bounded page validator, complete `total_count`/page-cardinality checks, stable totals, 3-page/300-artifact bound, duplicate-ID rejection before filtering, and synthetic regressions in both original and current-form forward readers.
+- The restack preserves the stricter date/count and NA-sentinel parser work inherited from #1133. It does not copy stale parser/workflow files from #1134. #1134 remains dirty (21 ahead / 23 behind) and must not be merged; #1176 is its clean replacement for the unique catalog changes.
+- Exact-head CI is green: source-first offline regression [#49054183777](https://github.com/MaksimBlud/football-ai/actions/runs/49054183777) (410 tests); frozen-shadow push [#49054183894](https://github.com/MaksimBlud/football-ai/actions/runs/49054183894) (333 tests + 52 rights/preflight tests); PR validation [#49054201923](https://github.com/MaksimBlud/football-ai/actions/runs/49054201923) (12 frozen candidate/runtime tests + 349 prospective/source-first tests); PR frozen-shadow [#49054201931](https://github.com/MaksimBlud/football-ai/actions/runs/49054201931) (333 tests + 52 rights/preflight tests). All five exact-head check runs are SUCCESS. Each workflow's production `.pkl` guard passed.
+- The PR remains Draft and must remain behind the #1133 parent chain. HUMAN-MERGE only.
+
+### Additional pre-match metadata check
+
+A fresh SELECT-only query against `public.league_finished_results` read only `season`, fixture date and home/away identity for Serie A. It returned 143 unique 2026–27 fixture identities, dated 2026-08-22 through 2026-12-07. This is metadata-only and does not mean 143 feature rows or forecasts. The earlier source archive still reports 140 lagged feature-input rows; the separate prospective evaluation gate remains 0/30.
+
+The fresh `public.odds_snapshots` aggregate remains unchanged: 3,966 snapshots / 327 events; 3,915 strict `snapshot_time_utc < created_at < commence_time_utc` rows; 51 late rows excluded; zero future events with a strict saved quote. No odds values or target outcomes were selected. Supabase writes/DDL remain zero.
+
+### Scientific boundary unchanged
+
+The frozen candidate SHA, 19 features, 20×2 weights, scaler/imputer, training fingerprint/cutoff and lambdas remain unchanged. `active_lambda=0` remains the market; `shadow_lambda=1` remains research-only. No target outcomes were opened or scored, no Brier/LogLoss result exists, and no superiority claim is supported. No paid provider request, inference, training/refit, production `.pkl` modification, bet, publication, promotion, schedule change, main update or merge occurred.
