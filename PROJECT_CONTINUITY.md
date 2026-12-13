@@ -1,3 +1,42 @@
+## 2026-12-13 21:56 UTC — current-form archive embargo audit, fresh original-forward check, and read-only pre-match state
+
+This addendum covers only the original `MARKET_ANCHOR_1X2_V2`. It records the current main/runtime state and does not authorize use of the current-form artifacts below.
+
+### Fresh main and frozen contract
+- GitHub `main`: `84c9f61e0750e73d052a600b201c04a912edb5ae`; `PROJECT_CONTINUITY.md` main blob: `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`.
+- Current-form source-capture script blob on main: `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4`; workflow blob: `9722416862b42d55ff7181003353c39620f23cf2`.
+- Original forward workflow blob: `48ce3b0d8e31c4cf293b94500e9c320047311467`.
+- Frozen candidate remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`: 19 ordered inputs, 20×2 weights, 3,799 training rows through 2026-06-30, unchanged scaler/imputer, `active_lambda=0`, `shadow_lambda=1`; historical stability gate FAILED. No refit or parameter change.
+
+### New main Actions evidence (metadata and job steps only; artifacts unopened)
+- Current-form Source Capture [run #49159555865](https://github.com/MaksimBlud/football-ai/actions/runs/49159555865) on main completed SUCCESS at 2026-12-13 20:27:14 UTC. Job steps 1–7 all SUCCESS. Artifact ID `16695372223`, 443,073 bytes, GitHub digest `sha256:fb1168e4a7383fabb937ed1064990e5eff571f8787d58d31c203ac5998ba2cbf`, created 20:27:10 UTC.
+- Current-Form Forward-Only [run #49159665996](https://github.com/MaksimBlud/football-ai/actions/runs/49159665996) completed SUCCESS at 20:27:58 UTC. Job steps, including source-integrity/no-outcome tests and read-only shadow step, report SUCCESS. Artifact ID `16695093942`, 444,238 bytes, digest `sha256:1398e9bdec52742960ec1b3a3a67e529a5bdd0f306d75eabaa96fc0ef2c4a0bd`, created 20:27:53 UTC.
+- Free Real-Quote Diagnostic [run #49165667636](https://github.com/MaksimBlud/football-ai/actions/runs/49165667636) completed SUCCESS at 21:24:06 UTC. Offline tests, no-paid-credential check, public-source/SHA diagnostic, and artifact steps report SUCCESS. Artifact ID `16698320290`, 425,071 bytes, digest `sha256:8522416d782deea064098ebed439b7b7d154f13abb569cb93abfc5bd5711562b`.
+- Original Forward-Only remains at [run #49043014583](https://github.com/MaksimBlud/football-ai/actions/runs/49043014583), 2026-12-12 23:58 UTC; all job steps SUCCESS, output artifact ID `16645078685`, 1,456 bytes, digest `sha256:b11415ec27fc26cc2da8ef497b8b1bf01c7b8149747604d65c1b5ce227e4addd`. The current main schedule-run list contains no newer Dec 13 Original Forward-Only run.
+- Artifact bytes for both current-form runs remain unopened and quarantined; their metadata/digests do not prove that protected current/future result tails were absent.
+
+### Critical current-form embargo finding — main run is not safe evidence
+The current main source-capture code reads the complete current-season CSV with `pandas.read_csv(BytesIO(raw))`, accesses the `FTR` result column across rows before date filtering, tests future rows using that result field, and then writes the unfiltered original bytes via `current_path.write_bytes(raw)`. The manifest's `target_outcomes_read=false` is therefore not an independently valid attestation for same-day/future row tails. The current-form forward workflow then consumes this artifact. Do not open, reuse, or score artifacts `16695372223` or `16695093942`; do not treat their success as embargo-safe current-form evidence or as 140 admissible V2 forecasts.
+
+The exact existing fixes are already present and must not be duplicated:
+- Draft [#1143](https://github.com/MaksimBlud/football-ai/pull/1143), HEAD `8b9ec8cf9f91a36e8baab7692a3ce28ed7414a8d`, parent #1137. It parses the date prefix first, does not pass same-day/future row tails to the full parser, counts rows in one pass, and removes the second full-file pandas parse. Its exact-head validation has 2/2 workflows SUCCESS (including the 414-test current-form/source suite).
+- Draft [#1144](https://github.com/MaksimBlud/football-ai/pull/1144), HEAD `c7a993541602b3af968eb80adcca5fc7bd715020`, child of #1143. It stores only validated strictly prior-day rows, retains raw-response SHA/length as provenance, separates raw-response and filtered-archive digests, and rejects reintroduced same-day/future rows. Its exact-head validation has 2/2 workflows SUCCESS.
+- Full ancestry is still open; #1144 must not merge before #1143, #1137 and the full source-rights/root chain. This is a review/CI result, not live proof.
+
+### Root hold and source rights
+- Direct-main [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-Draft, exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; 8/8 exact-head checks SUCCESS. It default-denies live V2 access, removes job-wide Supabase credentials and gates live steps/uploads without changing schedules. It is HUMAN-MERGE only.
+- Main's current-form workflow still has job-wide `SUPABASE_URL`/`SUPABASE_KEY` and the existing `50 5 * * *` schedule; no schedule change was made. The source-capture run above occurred while #1119 remained unmerged. Main branch API currently reports `protected=false`.
+- Football-Data source rights/private-retention approval remain unresolved in the existing audit. No further live current-form collection should be treated as authorized until the root hold and written source-rights/storage clearance are resolved.
+
+### Read-only Supabase pre-match snapshot — 2026-12-13 21:56:13 UTC
+Only pre-match quote timestamps and fixture identity metadata were selected; no goals, scores, result or settlement columns were queried:
+- Serie A `odds_snapshots`: 625 rows, 63 event IDs; 620 satisfy `snapshot_time_utc < created_at < commence_time_utc`; 0 strict future-event rows; newest strict snapshot `2026-10-13 14:48:53.042620+00` UTC.
+- Serie A 2026/27 `league_finished_results` identity-only projection (`match_date,home_team,away_team`): 143 rows / 143 unique fixture identities, 2026-08-22 through 2026-12-07. This is feature-input metadata only, not the prospective target-outcome gate.
+- Separate prospective outcome gate remains 0/30; no independent Brier/LogLoss or evidence of V2 superiority over market.
+
+No Supabase write/DDL, paid request, artifact download/open, workflow dispatch, PR merge, main update, production `.pkl` change, model/feature/weight/lambda/gate change, schedule edit, or other-agent setting change occurred.
+
+
 ## 2026-12-13 20:02 UTC — bounded artifact download, exact live evidence, and PR relationship correction
 
 This addendum covers only the original `MARKET_ANCHOR_1X2_V2`. It supersedes earlier contradictory wording in this continuity file about #1094 and #1119.
