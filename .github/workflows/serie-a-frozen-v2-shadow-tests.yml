@@ -10,6 +10,7 @@ on:
       - research/v2-provider-rights-preflight-restack-on-1119-20261206-run11
       - research/v2-runtime-lock-restack-on-1120-20261207-run11
       - research/v2-artifact-catalog-clean-restack-20261213-run11
+      - research/v2-artifact-catalog-secure-current-form-restack-20261213-run11
     paths:
       - "research/locks/market-anchor-v2-forward-py312.lock"
       - "tests/test_serie_a_v2_frozen_runtime_lock.py"
@@ -65,6 +66,7 @@ on:
       - research/v2-root-hold-restack-main-20261206-run11
       - research/v2-provider-rights-preflight-restack-on-1119-20261206-run11
       - research/v2-reject-pandas-na-date-sentinels-on-1132-20261207-run11
+      - research/v2-artifact-catalog-clean-restack-20261213-run11
     paths:
       - "research/locks/market-anchor-v2-forward-py312.lock"
       - "tests/test_serie_a_v2_frozen_runtime_lock.py"

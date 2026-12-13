@@ -14,6 +14,10 @@ from serie_a_v2_current_form_forward_capture import (
     MANIFEST_FILENAME,
     SOURCE_WORKFLOW_PATH,
     SOURCE_CAPTURE_SCRIPT_PATH,
+    SOURCE_CAPTURE_WORKFLOW_NAME,
+    SOURCE_CAPTURE_JOB_NAME,
+    GITHUB_API,
+    discover_archives,
     EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1,
     EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1,
     prepare_forward_capture,
@@ -39,6 +43,8 @@ from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes
 def _allow_synthetic_current_form_forward_rights(monkeypatch):
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
     monkeypatch.setenv("GITHUB_TOKEN", "synthetic-read-only-token")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
     monkeypatch.setattr(
         direct_access, "require_v2_source_capture_access",
         lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
@@ -130,23 +136,35 @@ def make_archive():
             "source_observed_at_utc": "2026-10-18T06:27:00+00:00",
             "completed_source_rows": 1,
         })
-    current = make_current_csv()
-    current_frame, _ = validate_current_season_csv(
-        current, captured_at=datetime.fromisoformat(SOURCE_OBSERVED)
+    source_response = make_current_csv().decode()
+    source_response += "20/10/2026,Future Home,Future Away,1,0,FUTURE_OUTCOME_SENTINEL,4,2,1,0,0,0\n"
+    source_response = source_response.encode()
+    current_frame, source_excluded_rows, source_total_rows = validate_current_season_csv(
+        source_response, captured_at=datetime.fromisoformat(SOURCE_OBSERVED)
     )
     current_identities = current_season_event_identities(current_frame)
     current_identity_sha256 = event_identity_set_sha256(current_identities)
+    current = current_frame.to_csv(index=False, lineterminator="\n").encode("utf-8")
+    source_response_sha256 = hashlib.sha256(source_response).hexdigest()
+    archived_current_sha256 = hashlib.sha256(current).hexdigest()
     files[CURRENT_FILENAME] = current
     source_files.append({
         "season_code": CURRENT_CODE,
         "season": CURRENT_SEASON,
         "source_url": CURRENT_URL,
         "archived_source_name": CURRENT_FILENAME,
-        "csv_sha256": hashlib.sha256(current).hexdigest(),
+        "csv_sha256": archived_current_sha256,
+        "source_response_sha256": source_response_sha256,
+        "source_response_bytes": len(source_response),
+        "raw_source_response_archived": False,
+        "same_day_or_future_result_fields_archived": False,
+        "archived_rows": len(current_frame),
         "source_observed_at_utc": SOURCE_OBSERVED,
-        "completed_source_rows": 30,
-        "total_source_rows": 30,
-        "excluded_incomplete_or_same_day_rows": 0,
+        "completed_source_rows": len(current_frame),
+        "total_source_rows": source_total_rows,
+        "excluded_incomplete_same_day_or_future_rows": source_excluded_rows,
+        "parser_mode": "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE",
+        "same_day_or_future_row_tails_tokenized": False,
     })
     manifest = {
         "schema_version": "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V1",
@@ -164,11 +182,19 @@ def make_archive():
         "current_season_code": CURRENT_CODE,
         "current_season": CURRENT_SEASON,
         "current_season_source_url": CURRENT_URL,
-        "current_season_source_sha256": hashlib.sha256(current).hexdigest(),
+        "current_season_source_sha256": source_response_sha256,
+        "current_season_source_response_bytes": len(source_response),
+        "current_season_raw_source_response_archived": False,
+        "current_season_same_day_or_future_result_fields_archived": False,
+        "current_season_archive_policy": "COMPLETED_PRIOR_DAY_ROWS_ONLY",
+        "current_season_archived_csv_sha256": archived_current_sha256,
+        "current_season_archived_csv_rows": len(current_frame),
         "current_season_source_observed_at_utc": SOURCE_OBSERVED,
-        "current_season_completed_prior_day_rows": 30,
-        "current_season_total_csv_rows": 30,
-        "current_season_excluded_incomplete_or_same_day_rows": 0,
+        "current_season_completed_prior_day_rows": len(current_frame),
+        "current_season_total_csv_rows": source_total_rows,
+        "current_season_excluded_incomplete_same_day_or_future_rows": source_excluded_rows,
+        "current_season_parser_mode": "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE",
+        "same_day_or_future_result_fields_tokenized": False,
         "feature_source_gate": {
             "type": "CURRENT_FORM_FEATURE_INPUT_ONLY",
             "primary_league": "SERIE_A",
@@ -189,6 +215,7 @@ def make_archive():
             "use_current_season_matches_only_as_lagged_features": True,
             "same_calendar_day_matches_excluded": True,
             "future_or_unplayed_fixtures_used": False,
+            "same_day_or_future_result_fields_archived": False,
             "model_weights_or_feature_definitions_changed": False,
             "model_refit": False,
             "model_selection": False,
@@ -229,6 +256,54 @@ def make_archive():
     return raw, [meta]
 
 
+def test_current_form_source_archive_keeps_raw_response_digest_but_not_raw_future_rows():
+    raw, _archives = make_archive()
+    with zipfile.ZipFile(BytesIO(raw), "r") as archive:
+        current_csv = archive.read(CURRENT_FILENAME)
+        manifest = json.loads(archive.read(MANIFEST_FILENAME))
+    current_item = manifest["source_files"][-1]
+    assert b"FUTURE_OUTCOME_SENTINEL" not in current_csv
+    assert hashlib.sha256(current_csv).hexdigest() == manifest["current_season_archived_csv_sha256"]
+    assert current_item["csv_sha256"] == manifest["current_season_archived_csv_sha256"]
+    assert current_item["source_response_sha256"] == manifest["current_season_source_sha256"]
+    assert current_item["source_response_bytes"] == manifest["current_season_source_response_bytes"]
+    assert current_item["raw_source_response_archived"] is False
+    assert current_item["same_day_or_future_result_fields_archived"] is False
+    assert manifest["current_season_raw_source_response_archived"] is False
+    assert manifest["current_season_same_day_or_future_result_fields_archived"] is False
+    assert manifest["current_season_archive_policy"] == "COMPLETED_PRIOR_DAY_ROWS_ONLY"
+    assert manifest["current_season_total_csv_rows"] == 31
+    assert manifest["current_season_excluded_incomplete_same_day_or_future_rows"] == 1
+    assert manifest["current_season_archived_csv_rows"] == 30
+
+
+def test_current_form_forward_rejects_same_day_or_future_rows_in_archived_csv():
+    raw, archives = make_archive()
+    with zipfile.ZipFile(BytesIO(raw), "r") as source_zip:
+        entries = {name: source_zip.read(name) for name in source_zip.namelist()}
+    manifest = json.loads(entries[MANIFEST_FILENAME])
+    bad_current = entries[CURRENT_FILENAME] + (
+        b"20/10/2026,Future Home,Future Away,1,0,FUTURE_OUTCOME_SENTINEL,4,2,1,0,0,0\n"
+    )
+    bad_digest = hashlib.sha256(bad_current).hexdigest()
+    entries[CURRENT_FILENAME] = bad_current
+    manifest["current_season_archived_csv_sha256"] = bad_digest
+    manifest["source_files"][-1]["csv_sha256"] = bad_digest
+    entries[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\n").encode()
+    bio = BytesIO()
+    with zipfile.ZipFile(bio, "w", zipfile.ZIP_DEFLATED) as target_zip:
+        for name, body in entries.items():
+            target_zip.writestr(name, body)
+    tampered_archive = bio.getvalue()
+    tampered_meta = {**archives[0], "sha256": hashlib.sha256(tampered_archive).hexdigest()}
+    with pytest.raises(ValueError, match="archived current-form CSV contains non-lagged or incomplete rows"):
+        forward_module.verify_and_load_archive(
+            tampered_archive,
+            tampered_meta,
+            valid_parent(tampered_meta, quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)),
+        )
+
+
 def valid_parent(archive, *, quote_time):
     assert archive["run_id"] == 123
     assert quote_time.tzinfo is not None
@@ -241,8 +316,14 @@ def valid_parent(archive, *, quote_time):
     }
 
 
-def _github_response(payload):
+def _github_response(payload, *, url):
     class Response:
+        status_code = 200
+        history = []
+
+        def __init__(self):
+            self.url = url
+
         def raise_for_status(self):
             return None
 
@@ -252,18 +333,44 @@ def _github_response(payload):
     return Response()
 
 
-def _source_run_payload():
+def _source_run_payload(**altered):
     return {
         "id": 123,
+        "name": SOURCE_CAPTURE_WORKFLOW_NAME,
         "path": SOURCE_WORKFLOW_PATH,
         "head_branch": "main",
         "head_sha": HEAD,
         "status": "completed",
         "conclusion": "success",
         "event": "schedule",
+        "run_attempt": 1,
         "created_at": PARENT_CREATED,
+        "run_started_at": "2026-10-18T06:00:02+00:00",
         "updated_at": PARENT_COMPLETED,
+        **altered,
     }
+
+
+def _source_job_payload(**altered):
+    return {
+        "id": 456,
+        "name": SOURCE_CAPTURE_JOB_NAME,
+        "workflow_name": SOURCE_CAPTURE_WORKFLOW_NAME,
+        "run_id": 123,
+        "run_attempt": 1,
+        "head_branch": "main",
+        "head_sha": HEAD,
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-10-18T06:00:05+00:00",
+        "started_at": "2026-10-18T06:00:10+00:00",
+        "completed_at": PARENT_COMPLETED,
+        **altered,
+    }
+
+
+def _source_jobs_payload(job=None, *, total_count=1):
+    return {"total_count": total_count, "jobs": [_source_job_payload() if job is None else job]}
 
 
 def _source_component_metadata(component_path, **altered):
@@ -280,6 +387,8 @@ def test_verify_source_run_pins_exact_workflow_and_capture_script_at_parent_comm
     responses = {
         f"https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/123":
             _source_run_payload(),
+        f"https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/123/jobs?per_page=100":
+            _source_jobs_payload(),
         f"https://api.github.com/repos/MaksimBlud/football-ai/contents/{SOURCE_WORKFLOW_PATH}?ref={HEAD}":
             _source_component_metadata(SOURCE_WORKFLOW_PATH),
         f"https://api.github.com/repos/MaksimBlud/football-ai/contents/{SOURCE_CAPTURE_SCRIPT_PATH}?ref={HEAD}":
@@ -287,11 +396,11 @@ def test_verify_source_run_pins_exact_workflow_and_capture_script_at_parent_comm
     }
     calls = []
 
-    def get(url, headers, timeout):
+    def get(url, headers, timeout, **kwargs):
         calls.append(url)
         assert headers["Accept"] == "application/vnd.github+json"
         assert timeout == 30
-        return _github_response(responses[url])
+        return _github_response(responses[url], url=url)
 
     quote_time = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
     cache = {}
@@ -300,6 +409,10 @@ def test_verify_source_run_pins_exact_workflow_and_capture_script_at_parent_comm
         get=get, blob_cache=cache,
     )
     assert proof["source_workflow_blob_sha1"] == EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1
+    assert proof["source_job_id"] == 456
+    assert proof["source_job_name"] == SOURCE_CAPTURE_JOB_NAME
+    assert proof["source_job_completed_at_utc"] == PARENT_COMPLETED
+    assert proof["run_completed_at_utc"] == PARENT_COMPLETED
     assert proof["source_capture_script_path"] == SOURCE_CAPTURE_SCRIPT_PATH
     assert proof["source_capture_script_blob_sha1"] == EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1
     assert calls == list(responses)
@@ -324,6 +437,7 @@ def test_verify_source_run_rejects_changed_source_workflow_or_capture_script(pat
     archive = {"run_id": 123, "head_sha": HEAD, "created_at": ARTIFACT_CREATED}
     responses = [
         _source_run_payload(),
+        _source_jobs_payload(),
         _source_component_metadata(SOURCE_WORKFLOW_PATH, **(
             altered if path == SOURCE_WORKFLOW_PATH else {}
         )),
@@ -331,14 +445,182 @@ def test_verify_source_run_rejects_changed_source_workflow_or_capture_script(pat
     if path == SOURCE_CAPTURE_SCRIPT_PATH:
         responses.append(_source_component_metadata(SOURCE_CAPTURE_SCRIPT_PATH, **altered))
 
-    def get(_url, headers, timeout):
-        return _github_response(responses.pop(0))
+    def get(_url, headers, timeout, **kwargs):
+        return _github_response(responses.pop(0), url=_url)
 
     quote_time = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
     with pytest.raises(ValueError, match=message):
         verify_source_run(
             archive, quote_time=quote_time, token="synthetic-github-token", get=get
         )
+
+
+
+def test_verify_source_run_uses_exact_source_job_completion_not_workflow_updated_at():
+    archive = {"run_id": 123, "head_sha": HEAD, "created_at": ARTIFACT_CREATED}
+    quote_time = datetime(2026, 10, 18, 6, 32, 0, 500000, tzinfo=timezone.utc)
+    responses = {
+        f"https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/123":
+            _source_run_payload(updated_at="2026-10-18T06:32:01+00:00"),
+        f"https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/123/jobs?per_page=100":
+            _source_jobs_payload(),
+        f"https://api.github.com/repos/MaksimBlud/football-ai/contents/{SOURCE_WORKFLOW_PATH}?ref={HEAD}":
+            _source_component_metadata(SOURCE_WORKFLOW_PATH),
+        f"https://api.github.com/repos/MaksimBlud/football-ai/contents/{SOURCE_CAPTURE_SCRIPT_PATH}?ref={HEAD}":
+            _source_component_metadata(SOURCE_CAPTURE_SCRIPT_PATH),
+    }
+
+    def get(url, headers, timeout, **kwargs):
+        return _github_response(responses[url], url=url)
+
+    proof = verify_source_run(
+        archive, quote_time=quote_time, token="synthetic-github-token", get=get
+    )
+    assert proof["run_completed_at_utc"] == PARENT_COMPLETED
+    assert proof["source_job_completed_at_utc"] == PARENT_COMPLETED
+    assert datetime.fromisoformat(proof["run_completed_at_utc"]) < quote_time
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("name", "unexpected-job", "job identity mismatch"),
+        ("workflow_name", "unexpected-workflow", "job identity mismatch"),
+        ("run_id", 999, "job identity mismatch"),
+        ("run_attempt", 2, "job identity mismatch"),
+        ("head_branch", "feature", "job identity mismatch"),
+        ("head_sha", "0" * 40, "job identity mismatch"),
+        ("status", "in_progress", "not completed successfully"),
+        ("conclusion", "failure", "not completed successfully"),
+    ],
+)
+def test_verify_source_run_rejects_wrong_or_unsuccessful_source_job(field, value, message):
+    archive = {"run_id": 123, "head_sha": HEAD, "created_at": ARTIFACT_CREATED}
+    responses = [
+        _source_run_payload(),
+        _source_jobs_payload(_source_job_payload(**{field: value})),
+    ]
+
+    def get(_url, headers, timeout, **kwargs):
+        return _github_response(responses.pop(0), url=_url)
+
+    with pytest.raises(ValueError, match=message):
+        verify_source_run(
+            archive,
+            quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            token="synthetic-github-token",
+            get=get,
+        )
+
+
+@pytest.mark.parametrize(
+    ("jobs_payload", "message"),
+    [
+        ({"total_count": 0, "jobs": []}, "exactly one capture job"),
+        ({"total_count": 2, "jobs": [_source_job_payload(), _source_job_payload()]}, "exactly one capture job"),
+        ({"total_count": 2, "jobs": [_source_job_payload()]}, "malformed or truncated"),
+        ({"total_count": 1, "jobs": None}, "malformed or truncated"),
+    ],
+)
+def test_verify_source_run_fails_closed_on_ambiguous_or_truncated_job_catalog(jobs_payload, message):
+    archive = {"run_id": 123, "head_sha": HEAD, "created_at": ARTIFACT_CREATED}
+    responses = [_source_run_payload(), jobs_payload]
+
+    def get(_url, headers, timeout, **kwargs):
+        return _github_response(responses.pop(0), url=_url)
+
+    with pytest.raises(ValueError, match=message):
+        verify_source_run(
+            archive,
+            quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            token="synthetic-github-token",
+            get=get,
+        )
+
+
+@pytest.mark.parametrize(
+    ("artifact_created", "quote_time", "message"),
+    [
+        (
+            datetime(2026, 10, 18, 6, 0, 9, tzinfo=timezone.utc),
+            datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            "not created inside its verified job",
+        ),
+        (
+            datetime(2026, 10, 18, 6, 32, 1, tzinfo=timezone.utc),
+            datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            "not created inside its verified job",
+        ),
+        (
+            ARTIFACT_CREATED,
+            datetime(2026, 10, 18, 6, 32, tzinfo=timezone.utc),
+            "did not finish strictly before quote",
+        ),
+    ],
+)
+def test_verify_source_run_requires_artifact_inside_job_and_job_before_quote(
+    artifact_created, quote_time, message
+):
+    archive = {"run_id": 123, "head_sha": HEAD, "created_at": artifact_created}
+    responses = [_source_run_payload(), _source_jobs_payload()]
+
+    def get(_url, headers, timeout, **kwargs):
+        return _github_response(responses.pop(0), url=_url)
+
+    with pytest.raises(ValueError, match=message):
+        verify_source_run(
+            archive, quote_time=quote_time,
+            token="synthetic-github-token", get=get,
+        )
+
+
+def test_verify_source_run_rejects_missing_or_naive_artifact_timestamp():
+    quote_time = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
+    for artifact_created in (None, datetime(2026, 10, 18, 6, 31)):
+        archive = {"run_id": 123, "head_sha": HEAD, "created_at": artifact_created}
+        responses = [_source_run_payload(), _source_jobs_payload()]
+
+        def get(_url, headers, timeout, **kwargs):
+            return _github_response(responses.pop(0), url=_url)
+
+        with pytest.raises(ValueError, match="timezone-aware"):
+            verify_source_run(
+                archive, quote_time=quote_time,
+                token="synthetic-github-token", get=get,
+            )
+
+
+def test_verify_source_run_rejects_missing_or_naive_quote_time_before_network():
+    archive = {"run_id": 123, "head_sha": HEAD, "created_at": ARTIFACT_CREATED}
+    calls = []
+    for quote_time in (None, datetime(2026, 10, 19, 5, 40)):
+        with pytest.raises(ValueError, match="timezone-aware"):
+            verify_source_run(
+                archive, quote_time=quote_time,
+                token="synthetic-github-token",
+                get=lambda *args, **kwargs: calls.append((args, kwargs)),
+            )
+    assert calls == []
+
+
+def test_verify_source_run_rejects_missing_or_invalid_source_job_timestamps():
+    archive = {"run_id": 123, "head_sha": HEAD, "created_at": ARTIFACT_CREATED}
+    quote_time = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
+    for job in (
+        _source_job_payload(completed_at=None),
+        _source_job_payload(started_at="not-a-time"),
+        _source_job_payload(created_at=None),
+    ):
+        responses = [_source_run_payload(), _source_jobs_payload(job)]
+
+        def get(_url, headers, timeout, **kwargs):
+            return _github_response(responses.pop(0), url=_url)
+
+        with pytest.raises(ValueError, match="timestamps are missing or invalid"):
+            verify_source_run(
+                archive, quote_time=quote_time,
+                token="synthetic-github-token", get=get,
+            )
 
 
 def test_current_form_source_workflow_and_capture_script_constants_match_git_blobs():
@@ -1103,14 +1385,20 @@ def test_current_form_archive_rejects_inconsistent_metadata_identity_attestation
 def test_current_form_source_artifact_catalog_rejects_truncated_page_before_parent_lookup(monkeypatch):
     monkeypatch.setattr(forward_module, "_require_current_form_forward_rights", lambda: None)
 
+    url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+
     class Response:
+        status_code = 200
+        history = []
+
+        def __init__(self):
+            self.url = url
+
         def raise_for_status(self): pass
         def json(self): return {"total_count": 150, "artifacts": [{} for _ in range(50)]}
-
-    url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
     calls = []
 
-    def get(requested_url, headers, timeout):
+    def get(requested_url, headers, timeout, **kwargs):
         calls.append(requested_url)
         assert requested_url == url
         return Response()
@@ -1123,13 +1411,19 @@ def test_current_form_source_artifact_catalog_rejects_truncated_page_before_pare
 def test_current_form_source_artifact_catalog_rejects_duplicate_ids_across_pages(monkeypatch):
     monkeypatch.setattr(forward_module, "_require_current_form_forward_rights", lambda: None)
 
-    class Response:
-        def __init__(self, data): self.data = data
-        def raise_for_status(self): pass
-        def json(self): return self.data
-
     first_url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
     second_url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=2"
+
+    class Response:
+        status_code = 200
+        history = []
+
+        def __init__(self, data, response_url):
+            self.data = data
+            self.url = response_url
+
+        def raise_for_status(self): pass
+        def json(self): return self.data
     pages = {
         first_url: {"total_count": 101, "artifacts": [
             {"id": i, "name": ARTIFACT_NAME, "expired": True} for i in range(1, 101)
@@ -1142,10 +1436,405 @@ def test_current_form_source_artifact_catalog_rejects_duplicate_ids_across_pages
     }
     calls = []
 
-    def get(url, headers, timeout):
+    def get(url, headers, timeout, **kwargs):
         calls.append(url)
-        return Response(pages[url])
+        return Response(pages[url], url)
 
     with pytest.raises(ValueError, match="duplicate current-form artifact catalog id"):
         forward_module.discover_archives(token="synthetic-token", get=get)
     assert calls == [first_url, second_url]
+
+@pytest.mark.parametrize(
+    ("repository", "ref", "message"),
+    [
+        ("attacker/football-ai", "refs/heads/main", "original GitHub repository"),
+        ("MaksimBlud/football-ai", "refs/heads/research/untrusted", "refs/heads/main"),
+    ],
+)
+def test_current_form_source_archive_download_rejects_noncanonical_context_before_rights_or_http(monkeypatch, repository, ref, message):
+    calls = []
+    monkeypatch.setenv("GITHUB_REPOSITORY", repository)
+    monkeypatch.setenv("GITHUB_REF", ref)
+    monkeypatch.setattr(forward_module, "_require_current_form_forward_rights", lambda: calls.append("rights"))
+    with pytest.raises(RuntimeError, match=message):
+        forward_module.get_archive(123, token="synthetic-token", get=lambda *_args, **_kwargs: calls.append("http"))
+    assert calls == []
+
+
+def test_current_form_get_archive_uses_validated_bare_redirect_and_bounded_stream(monkeypatch):
+    raw = b"PK\\x03\\x04synthetic-current-form-archive"
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/123/zip"
+    location = (
+        "https://productionresultssa1.blob.core.windows.net/"
+        "actions-results/synthetic/archive.zip?sig=synthetic-signature"
+    )
+
+    class ApiResponse:
+        status_code = 302
+        url = api_url
+        history = ()
+        headers = {"Location": location}
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def close(self):
+            self.closed = True
+
+    class StorageResponse:
+        status_code = 200
+        url = location
+        history = ()
+        headers = {"Content-Length": str(len(raw))}
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, *, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield raw
+
+        def close(self):
+            self.closed = True
+
+    api_response = ApiResponse()
+    storage_response = StorageResponse()
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append((url, kwargs))
+        if url == api_url:
+            return api_response
+        if url == location:
+            return storage_response
+        pytest.fail("unexpected artifact download URL")
+
+    assert forward_module.get_archive(123, token="synthetic-token", get=fake_get) == raw
+    assert len(calls) == 2
+    assert calls[0][0] == api_url
+    assert calls[0][1]["allow_redirects"] is False
+    assert calls[0][1]["stream"] is True
+    assert calls[0][1]["headers"]["Authorization"] == "Bearer synthetic-token"
+    assert calls[1][0] == location
+    assert calls[1][1]["allow_redirects"] is False
+    assert calls[1][1]["stream"] is True
+    assert "headers" not in calls[1][1]
+    assert api_response.closed is True
+    assert storage_response.closed is True
+
+
+def test_current_form_get_archive_rejects_untrusted_redirect_before_storage_request():
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/123/zip"
+
+    class ApiResponse:
+        status_code = 302
+        url = api_url
+        history = ()
+        headers = {"Location": "https://evil.example/attacker.zip?sig=x"}
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def close(self):
+            self.closed = True
+
+    api_response = ApiResponse()
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        return api_response
+
+    with pytest.raises(ValueError, match="redirect origin or URL shape is not allowed"):
+        forward_module.get_archive(123, token="synthetic-token", get=fake_get)
+
+    assert calls == [api_url]
+    assert api_response.closed is True
+
+
+def test_current_form_get_archive_rejects_oversized_content_length_before_body_read(monkeypatch):
+    monkeypatch.setattr(forward_module, "MAX_ARCHIVE_BYTES", 128)
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/123/zip"
+    location = (
+        "https://productionresultssa1.blob.core.windows.net/"
+        "actions-results/synthetic/large.zip?sig=synthetic-signature"
+    )
+
+    class ApiResponse:
+        status_code = 302
+        url = api_url
+        history = ()
+        headers = {"Location": location}
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def close(self):
+            self.closed = True
+
+    class StorageResponse:
+        status_code = 200
+        url = location
+        history = ()
+        headers = {"Content-Length": "129"}
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, *, chunk_size):
+            pytest.fail("oversized Content-Length must be rejected before body read")
+
+        def close(self):
+            self.closed = True
+
+    api_response = ApiResponse()
+    storage_response = StorageResponse()
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        return api_response if url == api_url else storage_response
+
+    with pytest.raises(ValueError, match="exceeds byte limit"):
+        forward_module.get_archive(123, token="synthetic-token", get=fake_get)
+
+    assert calls == [api_url, location]
+    assert api_response.closed is True
+    assert storage_response.closed is True
+
+
+def test_current_form_get_archive_stops_chunked_body_at_first_excess_chunk(monkeypatch):
+    max_bytes = 70_000
+    monkeypatch.setattr(forward_module, "MAX_ARCHIVE_BYTES", max_bytes)
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/123/zip"
+    location = (
+        "https://productionresultssa1.blob.core.windows.net/"
+        "actions-results/synthetic/chunked.zip?sig=synthetic-signature"
+    )
+    expected_chunks = max_bytes // (64 * 1024) + 1
+    state = {"yielded": 0}
+
+    class ApiResponse:
+        status_code = 302
+        url = api_url
+        history = ()
+        headers = {"Location": location}
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def close(self):
+            self.closed = True
+
+    class StorageResponse:
+        status_code = 200
+        url = location
+        history = ()
+        headers = {}
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, *, chunk_size):
+            assert chunk_size == 64 * 1024
+            for _ in range(expected_chunks + 3):
+                state["yielded"] += 1
+                yield b"x" * chunk_size
+
+        def close(self):
+            self.closed = True
+
+    api_response = ApiResponse()
+    storage_response = StorageResponse()
+
+    def fake_get(url, **kwargs):
+        return api_response if url == api_url else storage_response
+
+    with pytest.raises(ValueError, match="exceeds byte limit"):
+        forward_module.get_archive(123, token="synthetic-token", get=fake_get)
+
+    assert state["yielded"] == expected_chunks
+    assert api_response.closed is True
+    assert storage_response.closed is True
+
+
+@pytest.mark.parametrize(
+    ("status_code", "response_url", "history"),
+    [
+        (302, f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1", []),
+        (200, "https://attacker.example/forged-github-metadata", [object()]),
+        (200, f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1", [object()]),
+        (200, None, []),
+    ],
+)
+def test_current_form_github_metadata_rejects_redirects_and_noncanonical_responses(
+    monkeypatch, status_code, response_url, history
+):
+    monkeypatch.setattr(forward_module, "_require_current_form_forward_rights", lambda: None)
+    requested_url = f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+
+    class Response:
+        def __init__(self):
+            self.status_code = status_code
+            self.url = response_url
+            self.history = history
+
+        def raise_for_status(self):
+            raise AssertionError("invalid metadata response must fail before status parsing")
+
+        def json(self):
+            raise AssertionError("invalid metadata response must not be parsed")
+
+    calls = []
+
+    def fake_get(url, *, headers, timeout, **kwargs):
+        calls.append((url, timeout, kwargs))
+        return Response()
+
+    with pytest.raises(ValueError, match="exact HTTP 200 without redirects"):
+        discover_archives(token="synthetic-token", get=fake_get)
+
+    assert len(calls) == 1
+    assert calls[0][0] == requested_url
+    assert calls[0][1] == 30
+    assert calls[0][2] == {"allow_redirects": False}
+
+
+def test_current_form_github_metadata_accepts_exact_nonredirected_response(monkeypatch):
+    monkeypatch.setattr(forward_module, "_require_current_form_forward_rights", lambda: None)
+    requested_url = f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+
+    class Response:
+        status_code = 200
+        url = requested_url
+        history = []
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"total_count": 0, "artifacts": []}
+
+    calls = []
+
+    def fake_get(url, *, headers, timeout, **kwargs):
+        calls.append((url, timeout, kwargs))
+        return Response()
+
+    assert discover_archives(token="synthetic-token", get=fake_get) == []
+    assert len(calls) == 1
+    assert calls[0][2] == {"allow_redirects": False}
+
+
+def _rewrite_synthetic_archive_member(raw, filename, payload):
+    with zipfile.ZipFile(BytesIO(raw), "r") as source:
+        members = [
+            (info.filename, source.read(info.filename))
+            for info in source.infolist()
+        ]
+    replaced = False
+    output = BytesIO()
+    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as target:
+        for name, body in members:
+            if name == filename:
+                body = payload
+                replaced = True
+            target.writestr(name, body)
+    assert replaced
+    return output.getvalue()
+
+
+def test_current_form_archive_rejects_oversized_member_before_decompression(monkeypatch):
+    raw, archives = make_archive()
+    filename = f"serie_a_{_source_codes()[0]}.csv"
+    oversized = _rewrite_synthetic_archive_member(
+        raw,
+        filename,
+        b"x" * (forward_module.MAX_ARCHIVE_CSV_MEMBER_BYTES + 1),
+    )
+    archive = dict(archives[0])
+    archive["sha256"] = hashlib.sha256(oversized).hexdigest()
+
+    def forbidden_open(*_args, **_kwargs):
+        pytest.fail("ZIP member decompression must not start before size validation")
+
+    monkeypatch.setattr(zipfile.ZipFile, "open", forbidden_open)
+    with pytest.raises(ValueError, match="member exceeds uncompressed byte limit"):
+        forward_module.verify_and_load_archive(
+            oversized,
+            archive,
+            valid_parent(archive, quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)),
+        )
+
+
+def test_current_form_archive_rejects_aggregate_uncompressed_size_before_decompression(monkeypatch):
+    raw, archives = make_archive()
+    archive = dict(archives[0])
+    archive["sha256"] = hashlib.sha256(raw).hexdigest()
+    monkeypatch.setattr(forward_module, "MAX_ARCHIVE_UNCOMPRESSED_BYTES", 1)
+
+    def forbidden_open(*_args, **_kwargs):
+        pytest.fail("ZIP member decompression must not start before aggregate size validation")
+
+    monkeypatch.setattr(zipfile.ZipFile, "open", forbidden_open)
+    with pytest.raises(ValueError, match="aggregate uncompressed byte limit"):
+        forward_module.verify_and_load_archive(
+            raw,
+            archive,
+            valid_parent(archive, quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)),
+        )
+
+
+def test_current_form_zip_member_stream_stops_at_first_actual_expansion_overflow():
+    class FakeStream:
+        def __init__(self):
+            self.chunks = [b"123456", b"78901", b"must-not-be-read"]
+            self.read_sizes = []
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self, size):
+            self.read_sizes.append(size)
+            return self.chunks.pop(0) if self.chunks else b""
+
+    class FakeArchive:
+        def __init__(self, stream):
+            self.stream = stream
+
+        def open(self, filename, mode):
+            assert filename == "synthetic.csv"
+            assert mode == "r"
+            return self.stream
+
+    stream = FakeStream()
+    with pytest.raises(ValueError, match="member exceeds uncompressed byte limit"):
+        forward_module._read_bounded_zip_member(
+            FakeArchive(stream), "synthetic.csv", max_bytes=10
+        )
+    assert stream.read_sizes == [11, 5]
+    assert stream.chunks == [b"must-not-be-read"]
