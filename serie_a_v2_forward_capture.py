@@ -498,36 +498,80 @@ def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
 
     # Do not let the HTTP client follow an API redirect while carrying the
     # GitHub token. GitHub documents this endpoint as one 302 with a short-lived
-    # Location URL; the signed storage URL is fetched in a separate bare GET.
+    # Location URL; the signed storage URL is fetched separately without the
+    # GitHub token or API headers.
     response = get(url, headers={
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }, timeout=90, allow_redirects=False)
-    response.raise_for_status()
-    if (
-        getattr(response, "status_code", None) != 302
-        or getattr(response, "url", url) != url
-        or getattr(response, "history", ())
-    ):
-        raise ValueError("GitHub artifact API must return one un-followed HTTP 302")
+    try:
+        response.raise_for_status()
+        if (
+            getattr(response, "status_code", None) != 302
+            or getattr(response, "url", url) != url
+            or getattr(response, "history", ())
+        ):
+            raise ValueError("GitHub artifact API must return one un-followed HTTP 302")
+        location = _validated_artifact_download_location(
+            getattr(response, "headers", {}).get("Location")
+        )
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
 
-    location = _validated_artifact_download_location(
-        getattr(response, "headers", {}).get("Location")
+    # The signed artifact URL is untrusted network input. Never buffer .content:
+    # reject an oversized declaration before reading, then enforce the same cap
+    # incrementally when Content-Length is absent or dishonest.
+    download = get(
+        location, timeout=90, allow_redirects=False, stream=True,
     )
-    download = get(location, timeout=90, allow_redirects=False)
-    download.raise_for_status()
-    if (
-        getattr(download, "status_code", None) != 200
-        or getattr(download, "url", location) != location
-        or getattr(download, "history", ())
-    ):
-        raise ValueError("GitHub artifact storage must return one un-followed HTTP 200")
+    try:
+        download.raise_for_status()
+        if (
+            getattr(download, "status_code", None) != 200
+            or getattr(download, "url", location) != location
+            or getattr(download, "history", ())
+        ):
+            raise ValueError("GitHub artifact storage must return one un-followed HTTP 200")
 
-    raw = download.content
-    if not raw or len(raw) > MAX_ZIP_BYTES:
-        raise ValueError("missing or oversized source archive")
-    return raw
+        headers = getattr(download, "headers", {})
+        declared_length = headers.get("Content-Length")
+        expected_bytes = None
+        if declared_length is not None:
+            if (
+                not isinstance(declared_length, str)
+                or not re.fullmatch(r"[0-9]+", declared_length.strip())
+            ):
+                raise ValueError("invalid GitHub artifact Content-Length")
+            expected_bytes = int(declared_length.strip())
+            if expected_bytes <= 0:
+                raise ValueError("missing or empty source archive")
+            if expected_bytes > MAX_ZIP_BYTES:
+                raise ValueError("oversized source archive")
+
+        chunks = []
+        total_bytes = 0
+        for chunk in download.iter_content(chunk_size=64 * 1024):
+            if not chunk:
+                continue
+            if not isinstance(chunk, bytes):
+                raise ValueError("GitHub artifact stream returned non-bytes")
+            total_bytes += len(chunk)
+            if total_bytes > MAX_ZIP_BYTES:
+                raise ValueError("oversized source archive")
+            chunks.append(chunk)
+
+        if total_bytes == 0:
+            raise ValueError("missing or empty source archive")
+        if expected_bytes is not None and total_bytes != expected_bytes:
+            raise ValueError("GitHub artifact Content-Length mismatch")
+        return b"".join(chunks)
+    finally:
+        close = getattr(download, "close", None)
+        if callable(close):
+            close()
 
 def validate_forward_quote_identities(quotes: list[dict], *, as_of_utc: datetime) -> list[dict]:
     """Fail closed if a provider event ID is reused for another fixture.
