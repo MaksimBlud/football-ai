@@ -1965,3 +1965,29 @@ def test_original_forward_unchecked_pipeline_rejects_direct_call_before_callback
 
     assert calls == []
     assert not sources.exists()
+
+
+def test_original_forward_second_pass_uses_bounded_archive_member_reader(monkeypatch):
+    raw, metadata = make_source_archive()
+    observed = []
+    real_reader = forward_capture._read_bounded_zip_member
+
+    def recording_reader(z, filename, *, max_bytes):
+        observed.append((filename, max_bytes))
+        return real_reader(z, filename, max_bytes=max_bytes)
+
+    monkeypatch.setattr(forward_capture, "_read_bounded_zip_member", recording_reader)
+    report = forward_capture._prepare_forward_capture_unchecked(
+        [quote()], metadata, as_of_utc=NOW,
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=fake_verified_parent_run,
+        _authorization=forward_capture._ORIGINAL_FORWARD_INTERNAL_AUTHORITY,
+    )
+
+    assert report["v2_diagnostic_previews_captured"] == 1
+    assert len(observed) == len(_source_codes()) + 1
+    assert observed[0] == (ARCHIVE_REPORT, forward_capture.MAX_ARCHIVE_REPORT_BYTES)
+    assert all(
+        max_bytes == forward_capture.MAX_CSV_BYTES
+        for _filename, max_bytes in observed[1:]
+    )
