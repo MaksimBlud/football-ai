@@ -29,7 +29,8 @@ from serie_a_v2_frozen_shadow_preview import (
 )
 from serie_a_v2_live_diagnostic_report import make_report
 from serie_a_v2_prequote_source_archive_gate import (
-    ARCHIVE_REPORT, SOURCE_DIR, MAX_ZIP_BYTES, verify_archive,
+    ARCHIVE_REPORT, SOURCE_DIR, MAX_ZIP_BYTES, MAX_CSV_BYTES,
+    MAX_ARCHIVE_REPORT_BYTES, _read_bounded_zip_member, verify_archive,
 )
 
 REPOSITORY = "MaksimBlud/football-ai"
@@ -672,11 +673,13 @@ def _prepare_forward_capture_unchecked(
         if gate["source_archive_prequote_ready"] != 1:
             raise ValueError("source archive unexpectedly failed pre-quote gate")
         with zipfile.ZipFile(BytesIO(raw), "r") as z:
-            archived_report = json.loads(z.read(ARCHIVE_REPORT))
+            archived_report = json.loads(_read_bounded_zip_member(
+                z, ARCHIVE_REPORT, max_bytes=MAX_ARCHIVE_REPORT_BYTES
+            ))
             audits = archived_report["public_source_files"]
             history = pd.concat([
-                pd.read_csv(BytesIO(z.read(
-                    SOURCE_DIR + a["archived_source_name"]
+                pd.read_csv(BytesIO(_read_bounded_zip_member(
+                    z, SOURCE_DIR + a["archived_source_name"], max_bytes=MAX_CSV_BYTES
                 )), low_memory=False)
                 for a in audits
             ], ignore_index=True)
