@@ -14,6 +14,7 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
+import re
 from typing import Any, Mapping
 
 import pandas as pd
@@ -45,6 +46,35 @@ REQUIRED_COLUMNS = (
 )
 NUMERIC_COLUMNS = ("FTHG", "FTAG", "HC", "AC", "HY", "AY", "HR", "AR")
 V2_ONLY_ALIASES = {"Atalanta BC": "Atalanta"}
+
+_CURRENT_DATE_TOKEN = re.compile(
+    r"(?:0[1-9]|[12][0-9]|3[01])/(?:0[1-9]|1[0-2])/[0-9]{4}"
+)
+_CURRENT_COUNT_TOKEN = re.compile(r"(?:0|[1-9][0-9]*)")
+_MAX_CURRENT_COUNT = 2**63 - 1
+
+
+def _parse_current_season_date(value: Any) -> date:
+    """Accept only the source's fixed-width ASCII date-only DD/MM/YYYY token."""
+    if not isinstance(value, str) or _CURRENT_DATE_TOKEN.fullmatch(value) is None:
+        raise ValueError("current-season source date must be date-only DD/MM/YYYY")
+    try:
+        return datetime.strptime(value, "%d/%m/%Y").date()
+    except ValueError as exc:
+        raise ValueError("current-season source date must be a valid DD/MM/YYYY date") from exc
+
+
+def _parse_current_season_count(value: Any) -> int | None:
+    """Parse an exact canonical nonnegative integer token without float coercion."""
+    if not isinstance(value, str) or _CURRENT_COUNT_TOKEN.fullmatch(value) is None:
+        return None
+    try:
+        parsed = int(value, 10)
+    except ValueError:
+        return None
+    if parsed > _MAX_CURRENT_COUNT:
+        return None
+    return parsed
 
 
 def _canonical_team(value: Any) -> str:
@@ -132,10 +162,8 @@ def current_season_event_identities(frame: pd.DataFrame) -> set[tuple[str, str, 
     rows = []
     for _, row in frame.iterrows():
         try:
-            match_day = pd.to_datetime(
-                row["Date"], dayfirst=True, format="%d/%m/%Y", errors="raise"
-            ).date()
-        except (TypeError, ValueError) as exc:
+            match_day = _parse_current_season_date(row["Date"])
+        except ValueError as exc:
             raise ValueError("current-season CSV identity date is invalid") from exc
         if not (CURRENT_SEASON_START <= match_day <= CURRENT_SEASON_END):
             raise ValueError("current-season CSV identity date is outside the frozen season")
@@ -232,21 +260,28 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
     are never converted to features. The returned frame contains no incomplete
     fixtures and exactly the original V2 builder's required columns.
     """
-    if captured_at.tzinfo is None:
-        raise ValueError("current-season source capture clock must be timezone-aware")
+    if not isinstance(captured_at, datetime) or captured_at.tzinfo is None or captured_at.utcoffset() is None:
+        raise ValueError("current-season source capture clock must have a real UTC offset")
     if not raw or len(raw) > MAX_CURRENT_CSV_BYTES:
         raise ValueError("current-season CSV is empty or exceeds size limit")
-    frame = pd.read_csv(BytesIO(raw), low_memory=False)
+    # Keep raw source tokens as strings: pandas' numeric inference can silently
+    # normalize fractional or oversized source counts before validation.
+    frame = pd.read_csv(BytesIO(raw), low_memory=False, dtype=str)
     missing = set(REQUIRED_COLUMNS) - set(frame.columns)
     if missing:
         raise ValueError("current-season source lacks required original V2 statistics: "
                          + ", ".join(sorted(missing)))
-    nonblank_dates = frame["Date"].notna()
-    parsed_dates = pd.to_datetime(frame["Date"], dayfirst=True, format="mixed", errors="coerce")
-    if parsed_dates.loc[nonblank_dates].isna().any():
-        raise ValueError("current-season source contains an unparseable fixture date")
+    nonblank_dates = frame["Date"].notna() & frame["Date"].ne("")
+    parsed_date_values = {}
+    for index in frame.index[nonblank_dates]:
+        try:
+            parsed_date_values[index] = _parse_current_season_date(frame.at[index, "Date"])
+        except ValueError as exc:
+            raise ValueError(
+                "current-season source contains an invalid date-only DD/MM/YYYY fixture date"
+            ) from exc
     frame = frame.loc[nonblank_dates].copy()
-    frame["_parsed_date"] = parsed_dates.loc[nonblank_dates].dt.date
+    frame["_parsed_date"] = pd.Series(parsed_date_values, dtype=object).reindex(frame.index)
     cutoff = captured_at.astimezone(timezone.utc).date()
     ftr = frame["FTR"].fillna("").astype(str).str.strip().str.upper()
     valid_result = ftr.isin(("H", "D", "A"))
@@ -258,9 +293,14 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
     if completed.empty:
         raise ValueError("current-season source has no completed prior-day matches")
     for field in NUMERIC_COLUMNS:
-        completed[field] = pd.to_numeric(completed[field], errors="coerce")
-        if completed[field].isna().any() or (completed[field] < 0).any():
-            raise ValueError("completed current-season match has missing/invalid " + field)
+        parsed_counts = completed[field].map(_parse_current_season_count)
+        if parsed_counts.isna().any():
+            raise ValueError(
+                "completed current-season match has missing/invalid "
+                + field
+                + "; expected an exact nonnegative integer token"
+            )
+        completed[field] = parsed_counts.astype("int64")
     if ((completed["FTHG"] > completed["FTAG"]) != (completed["FTR"] == "H")).any() or (
         (completed["FTHG"] < completed["FTAG"]) != (completed["FTR"] == "A")
     ).any():
