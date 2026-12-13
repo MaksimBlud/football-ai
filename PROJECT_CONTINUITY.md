@@ -9407,3 +9407,48 @@ The Football-Data policy refresh #1168 still denies automated source capture, in
 
 No new quote exists after the archived source; no new prospective forecast was captured. Brier/LogLoss are unavailable for the prospective cohort, the target-outcome gate is 0/30, and V2 superiority over market is **not demonstrated**. No weights/features/scaler/imputer/threshold/contract, production `.pkl`, main, Supabase data/schema, schedules or other-agent settings were changed; no paid provider request, merge, promotion or bet occurred.
 
+
+## 2026-12-13 — latest original-V2 source, rights, and bounded-archive checkpoint
+
+This checkpoint is restricted to the unchanged original `MARKET_ANCHOR_1X2_V2`. GitHub and Supabase evidence below is limited to code/CI and pre-match quote/fixture metadata. No target-outcome fields or rows were queried.
+
+### Frozen model and prospective gate
+
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; the main continuity blob is still `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b` (top-level V2 checkpoint 2026-10-18).
+- Frozen candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered inputs, 20×2 weights, 3,799 training rows through 2026-06-30.
+- `active_lambda=0` remains the market; `shadow_lambda=1` remains research-only. Historical stability gate remains FAILED.
+- Prospective target-outcome gate remains **0/30**. No protected 2026/27 target outcome was read. Brier/LogLoss remain unavailable; no superiority claim is supported.
+
+### New exact-main Original Forward-Only run
+
+- [Run #49043014583](https://github.com/MaksimBlud/football-ai/actions/runs/49043014583) completed SUCCESS on the unchanged main SHA.
+- Its exact artifact #16645078685 contains only the two JSON reports; the report records 3,800 old-season historical rows, 10 archived CSVs, verified old-source archive SHA `ab9762d34a30a6d3b8de1a71832d3cb2bea8945e2f61750ab3cdf4dd19d1c148`, `quotes_seen=0`, `future_quotes_checked=0`, `forecasts_created=0`, `v2_diagnostic_previews_captured=0`, `archived_sources_used={}`, and `protected_2026_27_results_read=false`.
+- This is a successful source-integrity/offline run, **not** a new forecast or a live source-before-quote observation.
+
+### Current-form artifact quarantine and live-workflow blocker
+
+- [Current-Form Source Capture #49026231695](https://github.com/MaksimBlud/football-ai/actions/runs/49026231695) completed SUCCESS with 140 prior-day feature-input fixture identities, 10 old-season CSVs plus one current-form file, and zero paid calls/Supabase writes. Artifact #16639106786 is 443,068 bytes with SHA-256 `1cb0066717c20da307f798fd78c0dde027b1ba187e7e8cf685d406608f4b1f75`.
+- [Current-Form Forward-Only #49026311340](https://github.com/MaksimBlud/football-ai/actions/runs/49026311340) completed SUCCESS with `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, and zero paid calls/writes. Artifact #16638812057 is 444,227 bytes with SHA-256 `7447ae332fd9124ab51b1e2e09017d5093dcc067b1813bb46ba9491489e74ad8`.
+- The repository is public (`private=false`), so these Actions artifacts are not private-retention evidence. Their bytes remain quarantined and unopened. The Football-Data rights manifest still denies automated source capture, inference and AI training; provider-issued authorization remains null. Main's current scheduled source-capture workflow has not yet received the default-deny/provider-rights/private-storage preflight.
+- Do not repeat capture or use/unquarantine these artifacts until both provider rights and private retention are independently resolved. No schedule was changed.
+
+### Fresh pre-match-only Supabase ledger
+
+A read-only aggregate selected only league, event identity, snapshot/created/kickoff timestamps:
+
+- 3,966 total snapshots across 327 events.
+- 3,915 satisfy strict persisted chronology `snapshot_time_utc < created_at < commence_time_utc`.
+- 51 were persisted at/after kickoff.
+- Future events with a strict saved quote: **0**.
+- Serie A: 625 snapshots / 63 events; 620 strict; 5 late; latest snapshot 2026-10-13 14:48:53 UTC.
+
+No odds values, scores, results, settlement fields or target outcomes were selected. No Supabase writes/DDL were performed.
+
+### Current dependency chain and superseded branches
+
+- Root [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open/unmerged on main; exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`, 8/8 exact PR workflow validations SUCCESS. It defaults live access off, scopes secrets to permitted steps, and gates live steps/artifact upload without changing schedules.
+- Rights/runtime/direct-access/source-first chain: #1120 → #1122 → #1123 → #1125 → #1126 → #1127 → #1128 → #1129. The prospective outcome-read audit continues #1129 → #1145 → #1146. These remain open/stacked; exact offline push/PR validations checked in this run are SUCCESS. No merge was performed.
+- [#1175](https://github.com/MaksimBlud/football-ai/pull/1175) has been restacked as a child of #1146. Exact head `c262472481c2b2e278fd401894e04b199a1c106e`, base SHA `9ca9ab7b564415e54ef9729443b7e969c80c2423`; [exact PR-branch source-first validation #49043683668](https://github.com/MaksimBlud/football-ai/actions/runs/49043683668) SUCCESS. It adds bounded ZIP member/aggregate decompression and synthetic regressions only. Do not merge it ahead of #1129 → #1145 → #1146.
+- Older [#1094](https://github.com/MaksimBlud/football-ai/pull/1094) and child #1096 are not independent merge targets: the repository-owner comment on #1094 says the persisted-time guard is carried forward in the newer #1125–#1129 chain; the newer chain also already contains keyset quote pagination. Do not merge #1094/#1096 separately. [#1171](https://github.com/MaksimBlud/football-ai/pull/1171) runtime-lock work is superseded by the newer #1122 chain and should not be merged independently.
+
+HUMAN-MERGE remains binding. No PR was merged, main was not changed, no model weights/features/lambdas or production `.pkl` changed, no paid API was called, no Supabase write/DDL occurred, and no schedule or other-agent setting was changed.
