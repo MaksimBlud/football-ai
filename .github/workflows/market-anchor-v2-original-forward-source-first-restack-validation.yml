@@ -12,6 +12,7 @@ on:
       - research/v2-original-forward-zip-expansion-guard-20261212-run11
       - research/v2-artifact-catalog-clean-restack-20261213-run11
       - research/v2-artifact-catalog-secure-current-form-restack-20261213-run11
+      - research/v2-original-source-transport-guards-on-1177-20261213-run11 # branch-scoped offline test run
     paths:
       - "serie_a_v2_forward_capture.py"
       - "serie_a_v2_artifact_catalog.py"
