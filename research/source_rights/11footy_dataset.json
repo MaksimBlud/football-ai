@@ -1,0 +1,88 @@
+{
+  "schema_version": "FOOTBALL_AI_SOURCE_CANDIDATE_AUDIT_V1",
+  "source_id": "11FOOTY_DATASET",
+  "provider": "11footy",
+  "repository_url": "https://github.com/fm-devlab/11footy-dataset",
+  "default_branch": "main",
+  "repository_head_sha": "37db9c77c4509b9dcf4915b60b058cdeb1a6a772",
+  "repository_head_committed_at_utc": "2026-11-10T22:08:24Z",
+  "repository_last_pushed_at_utc": "2026-11-11T00:13:37Z",
+  "latest_release": {
+    "tag": "11footy-2026-11-10",
+    "published_at_utc": "2026-11-11T00:13:37Z",
+    "asset_updated_at_utc": "2026-11-11T00:13:37Z",
+    "serie_a_csv_zip_size_bytes": 37458938,
+    "serie_a_db_xz_size_bytes": 35841640,
+    "release_count_verified": 1
+  },
+  "audit_as_of_utc_date": "2026-12-13",
+  "release_age_calendar_days": 32,
+  "release_cadence_claim": "rebuilt in full after each round",
+  "release_cadence_observed": "only one public release found; no subsequent release/changelog entry verified",
+  "license": {
+    "name": "Creative Commons Attribution-NonCommercial 4.0 International",
+    "spdx": "CC-BY-NC-4.0",
+    "commercial_use_permitted": false,
+    "attribution_required": "11footy",
+    "changes_must_be_indicated": true,
+    "provider_states_noncommercial_research_use": true
+  },
+  "provenance": {
+    "upstream_provider_names_disclosed": false,
+    "report_and_feed_layers_documented": true,
+    "release_level_built_at_field_documented": true,
+    "actual_release_built_at_read": false,
+    "per_match_source_observation_time_documented": false,
+    "source_before_quote_possible": "conditional on a verified immutable release and its actual built_at preceding the saved quote",
+    "source_before_quote_verified": false
+  },
+  "integrity": {
+    "sha256sums_asset_present": true,
+    "sha256sums_signature_asset_present": true,
+    "signature_format_claimed": "OpenSSH signature, namespace 11footy-dataset",
+    "public_verification_key_disclosed_in_readme_security_or_contributing": false,
+    "signature_verified": false,
+    "release_asset_downloaded": false
+  },
+  "feature_coverage": {
+    "diff_points_5": "matches.home_goals/away_goals plus 3-1-0 points derived from completed match results",
+    "diff_points_10": "matches.home_goals/away_goals plus 3-1-0 points derived from completed match results",
+    "diff_points_venue5": "matches.home_goals/away_goals plus home_team_id/away_team_id venue role",
+    "diff_goals_for_5": "matches.home_goals/away_goals by team side",
+    "diff_goals_for_10": "matches.home_goals/away_goals by team side",
+    "diff_goals_against_5": "matches.home_goals/away_goals by opponent side",
+    "diff_goals_against_10": "matches.home_goals/away_goals by opponent side",
+    "diff_corners_for_5": "match_team_statistics.corners, league report layer",
+    "diff_corners_for_10": "match_team_statistics.corners, league report layer",
+    "diff_corners_against_5": "match_team_statistics.corners, opponent team, league report layer",
+    "diff_corners_against_10": "match_team_statistics.corners, opponent team, league report layer",
+    "diff_yellow_5": "match_team_statistics.yellow_cards, league report layer",
+    "diff_yellow_10": "match_team_statistics.yellow_cards, league report layer",
+    "diff_red_5": "match_team_statistics.red_cards, league report layer",
+    "diff_red_10": "match_team_statistics.red_cards, league report layer",
+    "diff_goals_for_venue5": "matches.home_goals/away_goals by team side and venue role",
+    "diff_goals_against_venue5": "matches.home_goals/away_goals by opponent side and venue role",
+    "diff_corners_for_venue5": "match_team_statistics.corners by team and venue role, league report layer",
+    "diff_corners_against_venue5": "match_team_statistics.corners by opponent and venue role, league report layer"
+  },
+  "access_decision": {
+    "approved_for_live_capture": false,
+    "approved_for_current_form_inference": false,
+    "approved_for_training": false,
+    "status": "HOLD_NONCOMMERCIAL_AND_PROVENANCE_REVIEW",
+    "reasons": [
+      "CC BY-NC 4.0 is non-commercial only; the project's public-product/commercial status is not assumed.",
+      "The dataset README and VDF specification do not disclose upstream provider names for the underlying match statistics.",
+      "The release exposes SHA256SUMS and a signature asset, but the repository documentation inspected did not disclose a verification public key.",
+      "Only one release was found, published 2026-11-11; it is 32 calendar days old as of 2026-12-13 and cannot supply current rolling form through the current date.",
+      "The actual format_version.built_at value and actual release signature were not verified because no data asset was downloaded."
+    ]
+  },
+  "data_access": {
+    "dataset_assets_downloaded": false,
+    "protected_2026_27_match_outcomes_read": false,
+    "supabase_writes": 0,
+    "supabase_ddl": 0,
+    "paid_provider_requests": 0
+  }
+}
