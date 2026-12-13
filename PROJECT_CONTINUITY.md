@@ -9840,3 +9840,27 @@ No PR was merged. No main, workflow schedule, production model, or Supabase obje
 
 ### Scientific boundary
 Feature-input metadata is not the prospective evaluation gate. The prospective cohort remains 0/30 eligible completed forecasts; no current prospective Brier/LogLoss is available. The historical stability gate remains failed. No protected target outcomes were read or scored. Original V2 weights, features, scaler/imputer, cohort and evaluation contract remain frozen.
+
+
+## 2026-12-13 20:27 UTC — fresh current-form source capture and raw-response embargo finding
+
+### Fresh main and live pre-match evidence
+- Re-read current main: `84c9f61e0750e73d052a600b201c04a912edb5ae`. Main `PROJECT_CONTINUITY.md` remains blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`; this entry is on the documentation PR branch only.
+- Scheduled current-form source capture run [#49159555865](https://github.com/MaksimBlud/football-ai/actions/runs/49159555865), job `151224973165`, completed SUCCESS on main. Its actual log reports 19 source-capture regression tests passed, feature-input metadata gate **140/30**, 140 completed prior-day 2026/27 source rows, 10 frozen historical files plus one current-season file (11 total), exact candidate `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, zero paid calls, zero Supabase writes, and `target_outcomes_scored=false`.
+- GitHub artifact metadata: ID `16695372223`, name `serie-a-v2-current-form-source-capture`, size 443,073 bytes, created `2026-12-13T20:27:10Z`, artifact ZIP digest `sha256:fb1168e4a7383fabb937ed1064990e5eff571f8787d58d31c203ac5998ba2cbf`. This is the GitHub ZIP digest, not a provider signature. The artifact was not downloaded or opened in this audit.
+- SELECT-only Serie A odds aggregate: 625 rows / 63 event IDs; 620 satisfy `snapshot_time_utc < created_at < commence_time_utc`; 5 fail chronology; 0 future events have a strict saved quote; latest strict snapshot `2026-10-13T14:48:53.042620Z`. No odds values or outcome columns were selected.
+
+### Newly confirmed current-form artifact embargo defect on main
+- Main source-capture script blob `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4` still calls `pd.read_csv(BytesIO(raw))` on the entire current-season Football-Data response, reads `FTR` for every row, and writes the unfiltered raw response to `CURRENT_FILENAME` with `current_path.write_bytes(raw)`. The manifest row-count path also reparses the entire raw CSV.
+- Therefore same-day/future/incomplete 2026/27 result/stat tails are still parsed and retained in the uploaded source artifact even though only prior-day completed rows enter the lagged feature frame. This is not a target-outcome evaluation, but it violates the stronger no-read/no-retention boundary for protected same-day/future tails. This audit did not download or inspect the raw artifact or any outcome values.
+- The exact fix already exists and must not be duplicated: [#1143](https://github.com/MaksimBlud/football-ai/pull/1143) parses the date prefix before any same-day/future row tail reaches the full parser; [#1144](https://github.com/MaksimBlud/football-ai/pull/1144) retains only validated prior-day completed rows in the archived current-season CSV, preserves the upstream response SHA/byte length as provenance, and records a separate filtered-CSV SHA. Exact current heads: #1143 `8b9ec8cf9f91a36e8baab7692a3ce28ed7414a8d` (2/2 PR workflow runs SUCCESS) and #1144 `c7a993541602b3af968eb80adcca5fc7bd715020` (2/2 SUCCESS). Both remain Draft; #1144 is a child of #1143, which is itself stacked on #1137 and earlier source-rights work. They are not integrated on main and must not be merged as isolated children.
+- Keep source capture and forward inference default-denied until the complete current-form source-rights/privacy/transport chain is safely restacked and human-reviewed. Do not fetch the just-created artifact to inspect its protected tails.
+
+### Original-forward transport guard
+- [#1180](https://github.com/MaksimBlud/football-ai/pull/1180) exact HEAD `9fda8e7bc882dd1474aa0e734ab9be324edb0b91`, Draft child of #1178, exact run [#49156788960](https://github.com/MaksimBlud/football-ai/actions/runs/49156788960) SUCCESS. The exact job log reports 397 + 52 tests passed and the production `.pkl` hash guard passed. It streams the signed artifact response and enforces the ZIP byte cap before and during reads. This is a nested child of the source transport/current-form guard chain; do not merge it independently.
+
+### Frozen scientific boundary
+- Feature-input gate is 140/30; this only permits prior-day current-season records as lagged inputs for future quotes.
+- Separate target-outcome evaluation gate remains **0/30 eligible completed prospective forecasts**. No protected target outcome was read or scored in this audit; no prospective Brier/LogLoss or superiority claim exists.
+- Original candidate SHA, 19-feature order, weights, scaler/imputer, `active_lambda=0`, `shadow_lambda=1`, failed historical stability gate, NO_BET and no-promotion contract remain unchanged.
+- No merge, main write, Supabase write/DDL, paid API call, production artifact change, or schedule/agent-setting change was performed.
