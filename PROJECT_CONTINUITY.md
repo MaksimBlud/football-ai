@@ -1,3 +1,27 @@
+## 2026-12-13 22:03 UTC — exact source-job and persisted-quote chronology gaps on current main
+
+A second source-before-quote audit was performed against the current main original-forward reader; no saved target outcomes or artifact bytes were opened.
+
+### Current main code evidence
+- `serie_a_v2_forward_capture.py` main blob: `5db02cbd1367ed25b994b152acf371421859a014`.
+- `verify_source_run()` reads the parent workflow-run JSON and treats `updated_at` as `run_completed_at_utc`; it does not fetch the run's jobs collection, select the unique `free-diagnostic` source job, or attest that job's exact `started_at/completed_at` interval and workflow YAML blob.
+- `fetch_saved_upcoming_serie_a_quotes()` currently selects/uses `snapshot_time_utc` and `commence_time_utc`; current main does not independently require persisted `created_at` to satisfy `snapshot_time_utc < created_at < commence_time_utc` and `created_at <= capture_clock`.
+- Thus current main's original forward path is not yet a complete source-job-before-quote + persisted-row chronology proof, even though its artifact SHA checks and synthetic tests pass.
+
+### Existing fixes — do not duplicate
+- Direct-main [#1094](https://github.com/MaksimBlud/football-ai/pull/1094), exact HEAD `bf9a7308bf85a7074246c60c0b523b9e68eec107`, is non-Draft and has 7/7 exact-head validations SUCCESS. It adds `created_at` to the exact read-only projection and requires strict persisted-before-kickoff/capture chronology in all relevant readers. Its own audit records 625 Serie A quote rows, 620 strict rows and 5 persisted at/after kickoff; `service_role` can still technically modify `created_at`, so this is not cryptographic immutability.
+- Draft [#1098](https://github.com/MaksimBlud/football-ai/pull/1098), exact HEAD `02a267e5f96af394cff98b9eaa288332a9aff441`, already implements the stronger original source-first orchestration: exact source workflow YAML blob, source run and unique source job, exact job start/completion, artifact identity/SHA, exact manual quote workflow/job window, canonical quote-row SHA, rights/private-storage preflight, and internal capabilities before DB/source access. Its offline validation #47607007177 reports 264 tests and production-`.pkl` guard SUCCESS.
+- #1098 is not merge-ready: it is Draft on the older #1095 → #1089 → #781 ancestry, and its body explicitly requires reconciling #1094/#1096 quote-reader changes. Do not duplicate its implementation or merge it ahead of the root hold and quote-reader reconciliation.
+- Root [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains the current direct-main default-deny restack; its exact HEAD is `2ad94f559a4e43a65379d9857d7c625e6908bf6f`, 8/8 checks SUCCESS. HUMAN-MERGE only.
+
+### Current real-data implication
+- The latest original-forward main run remains #49043014583 (Dec 12); the Dec 13 schedule-run query found no newer original-forward run.
+- Latest free real-quote diagnostic #49165667636 produced a source artifact after all currently saved strict quotes; the newest strict Serie A saved snapshot remains 2026-10-13 14:48:53 UTC. The read-only Supabase aggregate at 2026-12-13 21:56:13 UTC still showed 0 strict future-event quotes.
+- No quote can be newly admitted or scientifically scored from the present ledger. Do not dispatch another no-op forward run.
+
+No merge, main change, Supabase write/DDL, paid request, target-outcome read, production artifact change, model/feature/weight/lambda/gate change, schedule edit, or other-agent setting change occurred.
+
+
 ## 2026-12-13 21:56 UTC — current-form archive embargo audit, fresh original-forward check, and read-only pre-match state
 
 This addendum covers only the original `MARKET_ANCHOR_1X2_V2`. It records the current main/runtime state and does not authorize use of the current-form artifacts below.
