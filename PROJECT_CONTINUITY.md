@@ -9693,3 +9693,58 @@ The 19-feature order, 20×2 weights, scaler/imputer, training fingerprint/cutoff
 
 ### Scientific boundary
 The 140-event feature-input gate permits current-season history only as lagged inputs for future quotes. It does **not** open target-outcome evaluation. The independent prospective evaluation gate remains **0/30 eligible completed forecasts**; Brier/LogLoss on a new prospective cohort remain unavailable. No protected target outcome was read or scored, no source CSV was opened in this verification, and no model weights, feature definitions, scaler/imputer, lambda, production artifact, schedule, or main branch was changed.
+
+
+## 2026-12-13 10:55 UTC — scheduled-run gap and exact current-form chain divergence
+
+### Fresh repository state
+- Main is still `84c9f61e0750e73d052a600b201c04a912edb5ae`; `main` is reported `protected=false`. No main ref or repository setting was changed.
+- Re-read the main candidate JSON. Candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features, 20×2 weights, original scaler/imputer, training fingerprint/cutoff, `active_lambda=0`, `shadow_residual_lambda=1`, historical stability false and automatic promotion false remain unchanged.
+- Main `PROJECT_CONTINUITY.md` still has its last committed section dated 2026-10-18. This PR branch is the current documentation candidate; it is not main.
+
+### Four expected daily V2 schedule runs are absent
+Main workflow files were fetched directly and their cron expressions re-read:
+- Current-form source capture: `50 5 * * *` UTC, workflow blob `9722416862b42d55ff7181003353c39620f23cf2`.
+- Free real-quote diagnostic: `13 6 * * *` UTC, blob `60bd304153e5c731ff6246c76fe2f3ace1bc0dcb`.
+- Original forward-only: `8 8 * * *` UTC, blob `48ce3b0d8e31c4cf293b94500e9c320047311467`.
+- Current-form forward-only: `18 8 * * *` UTC, blob `6ebbcaff290a78e9ccffa4ac9a09bc0982eaff35`.
+
+At the 2026-12-13 10:55 UTC audit, no `schedule` event for 2026-12-13 was present for any of these four workflows. Latest schedule runs still observed:
+- source capture #49026231695 — 2026-12-12 21:05:56 UTC;
+- free diagnostic #49031586711 — 2026-12-12 21:59:36 UTC;
+- original forward #49043014583 — 2026-12-12 23:57:58 UTC;
+- current-form forward #49044018538 — 2026-12-13 00:08:47 UTC.
+
+The workflow definitions are active and schedules were not changed. The reason GitHub did not produce the expected daily schedule runs is not established; do not infer a code defect or manually dispatch a source workflow without resolved source rights. Existing previous-day archives do not create a new quote or forecast.
+
+### Fresh SELECT-only odds metadata
+A read-only aggregate on `public.odds_snapshots` returned:
+- 3,966 snapshots / 327 unique event IDs;
+- 3,915 rows satisfying `snapshot_time_utc < created_at < commence_time_utc`;
+- 51 chronology failures excluded;
+- 0 future events with a strict saved snapshot;
+- latest snapshot `2026-10-13 14:48:53.042620+00` UTC; no future kickoff timestamp present.
+
+No odds values, match scores, target outcomes, or settlement fields were selected. Supabase writes/DDL remained zero.
+
+### Exact current-form PR divergence: #1176 must stay Draft
+GitHub compare was rerun on exact commit SHAs:
+- #1174 HEAD `476a8a628e383681a32bd701ddbed521d1d4124c`;
+- #1176 HEAD `0bbccd145f4487798969c9b04f72377814839d0d`;
+- compare status `diverged`, #1176 is 31 commits ahead and 70 behind #1174, merge base `0c3508dc13780199da9b726312254c26e4ffd033`.
+
+The exact #1176 current-form reader still has followed GitHub metadata requests, whole-body `.content` artifact loading, and unbounded ZIP `z.read()`; its source-capture script pin is `daf48dde3dce689ba7d6068e33bcc67dca9642d9`. The #1174 chain contains exact no-redirect metadata checks, validated two-step artifact download with bounded streaming, ZIP member/aggregate limits, and bounded current-season source handling with source-capture script blob `de79cca531426fffd2ebfa30a7c9e4e8a20cff65`.
+
+The #1176 PR description was updated with this exact integration blocker. Keep #1176 Draft; do not merge or mark ready until a clean restack preserves its fail-closed artifact-catalog pagination together with the #1174 transport/ZIP/source protections. Its five exact-head check-runs all pass, but CI success does not resolve the branch divergence or missing protections.
+
+### Exact-head CI snapshot
+- #1119 `2ad94f559a4e43a65379d9857d7c625e6908bf6f`: 9/9 exact-head check-runs SUCCESS; open, non-Draft, direct-main default-deny root hold.
+- #1121 prior HEAD `c54af8262c448eaf388b6f50ec55e6c42716ef83`: 9/9 Actions runs SUCCESS; separate Render check remains a separate status and must be checked before declaring fully green.
+- #1171 `a75d8a360ee441ce58c1f0a048df2021d1c5e0fd`: 7/7 exact-head check-runs SUCCESS.
+- #1175 `c262472481c2b2e278fd401894e04b199a1c106e`: 9/9 exact-head check-runs SUCCESS.
+- #1176 `0bbccd145f4487798969c9b04f72377814839d0d`: 5/5 exact-head check-runs SUCCESS (four workflow runs; five individual checks).
+
+No PR was merged. No main, workflow schedule, production model, or Supabase object was changed.
+
+### Scientific boundary
+Feature-input metadata is not the prospective evaluation gate. The prospective cohort remains 0/30 eligible completed forecasts; no current prospective Brier/LogLoss is available. The historical stability gate remains failed. No protected target outcomes were read or scored. Original V2 weights, features, scaler/imputer, cohort and evaluation contract remain frozen.
