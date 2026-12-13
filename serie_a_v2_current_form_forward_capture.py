@@ -22,8 +22,6 @@ import requests
 
 from serie_a_v2_artifact_catalog import validate_artifact_catalog_page
 
-from serie_a_v2_artifact_catalog import validate_artifact_catalog_page
-
 import market_anchor_v2_direct_access as direct_access
 
 from serie_a_v2_forward_capture import (
