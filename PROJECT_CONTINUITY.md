@@ -9505,10 +9505,27 @@ Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. This addendum records a
 
 ### Additional pre-match metadata check
 
-A fresh SELECT-only query against `public.league_finished_results` read only `season`, fixture date and home/away identity for Serie A. It returned 143 unique 2026–27 fixture identities, dated 2026-08-22 through 2026-12-07. This is metadata-only and does not mean 143 feature rows or forecasts. The earlier source archive still reports 140 lagged feature-input rows; the separate prospective evaluation gate remains 0/30.
+A fresh SELECT-only query against `public.league_finished_results` read only season, fixture date and home/away identity. It returned 143 raw-label fixture identities; after the V2 alias normalization, the canonical count is 140. This is metadata-only and does not mean 143 canonical matches or forecasts. The earlier source archive also reports 140 lagged feature-input rows; the separate prospective evaluation gate remains 0/30. See the 2026-12-13 alias-duplicate correction below.
 
 The fresh `public.odds_snapshots` aggregate remains unchanged: 3,966 snapshots / 327 events; 3,915 strict `snapshot_time_utc < created_at < commence_time_utc` rows; 51 late rows excluded; zero future events with a strict saved quote. No odds values or target outcomes were selected. Supabase writes/DDL remain zero.
 
 ### Scientific boundary unchanged
 
 The frozen candidate SHA, 19 features, 20×2 weights, scaler/imputer, training fingerprint/cutoff and lambdas remain unchanged. `active_lambda=0` remains the market; `shadow_lambda=1` remains research-only. No target outcomes were opened or scored, no Brier/LogLoss result exists, and no superiority claim is supported. No paid provider request, inference, training/refit, production `.pkl` modification, bet, publication, promotion, schedule change, main update or merge occurred.
+
+
+## 2026-12-13 — correction: canonical Serie A feature-input gate count
+
+The preceding addendum's 143 count was a raw-label identity count, not the canonical count used by the frozen V2 feature-input gate. Rechecked the current Supabase metadata with SELECT-only queries over `match_date, home_team, away_team`; no goals, scores, result, settlement or prediction fields were selected.
+
+- Raw distinct identities: 143.
+- Canonical distinct identities after applying the exact Serie A runtime aliases (`Inter → Inter Milan`, `Milan → AC Milan`, `Roma → AS Roma`, `Verona → Hellas Verona`) and the V2-local alias (`Atalanta BC → Atalanta`): **140**.
+- Metadata rows: 143.
+- The three canonical duplicate pairs are:
+  - 2026-08-23: `Atalanta BC–Sassuolo` and `Atalanta–Sassuolo`;
+  - 2026-08-31: `Atalanta BC–Bologna` and `Atalanta–Bologna`;
+  - 2026-09-05: `AS Roma–Atalanta BC` and `AS Roma–Atalanta`.
+
+This is a provider-label duplication in the read-only metadata table, not three additional fixtures. The existing `count_unique_completed_primary_events` implementation canonicalizes team names and deduplicates fixture identities; its existing regression test explicitly covers alias duplicates. The actual source-capture run #49026231695 recorded `completed_primary_events=140`, matching the canonical count. The source archive's 140 lagged rows are a separate CSV-derived count and are not forecasts.
+
+The feature-input gate is therefore open (140 ≥ 30) for lagged features only. This does **not** open the target-outcome evaluation gate, which remains 0/30 eligible prospective forecasts. No Supabase write/DDL or target-outcome read occurred. No correction or cleanup was attempted in Supabase; duplicates remain untouched.
