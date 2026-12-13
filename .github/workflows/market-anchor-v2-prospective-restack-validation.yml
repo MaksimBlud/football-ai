@@ -9,6 +9,7 @@ on:
       - research/v2-reject-pandas-na-date-sentinels-on-1132-20261207-run11
       - research/v2-reject-pandas-na-date-sentinels-restack-on-1132-20261212-run11
       - research/v2-current-form-exact-source-values-restack-on-1131-20261212-run11
+      - research/v2-artifact-catalog-clean-restack-20261213-run11
     paths:
       - "market_anchor_1x2_v2_*.py"
       - "market_anchor_v2_artifact_privacy.py"
@@ -16,6 +17,7 @@ on:
       - "serie_a_v2_current_form_forward_capture.py"
       - "serie_a_v2_current_form_source_capture.py"
       - "serie_a_v2_forward_capture.py"
+      - "serie_a_v2_artifact_catalog.py"
       - "tests/test_serie_a_v2_historical_source_capture.py"
       - ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
       - ".github/workflows/market-anchor-v2-original-forward-source-first-restack-validation.yml"
@@ -78,6 +80,7 @@ jobs:
             market_anchor_v2_source_rights.py \
             serie_a_v2_current_form_source_capture.py \
             serie_a_v2_current_form_forward_capture.py \
+            serie_a_v2_artifact_catalog.py \
             serie_a_v2_frozen_shadow_preview.py \
             serie_a_v2_asof_feature_manifest.py
       - name: Run offline gate, evaluator, and source-first regressions
