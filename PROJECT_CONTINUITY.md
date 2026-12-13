@@ -9562,3 +9562,13 @@ No Supabase write or DDL occurred.
 
 ### Scientific and safety boundary
 The frozen candidate, 19-feature order, 20×2 weights, scaler/imputer, training fingerprint/cutoff, `active_lambda=0`, `shadow_lambda=1`, stability/evaluation gates and production `.pkl` remain unchanged. The independent target-outcome evaluation gate remains 0/30. No Brier/LogLoss result or V2-over-market claim exists. No protected target outcomes were read, no provider request was made, and no Supabase write/DDL, training/refit, bet, promotion, schedule change, main update or merge occurred.
+
+
+## 2026-12-13 — independent byte-level verification of the original source archive
+
+- GitHub artifact metadata for source run [#49031586711](https://github.com/MaksimBlud/football-ai/actions/runs/49031586711) identifies artifact **#16641590477**, `serie-a-v2-free-real-quote-diagnostic`, size **425,066 bytes**, created 2026-12-12 22:00:23 UTC.
+- Downloaded the artifact ZIP as raw bytes solely to compute SHA-256; it was **not extracted, parsed, or opened**. Independently computed SHA-256: `ab9762d34a30a6d3b8de1a71832d3cb2bea8945e2f61750ab3cdf4dd19d1c148`, exactly matching the SHA recorded by the later original-forward source attestation.
+- The forward report artifact #16645078685 was separately inspected; it contains only the two JSON summary/attestation reports. The attestation says the source run completed at 22:00:25 UTC and the original forward-only capture occurred at 23:58:25 UTC. This verifies source-artifact-before-forward chronology and byte identity, but **not** a source-before-quote forecast pair: the forward report has zero quotes, zero future quote checks, zero rows, and zero forecasts.
+- The attestation's frozen candidate SHA matches the main candidate manifest `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`. No protected 2026/27 outcome was read, no quote was read, and no Supabase/provider request was made for this byte-level check.
+- This remains provenance evidence only; it does not qualify the archive for integration while provider rights/private-retention approval is unresolved.
+
