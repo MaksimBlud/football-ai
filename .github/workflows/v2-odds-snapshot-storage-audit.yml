@@ -1,0 +1,26 @@
+name: V2 Odds Snapshot Storage Audit
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "research/sql/v2_odds_snapshot_integrity_audit.sql"
+      - "research/V2_ODDS_SNAPSHOT_STORAGE_INTEGRITY_AUDIT_20261214.md"
+      - "tests/test_v2_odds_snapshot_storage_audit.py"
+      - ".github/workflows/v2-odds-snapshot-storage-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  read-only-audit-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate read-only audit contract
+        run: python -m pytest -q tests/test_v2_odds_snapshot_storage_audit.py
