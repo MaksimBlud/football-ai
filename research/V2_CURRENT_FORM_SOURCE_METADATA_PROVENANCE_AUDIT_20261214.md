@@ -53,7 +53,7 @@ All 143 current-season rows have NULL `source_updated_at_utc`; 132 have no nonbl
 2. Do not use `persisted_at_utc` as proof that a row first existed before a quote.
 3. Keep the current-form quote-time identity check fail-closed. It must compare only date/team identity metadata strictly before the quote's UTC date and must not read target outcomes.
 4. The GitHub archive's run ID, completion clock, artifact ID, raw-response digest and filtered-archive digest are separate provenance evidence. This audit does not replace them.
-5. The 30-primary-completed-event feature-input gate is not the separate 30-eligible-prospective-forecast evaluation gate. The latter remains closed.
+5. The 30-primary-completed-event feature-input gate is not the separate 30-eligible-prospective-forecast evaluation gate. The separate prospective evaluation gate remains closed.
 
 ## Safety and remediation boundary
 
