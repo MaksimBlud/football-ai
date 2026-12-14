@@ -132,7 +132,7 @@ class PitchApiV2SourceAuditTests(unittest.TestCase):
         self.assertIn("HOLD", NOTE)
         self.assertIn("upstream", NOTE.lower())
         self.assertIn("source-before-quote", NOTE)
-        self.assertIn("not necessarily a match that it has finished", NOTE)
+        self.assertIn("not necessarily a match that has finished", NOTE)
         self.assertIn("19", NOTE)
         self.assertIn("30-primary-completed-event", NOTE)
         self.assertIn("HUMAN-MERGE", NOTE)
