@@ -21,7 +21,7 @@ class CurrentFormSourceMetadataAuditTests(unittest.TestCase):
         statements = sql_statements()
         self.assertEqual(len(statements), 6)
         for statement in statements:
-            self.assertRegex(statement, r"(?is)^SELECT\b")
+            self.assertRegex(statement, r"(?is)^(?:SELECT|WITH)\b")
             without_literals = re.sub(r"'(?:''|[^'])*'", "''", statement)
             self.assertNotRegex(
                 without_literals,
@@ -37,6 +37,15 @@ class CurrentFormSourceMetadataAuditTests(unittest.TestCase):
         self.assertIn("persisted_at_utc", executable)
         for forbidden in ("home_goals", "away_goals", "home_score", "away_score", "result", "odds", "probability"):
             self.assertNotRegex(executable, rf"(?<![a-z0-9_]){re.escape(forbidden)}(?![a-z0-9_])")
+
+    def test_canonical_identity_reconciliation_uses_v2_alias_and_sha256(self):
+        source = SQL_PATH.read_text(encoding="utf-8").lower()
+        self.assertIn("atalanta bc", source)
+        self.assertIn("canonical_unique_fixture_identities", source)
+        self.assertIn("alias_duplicate_rows", source)
+        self.assertIn("canonical_identity_sha256", source)
+        self.assertIn("digest(convert_to", source)
+        self.assertIn("'sha256'", source)
 
     def test_catalog_audit_checks_rls_grants_policies_and_immutability(self):
         source = SQL_PATH.read_text(encoding="utf-8").lower()
@@ -64,8 +73,12 @@ class CurrentFormSourceMetadataAuditTests(unittest.TestCase):
         report = REPORT_PATH.read_text(encoding="utf-8").lower()
         for phrase in (
             "143",
+            "140",
             "132 / 143",
             "143 / 143",
+            "exact 140/140 source identity reconciliation",
+            "alias duplication, not a missing source-fixture set",
+            "075b15c8d5b24a0284c65d0e70dcea1e228deee5e2afc367827167520e5b45a1",
             "do not treat the current value as an immutable first-persistence attestation",
             "truncate is not governed by row-level policies",
             "no supabase writes or ddl",
