@@ -10155,3 +10155,15 @@ Project status: `ACTIVE_HEALTHY`. Query source: `public.odds_snapshots`; selecte
 ### Scientific status / safety
 
 The prospective target-outcome gate remains **0/30**; historical stability remains FAILED. No independent prospective Brier/LogLoss exists. No current-season target outcome was opened by this recheck; no prediction, bet, refit, threshold selection or promotion was performed. No Supabase write/DDL, paid API call, production `.pkl` change, main update, merge, cron edit or other-agent setting change occurred.
+
+### Supabase odds_snapshots schema integrity warning — 2026-12-14
+
+A separate schema-only audit of the same pre-match quote table found a destructive privilege that is not visible from row-level policies alone:
+
+- `public.odds_snapshots` has RLS enabled, but `FORCE ROW LEVEL SECURITY=false`.
+- The only policy returned by `pg_policies` is bounded anon SELECT; no authenticated policy was returned.
+- `authenticated` nevertheless has table-level INSERT, UPDATE, DELETE and **TRUNCATE** grants (plus SELECT/REFERENCES/TRIGGER).
+- `created_at` defaults to `now()`; the table has no triggers. A privileged service-role writer can still alter the timestamp; it is not an immutable receipt.
+- PostgreSQL TRUNCATE is not governed by row-level security. The authenticated TRUNCATE grant therefore remains a table-wide destructive capability even though ordinary authenticated row operations have no matching policy.
+
+This is an owner/security remediation issue, not permission for this research task to change grants, policies, triggers or schema. No DDL or write was executed. Do not treat `created_at` as tamper-proof source-before-quote evidence; retain the independent GitHub source-artifact digest and authenticated successful source-parent completion checks.
