@@ -82,7 +82,7 @@ class CurrentFormSourceMetadataAuditTests(unittest.TestCase):
             "do not treat the current value as an immutable first-persistence attestation",
             "truncate is not governed by row-level policies",
             "no supabase writes or ddl",
-            "no protected 2026/27 outcome read",
+            "no protected 2026/27 outcome was read or scored",
             "evaluation gate remains closed",
         ):
             self.assertIn(phrase, report)
