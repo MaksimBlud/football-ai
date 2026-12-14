@@ -29,7 +29,8 @@ def test_audit_sql_contains_only_select_statements():
 
 def test_audit_queries_catalog_metadata_not_odds_rows():
     source = SQL_PATH.read_text(encoding="utf-8").lower()
-    assert "public.odds_snapshots" in source
+    assert "c.relname = 'odds_snapshots'" in source
+    assert "n.nspname = 'public'" in source
     assert "pg_class" in source
     assert "pg_policies" in source
     assert "pg_trigger" in source
