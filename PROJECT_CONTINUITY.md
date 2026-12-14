@@ -10105,3 +10105,11 @@ The read-only schema audit still reports RLS disabled on `public.teams`, `public
 - Added three offline regression assertions for current terms, free-plan historical limit and generic stat-schema HOLD. Exact-head push audit [#49223979512](https://github.com/MaksimBlud/football-ai/actions/runs/49223979512) and PR audit [#49223983945](https://github.com/MaksimBlud/football-ai/actions/runs/49223983945) both SUCCESS; all six additional repository PR validations also SUCCESS (7/7 PR-event checks).
 - No account/key created, no API request/sample/download, no paid plan, no The Odds API call, no Supabase operation, no protected target-outcome read, no model inference/training, no production `.pkl` change, no main change, no schedule change and no merge.
 - The decision remains **HOLD**. This audit CI validates documentation and assertions only; it does not qualify PitchAPI for integration or establish V2 performance.
+
+
+### Additional free-source screen — Forecast.Zone (2026-12-14)
+
+- The public data page states that Forecast.Zone datasets are CC BY 4.0 and include Serie A club season totals from 2010/11 through 2026/27, including goals, cards, fouls, corners and shots on target. Required attribution is documented by the publisher.
+- The same page explicitly describes the club files as **season-level totals and averages, never match-by-match**. The data therefore cannot reconstruct the original V2 rolling `last5`, `last10` and `venue5` features, nor can it establish per-match source-before-quote timestamps.
+- Decision: **not a V2 feature source**. Do not mix season aggregates into the frozen 19-feature contract or use them as a substitute for point-in-time match records. No file was downloaded and no result data was read.
+- Official evidence: https://forecast.zone/data (reviewed 2026-12-14; CC BY 4.0 terms and dataset scope are stated on the publisher page).
