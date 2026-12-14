@@ -1056,6 +1056,7 @@ def prepare_forward_capture(
             "source_observed_at_utc": source_meta["latest_source_observed_at_utc"],
             "source_age_at_quote_seconds": int((quote_time - source_time).total_seconds()),
             "source_parent_completed_at_utc": parent_completed.isoformat(),
+            "source_identity_freshness": source_identity_freshness,
             "quote_capture_run_id": quote_run["run_id"],
             "quote_capture_run_attempt": quote_run["run_attempt"],
             "quote_capture_run_head_sha": quote_run["head_sha"],
