@@ -24,6 +24,7 @@ from historical_football_signal_lab import FEATURE_SETS
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes, fetch_public_history
+from serie_a_v2_prequote_source_archive_gate import _normalize_utc_clock
 
 REPOSITORY = "MaksimBlud/football-ai"
 WORKFLOW_PATH = ".github/workflows/serie-a-v2-current-form-source-capture.yml"
@@ -79,9 +80,11 @@ def count_unique_completed_primary_events(
 
 def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
     """Read only event date/team metadata; no goals, result or settlement columns."""
-    if now.tzinfo is None:
-        raise ValueError("feature-source gate clock must be timezone-aware")
-    cutoff = now.astimezone(timezone.utc).date().isoformat()
+    now = _normalize_utc_clock(
+        now,
+        error_message="feature-source gate clock must have a real UTC offset",
+    )
+    cutoff = now.date().isoformat()
     rows: list[dict[str, Any]] = []
     start = 0
     page_size = 1000
@@ -105,7 +108,7 @@ def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
         start += page_size
         if start > 10000:
             raise ValueError("Supabase feature-source gate pagination exceeded safety bound")
-    return count_unique_completed_primary_events(rows, before_date=now.astimezone(timezone.utc).date())
+    return count_unique_completed_primary_events(rows, before_date=now.date())
 
 
 def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[pd.DataFrame, int]:
@@ -116,8 +119,10 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
     are never converted to features. The returned frame contains no incomplete
     fixtures and exactly the original V2 builder's required columns.
     """
-    if captured_at.tzinfo is None:
-        raise ValueError("current-season source capture clock must be timezone-aware")
+    captured_at = _normalize_utc_clock(
+        captured_at,
+        error_message="current-season source capture clock must have a real UTC offset",
+    )
     if not raw or len(raw) > MAX_CURRENT_CSV_BYTES:
         raise ValueError("current-season CSV is empty or exceeds size limit")
     frame = pd.read_csv(BytesIO(raw), low_memory=False)
@@ -131,7 +136,7 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
         raise ValueError("current-season source contains an unparseable fixture date")
     frame = frame.loc[nonblank_dates].copy()
     frame["_parsed_date"] = parsed_dates.loc[nonblank_dates].dt.date
-    cutoff = captured_at.astimezone(timezone.utc).date()
+    cutoff = captured_at.date()
     ftr = frame["FTR"].fillna("").astype(str).str.strip().str.upper()
     valid_result = ftr.isin(("H", "D", "A"))
     future_completed = frame["_parsed_date"].gt(cutoff) & valid_result
@@ -175,9 +180,10 @@ def capture_source_archive(
     clock=lambda: datetime.now(timezone.utc),
 ) -> dict:
     """Capture the ten frozen historical seasons plus the gated current-season source."""
-    if now.tzinfo is None:
-        raise ValueError("source capture clock must be timezone-aware")
-    at = now.astimezone(timezone.utc)
+    at = _normalize_utc_clock(
+        now,
+        error_message="source capture clock must have a real UTC offset",
+    )
     gate_count = read_completed_primary_event_count(client, now=at)
     if gate_count < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:
         raise RuntimeError(
@@ -192,12 +198,21 @@ def capture_source_archive(
     response = get(CURRENT_URL, timeout=30)
     response.raise_for_status()
     raw = response.content
-    observed_at = clock().astimezone(timezone.utc)
+    observed_at = _normalize_utc_clock(
+        clock(),
+        error_message="current-season source observation clock must have a real UTC offset",
+    )
     current_rows, excluded_rows = validate_current_season_csv(raw, captured_at=observed_at)
     if len(current_rows) < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:
         raise RuntimeError(
             "public current-season source has fewer completed prior-day matches than the feature-source gate"
         )
+    archive_created_at = _normalize_utc_clock(
+        clock(),
+        error_message="source archive creation clock must have a real UTC offset",
+    )
+    if archive_created_at < observed_at:
+        raise ValueError("source archive creation clock precedes current-season source observation")
     current_path = output_dir / CURRENT_FILENAME
     current_path.write_bytes(raw)
     audits = list(old_audit) + [{
@@ -221,7 +236,7 @@ def capture_source_archive(
         "workflow_path": WORKFLOW_PATH,
         "git_sha": os.environ.get("GITHUB_SHA", ""),
         "workflow_run_id": os.environ.get("GITHUB_RUN_ID", ""),
-        "source_archive_created_at_utc": clock().astimezone(timezone.utc).isoformat(),
+        "source_archive_created_at_utc": archive_created_at.isoformat(),
         "frozen_candidate_sha256": FROZEN_SHA,
         "original_feature_builder_git_blob_sha1": "401b3a0893371bfa4a488ec92a4a54af2678c8f7",
         "feature_count": len(FEATURE_SETS["ALL_FOOTBALL"]),

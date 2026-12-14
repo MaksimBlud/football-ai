@@ -28,6 +28,22 @@ CUTOFF_DAY = pd.Timestamp("2026-07-01")
 MAX_ZIP_BYTES = 12_000_000
 MAX_CSV_BYTES = 2_000_000
 
+def _normalize_utc_clock(value: datetime, *, error_message: str) -> datetime:
+    """Reject tzinfo objects that do not provide a real offset before time-sensitive I/O."""
+    if not isinstance(value, datetime) or value.tzinfo is None:
+        raise ValueError(error_message)
+    try:
+        offset = value.utcoffset()
+    except Exception as exc:
+        raise ValueError(error_message) from exc
+    if offset is None:
+        raise ValueError(error_message)
+    try:
+        return value.astimezone(timezone.utc)
+    except Exception as exc:
+        raise ValueError(error_message) from exc
+
+
 
 def verify_archive(archive_path: Path, quotes: list[Mapping[str, Any]], *,
                    as_of_utc: datetime,
@@ -39,9 +55,10 @@ def verify_archive(archive_path: Path, quotes: list[Mapping[str, Any]], *,
     authenticated GitHub API digest+timestamp is required to trust it as evidence.
     No quote can be called source-before-quote verified without BOTH values.
     """
-    if as_of_utc.tzinfo is None:
-        raise ValueError("as_of_utc requires timezone")
-    now = as_of_utc.astimezone(timezone.utc)
+    now = _normalize_utc_clock(
+        as_of_utc,
+        error_message="as_of_utc requires a real UTC offset",
+    )
     expected_names = {SOURCE_DIR + f"serie_a_{code}.csv" for code in _source_codes()}
     required_paths = expected_names | {ARCHIVE_REPORT}
     if archive_path.stat().st_size > MAX_ZIP_BYTES:
