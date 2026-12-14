@@ -97,7 +97,7 @@ This is a documentation, SELECT-only audit, and offline-test PR.
 - No grants, policies, triggers, or table rows changed.
 - No provider request or paid API.
 - One existing GitHub Actions source artifact was downloaded; only its ZIP/CSV SHA, manifest, header, and fixture-identity prefix were inspected.
-- No 2026/27 goal, score, result, odds, settlement, or target-outcome field was read or scored.
+- No protected 2026/27 outcome was read or scored; no goal, score, result, odds, or settlement field was inspected.
 - No model inference, training, refit, threshold tuning, or promotion.
 - No candidate, 19-feature contract, weights, scaler, imputer, lambda, production .pkl, schedule, or main change.
 
