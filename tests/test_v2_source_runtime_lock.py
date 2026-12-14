@@ -73,3 +73,15 @@ def test_all_source_workflow_push_filters_include_lock_and_regression_test() -> 
         workflow = (ROOT / relative).read_text(encoding="utf-8")
         assert '- "requirements/v2-source-py312.lock"' in workflow, relative
         assert '- "tests/test_v2_source_runtime_lock.py"' in workflow, relative
+
+
+def test_original_v2_source_workflows_pin_third_party_actions() -> None:
+    pinned = {
+        "actions/checkout": "11bd71901bbe5b1630ceea73d27597364c9af683",
+        "actions/setup-python": "a26af69be951a213d495a4c3e4e4022e16d87065",
+    }
+    for relative in WORKFLOWS:
+        workflow = (ROOT / relative).read_text(encoding="utf-8")
+        for action, expected_sha in pinned.items():
+            assert f"uses: {action}@{expected_sha}" in workflow, relative
+        assert "persist-credentials: false" in workflow, relative
