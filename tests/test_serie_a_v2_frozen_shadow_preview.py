@@ -220,3 +220,47 @@ def test_preserve_exact_frozen_predictions_with_explicit_imputation_diagnostics(
     assert row["historical_team_coverage"] is None
     assert row["market_1x2"] == pytest.approx(row["active_market_fallback_1x2"])
     assert row["no_bet"] is True
+
+
+def test_source_runtime_lock_is_pinned_and_wired_into_all_original_v2_source_workflows():
+    from pathlib import Path
+    import re
+
+    root = Path(__file__).resolve().parents[1]
+    lock = root / "requirements" / "v2-source-py312.lock"
+    entries = {}
+    for raw in lock.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        assert line.count("==") == 1, line
+        name, version = line.split("==", 1)
+        key = re.sub(r"[-_.]+", "-", name).lower()
+        assert key not in entries, key
+        assert re.fullmatch(r"[A-Za-z0-9_.+!-]+", version), version
+        entries[key] = version
+
+    assert len(entries) == 48
+    for package, version in {
+        "numpy": "2.5.5",
+        "pandas": "3.1.2",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.10.0",
+        "requests": "2.34.2",
+        "supabase": "2.34.1",
+        "python-dotenv": "1.2.4",
+        "pytest": "9.2.0",
+    }.items():
+        assert entries.get(package) == version
+
+    workflows = (
+        ".github/workflows/serie-a-v2-forward-preview.yml",
+        ".github/workflows/serie-a-v2-current-form-source-capture.yml",
+        ".github/workflows/serie-a-v2-current-form-forward-preview.yml",
+        ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml",
+    )
+    for relative in workflows:
+        workflow = (root / relative).read_text(encoding="utf-8")
+        assert 'python-version: "3.12.16"' in workflow, relative
+        assert "python -m pip install -r requirements/v2-source-py312.lock" in workflow, relative
+        assert "python -m pip check" in workflow, relative
