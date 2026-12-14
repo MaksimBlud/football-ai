@@ -30,12 +30,13 @@ class CurrentFormSourceMetadataAuditTests(unittest.TestCase):
 
     def test_live_row_query_is_limited_to_identity_and_provenance_fields(self):
         source = SQL_PATH.read_text(encoding="utf-8").lower()
-        self.assertIn("from public.league_finished_results", source)
-        self.assertIn("count(distinct (match_date, home_team, away_team))", source)
-        self.assertIn("source_updated_at_utc", source)
-        self.assertIn("persisted_at_utc", source)
+        executable = re.sub(r"(?m)^\\s*--.*$", "", source)
+        self.assertIn("from public.league_finished_results", executable)
+        self.assertIn("count(distinct (match_date, home_team, away_team))", executable)
+        self.assertIn("source_updated_at_utc", executable)
+        self.assertIn("persisted_at_utc", executable)
         for forbidden in ("home_goals", "away_goals", "home_score", "away_score", "result", "odds", "probability"):
-            self.assertNotRegex(source, rf"(?<![a-z0-9_]){re.escape(forbidden)}(?![a-z0-9_])")
+            self.assertNotRegex(executable, rf"(?<![a-z0-9_]){re.escape(forbidden)}(?![a-z0-9_])")
 
     def test_catalog_audit_checks_rls_grants_policies_and_immutability(self):
         source = SQL_PATH.read_text(encoding="utf-8").lower()
