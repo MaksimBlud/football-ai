@@ -19,6 +19,7 @@ from serie_a_v2_current_form_forward_capture import (
     EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1,
     EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1,
     prepare_forward_capture,
+    read_current_gate_identities,
     verify_latest_source_archive,
     verify_source_run,
 )
@@ -92,6 +93,13 @@ def make_current_csv():
         )
     return (header + "\n" + "\n".join(rows) + "\n").encode()
 
+
+
+def synthetic_current_gate_identities():
+    frame, _excluded, _total = validate_current_season_csv(
+        make_current_csv(), captured_at=datetime.fromisoformat(SOURCE_OBSERVED)
+    )
+    return current_season_event_identities(frame)
 
 
 def valid_quote_capture_runs(item=None):
@@ -638,6 +646,7 @@ def test_current_form_v2_scores_only_future_quote_with_prequote_source_and_stays
         load_archive=lambda artifact_id: raw,
         verify_parent_run=valid_parent,
         quote_capture_runs=valid_quote_capture_runs(quote()),
+        current_gate_identities=synthetic_current_gate_identities(),
         write_sources_to=tmp_path,
     )
     assert report["quotes_seen"] == 1
@@ -1439,3 +1448,78 @@ def test_current_form_source_archive_download_rejects_noncanonical_context_befor
     with pytest.raises(RuntimeError, match=message):
         forward_module.get_archive(123, token="synthetic-token", get=lambda *_args, **_kwargs: calls.append("http"))
     assert calls == []
+
+
+def test_current_form_forward_blocks_source_missing_a_new_prior_day_fixture():
+    raw, archives = make_archive()
+    current_gate = synthetic_current_gate_identities() | {
+        ("2026-08-31", "JUVENTUS", "NAPOLI")
+    }
+    report = prepare_forward_capture(
+        [quote()], archives,
+        as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=valid_parent,
+        quote_capture_runs=valid_quote_capture_runs(quote()),
+        current_gate_identities=current_gate,
+    )
+    assert report["v2_current_form_shadow_captured"] == 0
+    assert report["blocked"]["CURRENT_FORM_SOURCE_IDENTITY_STALE"] == 1
+    row = report["rows"][0]
+    assert row["status"] == "CURRENT_FORM_SOURCE_IDENTITY_STALE"
+    assert row["source_identity_freshness"]["reason"] == "SOURCE_ARCHIVE_MISSING_CURRENT_GATE_FIXTURES"
+    assert row["source_identity_freshness"]["missing_identity_count"] == 1
+    assert row["source_identity_freshness"]["target_outcomes_read"] is False
+    assert report["target_outcomes_read"] is False
+
+
+def test_current_form_forward_excludes_same_day_completed_fixture_from_lagged_gate():
+    raw, archives = make_archive()
+    current_gate = synthetic_current_gate_identities() | {
+        ("2026-10-19", "JUVENTUS", "NAPOLI")
+    }
+    report = prepare_forward_capture(
+        [quote()], archives,
+        as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=valid_parent,
+        quote_capture_runs=valid_quote_capture_runs(quote()),
+        current_gate_identities=current_gate,
+    )
+    assert report["v2_current_form_shadow_captured"] == 1
+    assert report["rows"][0]["source_identity_freshness"]["current_gate_identity_count"] == 30
+    assert report["rows"][0]["source_identity_freshness"]["target_outcomes_read"] is False
+
+
+def test_current_form_forward_fails_closed_when_current_identity_gate_is_missing():
+    raw, archives = make_archive()
+    report = prepare_forward_capture(
+        [quote()], archives,
+        as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=valid_parent,
+        quote_capture_runs=valid_quote_capture_runs(quote()),
+        current_gate_identities=None,
+    )
+    assert report["v2_current_form_shadow_captured"] == 0
+    assert report["blocked"]["CURRENT_FORM_SOURCE_IDENTITY_STALE"] == 1
+    assert report["rows"][0]["source_identity_freshness"]["reason"] == "CURRENT_GATE_NOT_SUPPLIED"
+    assert report["rows"][0]["source_identity_freshness"]["target_outcomes_read"] is False
+
+
+def test_read_current_gate_identities_uses_only_completed_pre_quote_fixture_metadata(monkeypatch):
+    client = object()
+    now = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
+    calls = []
+    rows = [
+        {"match_date": "2026-08-01", "home_team": "Juventus", "away_team": "Napoli"},
+        {"match_date": "2026-10-19", "home_team": "Same Day", "away_team": "Fixture"},
+    ]
+    monkeypatch.setattr(
+        forward_module, "read_completed_primary_event_metadata",
+        lambda received_client, *, now: calls.append((received_client, now)) or rows,
+    )
+    identities = read_current_gate_identities(client, now=now)
+    assert calls == [(client, now)]
+    assert len(identities) == 1
+    assert next(iter(identities))[0] == "2026-08-01"
