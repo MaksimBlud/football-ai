@@ -3,19 +3,75 @@
 -- It does NOT select scores, result codes, odds, probabilities, or settlement fields.
 -- Every statement is SELECT-only. No DDL, DML, grants, or policy changes.
 
--- 1) Current Serie A season identity/source-metadata completeness.
+-- 1) Current Serie A season identity/source-metadata completeness and canonical identity parity.
+-- Atalanta BC -> Atalanta is the already-frozen V2-local history alias; it is not a global alias.
+WITH raw AS (
+    SELECT
+        match_date,
+        home_team,
+        away_team,
+        source,
+        source_updated_at_utc,
+        persisted_at_utc
+    FROM public.league_finished_results
+    WHERE league = 'SERIE_A'
+      AND season = '2026-2027'
+),
+canonical_rows AS (
+    SELECT
+        match_date,
+        CASE WHEN home_team = 'Atalanta BC' THEN 'Atalanta' ELSE home_team END AS canonical_home,
+        CASE WHEN away_team = 'Atalanta BC' THEN 'Atalanta' ELSE away_team END AS canonical_away,
+        home_team AS raw_home,
+        away_team AS raw_away
+    FROM raw
+),
+canonical AS (
+    SELECT DISTINCT match_date, canonical_home, canonical_away
+    FROM canonical_rows
+),
+alias_groups AS (
+    SELECT
+        match_date,
+        canonical_home,
+        canonical_away,
+        COUNT(*) AS raw_variants,
+        json_agg(
+            json_build_object('home_team', raw_home, 'away_team', raw_away)
+            ORDER BY raw_home, raw_away
+        ) AS raw_forms
+    FROM canonical_rows
+    GROUP BY match_date, canonical_home, canonical_away
+    HAVING COUNT(*) > 1
+),
+identity_payload AS (
+    SELECT string_agg(
+        match_date::text || '|' || canonical_home || '|' || canonical_away,
+        E'\\n' ORDER BY match_date, canonical_home, canonical_away
+    ) AS payload
+    FROM canonical
+)
 SELECT
-    COUNT(*) AS identity_rows,
-    COUNT(DISTINCT (match_date, home_team, away_team)) AS distinct_fixture_identities,
-    MIN(match_date) AS first_match_date,
-    MAX(match_date) AS latest_match_date,
-    COUNT(*) FILTER (WHERE source IS NULL OR btrim(source) = '') AS missing_source_name,
-    COUNT(*) FILTER (WHERE source_updated_at_utc IS NULL) AS missing_source_updated_at,
-    MIN(persisted_at_utc) AS first_persisted_at_utc,
-    MAX(persisted_at_utc) AS latest_persisted_at_utc
-FROM public.league_finished_results
-WHERE league = 'SERIE_A'
-  AND season = '2026-2027';
+    (SELECT COUNT(*) FROM raw) AS raw_identity_rows,
+    (SELECT COUNT(DISTINCT (match_date, home_team, away_team)) FROM raw) AS distinct_raw_fixture_identities,
+    (SELECT COUNT(*) FROM canonical) AS canonical_unique_fixture_identities,
+    (SELECT COUNT(*) FROM raw) - (SELECT COUNT(*) FROM canonical) AS alias_duplicate_rows,
+    (SELECT COUNT(*) FROM alias_groups) AS alias_duplicate_group_count,
+    (SELECT json_agg(json_build_object(
+        'match_date', match_date,
+        'home_team', canonical_home,
+        'away_team', canonical_away,
+        'raw_variants', raw_variants,
+        'raw_forms', raw_forms
+    ) ORDER BY match_date, canonical_home, canonical_away) FROM alias_groups) AS alias_duplicate_groups,
+    (SELECT encode(digest(convert_to(COALESCE(payload, ''), 'UTF8'), 'sha256'), 'hex') FROM identity_payload)
+        AS canonical_identity_sha256,
+    (SELECT MIN(match_date) FROM raw) AS first_match_date,
+    (SELECT MAX(match_date) FROM raw) AS latest_match_date,
+    (SELECT COUNT(*) FILTER (WHERE source IS NULL OR btrim(source) = '') FROM raw) AS missing_source_name,
+    (SELECT COUNT(*) FILTER (WHERE source_updated_at_utc IS NULL) FROM raw) AS missing_source_updated_at,
+    (SELECT MIN(persisted_at_utc) FROM raw) AS first_persisted_at_utc,
+    (SELECT MAX(persisted_at_utc) FROM raw) AS latest_persisted_at_utc;
 
 -- 2) RLS state and effective table privileges. TRUNCATE is not filtered by RLS.
 SELECT
