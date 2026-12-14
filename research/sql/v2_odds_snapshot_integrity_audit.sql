@@ -58,7 +58,7 @@ WHERE n.nspname = 'public'
   AND NOT t.tgisinternal
 ORDER BY t.tgname;
 
--- 5) Defaults for the three chronology columns; this reads schema metadata only.
+-- 5) Full column inventory and defaults, including whether per-row source SHA fields exist.
 SELECT
     column_name,
     data_type,
@@ -67,5 +67,4 @@ SELECT
 FROM information_schema.columns
 WHERE table_schema = 'public'
   AND table_name = 'odds_snapshots'
-  AND column_name IN ('snapshot_time_utc', 'created_at', 'commence_time_utc')
 ORDER BY ordinal_position;
