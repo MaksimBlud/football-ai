@@ -10113,3 +10113,45 @@ The read-only schema audit still reports RLS disabled on `public.teams`, `public
 - The same page explicitly describes the club files as **season-level totals and averages, never match-by-match**. The data therefore cannot reconstruct the original V2 rolling `last5`, `last10` and `venue5` features, nor can it establish per-match source-before-quote timestamps.
 - Decision: **not a V2 feature source**. Do not mix season aggregates into the frozen 19-feature contract or use them as a substitute for point-in-time match records. No file was downloaded and no result data was read.
 - Official evidence: https://forecast.zone/data (reviewed 2026-12-14; CC BY 4.0 terms and dataset scope are stated on the publisher page).
+
+
+## Fresh main / pre-match-only recheck — 2026-12-14 10:52 UTC
+
+This checkpoint supersedes earlier same-day metadata counts only where explicitly noted. All Supabase reads below were SELECT-only and restricted to pre-match odds metadata; no odds prices, scores, target outcomes, settlement fields or current-season raw CSV contents were selected or opened.
+
+### Main and frozen V2
+
+- Current `main` remains `84c9f61e0750e73d052a600b201c04a912edb5ae` (last commit 2026-12-06 11:05:01 UTC, an accidental-test-file revert). The main `PROJECT_CONTINUITY.md` blob remains `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`; this checkpoint is on this documentation PR branch only.
+- Frozen candidate JSON still declares artifact SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 ordered `ALL_FOOTBALL` features, 20×2 weights, 3,799 training rows through 2026-06-30, unchanged scaler/imputer, `active_lambda=0`, `shadow_residual_lambda=1`, and `stability_gate_passed=false`.
+- The live main feature-builder blob is still the exact pinned `historical_football_signal_lab.py` blob `401b3a0893371bfa4a488ec92a4a54af2678c8f7`. No candidate, feature, weight, scaler/imputer or production `.pkl` changes were made.
+
+### Latest real main V2 runs and logs
+
+- Original Forward-Only [run #49180302957](https://github.com/MaksimBlud/football-ai/actions/runs/49180302957), 2026-12-13 23:42 UTC: job SUCCESS; **71 tests passed**. The independent old-season source attestation verified artifact `16698320290`, parent source run `49165667636`, 10 pre-prospective CSVs / 3,800 historical matches and the source archive SHA. The actual forward step reported `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, 0 paid calls and 0 Supabase writes. This is a source-only success, not a forecast.
+- Current-Form Forward-Only [run #49180949036](https://github.com/MaksimBlud/football-ai/actions/runs/49180949036), 2026-12-13 23:49 UTC: job SUCCESS; **53 tests passed**. Its log verified source artifact `16695372223`, SHA-256 `fb1168e4a7383fabb937ed1064990e5eff571f8787d58d31c203ac5998ba2cbf`, parent source run `49159555865` / exact main SHA, 10 old-season CSVs + 140 current-season rows, 3,940 total historical rows, and a 12,111-second source age at verification. It still reported `quotes_seen=0`, `v2_current_form_shadow_captured=0`, 0 paid calls and 0 writes.
+- **Embargo warning remains binding:** current main `serie_a_v2_current_form_source_capture.py` still materializes the full CSV with pandas, reads `FTR` before date filtering, and writes the unfiltered raw response to the artifact. The current-form forward job actually downloads/verifies that artifact. Its `target_outcomes_read=false` counter is therefore not sufficient proof that protected same-day/future result tails were never parsed. Artifact `16695372223` and dependent output `16704386182` remain quarantined/unusable; neither was downloaded or opened in this recheck. The date-prefix / filtered-archive fixes in #1143/#1144 are still off main. Do not dispatch another live source/forward run while the root hold and provider-rights chain remain unresolved.
+
+### Fresh Supabase pre-match chronology aggregate
+
+Project status: `ACTIVE_HEALTHY`. Query source: `public.odds_snapshots`; selected only league, event identity, snapshot/persistence/kickoff timestamps and aggregate counts.
+
+- **3,966** saved snapshots across **327** event IDs.
+- **3,915** satisfy strict `snapshot_time_utc < created_at < commence_time_utc`.
+- **0** future events have a strict saved pre-match quote.
+- All **51** non-strict rows have `created_at >= commence_time_utc`; **0** rows have `snapshot_time_utc >= created_at`. Thus the current exclusions are late-persisted-after-kickoff rows, not snapshots whose provider timestamp follows persistence.
+- Latest strict snapshot remains Serie A `2026-10-13 14:48:53.042620 UTC`; no newer strict pre-match quote is present.
+- The strict chronology is necessary but not a tamper-proof receipt: privileged service-role UPDATE can mutate `created_at`, and no immutability trigger was established. #1094's ordering check must not be described as independent immutable proof. Source archive SHA + authenticated successful source-parent completion before each quote remain separate evidence requirements.
+
+### Exact-head PR state and merge order
+
+- #1119 remains the direct-main, non-Draft root default-deny hold at `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; exact PR-event matrix **8/8 SUCCESS**, plus exact-head push validation SUCCESS. It is still open and mergeable. It preserves cron definitions but defaults live access off, scopes credentials, gates live steps and artifact uploads. HUMAN-MERGE only.
+- #1120 is its provider-rights/private-storage child at `5a38cd338f4b89db4735374835d84b6d6eaaf84b`; do not merge before #1119. Rights manifest still denies Football-Data automated capture/inference, and the repository is public.
+- Direct-main non-Draft candidates: #1092 HEAD `809f21f3994c4c996ddea6fa3e3edaa4ae0c45b8` (**7/7 exact PR checks SUCCESS**); #1094 HEAD `bf9a7308bf85a7074246c60c0b523b9e68eec107` (**7/7 SUCCESS**); #1171 HEAD `a75d8a360ee441ce58c1f0a048df2021d1c5e0fd` (**7/7 SUCCESS**). These are separate code/runtime changes; owner review and manual merge only.
+- #1172 HEAD `39cf0c7140af82e46e759d756f07a3caee24a6f2` has a successful exact-branch push run #49000510883 but **no PR-event runs**; it remains Draft and a child of #1119.
+- #1182 HEAD `8822afd4f1d608bd7db1d3381b7f328eb4d16d5e` has a successful exact-branch push run #49243128564 (108 tests, pinned Python 3.11.18, clean `pip check`) but **no PR-event runs**; it remains Draft and a child of #1094.
+- #1183 HEAD `01781b0c531f479aaf8cacc1dfd0f244d7d735d1` has 2/2 exact-head PR workflow runs SUCCESS but remains Draft in its stacked source chain.
+- No V2 scheduled main run occurred in the checked 2026-12-14 slots. Latest V2 main runs remain #49180302957 and #49180949036 above.
+
+### Scientific status / safety
+
+The prospective target-outcome gate remains **0/30**; historical stability remains FAILED. No independent prospective Brier/LogLoss exists. No current-season target outcome was opened by this recheck; no prediction, bet, refit, threshold selection or promotion was performed. No Supabase write/DDL, paid API call, production `.pkl` change, main update, merge, cron edit or other-agent setting change occurred.
