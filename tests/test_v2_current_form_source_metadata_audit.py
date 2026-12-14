@@ -11,8 +11,8 @@ WORKFLOW_PATH = ROOT / ".github" / "workflows" / "research-pr-validation.yml"
 
 def sql_statements():
     source = SQL_PATH.read_text(encoding="utf-8")
-    source = re.sub(r"/\\*.*?\\*/", "", source, flags=re.DOTALL)
-    source = re.sub(r"(?m)^\\s*--.*$", "", source)
+    source = re.sub(r"/\*.*?\*/", "", source, flags=re.DOTALL)
+    source = re.sub(r"(?m)^\s*--.*$", "", source)
     return [part.strip() for part in source.split(";") if part.strip()]
 
 
@@ -21,16 +21,16 @@ class CurrentFormSourceMetadataAuditTests(unittest.TestCase):
         statements = sql_statements()
         self.assertEqual(len(statements), 6)
         for statement in statements:
-            self.assertRegex(statement, r"(?is)^SELECT\\b")
+            self.assertRegex(statement, r"(?is)^SELECT\b")
             without_literals = re.sub(r"'(?:''|[^'])*'", "''", statement)
             self.assertNotRegex(
                 without_literals,
-                r"(?i)\\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|CREATE|DROP|GRANT|REVOKE|CALL|DO|COPY)\\b",
+                r"(?i)\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|CREATE|DROP|GRANT|REVOKE|CALL|DO|COPY)\b",
             )
 
     def test_live_row_query_is_limited_to_identity_and_provenance_fields(self):
         source = SQL_PATH.read_text(encoding="utf-8").lower()
-        executable = re.sub(r"(?m)^\\s*--.*$", "", source)
+        executable = re.sub(r"(?m)^\s*--.*$", "", source)
         self.assertIn("from public.league_finished_results", executable)
         self.assertIn("count(distinct (match_date, home_team, away_team))", executable)
         self.assertIn("source_updated_at_utc", executable)
