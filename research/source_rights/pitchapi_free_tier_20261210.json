@@ -1,7 +1,7 @@
 {
   "schema_version": "MARKET_ANCHOR_1X2_V2_SOURCE_AUDIT_V1",
   "experiment_id": "MARKET_ANCHOR_1X2_V2_PITCHAPI_FREE_SOURCE_SCREEN",
-  "reviewed_on_utc": "2026-12-10",
+  "reviewed_on_utc": "2026-12-14",
   "provider": "PitchAPI",
   "provider_site": "https://pitchapi.dev",
   "api_base": "https://api.pitchapi.dev/v1",
@@ -22,19 +22,20 @@
     {
       "page": "terms",
       "url": "https://pitchapi.dev/terms",
-      "last_updated": "2026-11-29",
-      "retrieved_on_utc": "2026-12-10",
+      "last_updated": "2026-12-11",
+      "retrieved_on_utc": "2026-12-14",
       "claims": [
-        "API terms permit commercial products, internal tools, research, publishing and redistribution of returned data without attribution",
+        "current provider terms permit commercial products, internal tools, research, publishing and redistribution of returned data, with or without attribution",
         "provider says it compiles and derives data itself",
-        "provider expressly claims no ownership over third-party competition data and grants no exclusive rights",
-        "terms do not identify upstream competition-data suppliers or establish their sublicensing chain"
+        "provider expressly claims no ownership over third-party competition data and imposes no restrictions of its own on use of returned data",
+        "provider grants no exclusive rights and does not identify upstream competition-data suppliers or establish their sublicensing chain",
+        "terms provide no warranty that the service, fields or leagues will remain available"
       ]
     },
     {
       "page": "pricing",
       "url": "https://pitchapi.dev/pricing",
-      "retrieved_on_utc": "2026-12-10",
+      "retrieved_on_utc": "2026-12-14",
       "claims": [
         "Free plan is EUR 0 with no card and no expiry",
         "15,000 requests per UTC day and 600 requests per minute",
@@ -46,7 +47,7 @@
     {
       "page": "leagues API",
       "url": "https://pitchapi.dev/docs/leagues",
-      "retrieved_on_utc": "2026-12-10",
+      "retrieved_on_utc": "2026-12-14",
       "claims": [
         "GET /v1/leagues lists competitions and available seasons",
         "GET /v1/leagues/{id}/matches accepts season and status=played|upcoming|all",
@@ -57,19 +58,20 @@
     {
       "page": "matches API",
       "url": "https://pitchapi.dev/docs/matches",
-      "retrieved_on_utc": "2026-12-10",
+      "retrieved_on_utc": "2026-12-14",
       "claims": [
         "match summary includes competition, teams, score, status, referee and stadium",
         "score_home and score_away are null before kickoff",
-        "GET /v1/matches/{id}/stats returns team-level match statistics by period",
-        "the league listing status=played means kicked off, not necessarily finished; MatchSummary status is an unconstrained nullable string and the OpenAPI schema does not enumerate final-status values",
-        "score_home and score_away can therefore be live values after kickoff; settled full-time semantics require provider confirmation"
+        "GET /v1/matches/{id}/stats returns team-level match statistics by period and match",
+        "team-stat values are display strings parsed according to format_type",
+        "the league listing status=played means kicked off, not necessarily finished; MatchSummary.status is an unconstrained nullable string and the OpenAPI schema does not enumerate final-status values",
+        "non-null score_home and score_away can therefore be live values after kickoff; settled full-time semantics require provider confirmation"
       ]
     },
-     {
+    {
       "page": "events API",
       "url": "https://pitchapi.dev/docs/events",
-      "retrieved_on_utc": "2026-12-10",
+      "retrieved_on_utc": "2026-12-14",
       "claims": [
         "event endpoint documents goals, yellowcard, redcard, substitutions and penalties",
         "redcard includes straight red or second yellow",
@@ -77,21 +79,22 @@
         "the documentation does not specify whether a second-yellow dismissal also appears as a separate yellowcard event"
       ]
     },
-     {
+    {
       "page": "OpenAPI 3.1",
       "url": "https://pitchapi.dev/openapi.json",
-      "retrieved_on_utc": "2026-12-10",
+      "retrieved_on_utc": "2026-12-14",
       "claims": [
-        "MatchStats contains periods and generic MatchStatGroup objects",
-        "MatchStatItem exposes key, title, home, away and format_type as strings",
-        "the published OpenAPI schema does not enumerate a required corners stat key or guarantee that it is present for every match",
+        "MatchStats contains periods, generic MatchStatGroup objects and generic MatchStatItem objects",
+        "MatchStatItem exposes key, title, home, away and format_type as strings; key has no enumerated schema values",
+        "the schema does not enumerate a required corners stat key or guarantee its presence or completeness for every match",
+        "MatchSummary.status is nullable string data without an enumerated final-status contract",
         "free-plan season gate returns PLAN_UPGRADE_REQUIRED for older seasons"
       ]
     },
     {
       "page": "about and data origin",
       "url": "https://pitchapi.dev/about",
-      "retrieved_on_utc": "2026-12-10",
+      "retrieved_on_utc": "2026-12-14",
       "claims": [
         "provider says finished matches are ingested from a competition event feed",
         "provider says it is not affiliated with leagues, clubs or competitions",
@@ -101,7 +104,7 @@
     {
       "page": "comparison page",
       "url": "https://pitchapi.dev/compare",
-      "retrieved_on_utc": "2026-12-10",
+      "retrieved_on_utc": "2026-12-14",
       "claims": [
         "provider says PitchAPI is not a licensed feed for broadcast or betting integration"
       ]
@@ -116,11 +119,17 @@
     "requests_per_minute": 600,
     "leagues": 77,
     "all_data_endpoints": true,
-    "free_seasons_europe": ["2025/2026", "2026/2027"],
+    "free_seasons_europe": [
+      "2025/2026",
+      "2026/2027"
+    ],
     "older_seasons": false,
     "bulk_exports": false,
     "webhooks": false,
-    "live_streaming": false
+    "live_streaming": false,
+    "stability_gate_required_prior_seasons": 6,
+    "free_current_and_previous_seasons": 2,
+    "can_supply_six_prior_seasons_for_stability": false
   },
   "v2_feature_mapping": {
     "ordered_features": [
@@ -173,7 +182,13 @@
     "serie_a_per_fixture_completeness_verified": false,
     "match_status_final_semantics_verified": false,
     "second_yellow_semantics_verified": false,
-    "team_name_and_fixture_identity_parity_verified": false
+    "team_name_and_fixture_identity_parity_verified": false,
+    "match_stats_keys_enumerated": false,
+    "match_stats_values_typed_numeric": false,
+    "corner_stat_key_guaranteed": false,
+    "per_fixture_stat_completeness_verified": false,
+    "stability_gate_required_prior_seasons": 6,
+    "free_seasons_available": 2
   },
   "provenance": {
     "local_received_at_utc_and_raw_sha256_can_prove_project_custody_before_a_later_quote": true,
@@ -200,5 +215,14 @@
     "schedule_or_cron_changed": false,
     "main_changed": false,
     "merge_performed": false
+  },
+  "review_delta_2026_12_14": {
+    "terms_last_updated": "2026-12-11",
+    "provider_terms_allow_commercial_use_of_returned_data": true,
+    "provider_terms_allow_redistribution_of_returned_data": true,
+    "provider_disclaims_ownership_of_third_party_competition_data": true,
+    "upstream_supplier_and_sublicensing_rights_confirmed": false,
+    "no_warranty_for_service_fields_or_league_availability": true,
+    "decision_unchanged": "HOLD_UPSTREAM_RIGHTS_AND_PER_MATCH_STAT_CONTRACT_AND_PROVENANCE_UNVERIFIED"
   }
 }
