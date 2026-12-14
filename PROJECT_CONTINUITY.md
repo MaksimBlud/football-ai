@@ -10086,3 +10086,11 @@ The read-only schema audit still reports RLS disabled on `public.teams`, `public
 - Root hold [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open/non-Draft at `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; no merge has occurred. The current main source-capture workflow remains live until a human reviews/merges the root hold.
 - Frozen candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 features and 20×2 weights unchanged; `active_lambda=0`, `shadow_lambda=1`; historical stability FAILED; prospective outcome gate 0/30; no independent prospective Brier/LogLoss.
 - No quote values or target outcomes were selected. No source download, paid provider request, Supabase write/DDL, production `.pkl` change, schedule change, main update or merge was performed.
+
+
+### Additional free-source screen — Football API complimentary tier
+
+- Official Football API documentation states the complimentary key is limited to the current-season Premier League, 50 calls/day, 10/minute; other competitions and historical seasons require the $29/month membership. The free key is therefore not a source for the Serie A-only MARKET_ANCHOR_1X2_V2 cohort.
+- Its match-stats endpoint documents shots, shots on target, possession, passes, corners, fouls, offsides, cards and xG, but the complimentary coverage boundary remains Premier League only. No account/key was created and no API request was made.
+- Public terms were not treated as an affirmative commercial/AI-training licence. Since the free plan does not cover Serie A, this candidate is rejected for the current V2 source chain without spending time on an integration.
+- Official evidence: https://footballapi.org/key ; https://footballapi.org/documentation ; https://footballapi.org/documentation/match-stats ; https://footballapi.org/terms .
