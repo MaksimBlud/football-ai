@@ -99,6 +99,35 @@ class PitchApiV2SourceAuditTests(unittest.TestCase):
             self.assertFalse(safety[key], key)
         self.assertEqual(safety["the_odds_api_calls"], 0)
 
+
+    def test_december_14_terms_refresh_keeps_upstream_rights_on_hold(self):
+        self.assertEqual(MANIFEST["reviewed_on_utc"], "2026-12-14")
+        delta = MANIFEST["review_delta_2026_12_14"]
+        self.assertEqual(delta["terms_last_updated"], "2026-12-11")
+        self.assertTrue(delta["provider_terms_allow_commercial_use_of_returned_data"])
+        self.assertTrue(delta["provider_terms_allow_redistribution_of_returned_data"])
+        self.assertTrue(delta["provider_disclaims_ownership_of_third_party_competition_data"])
+        self.assertFalse(delta["upstream_supplier_and_sublicensing_rights_confirmed"])
+        self.assertEqual(
+            delta["decision_unchanged"],
+            "HOLD_UPSTREAM_RIGHTS_AND_PER_MATCH_STAT_CONTRACT_AND_PROVENANCE_UNVERIFIED",
+        )
+
+    def test_free_plan_does_not_cover_six_prior_seasons_for_stability(self):
+        plan = MANIFEST["free_plan"]
+        self.assertEqual(plan["free_current_and_previous_seasons"], 2)
+        self.assertEqual(plan["stability_gate_required_prior_seasons"], 6)
+        self.assertFalse(plan["can_supply_six_prior_seasons_for_stability"])
+
+    def test_current_match_stats_schema_does_not_guarantee_corners_or_final_status(self):
+        mapping = MANIFEST["v2_feature_mapping"]
+        self.assertFalse(mapping["match_stats_keys_enumerated"])
+        self.assertFalse(mapping["match_stats_values_typed_numeric"])
+        self.assertFalse(mapping["corner_stat_key_guaranteed"])
+        self.assertFalse(mapping["per_fixture_stat_completeness_verified"])
+        self.assertFalse(mapping["match_status_final_semantics_verified"])
+        self.assertFalse(mapping["all_19_feature_coverage_confirmed"])
+
     def test_note_explains_hold_and_next_proofs(self):
         self.assertIn("HOLD", NOTE)
         self.assertIn("upstream", NOTE.lower())
@@ -107,6 +136,9 @@ class PitchApiV2SourceAuditTests(unittest.TestCase):
         self.assertIn("19", NOTE)
         self.assertIn("30-primary-completed-event", NOTE)
         self.assertIn("HUMAN-MERGE", NOTE)
+        self.assertIn("11 December 2026", NOTE)
+        self.assertIn("2026-12-14", NOTE)
+        self.assertIn("six prior seasons", NOTE)
 
 
 if __name__ == "__main__":
