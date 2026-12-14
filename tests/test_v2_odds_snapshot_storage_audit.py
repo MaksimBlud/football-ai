@@ -9,8 +9,8 @@ REPORT_PATH = ROOT / "research" / "V2_ODDS_SNAPSHOT_STORAGE_INTEGRITY_AUDIT_2026
 
 def _sql_statements():
     source = SQL_PATH.read_text(encoding="utf-8")
-    source = re.sub(r"/\\*.*?\\*/", "", source, flags=re.DOTALL)
-    source = re.sub(r"(?m)^\\s*--.*$", "", source)
+    source = re.sub(r"/\*.*?\*/", "", source, flags=re.DOTALL)
+    source = re.sub(r"(?m)^\s*--.*$", "", source)
     return [part.strip() for part in source.split(";") if part.strip()]
 
 
@@ -18,10 +18,10 @@ def test_audit_sql_contains_only_select_statements():
     statements = _sql_statements()
     assert len(statements) == 5
     for statement in statements:
-        assert re.match(r"^SELECT\\b", statement, flags=re.IGNORECASE)
+        assert re.match(r"^SELECT\b", statement, flags=re.IGNORECASE)
         without_literals = re.sub(r"'(?:''|[^'])*'", "''", statement)
         assert not re.search(
-            r"\\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|CREATE|DROP|GRANT|REVOKE|CALL|DO|COPY)\\b",
+            r"\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|CREATE|DROP|GRANT|REVOKE|CALL|DO|COPY)\b",
             without_literals,
             flags=re.IGNORECASE,
         )
