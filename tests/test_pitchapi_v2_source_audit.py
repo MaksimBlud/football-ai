@@ -67,7 +67,7 @@ class PitchApiV2SourceAuditTests(unittest.TestCase):
         terms = next(x for x in MANIFEST["official_evidence"] if x["page"] == "terms")
         about = next(x for x in MANIFEST["official_evidence"] if x["page"] == "about and data origin")
         self.assertTrue(any("no ownership over third-party" in c for c in terms["claims"]))
-        self.assertTrue(any("do not identify upstream" in c for c in terms["claims"]))
+        self.assertTrue(any("does not identify upstream" in c for c in terms["claims"]))
         self.assertTrue(any("does not name the upstream" in c for c in about["claims"]))
 
     def test_corners_and_card_conventions_remain_unverified(self):
@@ -132,7 +132,7 @@ class PitchApiV2SourceAuditTests(unittest.TestCase):
         self.assertIn("HOLD", NOTE)
         self.assertIn("upstream", NOTE.lower())
         self.assertIn("source-before-quote", NOTE)
-        self.assertIn("not necessarily that it has finished", NOTE)
+        self.assertIn("not necessarily a match that it has finished", NOTE)
         self.assertIn("19", NOTE)
         self.assertIn("30-primary-completed-event", NOTE)
         self.assertIn("HUMAN-MERGE", NOTE)
