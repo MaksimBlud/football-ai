@@ -40,8 +40,9 @@ from serie_a_v2_asof_feature_manifest import build_manifest
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL,
     MANIFEST_FILENAME, MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
-    REQUIRED_COLUMNS, current_season_event_identities,
-    event_identity_set_sha256, validate_current_season_csv,
+    REQUIRED_COLUMNS, completed_primary_event_identities,
+    current_season_event_identities, event_identity_set_sha256,
+    read_completed_primary_event_metadata, validate_current_season_csv,
 )
 from serie_a_v2_frozen_shadow_preview import (
     FROZEN_SHA, fetch_saved_upcoming_serie_a_quotes, parse_utc, shadow_preview, _guard_outcome_free,
@@ -71,6 +72,16 @@ def _require_current_form_forward_rights() -> dict:
     source_capture = direct_access.require_v2_source_capture_access()
     inference = direct_access.require_v2_inference_access()
     return {"source_capture": source_capture, "inference": inference}
+
+
+def read_current_gate_identities(client: Any, *, now: datetime) -> set[tuple[str, str, str]]:
+    """Read only completed fixture identities before any saved quote is fetched."""
+    _require_current_form_forward_rights()
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("current-form identity gate clock must have a real UTC offset")
+    at = now.astimezone(timezone.utc)
+    rows = read_completed_primary_event_metadata(client, now=at)
+    return completed_primary_event_identities(rows, before_date=at.date())
 
 
 def _fetch_saved_quotes_after_source_preflight(
@@ -859,6 +870,7 @@ def prepare_forward_capture(
     load_archive,
     verify_parent_run,
     quote_capture_runs: list[dict] | None = None,
+    current_gate_identities: set[tuple[str, str, str]] | None = None,
     write_sources_to: Path | None = None,
 ) -> dict:
     _require_current_form_forward_rights()
@@ -881,6 +893,7 @@ def prepare_forward_capture(
         "NO_FEATURES": 0,
         "ALL_FEATURES_MEDIAN_IMPUTED": 0,
         "QUOTE_CAPTURE_RUN_UNVERIFIED": 0,
+        "CURRENT_FORM_SOURCE_IDENTITY_STALE": 0,
     }
     cache: dict[int, tuple[pd.DataFrame, dict]] = {}
     parent_cache: dict[tuple[int, datetime], dict] = {}
@@ -978,6 +991,21 @@ def prepare_forward_capture(
                 "v2_preview": None,
             })
             continue
+        source_identity_freshness = _current_gate_freshness(
+            current_gate_identities,
+            source_meta,
+            before_date_exclusive=kickoff.date().isoformat(),
+        )
+        if not source_identity_freshness["fresh"]:
+            blocked["CURRENT_FORM_SOURCE_IDENTITY_STALE"] += 1
+            report_rows.append({
+                **base,
+                "status": "CURRENT_FORM_SOURCE_IDENTITY_STALE",
+                "source_artifact_id": artifact_id,
+                "source_identity_freshness": source_identity_freshness,
+                "v2_preview": None,
+            })
+            continue
         manifest = build_manifest(history, [quote])["feature_manifests"][0]
         feature = {
             "event_id": manifest["event_id"],
@@ -1028,6 +1056,7 @@ def prepare_forward_capture(
             "source_observed_at_utc": source_meta["latest_source_observed_at_utc"],
             "source_age_at_quote_seconds": int((quote_time - source_time).total_seconds()),
             "source_parent_completed_at_utc": parent_completed.isoformat(),
+            "source_identity_freshness": source_identity_freshness,
             "quote_capture_run_id": quote_run["run_id"],
             "quote_capture_run_attempt": quote_run["run_attempt"],
             "quote_capture_run_head_sha": quote_run["head_sha"],
@@ -1073,6 +1102,15 @@ def prepare_forward_capture(
         "quote_capture_runs_verified": len(verified_quote_runs),
         "quote_capture_run_ids": [run["run_id"] for run in verified_quote_runs],
         "quotes_blocked_without_verified_capture_run": blocked["QUOTE_CAPTURE_RUN_UNVERIFIED"],
+        "current_gate_metadata_fields_read": (
+            ["match_date", "home_team", "away_team"]
+            if current_gate_identities is not None else []
+        ),
+        "current_gate_identity_count": (
+            len(current_gate_identities)
+            if isinstance(current_gate_identities, set) else None
+        ),
+        "current_gate_target_outcomes_read": False,
     }
 
 
@@ -1117,6 +1155,7 @@ def main() -> None:
     # or saved-quote access. Only this preverified source artifact can be used below.
     quote_capture_runs = []
     quotes = []
+    current_gate_identities = None
     quote_read_skipped = True
     quote_read_skip_reason = "SOURCE_ARCHIVE_NOT_VERIFIED"
     selected_archives = []
@@ -1147,6 +1186,10 @@ def main() -> None:
             if quote_capture_runs:
                 from supabase import create_client
                 client = create_client(url, key)
+                # Reconcile the authenticated archive against every completed
+                # fixture known before each quote date using identity-only fields.
+                # This happens before the saved-quote read and never selects outcomes.
+                current_gate_identities = read_current_gate_identities(client, now=now)
                 quotes = _fetch_saved_quotes_after_source_preflight(
                     client, now=now, _authorization=_FORWARD_INTERNAL_AUTHORITY
                 )
@@ -1172,6 +1215,7 @@ def main() -> None:
         load_archive=load_cached_archive,
         verify_parent_run=verify_preverified_parent,
         quote_capture_runs=quote_capture_runs,
+        current_gate_identities=current_gate_identities,
         write_sources_to=None,
     )
     report["latest_source_archive_verification"] = source_verification
