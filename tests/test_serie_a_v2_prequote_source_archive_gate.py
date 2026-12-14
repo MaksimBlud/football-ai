@@ -1,5 +1,5 @@
 """Immutable source archive / time-order gate regressions, no prospective outcomes."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 import hashlib
 from io import StringIO
 import json
@@ -151,3 +151,33 @@ def test_quote_outcome_field_is_never_read_as_source_timing_evidence(tmp_path):
     malicious = {**quote(), "result": "H"}
     with pytest.raises(ValueError, match="outcomes or settlement fields forbidden"):
         verify_archive(archive, [malicious], as_of_utc=AFTER)
+
+
+class _NoOffsetTZ(tzinfo):
+    def utcoffset(self, dt):
+        return None
+
+    def dst(self, dt):
+        return None
+
+
+def test_verify_archive_rejects_tzinfo_without_real_offset_before_filesystem_access(tmp_path):
+    missing_archive = tmp_path / "must-not-be-opened.zip"
+    invalid_clock = datetime(2026, 10, 15, 12, tzinfo=_NoOffsetTZ())
+    with pytest.raises(ValueError, match="real UTC offset"):
+        verify_archive(missing_archive, [], as_of_utc=invalid_clock)
+    assert not missing_archive.exists()
+
+
+def test_verify_archive_normalizes_a_valid_non_utc_offset(tmp_path):
+    archive, digest = make_archive(tmp_path)
+    local_clock = datetime(2026, 10, 15, 15, tzinfo=timezone(timedelta(hours=3)))
+    result = verify_archive(
+        archive,
+        [quote("2026-10-14T12:00:00Z")],
+        as_of_utc=local_clock,
+        github_artifact_sha256=digest,
+        github_artifact_created_at_utc=UPLOADED,
+    )
+    assert result["source_archive_prequote_ready"] == 1
+    assert result["by_quote"][0]["source_archive_before_quote"] is True
