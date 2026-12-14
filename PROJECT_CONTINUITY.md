@@ -10000,3 +10000,28 @@ No new source provider is admitted by these code changes. Current-form source ri
 The original candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, with unchanged 19-feature order, 20×2 weights, scaler/imputer, `active_lambda=0`, `shadow_lambda=1`. Historical stability remains FAILED; prospective outcome gate remains 0/30; no independent prospective Brier/LogLoss exists and no market-superiority claim is supported.
 
 No target outcomes were opened by this audit. No PR was merged, main was not modified, Supabase writes/DDL and paid requests were 0, production `.pkl` unchanged, and no schedules or other agent settings were changed.
+
+## 2026-12-14 02:55 UTC — quote-pagination regression restored and current source gate rechecked
+
+### New exact-head test correction
+
+- Re-read PR [#1182](https://github.com/MaksimBlud/football-ai/pull/1182) against its exact parent #1094. The pagination restack had removed the parent's regression asserting that the canonical odds writer omits caller-supplied `created_at` and `id`; this was a real test-coverage regression, not a production-code defect.
+- Restored the test on the existing #1182 branch. New HEAD: `8aec7326163b8758b8a309594bb31452ce36b55d`; test file blob: `5be8022067ab674d4ec6b0da0c543c5b0fabd148`.
+- Exact push run [#49201640452](https://github.com/MaksimBlud/football-ai/actions/runs/49201640452) SUCCESS: **106 tests passed** and production `.pkl` diff guard passed. This remains offline/synthetic only. The workflow still installs unpinned Python 3.11 dependencies, so it is **not** a locked-runtime proof. Existing lock work is already present in #1116/#1122/#1172; do not duplicate it or merge #1182 independently.
+
+### Current main and pre-match data checkpoint
+
+- Main is still `84c9f61e0750e73d052a600b201c04a912edb5ae`; the main `PROJECT_CONTINUITY.md` blob is still `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b` and its latest heading remains 2026-10-10. This December continuity is still only on this open PR.
+- Fresh read-only Supabase query of `public.odds_snapshots` for `league='SERIE_A'` returned 625 rows / 63 event IDs; 620 satisfy `snapshot_time_utc < created_at < commence_time_utc`; 0 future events have a strict pre-match quote; latest strict persisted row is `2026-10-13 14:48:53.157404+00`.
+- Identity-only query of `public.league_finished_results` for Serie A 2026/27 returned 143 raw fixture identities (140 canonical identities after the existing `Atalanta BC -> Atalanta` alias), from 2026-08-22 through 2026-12-07. Only date and team names were selected; no score, result, settlement or target-outcome fields were selected.
+- Original Forward-Only #49180302957 and Current-Form Forward-Only #49180949036 both completed SUCCESS on main but each reported 0 saved quotes and 0 shadow forecasts. The current-form source artifact remains quarantined because main still parses the complete raw season CSV and archives raw bytes; #1143/#1144/#1154/#1156/#1181 remain the existing correction chain.
+
+### Rights and containment
+
+- The official Football-Data fair-use notice was rechecked in the existing #1119 rights comment: free CSV access is limited to personal/academic use and light automated retrieval no more than twice weekly; it is not cleared for commercial or AI data-training use. Main still has daily current-form source capture (10 historical CSVs plus current season) and daily free diagnostic (10 historical CSVs), so the current automated pattern is not rights-cleared.
+- Root hold [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open/non-Draft at exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; its 8 PR validation workflows passed. It keeps existing cron expressions but default-denies live source/quote/inference steps and scopes credentials. HUMAN-MERGE only.
+- Supabase security advisory still reports RLS disabled on `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, and `epl_ai_market_pair_ledger`. No DDL or writes were performed; enabling RLS without designed policies could block existing access.
+
+### Scientific boundary
+
+No prospective quote or forecast was created. Feature-input metadata count is not the evaluation gate: prospective outcome gate remains 0/30. No protected target outcome was read. Frozen candidate, 19 features, weights, scaler/imputer, `active_lambda=0`, `shadow_lambda=1`, historical stability FAILED, NO_BET and no-promotion remain unchanged. No merge, main write, Supabase write/DDL, paid request, production artifact change, schedule change or other-agent setting change was performed.
