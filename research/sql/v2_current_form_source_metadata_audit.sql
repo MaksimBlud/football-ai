@@ -47,7 +47,7 @@ alias_groups AS (
 identity_payload AS (
     SELECT string_agg(
         match_date::text || '|' || canonical_home || '|' || canonical_away,
-        E'\\n' ORDER BY match_date, canonical_home, canonical_away
+        E'\n' ORDER BY match_date, canonical_home, canonical_away
     ) AS payload
     FROM canonical
 )
