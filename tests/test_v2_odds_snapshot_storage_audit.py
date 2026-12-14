@@ -48,6 +48,12 @@ def test_audit_explicitly_checks_the_risk_relevant_privileges():
     assert "'anon'" in source
 
 
+def test_column_inventory_is_not_narrowed_to_time_fields():
+    source = SQL_PATH.read_text(encoding="utf-8").lower()
+    assert "order by ordinal_position" in source
+    assert "and column_name in" not in source
+
+
 def test_report_preserves_the_human_only_remediation_boundary():
     report = REPORT_PATH.read_text(encoding="utf-8").lower()
     assert "no supabase writes, ddl" in report
