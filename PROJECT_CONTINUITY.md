@@ -9966,3 +9966,37 @@ A fresh PR-chain review found that the current-form source-job completion contro
 - The analogous original-forward exact source-job fix remains #1098 (Draft child of #1095); main's current `serie_a_v2_forward_capture.py` still uses workflow `updated_at` as its completion value. Do not duplicate #1098; its dependency/rights chain must be reconciled before use.
 
 No new source provider is admitted by these code changes. Current-form source rights remain unresolved and root default-deny #1119 remains the human gate. The fresh runs #49180302957 and #49180949036 both produced zero quotes and zero shadow forecasts, so none of these source/job controls has yet yielded a prospective V2 observation. The separate target-outcome gate remains 0/30.
+
+
+## 2026-12-14 01:55 UTC — fresh-main run 11 correction and runtime evidence
+
+### Main and active workflow state
+
+- Re-read the default branch and this file: main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; main `PROJECT_CONTINUITY.md` blob remains `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b` (the main file's top entry is still 2026-10-18; this December continuity is still only on this open PR).
+- The four active V2 workflow blobs on main remain: original forward `48ce3b0d8e31c4cf293b94500e9c320047311467`, current-form source `9722416862b42d55ff7181003353c39620f23cf2`, current-form forward `6ebbcaff290a78e9ccffa4ac9a09bc0982eaff35`, and free diagnostic `60bd304153e5c731ff6246c76fe2f3ace1bc0dcb`. They still contain scheduled/live entrypoints and job-wide Supabase credentials; the default-deny root remains unmerged.
+- Root hold [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) is open/non-Draft at exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`. Fresh API lookup found **8/8 pull_request validations SUCCESS** plus an exact-head branch-push run [#47703292966](https://github.com/MaksimBlud/football-ai/actions/runs/47703292966), whose only job passed **118 tests** and the production `.pkl` diff guard. Corrected total: **9/9 observed checks** (8 PR events + 1 push event). This supersedes the older note that no ninth push run was found. HUMAN-MERGE remains mandatory; no merge was performed. Main branch protection still reports disabled, and no protection setting was changed.
+
+### Fresh scheduled runtime — zero forecast evidence
+
+- Original Forward-Only [#49180302957](https://github.com/MaksimBlud/football-ai/actions/runs/49180302957) completed SUCCESS on main. Exact job log: 71 tests passed; actual source attestation verified artifact `16698320290`, parent source run `49165667636`, 10 old-season CSVs / 3,800 historical matches and source ZIP SHA. Forward result: `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, forecasts 0, paid calls 0, Supabase writes 0. Output artifact `16703702743`, ZIP SHA-256 `cd879504c2027536b6dfc716fd7f6e9474cdd24566cdf5ab32a3a9b16a9555ad`.
+- Current-Form Forward-Only [#49180949036](https://github.com/MaksimBlud/football-ai/actions/runs/49180949036) completed SUCCESS on main. Exact job log: 53 tests passed; source artifact `16695372223`, SHA-256 `fb1168e4a7383fabb937ed1064990e5eff571f8787d58d31c203ac5998ba2cbf`, parent run `49159555865` completed at `2026-12-13T20:27:14Z`, 140 lagged current-season rows, 3,940 total historical rows, source age 12,111 seconds at verification. Result: 0 quotes, 0 current-form shadows, 0 target outcomes scored/read according to the program's counters. Output artifact `16704386182`, ZIP SHA-256 `23cd51979be1bae22296e359910347526d4e32247d943e4172c5f5e0f8bc4f0c`.
+- Neither current-form artifact was downloaded or opened. The counters `target_outcomes_read=false` are **not sufficient proof of non-reading on current main**: exact source file blob `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4` calls `pandas.read_csv(BytesIO(raw))` before filtering, reads `FTR` for the whole frame, then writes the original `raw` bytes to the artifact. Exact forward blob `326ac1921ce901a31aa6d73e6cbddb0782071964` calls `validate_current_season_csv(current_raw)` on the downloaded current-season member. Therefore the source/forward artifact chain on main remains quarantined and cannot be used as evidence that protected same-day/future result tails were not parsed or persisted.
+- Existing fixes are already present and must not be duplicated: #1143 (date-prefix-only parser) -> #1144 (filtered archive, raw-response digest separated from filtered CSV digest) -> #1154 (exact source-job completion attestation) -> #1156 (direct-entrypoint guards) -> #1181 (quote-time identity freshness). All remain unmerged/stacked; #1181 is a Draft child of #1156. A green synthetic CI is not live proof.
+
+### Read-only Supabase pre-match checkpoint
+
+- `public.odds_snapshots`, `league='SERIE_A'`: 625 rows / 63 event IDs; 620 satisfy `snapshot_time_utc < created_at < commence_time_utc`; 5 were persisted at/after kickoff; 0 have snapshot time at/after persistence; 0 strict future rows/events; latest strict persistence `2026-10-13 14:48:53.157404+00`.
+- `public.league_finished_results`, `league='SERIE_A'`, `season='2026-2027'`: identity-only metadata query returned 143 raw rows, 140 canonical identities after the existing `Atalanta BC -> Atalanta` alias, 3 alias rows, 2026-08-22 through 2026-12-07. Only date and team names were selected; no score/result/settlement fields were read.
+- The previous diagnostic query using `league ILIKE '%serie a%'` was invalid for this schema because the stored key is `SERIE_A`; the corrected exact-key query above is the evidence. No new strict future quote exists.
+
+### Saved-quote pagination and deterministic CI caveat
+
+- Draft child [#1182](https://github.com/MaksimBlud/football-ai/pull/1182) is exact HEAD `e59b21aa3258270343aa907a961b663d95f202eb`, based directly on #1094 HEAD `bf9a7308bf85a7074246c60c0b523b9e68eec107`. Branch-push run [#49188824380](https://github.com/MaksimBlud/football-ai/actions/runs/49188824380) passed **105 tests** and the production `.pkl` guard. This is one push validation, not a 2/2 PR-event matrix; the PR targets its parent branch, not main.
+- The same run log shows the inherited frozen-shadow workflow still installs unpinned `pytest numpy pandas scipy scikit-learn requests supabase`. Runtime-lock work already exists in open stacked PRs #1116 (frozen shadow), #1122 (shared lock on the #1119/#1120 chain), and #1172 (source/forward lock on #1119). #1182 does not inherit those locks; do not call its current run a reproducible locked-runtime validation or merge it independently. Restack/reconcile it after the selected runtime-lock parent chain is reviewed.
+- #1094 remains open/non-Draft with 7/7 exact-head PR validations; #1182 is its Draft child. No saved quote or forecast is created by the pagination tests.
+
+### Frozen-model status
+
+The original candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, with unchanged 19-feature order, 20×2 weights, scaler/imputer, `active_lambda=0`, `shadow_lambda=1`. Historical stability remains FAILED; prospective outcome gate remains 0/30; no independent prospective Brier/LogLoss exists and no market-superiority claim is supported.
+
+No target outcomes were opened by this audit. No PR was merged, main was not modified, Supabase writes/DDL and paid requests were 0, production `.pkl` unchanged, and no schedules or other agent settings were changed.
