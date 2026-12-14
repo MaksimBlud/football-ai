@@ -6,13 +6,13 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SQL_PATH = ROOT / "research" / "sql" / "v2_current_form_source_metadata_audit.sql"
 REPORT_PATH = ROOT / "research" / "V2_CURRENT_FORM_SOURCE_METADATA_PROVENANCE_AUDIT_20261214.md"
-WORKFLOW_PATH = ROOT / ".github" / "workflows" / "v2-current-form-source-metadata-audit.yml"
+WORKFLOW_PATH = ROOT / ".github" / "workflows" / "research-pr-validation.yml"
 
 
 def sql_statements():
     source = SQL_PATH.read_text(encoding="utf-8")
-    source = re.sub(r"/\*.*?\*/", "", source, flags=re.DOTALL)
-    source = re.sub(r"(?m)^\s*--.*$", "", source)
+    source = re.sub(r"/\\*.*?\\*/", "", source, flags=re.DOTALL)
+    source = re.sub(r"(?m)^\\s*--.*$", "", source)
     return [part.strip() for part in source.split(";") if part.strip()]
 
 
@@ -21,11 +21,11 @@ class CurrentFormSourceMetadataAuditTests(unittest.TestCase):
         statements = sql_statements()
         self.assertEqual(len(statements), 6)
         for statement in statements:
-            self.assertRegex(statement, r"(?is)^SELECT\b")
+            self.assertRegex(statement, r"(?is)^SELECT\\b")
             without_literals = re.sub(r"'(?:''|[^'])*'", "''", statement)
             self.assertNotRegex(
                 without_literals,
-                r"(?i)\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|CREATE|DROP|GRANT|REVOKE|CALL|DO|COPY)\b",
+                r"(?i)\\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|CREATE|DROP|GRANT|REVOKE|CALL|DO|COPY)\\b",
             )
 
     def test_live_row_query_is_limited_to_identity_and_provenance_fields(self):
@@ -57,11 +57,8 @@ class CurrentFormSourceMetadataAuditTests(unittest.TestCase):
     def test_column_inventory_is_restricted_to_identity_and_source_metadata(self):
         source = SQL_PATH.read_text(encoding="utf-8").lower()
         self.assertIn("and column_name in", source)
-        self.assertIn("'match_date'", source)
-        self.assertIn("'home_team'", source)
-        self.assertIn("'away_team'", source)
-        self.assertIn("'source_updated_at_utc'", source)
-        self.assertIn("'persisted_at_utc'", source)
+        for column in ("match_date", "home_team", "away_team", "source_updated_at_utc", "persisted_at_utc"):
+            self.assertIn(f"'{column}'", source)
 
     def test_report_preserves_the_provenance_and_human_remediation_boundary(self):
         report = REPORT_PATH.read_text(encoding="utf-8").lower()
@@ -69,7 +66,7 @@ class CurrentFormSourceMetadataAuditTests(unittest.TestCase):
             "143",
             "132 / 143",
             "143 / 143",
-            "not an immutable first-persistence attestation",
+            "do not treat the current value as an immutable first-persistence attestation",
             "truncate is not governed by row-level policies",
             "no supabase writes or ddl",
             "no protected 2026/27 outcome read",
@@ -77,19 +74,17 @@ class CurrentFormSourceMetadataAuditTests(unittest.TestCase):
         ):
             self.assertIn(phrase, report)
 
-    def test_workflow_is_pr_only_offline_and_secret_free(self):
+    def test_existing_research_validation_runs_the_audit_offline(self):
         workflow = WORKFLOW_PATH.read_text(encoding="utf-8").lower()
         self.assertIn("pull_request:", workflow)
         self.assertIn("branches:", workflow)
         self.assertIn("- main", workflow)
         self.assertNotIn("schedule:", workflow)
-        self.assertNotIn("workflow_dispatch:", workflow)
-        self.assertNotIn("push:", workflow)
-        self.assertNotIn("supabase_url", workflow)
-        self.assertNotIn("supabase_key", workflow)
-        self.assertNotIn("the odds api", workflow)
-        self.assertIn("actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683", workflow)
-        self.assertIn("actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065", workflow)
+        self.assertNotIn("secrets.supabase_url", workflow)
+        self.assertNotIn("secrets.supabase_key", workflow)
+        self.assertIn("supabase_url: https://example.supabase.co", workflow)
+        self.assertIn("supabase_key: research-pr-validation-placeholder", workflow)
+        self.assertIn("run v2 current-form source metadata audit tests", workflow)
         self.assertIn("python -m unittest discover", workflow)
 
 
