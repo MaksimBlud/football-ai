@@ -10391,3 +10391,59 @@ No main update, merge, workflow dispatch, Supabase write/DDL, paid API call, pro
 - This run's GitHub branch-protection endpoint returned 403 to the connected integration, so the prior `main.protected=false` observation was **not independently reverified** here. Do not claim current enforcement status from this run.
 - Keep the order: #1119 root workflow hold → #1120/#1186 rights/private-storage preflight → #1188/#1189 original source-before-quote/catalog → #1190 direct current-form entrypoint guard; separately restack #1143/#1144 filtered archive and the latest quote-time identity-freshness work without reverting bounded transport.
 - No source/quote live access, paid API, Supabase writes/DDL, model inference, target-outcome reads, production `.pkl` change, main update, merge, schedule change, or other-agent setting change occurred in this checkpoint.
+
+
+## 2026-12-15 22:24 UTC — current-form forward direct-access ordering and #1191 exact-head recovery
+
+### Current GitHub state
+
+- Fresh default-branch commit remains `84c9f61e0750e73d052a600b201c04a912edb5ae` (message: revert accidental V2 test-file addition). No main commit or merge was made in this iteration.
+- Main is public. The original source-before-quote changes below remain on dependent research branches and are not deployed.
+- The main `PROJECT_CONTINUITY.md` still predates the December restack; this checkpoint is appended to the documentation-only #1121 branch, not main.
+
+### New exact-head result — #1191
+
+- [#1191](https://github.com/MaksimBlud/football-ai/pull/1191) remains Draft / HUMAN-MERGE, based on exact #1190 HEAD `91848c829a633bb45d04a351d3c0a9d86cdb274b`.
+- Updated branch HEAD: `e46b4a90e4d595cebccb6c84b33ca57dcb912e0c`.
+- The first PR run [#49661215590](https://github.com/MaksimBlud/football-ai/actions/runs/49661215590) was honestly recorded as failed: 5 tests failed and 244 passed. The failures exposed a test-harness issue and an access-ordering gap: the forward helper checked provider scopes before validating canonical repository/ref, while an autouse test fixture had replaced the owner-flag guard.
+- Corrective commit sequence on the same research branch:
+  - `serie_a_v2_current_form_forward_capture.py` now requires the owner flag, then exact `MaksimBlud/football-ai` and `refs/heads/main`, before provider source/inference checks or inspecting caller inputs.
+  - Source metadata context tests now stub the lower-level provider check rather than replacing the complete guard under test.
+  - Forward tests now stub only the lower-level workflow preflight, preserving the real owner flag check; new negative cases prove noncanonical repository/ref is rejected before provider-rights checks or input access.
+- Final exact-head push run [#49662432911](https://github.com/MaksimBlud/football-ai/actions/runs/49662432911): **250 V2/source tests passed**, **53 provider-rights/private-storage tests passed**, and production `.pkl` diff guard passed.
+- Final exact-head PR run [#49662446702](https://github.com/MaksimBlud/football-ai/actions/runs/49662446702): SUCCESS on the same HEAD with the same test and production-artifact guard steps.
+- These are offline/synthetic tests only. They do not authorize a live current-form source capture, Supabase read, quote read, or inference.
+
+### Parent source-first chain
+
+- [#1188](https://github.com/MaksimBlud/football-ai/pull/1188): exact HEAD `f2d3c8904b6684aa5705648f0a69cbcd8e3956ef`, source-before-quote orchestration for original forward.
+- [#1189](https://github.com/MaksimBlud/football-ai/pull/1189): exact HEAD `4257c1288a48de80a41e2dd7c5aa57e56428dd96`, complete bounded artifact catalog validation.
+- [#1190](https://github.com/MaksimBlud/football-ai/pull/1190): exact HEAD `91848c829a633bb45d04a351d3c0a9d86cdb274b`, direct current-form source entrypoint guard.
+- All remain open and Draft; their exact-head offline PR runs succeeded. #1191 is the filtered prior-day current-form archive restack on top of them.
+- Existing #1143/#1144 parser/filter work is not duplicated; #1191 carries the restacked filtered archive implementation. Do not merge a child before its parent chain.
+
+### Fresh read-only Supabase metadata (2026-12-15 22:21 UTC)
+
+No score, result, settlement, or odds-price fields were selected.
+
+- `public.odds_snapshots`, all leagues: 3,966 rows across 327 events; 3,915 rows satisfy `snapshot_time_utc < created_at < commence_time_utc`; **0 future events** have a strict pre-match quote.
+- Serie A: 625 snapshots / 63 events; 620 strict pre-match snapshots; 0 future events with a strict saved quote. Latest strict persisted timestamp remains `2026-10-13 14:48:53.157404+00`.
+- `public.league_finished_results`, Serie A 2026/27 identity-only aggregate: 153 rows / 153 unique fixture identities, 142 missing source values, 153 missing `source_updated_at_utc`; dates 2026-08-22 through 2026-12-14; latest `persisted_at_utc` 2026-12-15 09:58:18 UTC. Only aggregate identity/source timestamp metadata was selected; no protected outcome fields were read.
+- The feature-input identity threshold is met, but it is not the prospective evaluation gate. No fresh pre-match quotes exist for a new forward capture, and the separate outcome gate remains 0/30.
+
+### Frozen original candidate and binding limits
+
+- Main candidate blob SHA-1: `ac1303f6b096664983fbf52443bd0a381b23ba21`; artifact SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
+- 19 original features, 20×2 weights, 3,799 training rows; protocol blob SHA-1 `65729e9639720e67624c1481190aa22ae606f151`.
+- `active_lambda=0) remains the market; `shadow_residual_lambda=1) remains research-only. Historical stability gate remains FAILED; prospective outcome gate remains 0/30. No Brier/LogLoss superiority claim is supported.
+- Provider authorization remains unresolved and the repository/artifact storage are public. Keep live source capture, quote access, and inference default-denied.
+
+### Next safe order
+
+1. HUMAN-MERGE review of root hold #1119.
+2. Review #1120/#1186 rights and private-storage preflight.
+3. Review #1188 → #1189 → #1190 → #1191 in dependency order; do not merge a child before parents.
+4. Keep #1143/#1144 filtered archive/source-prefix work and #1187 identity freshness aligned with the same chain without duplicating implementation.
+5. Only after valid provider authorization and private storage may real pre-match frozen-19 inference resume. Retain the separate 30-eligible-prospective-forecast evaluation gate.
+
+No merge, main change, workflow dispatch, paid API request, Supabase write/DDL, target-outcome read, production `.pkl` change, model refit, feature/weight/lambda/gate change, schedule change, or other-agent setting change occurred in this iteration.
