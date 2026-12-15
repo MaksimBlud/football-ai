@@ -10271,3 +10271,18 @@ No PR was merged and main was not changed. No Supabase write/DDL, paid API call,
 - A separate future-quote aggregate still returns zero Serie A future snapshots and zero future strict pre-match events. The last stored Serie A strict pre-match snapshot remains 2026-10-13 14:48:53 UTC.
 
 No Supabase write/DDL, paid provider request, production `.pkl` change, model/weight/feature change, target-outcome read, inference, merge, main update, schedule change, or other-agent setting change occurred. The original V2 remains research-only: historical stability FAILED, prospective outcome gate 0/30, `active_lambda=0`, `shadow_lambda=1`.
+
+## 2026-12-15 16:00 UTC — original-forward source-first implementation and ancestry review
+
+- Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. Main `serie_a_v2_forward_capture.py` still reads saved quotes before source discovery and parent-run verification; no workflow was dispatched.
+- The original-forward source-before-quote implementation is already developed in Draft [#1098](https://github.com/MaksimBlud/football-ai/pull/1098), with dependent source-only collector / budget / pagination chain [#1099](https://github.com/MaksimBlud/football-ai/pull/1099) → [#1100](https://github.com/MaksimBlud/football-ai/pull/1100) → [#1101](https://github.com/MaksimBlud/football-ai/pull/1101). #1101 includes the source-first preflight, strict persisted-time chronology, full saved-quote pagination, shared free-source download budget, and frozen-shadow capability checks. Its exact-head offline-regression and shadow-tests checks are SUCCESS; the branch records 313 source-first regression tests and 268 + 42 rights/shadow tests with the production `.pkl` guard passing.
+- This is not yet merge-ready on today's root. GitHub compare results against #1101 HEAD `5ff44f87bd97ec624696f87484aded49d3160ee1`:
+  - #1119 HEAD → #1101: DIVERGED, 158 ahead / 10 behind;
+  - #1120 HEAD → #1101: DIVERGED, 158 ahead / 13 behind;
+  - #1186 HEAD → #1101: DIVERGED, 158 ahead / 14 behind;
+  - #1172 HEAD → #1101: DIVERGED, 158 ahead / 16 behind.
+  All comparisons share old main base `40887ebb215730190d7a6c7a1693373ec4afcdfc`. Do not merge this source-first chain independently or use its older rights parent as current authorization.
+- The separate [#1130](https://github.com/MaksimBlud/football-ai/pull/1130) is a supplemental default-deny validation branch, not a second root. Its own body confirms #1119 already gates the four active original-V2 source/forward entrypoints and covers additional recovery/shadow workflows. #1130's unique offline workflow/tests may be carried as a child after #1119; do not merge it as a competing root.
+- Next engineering task: restack the existing #1098→#1101 source-first implementation and quote-reader safeguards onto the current #1119 root plus #1120/#1186 rights/private-storage chain; reconcile #1172 runtime lock, #1094 strict persisted quote time, #1096 full pagination, and exact trigger-path guards; then rerun exact-head CI. Keep live access default-denied throughout. This is a restack task, not a request to create another duplicate source-first implementation.
+
+No changes were made to #1098–#1101, #1119, #1120, #1130, #1172, #1186 or #1187. No PR was merged; main, schedules, model, Supabase and other-agent settings were not changed.
