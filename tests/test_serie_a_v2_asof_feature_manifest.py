@@ -249,3 +249,24 @@ def test_online_manifest_matches_original_builder_after_frozen_30_match_truncati
         else:
             assert actual == pytest.approx(float(expected), abs=1e-12)
 
+def test_asof_manifest_cli_is_retired_before_reading_any_input_files(monkeypatch):
+    import sys
+    import serie_a_v2_asof_feature_manifest as manifest
+
+    monkeypatch.setattr(
+        sys, "argv",
+        [
+            "serie_a_v2_asof_feature_manifest.py",
+            "--existing-history-csv", "must-not-read.csv",
+            "--saved-quotes-json", "must-not-read.json",
+            "--manifest-json", "must-not-write.json",
+            "--audit-json", "must-not-write-audit.json",
+        ],
+    )
+    monkeypatch.setattr(
+        manifest.pd, "read_csv",
+        lambda *args, **kwargs: pytest.fail("retired CLI read a history file"),
+    )
+    with pytest.raises(RuntimeError, match="standalone as-of feature-manifest CLI is retired"):
+        manifest.main()
+
