@@ -512,3 +512,24 @@ def test_main_default_deny_stops_before_source_metadata_or_supabase(monkeypatch,
     with pytest.raises(PermissionError, match="MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=true"):
         forward_capture.main()
     assert events == []
+
+
+def test_forward_v2_blocks_quote_when_source_parent_finished_after_quote_before_zip_read():
+    raw, metadata = make_source_archive()
+    metadata[0]["verified_parent_completed_at_utc"] = "2026-10-14T06:01:00Z"
+    downloads = []
+
+    report = prepare_forward_capture(
+        [quote("2026-10-14T06:00:00Z")],
+        metadata,
+        as_of_utc=NOW,
+        load_archive=lambda _: downloads.append(True) or raw,
+        verify_parent_run=lambda *_: pytest.fail(
+            "a source parent completed after the quote must be blocked before archive load"
+        ),
+    )
+
+    assert downloads == []
+    assert report["v2_diagnostic_previews_captured"] == 0
+    assert report["blocked_no_prior_source"] == 1
+    assert report["rows"][0]["status"] == "NO_EARLIER_SOURCE_ARCHIVE"
