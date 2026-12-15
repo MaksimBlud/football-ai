@@ -239,7 +239,7 @@ def test_direct_capture_fails_closed_before_supabase_http_or_output_without_live
             get=forbidden,
             history_fetch=forbidden,
         )
-    assert not tmp_path.exists()
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_direct_metadata_reader_fails_before_client_access_without_live_flag(monkeypatch):
@@ -284,7 +284,7 @@ def test_provider_rights_denial_blocks_direct_capture_before_supabase_or_output(
             client=ForbiddenClient(),
             now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
         )
-    assert not tmp_path.exists()
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_noncanonical_repository_blocks_before_provider_rights(monkeypatch):
