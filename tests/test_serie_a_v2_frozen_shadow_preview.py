@@ -9,6 +9,7 @@ import pytest
 
 import market_anchor_1x2_v2_shadow as v2
 import serie_a_v2_frozen_shadow_preview as v2_preview
+import serie_a_v2_forward_capture as forward_capture
 
 NOW = datetime(2026, 10, 13, 15, 0, tzinfo=timezone.utc)
 KICKOFF = "2026-10-19T19:00:00Z"
@@ -165,7 +166,8 @@ def test_fallback_uses_latest_qualified_observation_only():
         v2_preview.shadow_preview([market(),market()], [features()], as_of_utc=NOW)
 
 
-def test_read_only_saved_supabase_query_does_not_call_provider():
+def test_read_only_saved_supabase_query_does_not_call_provider(monkeypatch):
+    monkeypatch.setattr(forward_capture, "require_v2_forward_access", lambda: None)
     class Result:
         data = [market()]
     class Q:
@@ -183,7 +185,9 @@ def test_read_only_saved_supabase_query_does_not_call_provider():
             assert name=="odds_snapshots"
             return self.query
     db=DB()
-    assert v2_preview.fetch_saved_upcoming_serie_a_quotes(db,now=NOW)==[market()]
+    assert v2_preview.fetch_saved_upcoming_serie_a_quotes(
+        db, now=NOW, _authorization=forward_capture._ORIGINAL_FORWARD_INTERNAL_AUTHORITY
+    ) == [market()]
     assert db.query.calls==["select","eq","gt","order","limit","execute"]
 
 
@@ -220,3 +224,53 @@ def test_preserve_exact_frozen_predictions_with_explicit_imputation_diagnostics(
     assert row["historical_team_coverage"] is None
     assert row["market_1x2"] == pytest.approx(row["active_market_fallback_1x2"])
     assert row["no_bet"] is True
+
+def test_saved_quote_reader_requires_source_first_authority_before_database_access():
+    calls = []
+
+    class DB:
+        def table(self, name):
+            calls.append(name)
+            raise AssertionError("database must not be accessed without source-first authority")
+
+    with pytest.raises(PermissionError, match="unchecked original-forward helper is internal"):
+        v2_preview.fetch_saved_upcoming_serie_a_quotes(DB(), now=NOW)
+    assert calls == []
+
+
+def test_saved_quote_reader_requires_provider_and_private_storage_rights_before_database_access(monkeypatch):
+    calls = []
+
+    def deny_rights():
+        raise PermissionError("provider or private-storage preflight denied")
+
+    monkeypatch.setattr(forward_capture, "require_v2_forward_access", deny_rights)
+
+    class DB:
+        def table(self, name):
+            calls.append(name)
+            raise AssertionError("database must not be accessed without rights")
+
+    with pytest.raises(PermissionError, match="provider or private-storage preflight denied"):
+        v2_preview.fetch_saved_upcoming_serie_a_quotes(
+            DB(), now=NOW,
+            _authorization=forward_capture._ORIGINAL_FORWARD_INTERNAL_AUTHORITY,
+        )
+    assert calls == []
+
+
+def test_standalone_frozen_shadow_cli_is_retired_before_database_import(monkeypatch):
+    import builtins
+
+    monkeypatch.setattr(forward_capture, "require_v2_forward_access", lambda: None)
+    original_import = builtins.__import__
+
+    def guarded_import(name, *args, **kwargs):
+        if name == "database":
+            raise AssertionError("retired standalone CLI must never import database")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    with pytest.raises(RuntimeError, match="standalone frozen-shadow CLI is retired"):
+        v2_preview.main()
+
