@@ -4,6 +4,7 @@ from pathlib import Path
 import hashlib
 import json
 import zipfile
+from types import ModuleType
 
 import pytest
 import market_anchor_v2_direct_access as direct_access
@@ -32,12 +33,10 @@ from serie_a_v2_current_form_source_capture import (
     validate_current_season_csv as _validate_current_season_csv,
 )
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
-from serie_a_v2_forward_capture import (
-    EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
-    QUOTE_CAPTURE_JOB_NAME,
-    QUOTE_CAPTURE_WORKFLOW_NAME,
-    QUOTE_CAPTURE_WORKFLOW_PATH,
-)
+EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1 = forward_module.EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1
+QUOTE_CAPTURE_JOB_NAME = forward_module.QUOTE_CAPTURE_JOB_NAME
+QUOTE_CAPTURE_WORKFLOW_NAME = forward_module.QUOTE_CAPTURE_WORKFLOW_NAME
+QUOTE_CAPTURE_WORKFLOW_PATH = forward_module.QUOTE_CAPTURE_WORKFLOW_PATH
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes
 
 
@@ -961,10 +960,9 @@ def test_unverified_parent_cannot_admit_quote():
 
 
 
-def test_current_form_forward_cli_skips_supabase_when_no_pinned_collector_run_follows_source(
+def test_current_form_forward_cli_reads_saved_supabase_quotes_only_after_source_preflight(
     monkeypatch, tmp_path
 ):
-    import builtins
     import sys
     import serie_a_v2_current_form_forward_capture as forward_module
 
@@ -973,45 +971,64 @@ def test_current_form_forward_cli_skips_supabase_when_no_pinned_collector_run_fo
     raw, archives = make_archive()
     archive = archives[0]
     parent = valid_parent(archive, quote_time=datetime.now(timezone.utc))
+    saved_quote = quote(
+        snapshot="2026-12-15T12:00:00Z",
+        kickoff="2026-12-16T18:00:00Z",
+    )
+    calls = []
+    client = object()
+    fake_supabase = ModuleType("supabase")
+    fake_supabase.create_client = lambda *_args, **_kwargs: client
+
     monkeypatch.setenv("GITHUB_REPOSITORY", forward_module.REPOSITORY)
     monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
     monkeypatch.setenv("GITHUB_TOKEN", "synthetic-read-only-token")
     monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
     monkeypatch.setenv("SUPABASE_KEY", "synthetic")
     monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
-    monkeypatch.setattr(
-        sys, "argv",
-        ["serie_a_v2_current_form_forward_capture.py", "--output", str(output),
-         "--sources-output-dir", str(sources)],
-    )
+    monkeypatch.setattr(sys, "argv", [
+        "serie_a_v2_current_form_forward_capture.py", "--output", str(output),
+        "--sources-output-dir", str(sources),
+    ])
+    monkeypatch.setitem(sys.modules, "supabase", fake_supabase)
+    monkeypatch.setattr(forward_module, "MAX_SOURCE_AGE", timedelta(days=365))
     monkeypatch.setattr(forward_module, "discover_archives", lambda **_kwargs: archives)
-    monkeypatch.setattr(
-        forward_module, "verify_latest_source_archive",
-        lambda *_args, **_kwargs: {
+
+    def verify_source(*_args, **_kwargs):
+        calls.append("source_verified")
+        return {
             "status": "VERIFIED", "verified": True, "fresh_for_new_quote": True,
             "artifact_id": archive["artifact_id"], "parent_run": parent,
-        },
-    )
-    monkeypatch.setattr(forward_module, "discover_quote_capture_runs", lambda **_kwargs: [])
+        }
+
+    def read_identities(_client, *, now):
+        calls.append("identity_gate")
+        return synthetic_current_gate_identities()
+
+    def read_saved_quotes(_client, *, now):
+        calls.append("saved_quotes")
+        return [saved_quote]
+
+    monkeypatch.setattr(forward_module, "verify_latest_source_archive", verify_source)
+    monkeypatch.setattr(forward_module, "get_archive", lambda *_args, **_kwargs: raw)
+    monkeypatch.setattr(forward_module, "read_current_gate_identities", read_identities)
+    monkeypatch.setattr(forward_module, "fetch_saved_upcoming_serie_a_quotes", read_saved_quotes)
     monkeypatch.setattr(
-        forward_module, "fetch_saved_upcoming_serie_a_quotes",
-        lambda *_args, **_kwargs: pytest.fail("saved quotes must not be read without a post-source collector run"),
+        forward_module, "discover_quote_capture_runs",
+        lambda **_kwargs: pytest.fail("paid odds-snapshot workflow discovery must not run"),
     )
-    original_import = builtins.__import__
 
-    def guarded_import(name, *args, **kwargs):
-        if name == "supabase":
-            raise AssertionError("Supabase must not be imported without a post-source collector run")
-        return original_import(name, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, "__import__", guarded_import)
     forward_module.main()
     report = json.loads(output.read_text(encoding="utf-8"))
-    assert report["quote_read_skipped"] is True
-    assert report["quote_read_skip_reason"] == "NO_POST_SOURCE_COLLECTOR_RUN"
-    assert report["quotes_read_from_supabase"] == 0
+    assert calls == ["source_verified", "identity_gate", "saved_quotes"]
+    assert report["quote_read_skipped"] is False
+    assert report["quote_read_skip_reason"] is None
+    assert report["quotes_read_from_supabase"] == 1
     assert report["quote_capture_runs_verified_after_source"] == 0
-    assert report["quotes_seen"] == 0
+    assert report["quote_read_mode"] == "SAVED_SUPABASE_QUOTES_AFTER_SOURCE_PREFLIGHT"
+    assert report["quotes_seen"] == 1
+    assert report["v2_current_form_shadow_captured"] == 1
+    assert report["rows"][0]["quote_provenance_mode"] == "SAVED_SUPABASE_ROW_TIMESTAMPS"
     assert report["target_outcomes_read"] is False
     assert report["target_outcomes_scored"] is False
 
@@ -1361,15 +1378,13 @@ def test_unchecked_current_form_forward_helpers_require_internal_capability_befo
 
 
 
-def test_current_form_quote_reader_receives_original_forward_capability(monkeypatch):
-    from serie_a_v2_forward_capture import _ORIGINAL_FORWARD_INTERNAL_AUTHORITY
-
+def test_current_form_quote_reader_uses_only_saved_row_reader_after_internal_preflight(monkeypatch):
     calls = []
     client = object()
     now = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
 
-    def fake_reader(received_client, *, now, _authorization=None):
-        calls.append((received_client, now, _authorization))
+    def fake_reader(received_client, *, now):
+        calls.append((received_client, now))
         return []
 
     monkeypatch.setattr(
@@ -1378,7 +1393,7 @@ def test_current_form_quote_reader_receives_original_forward_capability(monkeypa
     assert forward_module._fetch_saved_quotes_after_source_preflight(
         client, now=now, _authorization=forward_module._FORWARD_INTERNAL_AUTHORITY
     ) == []
-    assert calls == [(client, now, _ORIGINAL_FORWARD_INTERNAL_AUTHORITY)]
+    assert calls == [(client, now)]
 
     calls.clear()
     with pytest.raises(PermissionError, match="unchecked current-form forward helper"):
