@@ -25,7 +25,10 @@ from serie_a_v2_artifact_catalog import validate_artifact_catalog_page
 
 import market_anchor_v2_direct_access as direct_access
 
-from serie_a_v2_forward_capture import require_v2_forward_access
+from serie_a_v2_forward_capture import (
+    _ORIGINAL_FORWARD_INTERNAL_AUTHORITY as _SAVED_QUOTE_READER_AUTHORITY,
+    require_v2_forward_access,
+)
 
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
 from serie_a_v2_asof_feature_manifest import build_manifest
@@ -59,7 +62,6 @@ QUOTE_CAPTURE_WORKFLOW_PATH = ".github/workflows/serie-a-odds-snapshots.yml"
 QUOTE_CAPTURE_WORKFLOW_NAME = "Serie A Odds Snapshots"
 EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1 = "ead2904052bf416472c763dca200cf77b8bdbe8d"
 QUOTE_CAPTURE_JOB_NAME = "snapshot"
-_ORIGINAL_FORWARD_INTERNAL_AUTHORITY = object()
 require_v2_live_access = require_v2_forward_access
 MAX_QUOTE_AGE = timedelta(hours=24)
 
@@ -136,7 +138,11 @@ def _fetch_saved_quotes_after_source_preflight(
 ) -> list[dict]:
     """Read saved quotes only for the guarded current-form source-first orchestrator."""
     _require_forward_internal_authority(_authorization)
-    return fetch_saved_upcoming_serie_a_quotes(client, now=now)
+    return fetch_saved_upcoming_serie_a_quotes(
+        client,
+        now=now,
+        _authorization=_SAVED_QUOTE_READER_AUTHORITY,
+    )
 
 
 _FORWARD_INTERNAL_AUTHORITY = object()
