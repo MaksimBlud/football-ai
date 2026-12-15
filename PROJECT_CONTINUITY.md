@@ -10435,7 +10435,7 @@ No score, result, settlement, or odds-price fields were selected.
 
 - Main candidate blob SHA-1: `ac1303f6b096664983fbf52443bd0a381b23ba21`; artifact SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
 - 19 original features, 20×2 weights, 3,799 training rows; protocol blob SHA-1 `65729e9639720e67624c1481190aa22ae606f151`.
-- `active_lambda=0) remains the market; `shadow_residual_lambda=1) remains research-only. Historical stability gate remains FAILED; prospective outcome gate remains 0/30. No Brier/LogLoss superiority claim is supported.
+- `active_lambda=0` remains the market; `shadow_residual_lambda=1` remains research-only. Historical stability gate remains FAILED; prospective outcome gate remains 0/30. No Brier/LogLoss superiority claim is supported.
 - Provider authorization remains unresolved and the repository/artifact storage are public. Keep live source capture, quote access, and inference default-denied.
 
 ### Next safe order
