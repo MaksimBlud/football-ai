@@ -86,7 +86,7 @@ def _validated_artifact_download_location(location: Any) -> str:
         or parsed.username is not None
         or parsed.password is not None
         or parsed.fragment
-        or not re.fullmatch(r"productionresultssa\\d+\\.blob\\.core\\.windows\\.net", host)
+        or not re.fullmatch(r"productionresultssa\d+\.blob\.core\.windows\.net", host)
         or not parsed.path.startswith("/actions-results/")
         or not parsed.query
         or any(part in {".", ".."} for part in parsed.path.split("/"))
@@ -1248,14 +1248,19 @@ def prepare_forward_capture(
             "source_age_at_quote_seconds": int((quote_time - source_time).total_seconds()),
             "source_parent_completed_at_utc": parent_completed.isoformat(),
             "source_identity_freshness": source_identity_freshness,
-            "quote_capture_run_id": quote_run["run_id"],
-            "quote_capture_run_attempt": quote_run["run_attempt"],
-            "quote_capture_run_head_sha": quote_run["head_sha"],
-            "quote_capture_workflow_path": quote_run["workflow_path"],
-            "quote_capture_workflow_blob_sha1": quote_run["workflow_blob_sha1"],
-            "quote_capture_job_id": quote_run["job_id"],
-            "quote_capture_job_started_at_utc": quote_run["job_started_at"].isoformat(),
-            "quote_capture_job_completed_at_utc": quote_run["job_completed_at"].isoformat(),
+            "quote_provenance_mode": (
+                "SAVED_SUPABASE_ROW_TIMESTAMPS" if quote_run is None
+                else "VERIFIED_MANUAL_COLLECTOR_RUN"
+            ),
+            "quote_capture_run_id": quote_run["run_id"] if quote_run else None,
+            "quote_capture_run_attempt": quote_run["run_attempt"] if quote_run else None,
+            "quote_capture_run_head_sha": quote_run["head_sha"] if quote_run else None,
+            "quote_capture_workflow_path": quote_run["workflow_path"] if quote_run else None,
+            "quote_capture_workflow_blob_sha1": quote_run["workflow_blob_sha1"] if quote_run else None,
+            "quote_capture_job_id": quote_run["job_id"] if quote_run else None,
+            "quote_capture_job_started_at_utc": quote_run["job_started_at"].isoformat() if quote_run else None,
+            "quote_capture_job_completed_at_utc": quote_run["job_completed_at"].isoformat() if quote_run else None,
+            "quote_row_timestamp_order": "source_parent_completed < snapshot_time_utc <= created_at < commence_time_utc",
             "quote_row_sha256": _quote_row_sha256(quote),
             "historical_match_rows": source_meta["historical_match_rows"],
             "current_season_history_rows": source_meta["current_season_history_rows"],
