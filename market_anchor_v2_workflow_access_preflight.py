@@ -8,9 +8,10 @@ import sys
 from market_anchor_v2_source_capture_rights import require_personal_research_source_capture_scope
 from market_anchor_v2_source_rights import require_personal_research_inference_scope
 from market_anchor_v2_artifact_privacy import require_private_repository_for_source_artifacts
+from market_anchor_v2_provider_policy_evidence import verify_checked_in_policy_evidence
 
 RIGHTS_MANIFEST_PATH = Path(__file__).resolve().parent / "research" / "source_rights" / "football_data_co_uk.json"
-EXPECTED_RIGHTS_MANIFEST_GIT_BLOB_SHA1 = "96ee20eb99abc2eb73d1ff67d71e1d6fcdeab310"
+EXPECTED_RIGHTS_MANIFEST_GIT_BLOB_SHA1 = "65be51353eac45a505cc64ef25693fa7b3782c53"
 
 
 def git_blob_sha1(raw: bytes) -> str:
@@ -26,6 +27,11 @@ def require_v2_workflow_access() -> dict:
     actual_blob_sha1 = git_blob_sha1(raw)
     if actual_blob_sha1 != EXPECTED_RIGHTS_MANIFEST_GIT_BLOB_SHA1:
         raise PermissionError("provider rights manifest Git blob SHA-1 changed; live V2 access requires a reviewed rights recheck")
+
+    policy_evidence = verify_checked_in_policy_evidence(
+        manifest_path=RIGHTS_MANIFEST_PATH,
+        repo_root=RIGHTS_MANIFEST_PATH.parents[2],
+    )
 
     failures = []
     capture = None
@@ -50,6 +56,7 @@ def require_v2_workflow_access() -> dict:
     return {
         "status": "CLEARED",
         "rights_manifest_git_blob_sha1": actual_blob_sha1,
+        "policy_evidence": policy_evidence,
         "source_capture": capture,
         "frozen_inference": inference,
         "artifact_storage": privacy,
