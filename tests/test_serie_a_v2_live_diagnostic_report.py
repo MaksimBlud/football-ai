@@ -4,11 +4,32 @@ from datetime import datetime, timezone
 import pandas as pd
 import pytest
 
+import serie_a_v2_live_diagnostic_report as diagnostic
+_REAL_SOURCE_FIRST_AUTHORITY = diagnostic._require_original_forward_source_first_authority
+
 from serie_a_v2_live_diagnostic_report import (
     PUBLIC_BASE, _source_codes, fetch_public_history, make_report,
 )
 
 NOW = datetime(2026,10,13,15,1,tzinfo=timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def allow_synthetic_rights(monkeypatch):
+    """Keep these fixtures offline; production manifests remain default-deny."""
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setattr(
+        diagnostic, "require_v2_source_capture_access",
+        lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        diagnostic, "require_v2_inference_access",
+        lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        diagnostic, "_require_original_forward_source_first_authority",
+        lambda _authorization=None: None,
+    )
 
 
 def history_fixture():
@@ -169,3 +190,74 @@ def test_real_quote_diagnostic_refuses_both_teams_without_prior_match_history():
     assert report["per_fixture_feature_coverage"][0]["observed_frozen_feature_count"] == 0
     assert report["no_bet"] is True
     assert report["supabase_writes"] == report["paid_provider_requests"] == 0
+
+def test_public_history_requires_provider_source_rights_before_http_or_filesystem(monkeypatch, tmp_path):
+    calls = []
+
+    def deny_source_rights():
+        raise PermissionError("provider source-capture rights unresolved")
+
+    monkeypatch.setattr(diagnostic, "require_v2_source_capture_access", deny_source_rights)
+    output = tmp_path / "must-not-be-created"
+    with pytest.raises(PermissionError, match="provider source-capture rights unresolved"):
+        fetch_public_history(
+            get=lambda url, timeout: calls.append((url, timeout)),
+            capture_dir=output,
+        )
+    assert calls == []
+    assert not output.exists()
+
+
+def test_make_report_requires_provider_inference_rights_before_feature_build(monkeypatch):
+    def deny_inference_rights():
+        raise PermissionError("provider frozen-inference rights unresolved")
+
+    monkeypatch.setattr(diagnostic, "require_v2_inference_access", deny_inference_rights)
+    monkeypatch.setattr(
+        diagnostic, "build_manifest",
+        lambda *_args, **_kwargs: pytest.fail("feature construction ran without inference rights"),
+    )
+    with pytest.raises(PermissionError, match="provider frozen-inference rights unresolved"):
+        make_report([quote()], history_fixture(), source_audit(), as_of_utc=NOW)
+
+
+def test_make_report_requires_source_first_internal_authority_before_feature_build(monkeypatch):
+    monkeypatch.setattr(
+        diagnostic, "_require_original_forward_source_first_authority",
+        _REAL_SOURCE_FIRST_AUTHORITY,
+    )
+    monkeypatch.setattr(
+        diagnostic, "build_manifest",
+        lambda *_args, **_kwargs: pytest.fail(
+            "feature construction ran without original source-first authority"
+        ),
+    )
+    for authorization in (None, object()):
+        with pytest.raises(
+            PermissionError, match="unchecked original-forward helper is internal"
+        ):
+            make_report(
+                [quote()], history_fixture(), source_audit(),
+                as_of_utc=NOW, _authorization=authorization,
+            )
+
+
+def test_standalone_live_diagnostic_cli_is_retired_before_database_or_network(monkeypatch):
+    import builtins
+
+    monkeypatch.setattr(diagnostic, "require_v2_live_access", lambda: None)
+    monkeypatch.setattr(
+        diagnostic.requests, "get",
+        lambda *args, **kwargs: pytest.fail("retired CLI must not make HTTP requests"),
+    )
+    original_import = builtins.__import__
+
+    def guarded_import(name, *args, **kwargs):
+        if name == "database":
+            raise AssertionError("retired diagnostic CLI must never import database")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    with pytest.raises(RuntimeError, match="standalone free diagnostic CLI is retired"):
+        diagnostic.main()
+
