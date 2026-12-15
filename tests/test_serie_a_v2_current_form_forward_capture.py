@@ -5,6 +5,7 @@ import json
 import zipfile
 
 import pytest
+import serie_a_v2_current_form_source_capture as source_capture
 
 from serie_a_v2_current_form_forward_capture import (
     ARTIFACT_NAME,
@@ -26,6 +27,19 @@ ARTIFACT_CREATED = datetime(2026, 10, 18, 6, 31, tzinfo=timezone.utc)
 PARENT_CREATED = "2026-10-18T06:00:00+00:00"
 PARENT_COMPLETED = "2026-10-18T06:32:00+00:00"
 HEAD = "a" * 40
+
+
+@pytest.fixture(autouse=True)
+def allow_synthetic_current_form_source_access(monkeypatch):
+    """The forward reader tests use synthetic source bytes, not provider access."""
+    monkeypatch.setenv(source_capture.LIVE_ACCESS_ENV, "true")
+    monkeypatch.setenv("GITHUB_REPOSITORY", source_capture.REPOSITORY)
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setattr(
+        source_capture,
+        "require_v2_source_capture_access",
+        lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
+    )
 
 
 def quote(

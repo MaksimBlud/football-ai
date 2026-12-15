@@ -21,6 +21,7 @@ import requests
 from supabase import create_client
 
 from historical_football_signal_lab import FEATURE_SETS
+from market_anchor_v2_direct_access import require_v2_source_capture_access
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes, fetch_public_history
@@ -41,6 +42,21 @@ REQUIRED_COLUMNS = (
 )
 NUMERIC_COLUMNS = ("FTHG", "FTAG", "HC", "AC", "HY", "AY", "HR", "AR")
 V2_ONLY_ALIASES = {"Atalanta BC": "Atalanta"}
+LIVE_ACCESS_ENV = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
+
+
+def require_current_form_source_capture_access() -> None:
+    """Fail closed before any direct source, Supabase, or filesystem access."""
+    if os.environ.get(LIVE_ACCESS_ENV) != "true":
+        raise RuntimeError(
+            "live current-form source capture is disabled; provider rights, private storage, "
+            "and explicit owner access must all be cleared"
+        )
+    if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
+        raise RuntimeError("current-form source capture must run in the original GitHub repository")
+    if os.environ.get("GITHUB_REF") != "refs/heads/main":
+        raise RuntimeError("current-form source capture must run from refs/heads/main")
+    require_v2_source_capture_access()
 
 
 def _canonical_team(value: Any) -> str:
@@ -77,7 +93,7 @@ def count_unique_completed_primary_events(
     return len(unique)
 
 
-def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
+def _read_completed_primary_event_count_unchecked(client: Any, *, now: datetime) -> int:
     """Read only event date/team metadata; no goals, result or settlement columns."""
     if now.tzinfo is None:
         raise ValueError("feature-source gate clock must be timezone-aware")
@@ -108,7 +124,13 @@ def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
     return count_unique_completed_primary_events(rows, before_date=now.astimezone(timezone.utc).date())
 
 
-def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[pd.DataFrame, int]:
+def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
+    """Read only fixture metadata after owner, repository, provider-rights, and privacy gates."""
+    require_current_form_source_capture_access()
+    return _read_completed_primary_event_count_unchecked(client, now=now)
+
+
+def _validate_current_season_csv_unchecked(raw: bytes, *, captured_at: datetime) -> tuple[pd.DataFrame, int]:
     """Return only completed, fully observed rows strictly before capture day.
 
     Football-Data is date-only. Same-day results are excluded because no reliable
@@ -165,7 +187,13 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
     return result, len(frame) - len(completed)
 
 
-def capture_source_archive(
+def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[pd.DataFrame, int]:
+    """Parse source rows only after the direct source-capture access boundary passes."""
+    require_current_form_source_capture_access()
+    return _validate_current_season_csv_unchecked(raw, captured_at=captured_at)
+
+
+def _capture_source_archive_unchecked(
     *,
     output_dir: Path,
     client: Any,
@@ -178,7 +206,7 @@ def capture_source_archive(
     if now.tzinfo is None:
         raise ValueError("source capture clock must be timezone-aware")
     at = now.astimezone(timezone.utc)
-    gate_count = read_completed_primary_event_count(client, now=at)
+    gate_count = _read_completed_primary_event_count_unchecked(client, now=at)
     if gate_count < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:
         raise RuntimeError(
             "current-form feature-source gate closed: "
@@ -193,7 +221,7 @@ def capture_source_archive(
     response.raise_for_status()
     raw = response.content
     observed_at = clock().astimezone(timezone.utc)
-    current_rows, excluded_rows = validate_current_season_csv(raw, captured_at=observed_at)
+    current_rows, excluded_rows = _validate_current_season_csv_unchecked(raw, captured_at=observed_at)
     if len(current_rows) < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:
         raise RuntimeError(
             "public current-season source has fewer completed prior-day matches than the feature-source gate"
@@ -280,8 +308,29 @@ def capture_source_archive(
     )
     return report
 
+def capture_source_archive(
+    *,
+    output_dir: Path,
+    client: Any,
+    now: datetime,
+    get=requests.get,
+    history_fetch=fetch_public_history,
+    clock=lambda: datetime.now(timezone.utc),
+) -> dict:
+    """Capture only after the explicit owner flag, canonical-main, provider-rights, and privacy gates."""
+    require_current_form_source_capture_access()
+    return _capture_source_archive_unchecked(
+        output_dir=output_dir,
+        client=client,
+        now=now,
+        get=get,
+        history_fetch=history_fetch,
+        clock=clock,
+    )
+
 
 def main() -> None:
+    require_current_form_source_capture_access()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
@@ -293,7 +342,7 @@ def main() -> None:
     if not url or not key:
         raise RuntimeError("Supabase read-only source gate credentials are missing")
     client = create_client(url, key)
-    report = capture_source_archive(
+    report = _capture_source_archive_unchecked(
         output_dir=args.output_dir, client=client, now=datetime.now(timezone.utc)
     )
     print(json.dumps({
