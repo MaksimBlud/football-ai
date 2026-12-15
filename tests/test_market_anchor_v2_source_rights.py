@@ -5,6 +5,9 @@ import json
 
 import pytest
 
+import market_anchor_v2_artifact_privacy as privacy
+import market_anchor_v2_direct_access as direct_access
+
 from market_anchor_v2_source_rights import (
     DEFAULT_RIGHTS_MANIFEST_PATH,
     require_personal_research_inference_scope,
@@ -65,8 +68,11 @@ def _write_synthetic_grant(
 
 def test_current_repository_manifest_keeps_frozen_inference_closed():
     manifest = json.loads(DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
-    assert manifest["policy_page_updated_date"] == "2026-11-20"
-    assert manifest["policy_checked_at_utc"] == "2026-11-21T11:52:37Z"
+    assert manifest["policy_page_updated_date"] == "2026-12-14"
+    assert manifest["policy_checked_at_utc"] == "2026-12-15T05:47:51Z"
+    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-14"
+    assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261214.md")
+    assert manifest["fair_use_policy_evidence_file"].endswith("football_data_contact_fair_use_20261214.md")
     assert manifest["research_source_capture_permitted"] is False
     assert manifest["research_inference_permitted"] is False
     assert manifest["ai_model_training_permitted"] is False
@@ -162,3 +168,24 @@ def test_policy_page_update_cannot_postdate_its_review(tmp_path):
             repo_root=tmp_path,
             now=NOW,
         )
+
+
+def test_direct_inference_checks_policy_evidence_before_rights_and_storage(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        direct_access,
+        "verify_checked_in_policy_evidence",
+        lambda: calls.append("policy") or {"verified": True},
+    )
+    monkeypatch.setattr(
+        "market_anchor_v2_source_rights.require_personal_research_inference_scope",
+        lambda: calls.append("rights") or {"scope_status": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        privacy,
+        "require_private_repository_for_source_artifacts",
+        lambda: calls.append("privacy") or {"private": True},
+    )
+    result = direct_access.require_v2_inference_access()
+    assert calls == ["policy", "rights", "privacy"]
+    assert result["policy_evidence"]["verified"] is True

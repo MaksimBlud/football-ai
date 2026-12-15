@@ -8,6 +8,7 @@ on:
       - research/v2-workflow-live-access-hold-20261110-run11
       - research/v2-root-hold-provider-rights-preflight-20261204-run11
       - research/v2-provider-rights-preflight-restack-on-1119-20261206-run11
+      - research/v2-policy-refresh-20261214-on-1120-20261215-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
@@ -41,13 +42,17 @@ on:
       - "market_anchor_v2_source_rights.py"
       - "market_anchor_v2_artifact_privacy.py"
       - "market_anchor_v2_direct_access.py"
+      - "market_anchor_v2_provider_policy_evidence.py"
       - "market_anchor_v2_workflow_access_preflight.py"
       - "research/source_rights/football_data_co_uk.json"
+      - "research/source_rights/evidence/**"
+      - "research/MARKET_ANCHOR_V2_PROVIDER_POLICY_EVIDENCE_20261214.md"
       - "research/MARKET_ANCHOR_V2_WORKFLOW_RIGHTS_PREFLIGHT_20261204.md"
       - "tests/test_market_anchor_v2_source_rights.py"
       - "tests/test_market_anchor_v2_source_capture_rights.py"
       - "tests/test_market_anchor_v2_training_rights.py"
       - "tests/test_serie_a_v2_workflow_rights_preflight.py"
+      - "tests/test_market_anchor_v2_provider_policy_evidence.py"
       - ".github/workflows/serie-a-v2-forward-preview.yml"
       - ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
       - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
@@ -58,6 +63,7 @@ on:
       - main
       - research/v2-workflow-live-access-hold-20261110-run11
       - research/v2-root-hold-restack-main-20261206-run11
+      - research/v2-provider-rights-preflight-restack-on-1119-20261206-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
@@ -91,13 +97,17 @@ on:
       - "market_anchor_v2_source_rights.py"
       - "market_anchor_v2_artifact_privacy.py"
       - "market_anchor_v2_direct_access.py"
+      - "market_anchor_v2_provider_policy_evidence.py"
       - "market_anchor_v2_workflow_access_preflight.py"
       - "research/source_rights/football_data_co_uk.json"
+      - "research/source_rights/evidence/**"
+      - "research/MARKET_ANCHOR_V2_PROVIDER_POLICY_EVIDENCE_20261214.md"
       - "research/MARKET_ANCHOR_V2_WORKFLOW_RIGHTS_PREFLIGHT_20261204.md"
       - "tests/test_market_anchor_v2_source_rights.py"
       - "tests/test_market_anchor_v2_source_capture_rights.py"
       - "tests/test_market_anchor_v2_training_rights.py"
       - "tests/test_serie_a_v2_workflow_rights_preflight.py"
+      - "tests/test_market_anchor_v2_provider_policy_evidence.py"
       - ".github/workflows/serie-a-v2-forward-preview.yml"
       - ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
       - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
@@ -134,8 +144,8 @@ jobs:
           python -m pytest -q tests/test_serie_a_v2_frozen_shadow_preview.py tests/test_serie_a_v2_asof_feature_manifest.py tests/test_serie_a_v2_atalanta_alias.py tests/test_serie_a_v2_live_diagnostic_report.py tests/test_serie_a_v2_prequote_source_archive_gate.py tests/test_serie_a_v2_forward_capture.py tests/test_serie_a_v2_manual_quote_trigger_contract.py tests/test_serie_a_v2_attest_real_source.py tests/test_serie_a_v2_current_form_source_capture.py tests/test_serie_a_v2_current_form_forward_capture.py tests/test_serie_a_v2_workflow_external_access_hold.py
       - name: Test provider rights and private artifact preflight (offline only)
         run: |
-          python -m py_compile market_anchor_v2_source_capture_rights.py market_anchor_v2_source_rights.py market_anchor_v2_artifact_privacy.py market_anchor_v2_direct_access.py market_anchor_v2_workflow_access_preflight.py
-          python -m pytest -q tests/test_market_anchor_v2_source_rights.py tests/test_market_anchor_v2_source_capture_rights.py tests/test_market_anchor_v2_training_rights.py tests/test_serie_a_v2_workflow_rights_preflight.py
+          python -m py_compile market_anchor_v2_source_capture_rights.py market_anchor_v2_source_rights.py market_anchor_v2_artifact_privacy.py market_anchor_v2_provider_policy_evidence.py market_anchor_v2_direct_access.py market_anchor_v2_workflow_access_preflight.py
+          python -m pytest -q tests/test_market_anchor_v2_source_rights.py tests/test_market_anchor_v2_source_capture_rights.py tests/test_market_anchor_v2_training_rights.py tests/test_serie_a_v2_workflow_rights_preflight.py tests/test_market_anchor_v2_provider_policy_evidence.py
       - name: Verify no production model hashes changed
         shell: bash
         run: |

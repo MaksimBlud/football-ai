@@ -16,6 +16,10 @@ def test_checked_in_provider_rights_manifest_is_exactly_pinned_and_denies_automa
     assert manifest["research_inference_permitted"] is False
     assert manifest["ai_model_training_permitted"] is False
     assert manifest["provider_issued_ai_inference_license"] is False
+    assert manifest["policy_page_updated_date"] == "2026-12-14"
+    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-14"
+    assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261214.md")
+    assert manifest["fair_use_policy_evidence_file"].endswith("football_data_contact_fair_use_20261214.md")
     assert manifest["authorization"] is None
 
 
@@ -138,3 +142,54 @@ def test_every_live_v2_workflow_has_rights_and_private_storage_preflight_before_
         assert "GITHUB_TOKEN: ${{ github.token }}" in recheck_block, path
         assert "python market_anchor_v2_workflow_access_preflight.py" in recheck_block, path
         assert "continue-on-error" not in recheck_block, path
+
+
+def test_preflight_checks_both_policy_pages_before_rights_or_private_storage(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        gate,
+        "verify_checked_in_policy_evidence",
+        lambda **kwargs: calls.append("policy") or {"verified": True},
+    )
+    monkeypatch.setattr(
+        gate,
+        "require_personal_research_source_capture_scope",
+        lambda: calls.append("capture") or {"scope_status": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        gate,
+        "require_personal_research_inference_scope",
+        lambda: calls.append("inference") or {"scope_status": "SYNTHETIC_TEST_ONLY"},
+    )
+    def deny_privacy():
+        calls.append("privacy")
+        raise PermissionError("repository is public")
+    monkeypatch.setattr(gate, "require_private_repository_for_source_artifacts", deny_privacy)
+    with pytest.raises(PermissionError, match="repository is public"):
+        gate.require_v2_workflow_access()
+    assert calls == ["policy", "capture", "inference", "privacy"]
+
+
+def test_policy_evidence_failure_blocks_before_rights_and_private_lookup(monkeypatch):
+    monkeypatch.setattr(
+        gate,
+        "verify_checked_in_policy_evidence",
+        lambda **kwargs: (_ for _ in ()).throw(PermissionError("policy evidence SHA-256 mismatch")),
+    )
+    monkeypatch.setattr(
+        gate,
+        "require_personal_research_source_capture_scope",
+        lambda: pytest.fail("capture rights must not be checked after policy evidence failure"),
+    )
+    monkeypatch.setattr(
+        gate,
+        "require_personal_research_inference_scope",
+        lambda: pytest.fail("inference rights must not be checked after policy evidence failure"),
+    )
+    monkeypatch.setattr(
+        gate,
+        "require_private_repository_for_source_artifacts",
+        lambda: pytest.fail("private-storage lookup must not run after policy evidence failure"),
+    )
+    with pytest.raises(PermissionError, match="policy evidence SHA-256 mismatch"):
+        gate.require_v2_workflow_access()

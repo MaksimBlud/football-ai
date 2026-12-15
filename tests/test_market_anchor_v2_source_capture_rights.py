@@ -65,8 +65,11 @@ def _synthetic_capture_grant(
 
 def test_current_provider_manifest_keeps_automated_capture_closed():
     manifest = json.loads(capture_rights.DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
-    assert manifest["policy_page_updated_date"] == "2026-11-20"
-    assert manifest["policy_checked_at_utc"] == "2026-11-21T11:52:37Z"
+    assert manifest["policy_page_updated_date"] == "2026-12-14"
+    assert manifest["policy_checked_at_utc"] == "2026-12-15T05:47:51Z"
+    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-14"
+    assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261214.md")
+    assert manifest["fair_use_policy_evidence_file"].endswith("football_data_contact_fair_use_20261214.md")
     assert manifest["research_source_capture_permitted"] is False
     assert manifest["research_inference_permitted"] is False
     assert manifest["ai_model_training_permitted"] is False
@@ -161,6 +164,28 @@ def test_direct_source_capture_checks_rights_before_private_storage(monkeypatch)
     monkeypatch.setattr(privacy, "require_private_repository_for_source_artifacts", forbidden)
     with pytest.raises(PermissionError, match="source-capture scope unresolved"):
         direct_access.require_v2_source_capture_access()
+
+
+def test_direct_source_capture_checks_policy_evidence_before_rights_and_storage(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        direct_access,
+        "verify_checked_in_policy_evidence",
+        lambda: calls.append("policy") or {"verified": True},
+    )
+    monkeypatch.setattr(
+        capture_rights,
+        "require_personal_research_source_capture_scope",
+        lambda: calls.append("rights") or {"scope_status": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        privacy,
+        "require_private_repository_for_source_artifacts",
+        lambda: calls.append("privacy") or {"private": True},
+    )
+    result = direct_access.require_v2_source_capture_access()
+    assert calls == ["policy", "rights", "privacy"]
+    assert result["policy_evidence"]["verified"] is True
 
 
 def test_direct_source_capture_checks_private_storage_after_rights(monkeypatch):
