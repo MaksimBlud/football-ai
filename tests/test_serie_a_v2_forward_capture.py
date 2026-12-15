@@ -15,6 +15,7 @@ from serie_a_v2_artifact_catalog import validate_artifact_catalog_page
 
 from serie_a_v2_live_diagnostic_report import _source_codes, PUBLIC_BASE
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
+import serie_a_v2_live_diagnostic_report as diagnostic
 from serie_a_v2_forward_capture import (
     ARTIFACT_NAME, ARCHIVE_REPORT, SOURCE_DIR,
     discover_archives, prepare_forward_capture, verify_source_run,
@@ -30,10 +31,15 @@ _REAL_REQUIRE_V2_FORWARD_ACCESS = forward_capture.require_v2_forward_access
 @pytest.fixture(autouse=True)
 def _allow_only_synthetic_forward_access(monkeypatch):
     """All fixture callbacks are synthetic; live source/quote access stays denied."""
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
     monkeypatch.setattr(
         forward_capture,
         "require_v2_forward_access",
         lambda: {"status": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        diagnostic, "require_v2_inference_access",
+        lambda: {"scope_status": "SYNTHETIC_TEST_ONLY"},
     )
 
 
@@ -536,7 +542,11 @@ def test_main_uses_source_first_helper_and_keeps_supabase_quote_reader_lazy(monk
     monkeypatch.setattr(
         forward_capture,
         "fetch_saved_upcoming_serie_a_quotes",
-        lambda client, *, now: events.append("read_saved_quotes") or [],
+        lambda client, *, now, _authorization=None: (
+            events.append("read_saved_quotes")
+            if _authorization is forward_capture._ORIGINAL_FORWARD_INTERNAL_AUTHORITY
+            else pytest.fail("quote reader missing source-first capability")
+        ) or [],
     )
 
     def fake_source_first(archives, **kwargs):
@@ -612,3 +622,56 @@ def test_forward_v2_blocks_quote_when_source_parent_finished_after_quote_before_
     assert report["v2_diagnostic_previews_captured"] == 0
     assert report["blocked_no_prior_source"] == 1
     assert report["rows"][0]["status"] == "NO_EARLIER_SOURCE_ARCHIVE"
+
+def test_original_forward_unchecked_feature_helper_rejects_direct_call_before_side_effects(tmp_path):
+    calls = []
+    sources = tmp_path / "sources"
+    with pytest.raises(PermissionError, match="unchecked original-forward helper is internal"):
+        forward_capture._prepare_forward_capture_unchecked(
+            [quote()], [], as_of_utc=NOW,
+            load_archive=lambda *_args: calls.append("archive") or b"",
+            verify_parent_run=lambda *_args: calls.append("parent"),
+            write_archives_to=sources,
+        )
+    assert calls == []
+    assert not sources.exists()
+
+
+def test_original_forward_unchecked_pipeline_rejects_direct_call_before_callbacks(tmp_path):
+    calls = []
+    sources = tmp_path / "sources"
+    with pytest.raises(PermissionError, match="unchecked original-forward helper is internal"):
+        forward_capture._capture_forward_with_source_preflight_unchecked(
+            [], as_of_utc=NOW,
+            fetch_quotes=lambda: calls.append("quotes") or [],
+            load_archive=lambda *_args: calls.append("archive") or b"",
+            verify_parent_run=lambda *_args: calls.append("parent"),
+            write_archives_to=sources,
+        )
+    assert calls == []
+    assert not sources.exists()
+
+
+def test_original_forward_cli_rejects_non_main_ref_before_any_live_access(monkeypatch, tmp_path):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/research/untrusted")
+    output = tmp_path / "output" / "forward.json"
+    sources = tmp_path / "sources"
+    monkeypatch.setattr(sys, "argv", [
+        "serie_a_v2_forward_capture.py",
+        "--output", str(output),
+        "--sources-output-dir", str(sources),
+    ])
+    calls = []
+
+    def forbidden_live_access(*_args, **_kwargs):
+        calls.append("live_access")
+        raise AssertionError("non-main ref must be rejected before any live-access gate")
+
+    monkeypatch.setattr(forward_capture, "require_v2_forward_access", forbidden_live_access)
+    with pytest.raises(RuntimeError, match="must run from main"):
+        forward_capture.main()
+    assert calls == []
+    assert not output.parent.exists()
+    assert not sources.exists()
+
