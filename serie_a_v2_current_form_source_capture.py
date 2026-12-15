@@ -1,9 +1,10 @@
 """Gate-controlled, no-cost current-form source capture for frozen Serie A V2.
 
-The source is used only as lagged features for future fixtures. It does not
-read target scores for evaluation, fit/select weights, write Supabase, or call
-a paid odds provider. A separate prospective-evaluation gate remains closed
-until 30 eligible forecasts from this new forward-only cohort have completed.
+Strictly prior-day completed current-season rows may be read as lagged features
+only after the frozen 30-primary-event protocol gate. Same-day/future row tails
+are never tokenized or archived. Target evaluation outcomes remain sealed until
+30 eligible prospective forecasts complete; no fit, selection, or promotion
+occurs in this source-capture path.
 """
 from __future__ import annotations
 
@@ -541,12 +542,32 @@ def _validate_current_season_csv_unchecked(
     return result, excluded_rows, total_source_rows
 
 
+def validate_preregistered_gate_attestation(gate: Mapping[str, Any]) -> int:
+    """Validate a source archive's attestation against the frozen 30-event protocol."""
+    frozen = validate_preregistered_outcome_read_gate()
+    observed = gate.get("observed_completed_primary_events")
+    if (
+        gate.get("protocol_blob_sha1") != frozen["protocol_blob_sha1"]
+        or gate.get("required_completed_primary_events") != FIRST_OUTCOME_READ_GATE
+        or gate.get("primary_league") != "SERIE_A"
+        or gate.get("other_leagues_count_toward_gate") is not False
+        or gate.get("outcome_read_before_gate") is not False
+        or gate.get("score_or_result_fields_selected_for_gate") is not False
+        or gate.get("metadata_fields_read") != ["match_date", "home_team", "away_team"]
+        or type(observed) is not int
+        or not outcome_read_permitted(observed)
+        or gate.get("passed") is not True
+    ):
+        raise PermissionError("current-form CSV parse lacks the exact preregistered 30-primary-event gate")
+    return observed
+
+
 def validate_current_season_csv(
-    raw: bytes, *, captured_at: datetime
+    raw: bytes, *, captured_at: datetime, preregistered_gate: Mapping[str, Any]
 ) -> tuple[pd.DataFrame, int, int]:
-    """Guarded public parser for source bytes and archived prior-day rows."""
+    """Guarded public parser requiring an authenticated preregistered gate attestation."""
     require_current_form_source_capture_access()
-    validate_preregistered_outcome_read_gate()
+    validate_preregistered_gate_attestation(preregistered_gate)
     return _validate_current_season_csv_unchecked(
         raw, captured_at=captured_at, _authorization=_SOURCE_CAPTURE_INTERNAL_AUTHORITY
     )
@@ -694,6 +715,7 @@ def _capture_source_archive_unchecked(
         "same_day_or_future_result_fields_tokenized": False,
         "preregistered_outcome_read_gate": {
             **preregistered_gate,
+            "required_completed_primary_events": FIRST_OUTCOME_READ_GATE,
             "observed_completed_primary_events": gate_count,
             "checked_at_utc": at.isoformat(),
             "metadata_fields_read": ["match_date", "home_team", "away_team"],
@@ -705,6 +727,7 @@ def _capture_source_archive_unchecked(
             "primary_league": "SERIE_A",
             "season": CURRENT_SEASON,
             "minimum_completed_primary_events": MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
+            "required_completed_primary_events": FIRST_OUTCOME_READ_GATE,
             "uses_exact_preregistered_outcome_read_gate": True,
             "protocol_blob_sha1": preregistered_gate["protocol_blob_sha1"],
             "observed_completed_primary_events": gate_count,
@@ -784,6 +807,7 @@ def capture_source_archive(
 
 def main() -> None:
     require_current_form_source_capture_access()
+    validate_preregistered_outcome_read_gate()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
