@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import hashlib
 
 import pandas as pd
+import serie_a_v2_current_form_source_capture as source_capture
 import pytest
 
 from serie_a_v2_current_form_source_capture import (
@@ -20,6 +21,19 @@ from serie_a_v2_current_form_source_capture import (
     validate_current_season_csv,
 )
 from serie_a_v2_live_diagnostic_report import _source_codes
+
+
+@pytest.fixture(autouse=True)
+def allow_synthetic_source_capture_access(monkeypatch):
+    """Existing parser/capture tests use a synthetic rights grant, never live credentials."""
+    monkeypatch.setenv(source_capture.LIVE_ACCESS_ENV, "true")
+    monkeypatch.setenv("GITHUB_REPOSITORY", source_capture.REPOSITORY)
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setattr(
+        source_capture,
+        "require_v2_source_capture_access",
+        lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
+    )
 
 
 def event_rows(n=30):
@@ -204,3 +218,96 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["target_outcome_evaluation_gate"]["outcome_gate_open"] is False
     assert report["paid_provider_calls"] == report["supabase_writes"] == 0
     assert report["model_refit_or_promotion"] is False
+
+
+
+def test_direct_capture_fails_closed_before_supabase_http_or_output_without_live_flag(tmp_path, monkeypatch):
+    monkeypatch.delenv(source_capture.LIVE_ACCESS_ENV, raising=False)
+
+    class ForbiddenClient:
+        def table(self, *_args, **_kwargs):
+            pytest.fail("Supabase must not be touched before the live-access flag")
+
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("source HTTP/history must not run before the live-access flag")
+
+    with pytest.raises(RuntimeError, match="live current-form source capture is disabled"):
+        source_capture.capture_source_archive(
+            output_dir=tmp_path,
+            client=ForbiddenClient(),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=forbidden,
+            history_fetch=forbidden,
+        )
+    assert not tmp_path.exists()
+
+
+def test_direct_metadata_reader_fails_before_client_access_without_live_flag(monkeypatch):
+    monkeypatch.delenv(source_capture.LIVE_ACCESS_ENV, raising=False)
+
+    class ForbiddenClient:
+        def table(self, *_args, **_kwargs):
+            pytest.fail("metadata query must not run before the live-access flag")
+
+    with pytest.raises(RuntimeError, match="live current-form source capture is disabled"):
+        source_capture.read_completed_primary_event_count(
+            ForbiddenClient(), now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
+
+def test_direct_csv_validator_fails_before_parsing_without_live_flag(monkeypatch):
+    monkeypatch.delenv(source_capture.LIVE_ACCESS_ENV, raising=False)
+    monkeypatch.setattr(
+        source_capture,
+        "_validate_current_season_csv_unchecked",
+        lambda *_args, **_kwargs: pytest.fail("CSV parser must not run before the live-access flag"),
+    )
+    with pytest.raises(RuntimeError, match="live current-form source capture is disabled"):
+        source_capture.validate_current_season_csv(
+            b"protected-sentinel", captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
+
+def test_provider_rights_denial_blocks_direct_capture_before_supabase_or_output(tmp_path, monkeypatch):
+    def denied():
+        raise PermissionError("provider source-capture rights unresolved")
+
+    monkeypatch.setattr(source_capture, "require_v2_source_capture_access", denied)
+
+    class ForbiddenClient:
+        def table(self, *_args, **_kwargs):
+            pytest.fail("Supabase must not be touched while provider rights are denied")
+
+    with pytest.raises(PermissionError, match="provider source-capture rights unresolved"):
+        source_capture.capture_source_archive(
+            output_dir=tmp_path,
+            client=ForbiddenClient(),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+        )
+    assert not tmp_path.exists()
+
+
+def test_noncanonical_repository_blocks_before_provider_rights(monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "untrusted/fork")
+    monkeypatch.setattr(
+        source_capture,
+        "require_v2_source_capture_access",
+        lambda: pytest.fail("provider/privacy lookup must not run outside canonical repository"),
+    )
+    with pytest.raises(RuntimeError, match="original GitHub repository"):
+        source_capture.read_completed_primary_event_count(
+            object(), now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
+
+def test_main_fails_closed_before_supabase_client_creation_without_live_flag(monkeypatch):
+    monkeypatch.delenv(source_capture.LIVE_ACCESS_ENV, raising=False)
+    monkeypatch.setenv("SUPABASE_URL", "https://example.invalid")
+    monkeypatch.setenv("SUPABASE_KEY", "synthetic-not-a-secret")
+    monkeypatch.setattr(
+        source_capture,
+        "create_client",
+        lambda *_args, **_kwargs: pytest.fail("Supabase client must not be created before the live-access flag"),
+    )
+    with pytest.raises(RuntimeError, match="live current-form source capture is disabled"):
+        source_capture.main()
