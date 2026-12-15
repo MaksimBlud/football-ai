@@ -205,7 +205,17 @@ def prepare_forward_capture(
             "eligible_for_frozen_prospective_cohort": False,
             "no_bet": True,
         }
-        candidates = [a for a in archive_metadata if a["created_at"] < quote_time]
+        candidates = []
+        for archive in archive_metadata:
+            if archive["created_at"] >= quote_time:
+                continue
+            parent_completed_at = archive.get("verified_parent_completed_at_utc")
+            if (
+                parent_completed_at is not None
+                and not parse_utc(parent_completed_at) < quote_time
+            ):
+                continue
+            candidates.append(archive)
         if not candidates:
             rows.append(record)
             continue
@@ -482,5 +492,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()if __name__ == "__main__":
     main()
