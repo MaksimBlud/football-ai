@@ -10286,3 +10286,45 @@ No Supabase write/DDL, paid provider request, production `.pkl` change, model/we
 - Next engineering task: restack the existing #1098→#1101 source-first implementation and quote-reader safeguards onto the current #1119 root plus #1120/#1186 rights/private-storage chain; reconcile #1172 runtime lock, #1094 strict persisted quote time, #1096 full pagination, and exact trigger-path guards; then rerun exact-head CI. Keep live access default-denied throughout. This is a restack task, not a request to create another duplicate source-first implementation.
 
 No changes were made to #1098–#1101, #1119, #1120, #1130, #1172, #1186 or #1187. No PR was merged; main, schedules, model, Supabase and other-agent settings were not changed.
+
+
+## 2026-12-15 18:52 UTC — fresh main, source/quote, Supabase and branch-protection checkpoint
+
+### Repository and main
+
+- GitHub repository visibility: **public**. Default branch: `main`.
+- Fresh branch API read: main is still `84c9f61e0750e73d052a600b201c04a912edb5ae`; it is not protected (`protected=false`, `protection.enabled=false`), and required status-check enforcement is off. This is a repository-settings finding only. No branch protection, ruleset, required-check setting, workflow, schedule, or repository setting was changed.
+- Root hold [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-Draft, mergeable, exact base `84c9f61e0750e73d052a600b201c04a912edb5ae`, exact head `2ad94f559a4e43a65379d9857d7c625e6908bf6f`. Its eight PR-validation runs and separate push regression run are SUCCESS (9 workflow-run records; eight PR validation workflow names). HUMAN-MERGE only. Passing CI is not enforced by branch protection on main.
+- [#1121](https://github.com/MaksimBlud/football-ai/pull/1121) is the documentation branch receiving this checkpoint; its prior exact head `39f0d947bc2274828a6c50320deb22baae56d515` had 7/7 exact-head workflow runs SUCCESS. This new documentation commit requires a fresh exact-head CI result before review.
+
+### Fresh original-V2 runtime (main only; no new run dispatched)
+
+Latest V2 scheduled runs found on main remain:
+
+- [Current-Form Source Capture #49420623933](https://github.com/MaksimBlud/football-ai/actions/runs/49420623933), 2026-12-14 23:34:54 UTC: SUCCESS; 19 tests passed; candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; feature-input gate 140; current-season prior-day source rows 148; ten frozen historical CSVs / eleven source files; zero paid calls and zero Supabase writes. Artifact #16824506079 has GitHub digest `c5c57e5f4cce53bf67dacfcc05d526fc9abe4dbed3a7ced6fe415e34d0c03be5`. It remains quarantined: current main parses the full raw CSV before filtering and archives the raw bytes; do not use this artifact for inference.
+- [Original Forward #49466866004](https://github.com/MaksimBlud/football-ai/actions/runs/49466866004), 2026-12-15 04:56:31 UTC: SUCCESS; 71 tests passed; 3,800 historical rows / ten old-season CSVs attested; `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, forecasts 0, no paid calls or Supabase writes.
+- [Current-Form Forward #49468680062](https://github.com/MaksimBlud/football-ai/actions/runs/49468680062), 2026-12-15 05:09:54 UTC: SUCCESS; 53 tests passed; source artifact #16824506079 / SHA above and parent source job verified; `quotes_seen=0`, `v2_current_form_shadow_captured=0`, target outcomes unread/unscored, paid calls 0, writes 0. Its source archive reports 148 current-season history rows against a 140 capture-time feature-input gate; this is not identity parity and remains quarantined.
+- No later V2 scheduled run appears in the checked schedule-run list through 2026-12-15 18:52 UTC. Both source and original-forward workflows are still reported active; no manual dispatch was made.
+
+### Fresh SELECT-only Supabase metadata (2026-12-15 18:52 UTC)
+
+Only identity/source-clock metadata and pre-match quote chronology were selected. No goals, scores, result codes, odds prices, probabilities, settlement fields, or protected 2026/27 outcome values were selected.
+
+- `SERIE_A / 2026-2027` in `public.league_finished_results`: 153 raw rows / 153 distinct raw fixture identities; 150 canonical identities under the already-frozen V2-local `Atalanta BC → Atalanta` alias; three alias duplicate groups; date span 2026-08-22 through 2026-12-14.
+- Missing/blank `source`: 142/153. Missing `source_updated_at_utc`: 153/153. Latest `persisted_at_utc`: 2026-12-15 09:58:18.790707 UTC. The defaulted persistence clock is not immutable first-observed provenance.
+- `public.odds_snapshots`, Serie A: 625 rows / 63 events; 620 satisfy `snapshot_time_utc < created_at < commence_time_utc`; five are at/after kickoff; zero future events have a strict pre-match snapshot. Latest strict snapshot remains 2026-10-13 14:48:53.042620 UTC.
+- Catalog-only security check: RLS is enabled but not forced on both `league_finished_results` and `odds_snapshots`; neither has a non-internal trigger. Effective `authenticated` TRUNCATE is true on both. The policies observed are service_role SELECT/INSERT on `league_finished_results` and anon SELECT on upcoming product odds. Table privileges do not override RLS row policies, but TRUNCATE is not row-filtered. No grants, policies, triggers, DDL, or rows were changed.
+
+### Frozen model and gates
+
+Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 original features, 20×2 weights, scaler/imputer, training fingerprint/cutoff and feature order remain unchanged. `active_lambda=0` remains the market; `shadow_lambda=1` remains research-only. Historical stability remains FAILED. The separate prospective evaluation gate remains **0/30**; the 140/150 feature-input identity counts do not open it. No Brier/LogLoss superiority claim is available.
+
+### Immediate safe next steps
+
+1. Owner review / HUMAN-MERGE of #1119. Do not treat green checks as enforced branch protection.
+2. Keep live source/quote/inference default-denied until provider-issued rights and private artifact storage are actually approved.
+3. Restack the existing prefix-only parser / filtered archive (#1143/#1144) and quote-time identity-freshness work (#1187) onto the current root/rights/transport chain; do not merge any child standalone or duplicate the implementation.
+4. Preserve source-before-quote, separate raw-response and filtered-archive SHA, canonical identity-set SHA, exact parent-run SHA, and fail-closed rights checks.
+5. Do not read protected target outcomes until the preregistered 30-eligible-prospective-forecast gate is genuinely met.
+
+No main update, PR merge, workflow dispatch, Supabase write/DDL, paid API call, production `.pkl` change, model inference, target-outcome read, schedule change, or other-agent setting change occurred in this checkpoint.
