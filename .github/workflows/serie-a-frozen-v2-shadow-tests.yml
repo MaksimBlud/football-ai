@@ -71,6 +71,7 @@ on:
       - research/v2-reject-pandas-na-date-sentinels-on-1132-20261207-run11
       - research/v2-artifact-catalog-clean-restack-20261213-run11
       - research/v2-original-source-transport-guards-on-1177-20261213-run11
+      - research/v2-bounded-artifact-zip-stream-on-1178-20261213-run11
     paths:
       - "research/locks/market-anchor-v2-forward-py312.lock"
       - "tests/test_serie_a_v2_frozen_runtime_lock.py"
