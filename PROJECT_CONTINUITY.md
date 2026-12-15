@@ -10360,3 +10360,34 @@ Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48f
 5. Only after approved source rights and private storage may real pre-match 19-feature inference resume; retain the 30-eligible-prospective-forecast gate before any target-outcome scoring.
 
 No main update, merge, workflow dispatch, Supabase write/DDL, paid API call, production `.pkl` change, model refit, target-outcome read, schedule change or other-agent setting change occurred in this checkpoint.
+
+
+## 2026-12-15 22:01 UTC — Direct current-form source-entrypoint guard and fresh runtime audit
+
+### New V2-only child PR
+
+- [#1190](https://github.com/MaksimBlud/football-ai/pull/1190) is a Draft child of #1189, based on exact #1189 HEAD `4257c1288a48de80a41e2dd7c5aa57e56428dd96`.
+- Exact final HEAD: `91848c829a633bb45d04a351d3c0a9d86cdb274b`.
+- It closes the remaining direct-call gap in `serie_a_v2_current_form_source_capture.py`: guarded public `capture_source_archive()`, `read_completed_primary_event_count()`, `validate_current_season_csv()`, and CLI `main()` now require the owner live-access flag, exact canonical repository and `refs/heads/main`, then the parent-chain source-capture rights/private-storage check before Supabase, source parsing, provider HTTP, or output creation.
+- The workflow live-access flag remains `false`; this PR does not enable capture. The existing schedule is unchanged.
+- Exact PR validation [#49658064658](https://github.com/MaksimBlud/football-ai/actions/runs/49658064658) SUCCESS on the final HEAD: **135 source/frozen regression tests + 53 provider-rights/privacy tests passed**; production `.pkl` diff guard passed. Earlier superseded test commits exposed two temp-directory assertion mistakes and three synthetic-forward-fixture omissions; both were corrected before the final exact-head run.
+- #1190 remains Draft / HUMAN-MERGE only. It is a security guard restack, not provider authorization and not a live-data run.
+
+### Reconfirmed defects still present on main
+
+- The current-form source collector still calls `pd.read_csv(BytesIO(raw))`, reads `FTR`/goal fields before filtering by capture date, and writes the full unfiltered response bytes to the archive. Main code SHA for the file: `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4`. Actual source run [#49420623933](https://github.com/MaksimBlud/football-ai/actions/runs/49420623933) reports 148 prior-day rows and 140 feature-input identities, but that does not make the full raw CSV artifact safe. Do not use artifact #16824506079 for inference. Existing #1143/#1144 contain the prefix-only parser and filtered-archive remedy; they still need a clean restack/integration.
+- Original Forward main code SHA `5db02cbd1367ed25b994b152acf371421859a014` still calls `fetch_saved_upcoming_serie_a_quotes()` before `discover_archives()` and source verification. Actual run [#49466866004](https://github.com/MaksimBlud/football-ai/actions/runs/49466866004) reports `quotes_seen=0` and `v2_diagnostic_previews_captured=0`. #1188/#1189 fix source-before-quote and complete artifact-catalog verification on the dependent branch chain; neither is merged.
+- Current-form forward [#49468680062](https://github.com/MaksimBlud/football-ai/actions/runs/49468680062) verified the existing source archive but captured zero quotes and zero shadow rows; target outcomes were not read/scored.
+
+### Fresh metadata-only Supabase check
+
+- `public.league_finished_results` identity-only query for Serie A 2026/27 returned **153 rows / 153 unique identities**, dated 2026-08-22 through 2026-12-14. Only `match_date,home_team,away_team` were selected; no score/result/settlement fields.
+- `public.odds_snapshots` returned **625 Serie A snapshots / 63 events**, **620 strict pre-match rows**, and **0 future events with a strict saved pre-match quote**. Latest strict snapshot remains **2026-10-13 14:48:53.042620 UTC**.
+- The feature-input identity threshold is met; the separate prospective outcome-evaluation gate remains **0/30**. No target outcomes were opened.
+- Schema-only inventory still reports RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. No RLS/privilege/DDL changes were made. This is an adjacent database-security issue, not permission to change Supabase.
+
+### Verification limits and next order
+
+- This run's GitHub branch-protection endpoint returned 403 to the connected integration, so the prior `main.protected=false` observation was **not independently reverified** here. Do not claim current enforcement status from this run.
+- Keep the order: #1119 root workflow hold → #1120/#1186 rights/private-storage preflight → #1188/#1189 original source-before-quote/catalog → #1190 direct current-form entrypoint guard; separately restack #1143/#1144 filtered archive and the latest quote-time identity-freshness work without reverting bounded transport.
+- No source/quote live access, paid API, Supabase writes/DDL, model inference, target-outcome reads, production `.pkl` change, main update, merge, schedule change, or other-agent setting change occurred in this checkpoint.
