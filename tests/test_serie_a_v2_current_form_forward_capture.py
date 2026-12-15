@@ -54,6 +54,10 @@ def _allow_synthetic_current_form_forward_rights(monkeypatch):
         direct_access, "require_v2_inference_access",
         lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
     )
+    monkeypatch.setattr(
+        forward_module, "require_v2_live_access",
+        lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
+    )
 
 
 SOURCE_OBSERVED = "2026-10-18T06:25:00+00:00"
