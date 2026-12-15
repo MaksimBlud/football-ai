@@ -3,10 +3,13 @@ import hashlib
 from io import BytesIO
 import json
 from datetime import datetime, timezone
+import sys
+from types import SimpleNamespace
 import zipfile
 
 import pytest
 
+import serie_a_v2_forward_capture as forward_capture
 from serie_a_v2_frozen_shadow_preview import parse_utc
 
 from serie_a_v2_live_diagnostic_report import _source_codes, PUBLIC_BASE
@@ -14,11 +17,23 @@ from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_forward_capture import (
     ARTIFACT_NAME, ARCHIVE_REPORT, SOURCE_DIR,
     discover_archives, prepare_forward_capture, verify_source_run,
-    SOURCE_WORKFLOW_PATH,
+    capture_forward_with_source_preflight, SOURCE_WORKFLOW_PATH,
 )
 
 NOW = datetime(2026, 10, 14, 7, 0, tzinfo=timezone.utc)
 AFTER_CAPTURE = datetime(2026, 10, 14, 6, 0, tzinfo=timezone.utc)
+
+_REAL_REQUIRE_V2_FORWARD_ACCESS = forward_capture.require_v2_forward_access
+
+
+@pytest.fixture(autouse=True)
+def _allow_only_synthetic_forward_access(monkeypatch):
+    """All fixture callbacks are synthetic; live source/quote access stays denied."""
+    monkeypatch.setattr(
+        forward_capture,
+        "require_v2_forward_access",
+        lambda: {"status": "SYNTHETIC_TEST_ONLY"},
+    )
 
 
 def quote(ts="2026-10-14T06:00:00Z"):
@@ -256,3 +271,265 @@ def test_catalog_rejects_missing_parent_run_identity_even_with_valid_digest():
     with pytest.raises(ValueError,match="missing GitHub parent run identity"):
         discover_archives(token="test-token",
                           get=lambda url,headers,timeout:Response())
+
+
+def _source_preflight_metadata():
+    return {
+        "artifact_id": 123,
+        "run_id": 456,
+        "head_sha": "a" * 40,
+        "created_at": datetime(2026, 10, 13, 15, 0, tzinfo=timezone.utc),
+        "sha256": "b" * 64,
+    }
+
+
+def _source_preflight_parent():
+    return {
+        "run_id": 456,
+        "run_head_sha": "a" * 40,
+        "workflow_path": SOURCE_WORKFLOW_PATH,
+        "run_completed_at_utc": "2026-10-13T15:01:00Z",
+    }
+
+
+def _source_preflight_proof():
+    return {
+        "source_archive_prequote_ready": 1,
+        "github_digest_matched": True,
+        "archived_csv_count": 10,
+        "historical_match_rows": 3800,
+        "original_candidate_sha256": FROZEN_SHA,
+        "quotes_checked": 0,
+        "eligible_for_frozen_prospective_cohort": False,
+        "no_bet": True,
+    }
+
+
+def test_source_first_preflight_verifies_parent_and_exact_zip_before_quote_read(monkeypatch):
+    events = []
+    metadata = _source_preflight_metadata()
+    parent = _source_preflight_parent()
+    raw = b"synthetic-source-zip"
+
+    def verify_parent(archive, at):
+        events.append("verify_parent")
+        assert archive == metadata
+        assert at == NOW
+        return parent
+
+    def load_archive(artifact_id):
+        events.append("load_archive")
+        assert artifact_id == 123
+        return raw
+
+    def verify_zip(path, quotes, **kwargs):
+        events.append("verify_zip")
+        assert quotes == []
+        assert kwargs["github_artifact_sha256"] == "b" * 64
+        assert kwargs["as_of_utc"] == NOW
+        return _source_preflight_proof()
+
+    def fetch_quotes():
+        events.append("read_quotes")
+        return [quote()]
+
+    def prepare(quotes, archives, **kwargs):
+        events.append("prepare")
+        assert quotes == [quote()]
+        assert len(archives) == 1
+        assert archives[0]["verified_parent_completed_at_utc"] == parse_utc(parent["run_completed_at_utc"]).isoformat()
+        assert kwargs["load_archive"](123) == raw
+        assert kwargs["verify_parent_run"](
+            archives[0], parse_utc("2026-10-14T06:00:00Z")
+        ) == parent
+        return {
+            "mode": "RESTORED_ORIGINAL_V2_RESEARCH_ONLY_NO_BET",
+            "quotes_seen": 1,
+            "future_quotes_checked": 1,
+            "v2_diagnostic_previews_captured": 0,
+            "blocked_no_prior_source": 1,
+            "eligible_for_frozen_prospective_cohort": False,
+            "paid_provider_calls": 0,
+            "supabase_writes": 0,
+            "no_bet": True,
+        }
+
+    monkeypatch.setattr(forward_capture, "verify_archive", verify_zip)
+    monkeypatch.setattr(forward_capture, "prepare_forward_capture", prepare)
+
+    report = capture_forward_with_source_preflight(
+        [metadata],
+        as_of_utc=NOW,
+        fetch_quotes=fetch_quotes,
+        load_archive=load_archive,
+        verify_parent_run=verify_parent,
+    )
+
+    assert events == ["verify_parent", "load_archive", "verify_zip", "read_quotes", "prepare"]
+    assert report["source_preflight"]["verified"] is True
+    assert report["source_preflight"]["quotes_read_after_source_preflight"] is True
+    assert report["source_preflight"]["original_candidate_sha256"] == FROZEN_SHA
+    assert report["quote_read_skipped"] is False
+    assert report["no_bet"] is True
+
+
+def test_source_first_preflight_without_archive_never_reads_quotes():
+    reads = []
+    with pytest.raises(RuntimeError, match="no original V2 source archive before quote read"):
+        capture_forward_with_source_preflight(
+            [],
+            as_of_utc=NOW,
+            fetch_quotes=lambda: reads.append("quote") or [],
+            load_archive=lambda _: pytest.fail("no source archive may be downloaded"),
+            verify_parent_run=lambda *_: pytest.fail("no parent may be checked"),
+        )
+    assert reads == []
+
+
+def test_source_first_preflight_bad_digest_never_reads_quotes(monkeypatch):
+    events = []
+    metadata = _source_preflight_metadata()
+
+    def bad_proof(*args, **kwargs):
+        events.append("verify_zip")
+        return {**_source_preflight_proof(), "github_digest_matched": False}
+
+    monkeypatch.setattr(forward_capture, "verify_archive", bad_proof)
+    with pytest.raises(ValueError, match="source archive preflight is incomplete"):
+        capture_forward_with_source_preflight(
+            [metadata],
+            as_of_utc=NOW,
+            fetch_quotes=lambda: events.append("read_quotes") or [],
+            load_archive=lambda _: events.append("load_archive") or b"zip",
+            verify_parent_run=lambda *_: _source_preflight_parent(),
+        )
+    assert events == ["load_archive", "verify_zip"]
+
+
+def test_forward_access_defaults_to_denied_before_provider_or_private_storage_check(monkeypatch):
+    monkeypatch.setattr(
+        forward_capture, "require_v2_forward_access", _REAL_REQUIRE_V2_FORWARD_ACCESS
+    )
+    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+    monkeypatch.setattr(
+        forward_capture,
+        "require_v2_workflow_access",
+        lambda: pytest.fail("provider/privacy preflight must not run while explicit hold is closed"),
+    )
+    with pytest.raises(PermissionError, match="MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=true"):
+        forward_capture.require_v2_forward_access()
+
+
+def test_explicit_live_flag_still_requires_provider_and_private_storage_preflight(monkeypatch):
+    monkeypatch.setattr(
+        forward_capture, "require_v2_forward_access", _REAL_REQUIRE_V2_FORWARD_ACCESS
+    )
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+
+    def denied():
+        raise PermissionError("provider or private storage clearance missing")
+
+    monkeypatch.setattr(forward_capture, "require_v2_workflow_access", denied)
+    with pytest.raises(PermissionError, match="provider or private storage clearance missing"):
+        forward_capture.require_v2_forward_access()
+
+
+def test_main_uses_source_first_helper_and_keeps_supabase_quote_reader_lazy(monkeypatch, tmp_path):
+    events = []
+    monkeypatch.setenv("GITHUB_REPOSITORY", forward_capture.REPOSITORY)
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-github-token")
+    monkeypatch.setattr(sys, "argv", [
+        "serie_a_v2_forward_capture.py",
+        "--output", str(tmp_path / "forward.json"),
+        "--sources-output-dir", str(tmp_path / "sources"),
+    ])
+    monkeypatch.setitem(sys.modules, "database", SimpleNamespace(supabase=object()))
+    monkeypatch.setattr(
+        forward_capture,
+        "require_v2_forward_access",
+        lambda: events.append("rights_preflight") or {"status": "SYNTHETIC_TEST_ONLY"},
+    )
+    monkeypatch.setattr(
+        forward_capture,
+        "discover_archives",
+        lambda *, token: events.append("discover_source_metadata") or [],
+    )
+    monkeypatch.setattr(
+        forward_capture,
+        "fetch_saved_upcoming_serie_a_quotes",
+        lambda client, *, now: events.append("read_saved_quotes") or [],
+    )
+
+    def fake_source_first(archives, **kwargs):
+        assert archives == []
+        events.append("source_first_helper")
+        assert callable(kwargs["fetch_quotes"])
+        quotes = kwargs["fetch_quotes"]()
+        assert quotes == []
+        return {
+            "mode": "RESTORED_ORIGINAL_V2_RESEARCH_ONLY_NO_BET",
+            "quotes_seen": 0,
+            "future_quotes_checked": 0,
+            "v2_diagnostic_previews_captured": 0,
+            "blocked_no_prior_source": 0,
+            "eligible_for_frozen_prospective_cohort": False,
+            "paid_provider_calls": 0,
+            "supabase_writes": 0,
+            "no_bet": True,
+            "source_preflight": {"verified": True},
+        }
+
+    monkeypatch.setattr(forward_capture, "capture_forward_with_source_preflight", fake_source_first)
+    forward_capture.main()
+
+    assert events == [
+        "rights_preflight",
+        "discover_source_metadata",
+        "source_first_helper",
+        "read_saved_quotes",
+    ]
+    saved = json.loads((tmp_path / "forward.json").read_text(encoding="utf-8"))
+    assert saved["source_preflight"]["verified"] is True
+
+
+def test_main_default_deny_stops_before_source_metadata_or_supabase(monkeypatch, tmp_path):
+    events = []
+    monkeypatch.setattr(
+        forward_capture, "require_v2_forward_access", _REAL_REQUIRE_V2_FORWARD_ACCESS
+    )
+    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+    monkeypatch.setenv("GITHUB_REPOSITORY", forward_capture.REPOSITORY)
+    monkeypatch.setattr(sys, "argv", [
+        "serie_a_v2_forward_capture.py",
+        "--output", str(tmp_path / "forward.json"),
+        "--sources-output-dir", str(tmp_path / "sources"),
+    ])
+    monkeypatch.setattr(
+        forward_capture,
+        "discover_archives",
+        lambda **_: events.append("discover") or pytest.fail("source metadata must not be read"),
+    )
+    with pytest.raises(PermissionError, match="MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=true"):
+        forward_capture.main()
+    assert events == []
+
+
+def test_forward_v2_blocks_quote_when_source_parent_finished_after_quote_before_zip_read():
+    raw, metadata = make_source_archive()
+    metadata[0]["verified_parent_completed_at_utc"] = "2026-10-14T06:01:00Z"
+    downloads = []
+
+    report = prepare_forward_capture(
+        [quote("2026-10-14T06:00:00Z")],
+        metadata,
+        as_of_utc=NOW,
+        load_archive=lambda _: downloads.append(True) or raw,
+        verify_parent_run=lambda *_: pytest.fail(
+            "a source parent completed after the quote must be blocked before archive load"
+        ),
+    )
+
+    assert downloads == []
+    assert report["v2_diagnostic_previews_captured"] == 0
+    assert report["blocked_no_prior_source"] == 1
+    assert report["rows"][0]["status"] == "NO_EARLIER_SOURCE_ARCHIVE"
