@@ -621,8 +621,8 @@ def test_current_form_source_capture_rejects_noncanonical_context_before_rights_
     monkeypatch.setenv("GITHUB_REPOSITORY", repository)
     monkeypatch.setenv("GITHUB_REF", ref)
     monkeypatch.setattr(
-        source_capture,
-        "require_current_form_source_capture_access",
+        source_capture.direct_access,
+        "require_v2_source_capture_access",
         lambda: calls.append("rights"),
     )
 
@@ -653,8 +653,8 @@ def test_current_form_identity_metadata_reader_rejects_noncanonical_context_befo
     monkeypatch.setenv("GITHUB_REPOSITORY", "MaksimBlud/football-ai")
     monkeypatch.setenv("GITHUB_REF", "refs/heads/research/untrusted")
     monkeypatch.setattr(
-        source_capture,
-        "require_current_form_source_capture_access",
+        source_capture.direct_access,
+        "require_v2_source_capture_access",
         lambda: calls.append("rights"),
     )
 
