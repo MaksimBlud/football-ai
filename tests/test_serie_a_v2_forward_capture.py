@@ -337,7 +337,7 @@ def test_source_first_preflight_verifies_parent_and_exact_zip_before_quote_read(
         events.append("prepare")
         assert quotes == [quote()]
         assert len(archives) == 1
-        assert archives[0]["verified_parent_completed_at_utc"] == parent["run_completed_at_utc"]
+        assert archives[0]["verified_parent_completed_at_utc"] == parse_utc(parent["run_completed_at_utc"]).isoformat()
         assert kwargs["load_archive"](123) == raw
         assert kwargs["verify_parent_run"](
             archives[0], parse_utc("2026-10-14T06:00:00Z")
