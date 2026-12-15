@@ -10206,3 +10206,15 @@ Project `besxwboamipygwvrsblz` is ACTIVE_HEALTHY. Both queries were SELECT-only 
 ### Scientific status and safety
 
 No new prospective quote or shadow forecast was captured. No target outcomes were read or scored. No independent prospective Brier/LogLoss exists; no superiority claim is supported. No paid provider request, Supabase write/DDL, production `.pkl` change, main update, merge, schedule change, bet, publication, refit, threshold tuning, or other-agent setting change occurred. Do not dispatch another live source/forward run while rights/private-storage authorization and the root hold remain unresolved.
+
+
+### Critical current-main current-form parser correction — 2026-12-15 10:56 UTC
+
+A fresh source-code read on the unchanged main SHA confirms that the successful 2026-12-14/15 Current-Form runs cannot be described as proof that same-day/future protected result fields were never opened:
+
+- Main `serie_a_v2_current_form_source_capture.py` blob `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4` calls `pd.read_csv(BytesIO(raw))` on the entire current-season response before date filtering, then reads `FTR` for the full frame. `capture_source_archive()` subsequently writes the **entire raw response** with `current_path.write_bytes(raw)` and parses it again for the source-row count.
+- Main `serie_a_v2_current_form_forward_capture.py` blob `326ac1921ce901a31aa6d73e6cbddb0782071964` uses `z.read(CURRENT_FILENAME)` to read the full archived current-season CSV before validation.
+- Therefore `target_outcomes_read=false` / `target_outcomes_scored=false` in the workflow summaries are not sufficient evidence of outcome-free processing. The feature-input identity gate had passed at 140, but the code still parsed same-day/future CSV result tails that are not lawful lagged inputs at capture time. The 2026-12-14 artifact `16824506079` and dependent main forward output are quarantined/unusable for prospective V2 inference/evaluation. This audit did **not** download/open either artifact or inspect any result values.
+- The secure current-form source implementation inherited by #1187 is materially different: branch blob `de79cca531426fffd2ebfa30a7c9e4e8a20cff65` reads the date prefix first and never passes same-day/future row tails to `csv.reader`; it hashes the raw response but archives only filtered prior-day rows, requires exact Supabase/CSV fixture-identity set equality, and pins both identity-set digests in the manifest. Its synthetic sentinel regression proves future result tokens never reach the result parser. This is offline branch evidence only, not a live deployment or permission to capture Football-Data.
+- Do not dispatch the current main current-form source/forward workflow again. Keep live access default-denied until root hold, provider rights, private artifact storage, and the secure source chain are manually reviewed in order.
+
