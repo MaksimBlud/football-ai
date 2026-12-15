@@ -1011,7 +1011,8 @@ def test_current_form_forward_cli_reads_saved_supabase_quotes_only_after_source_
         calls.append("identity_gate")
         return synthetic_current_gate_identities()
 
-    def read_saved_quotes(_client, *, now):
+    def read_saved_quotes(_client, *, now, _authorization=None):
+        assert _authorization is forward_module._SAVED_QUOTE_READER_AUTHORITY
         calls.append("saved_quotes")
         return [saved_quote]
 
