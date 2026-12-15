@@ -54,8 +54,10 @@ def _allow_synthetic_current_form_forward_rights(monkeypatch):
         direct_access, "require_v2_inference_access",
         lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
     )
+    import serie_a_v2_forward_capture as original_forward_module
     monkeypatch.setattr(
-        forward_module, "require_v2_live_access",
+        original_forward_module,
+        "require_v2_workflow_access",
         lambda: {"access_scope": "SYNTHETIC_TEST_ONLY"},
     )
 
@@ -1184,6 +1186,33 @@ def test_current_form_forward_direct_helpers_require_owner_hold_before_rights_or
             load_archive=lambda *_args, **_kwargs: pytest.fail("archive callback ran while live access was held"),
             verify_parent_run=lambda *_args, **_kwargs: pytest.fail("parent callback ran while live access was held"),
         )
+
+
+def test_current_form_forward_rejects_noncanonical_context_before_provider_rights(monkeypatch):
+    cases = [
+        ("untrusted/fork", "refs/heads/main", "original GitHub repository"),
+        ("MaksimBlud/football-ai", "refs/heads/research/untrusted", "run from main"),
+    ]
+    for repository, ref, message in cases:
+        monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+        monkeypatch.setenv("GITHUB_REPOSITORY", repository)
+        monkeypatch.setenv("GITHUB_REF", ref)
+        monkeypatch.setattr(
+            direct_access, "require_v2_source_capture_access",
+            lambda: pytest.fail("provider source rights must not be checked outside canonical main"),
+        )
+        monkeypatch.setattr(
+            direct_access, "require_v2_inference_access",
+            lambda: pytest.fail("provider inference rights must not be checked outside canonical main"),
+        )
+        untouched = _UntouchableForwardInput()
+        with pytest.raises(RuntimeError, match=message):
+            forward_module.prepare_forward_capture(
+                untouched, untouched,
+                as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+                load_archive=lambda *_args, **_kwargs: pytest.fail("archive callback ran outside canonical main"),
+                verify_parent_run=lambda *_args, **_kwargs: pytest.fail("parent callback ran outside canonical main"),
+            )
 
 
 @pytest.mark.parametrize(
