@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import re
 from typing import Any, Mapping
+from urllib.parse import urlsplit
 import zipfile
 
 import pandas as pd
@@ -24,17 +25,7 @@ from serie_a_v2_artifact_catalog import validate_artifact_catalog_page
 
 import market_anchor_v2_direct_access as direct_access
 
-from serie_a_v2_forward_capture import (
-    EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
-    QUOTE_CAPTURE_JOB_NAME,
-    QUOTE_CAPTURE_WORKFLOW_NAME,
-    QUOTE_CAPTURE_WORKFLOW_PATH,
-    _quote_row_sha256,
-    _ORIGINAL_FORWARD_INTERNAL_AUTHORITY,
-    _validated_artifact_download_location,
-    discover_quote_capture_runs,
-    require_v2_live_access,
-)
+from serie_a_v2_forward_capture import require_v2_forward_access
 
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
 from serie_a_v2_asof_feature_manifest import build_manifest
@@ -64,7 +55,52 @@ SOURCE_CAPTURE_JOB_NAME = "capture-current-form"
 EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1 = "ce9d870c946e11397fc359ada174d7f9158eeccd"
 EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "53ee2d7399df10433a2bf0b2a2a33cc7dbcfcfaa"
 SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V1"
+QUOTE_CAPTURE_WORKFLOW_PATH = ".github/workflows/serie-a-odds-snapshots.yml"
+QUOTE_CAPTURE_WORKFLOW_NAME = "Serie A Odds Snapshots"
+EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1 = "ead2904052bf416472c763dca200cf77b8bdbe8d"
+QUOTE_CAPTURE_JOB_NAME = "snapshot"
+_ORIGINAL_FORWARD_INTERNAL_AUTHORITY = object()
+require_v2_live_access = require_v2_forward_access
 MAX_QUOTE_AGE = timedelta(hours=24)
+
+
+def _quote_row_sha256(row: dict) -> str:
+    if not isinstance(row, dict):
+        raise ValueError("saved quote row must be an object before hashing")
+    canonical = json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _validated_artifact_download_location(location: Any) -> str:
+    if not isinstance(location, str) or not location or len(location) > 4096:
+        raise ValueError("GitHub artifact redirect Location is missing or invalid")
+    try:
+        parsed = urlsplit(location)
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("GitHub artifact redirect Location is malformed") from exc
+    host = (parsed.hostname or "").lower()
+    if (
+        parsed.scheme != "https"
+        or port not in (None, 443)
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.fragment
+        or not re.fullmatch(r"productionresultssa\\d+\\.blob\\.core\\.windows\\.net", host)
+        or not parsed.path.startswith("/actions-results/")
+        or not parsed.query
+        or any(part in {".", ".."} for part in parsed.path.split("/"))
+    ):
+        raise ValueError("GitHub artifact redirect origin or URL shape is not allowed")
+    return location
+
+
+def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
+    """Disabled: this would inspect a paid odds-snapshot workflow; never dispatch it."""
+    raise RuntimeError(
+        "paid Serie A Odds Snapshots workflow discovery is disabled; "
+        "use only already-saved Supabase quotes after source preflight"
+    )
 MAX_SOURCE_AGE = timedelta(hours=24)
 MAX_ARCHIVE_BYTES = 16_000_000
 MAX_ARCHIVE_CSV_MEMBER_BYTES = 2_000_000
@@ -96,11 +132,7 @@ def _fetch_saved_quotes_after_source_preflight(
 ) -> list[dict]:
     """Read saved quotes only for the guarded current-form source-first orchestrator."""
     _require_forward_internal_authority(_authorization)
-    return fetch_saved_upcoming_serie_a_quotes(
-        client,
-        now=now,
-        _authorization=_ORIGINAL_FORWARD_INTERNAL_AUTHORITY,
-    )
+    return fetch_saved_upcoming_serie_a_quotes(client, now=now)
 
 
 _FORWARD_INTERNAL_AUTHORITY = object()
@@ -1004,6 +1036,7 @@ def prepare_forward_capture(
     load_archive,
     verify_parent_run,
     quote_capture_runs: list[dict] | None = None,
+    use_saved_quote_rows: bool = False,
     current_gate_identities: set[tuple[str, str, str]] | None = None,
     write_sources_to: Path | None = None,
 ) -> dict:
@@ -1014,7 +1047,12 @@ def prepare_forward_capture(
     # Validate every persisted quote before creating output directories or
     # verifying/downloading any source archive.
     latest_quotes = _latest_quotes(quotes, now=now)
-    verified_quote_runs = _validated_quote_capture_runs(quote_capture_runs)
+    if use_saved_quote_rows:
+        if quote_capture_runs not in (None, []):
+            raise ValueError("saved-row quote mode cannot accept odds-snapshot workflow runs")
+        verified_quote_runs = None
+    else:
+        verified_quote_runs = _validated_quote_capture_runs(quote_capture_runs)
     if write_sources_to is not None:
         write_sources_to.mkdir(parents=True, exist_ok=True)
     report_rows = []
@@ -1027,6 +1065,7 @@ def prepare_forward_capture(
         "NO_FEATURES": 0,
         "ALL_FEATURES_MEDIAN_IMPUTED": 0,
         "QUOTE_CAPTURE_RUN_UNVERIFIED": 0,
+        "QUOTE_ROW_TIME_INVALID": 0,
         "CURRENT_FORM_SOURCE_IDENTITY_STALE": 0,
     }
     cache: dict[int, tuple[pd.DataFrame, dict]] = {}
@@ -1079,24 +1118,39 @@ def prepare_forward_capture(
             report_rows.append({**base, "status": status, "source_error": source_error, "v2_preview": None})
             continue
         parent_completed = parse_utc(parent["run_completed_at_utc"])
-        matching_runs = [
-            run for run in verified_quote_runs
-            if parent_completed < run["job_started_at"] < quote_time
-            < created_at < run["job_completed_at"]
-        ]
-        if len(matching_runs) > 1:
-            raise ValueError("saved current-form quote matches multiple successful collector runs")
-        if not matching_runs:
-            blocked["QUOTE_CAPTURE_RUN_UNVERIFIED"] += 1
-            report_rows.append({
-                **base,
-                "status": "QUOTE_CAPTURE_RUN_UNVERIFIED",
-                "source_artifact_id": selected["artifact_id"],
-                "source_parent_completed_at_utc": parent_completed.isoformat(),
-                "v2_preview": None,
-            })
-            continue
-        quote_run = matching_runs[0]
+        quote_run = None
+        if verified_quote_runs is None:
+            # Existing persisted snapshots only: never dispatch or discover the
+            # paid odds-snapshot workflow from this research forward path.
+            if not (parent_completed < quote_time <= created_at < kickoff):
+                blocked["QUOTE_ROW_TIME_INVALID"] += 1
+                report_rows.append({
+                    **base,
+                    "status": "QUOTE_ROW_TIME_INVALID",
+                    "source_artifact_id": selected["artifact_id"],
+                    "source_parent_completed_at_utc": parent_completed.isoformat(),
+                    "v2_preview": None,
+                })
+                continue
+        else:
+            matching_runs = [
+                run for run in verified_quote_runs
+                if parent_completed < run["job_started_at"] < quote_time
+                < created_at < run["job_completed_at"]
+            ]
+            if len(matching_runs) > 1:
+                raise ValueError("saved current-form quote matches multiple successful collector runs")
+            if not matching_runs:
+                blocked["QUOTE_CAPTURE_RUN_UNVERIFIED"] += 1
+                report_rows.append({
+                    **base,
+                    "status": "QUOTE_CAPTURE_RUN_UNVERIFIED",
+                    "source_artifact_id": selected["artifact_id"],
+                    "source_parent_completed_at_utc": parent_completed.isoformat(),
+                    "v2_preview": None,
+                })
+                continue
+            quote_run = matching_runs[0]
         artifact_id = selected["artifact_id"]
         if artifact_id not in cache:
             raw = load_archive(artifact_id)
@@ -1234,11 +1288,20 @@ def prepare_forward_capture(
         "eligible_for_current_form_forward_shadow": scored > 0,
         "eligible_for_product_publication": False,
         "no_bet": True,
-        "quote_capture_run_provenance_required": True,
-        "quote_capture_workflow_blob_sha1": EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
-        "quote_capture_runs_verified": len(verified_quote_runs),
-        "quote_capture_run_ids": [run["run_id"] for run in verified_quote_runs],
-        "quotes_blocked_without_verified_capture_run": blocked["QUOTE_CAPTURE_RUN_UNVERIFIED"],
+        "quote_capture_run_provenance_required": verified_quote_runs is not None,
+        "quote_capture_workflow_blob_sha1": (
+            EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1 if verified_quote_runs is not None else None
+        ),
+        "quote_capture_runs_verified": len(verified_quote_runs) if verified_quote_runs is not None else 0,
+        "quote_capture_run_ids": [run["run_id"] for run in verified_quote_runs] if verified_quote_runs is not None else [],
+        "quotes_blocked_without_verified_capture_run": (
+            blocked["QUOTE_CAPTURE_RUN_UNVERIFIED"] if verified_quote_runs is not None else 0
+        ),
+        "quote_provenance_mode": (
+            "SAVED_SUPABASE_ROW_TIMESTAMPS" if verified_quote_runs is None
+            else "VERIFIED_MANUAL_COLLECTOR_RUN"
+        ),
+        "quote_read_after_source_preflight": True,
         "current_gate_metadata_fields_read": (
             ["match_date", "home_team", "away_team"]
             if current_gate_identities is not None else []
@@ -1290,7 +1353,7 @@ def main() -> None:
     )
     # Authenticate the latest source artifact and parent before quote-run discovery
     # or saved-quote access. Only this preverified source artifact can be used below.
-    quote_capture_runs = []
+    quote_capture_runs = None
     quotes = []
     current_gate_identities = None
     quote_read_skipped = True
@@ -1313,26 +1376,17 @@ def main() -> None:
             if not isinstance(preverified_parent, dict):
                 raise ValueError("verified latest source artifact lacks its authenticated parent run")
             source_parent_completed = parse_utc(preverified_parent["run_completed_at_utc"])
-            discovered_quote_runs = discover_quote_capture_runs(token=token)
-            quote_capture_runs = [
-                run for run in discovered_quote_runs
-                if run["job_started_at"] > source_parent_completed
-            ]
-            # No successful pinned collector job after source completion means no
-            # Supabase initialization and no saved-quote read.
-            if quote_capture_runs:
-                from supabase import create_client
-                client = create_client(url, key)
-                # Identity-only metadata is read after source authentication and
-                # before saved quotes; no score/result columns are selected.
-                current_gate_identities = read_current_gate_identities(client, now=now)
-                quotes = _fetch_saved_quotes_after_source_preflight(
-                    client, now=now, _authorization=_FORWARD_INTERNAL_AUTHORITY
-                )
-                quote_read_skipped = False
-                quote_read_skip_reason = None
-            else:
-                quote_read_skip_reason = "NO_POST_SOURCE_COLLECTOR_RUN"
+            # Existing saved Supabase snapshots are read only after the latest
+            # source artifact and its parent run have both been authenticated.
+            # No odds-snapshot workflow is dispatched or discovered here.
+            from supabase import create_client
+            client = create_client(url, key)
+            current_gate_identities = read_current_gate_identities(client, now=now)
+            quotes = _fetch_saved_quotes_after_source_preflight(
+                client, now=now, _authorization=_FORWARD_INTERNAL_AUTHORITY
+            )
+            quote_read_skipped = False
+            quote_read_skip_reason = None
 
     def verify_preverified_parent(archive: Mapping[str, Any], *, quote_time: datetime) -> dict:
         if selected_archive_id is None or archive.get("artifact_id") != selected_archive_id:
@@ -1351,6 +1405,7 @@ def main() -> None:
         load_archive=load_cached_archive,
         verify_parent_run=verify_preverified_parent,
         quote_capture_runs=quote_capture_runs,
+        use_saved_quote_rows=True,
         current_gate_identities=current_gate_identities,
         write_sources_to=None,
     )
@@ -1358,8 +1413,9 @@ def main() -> None:
     report["quote_read_skipped"] = quote_read_skipped
     report["quote_read_skip_reason"] = quote_read_skip_reason
     report["quotes_read_from_supabase"] = len(quotes)
-    report["quote_capture_runs_verified_after_source"] = len(quote_capture_runs)
-    report["quote_capture_run_ids"] = [run["run_id"] for run in quote_capture_runs]
+    report["quote_capture_runs_verified_after_source"] = 0
+    report["quote_capture_run_ids"] = []
+    report["quote_read_mode"] = "SAVED_SUPABASE_QUOTES_AFTER_SOURCE_PREFLIGHT"
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
                            encoding="utf-8")
