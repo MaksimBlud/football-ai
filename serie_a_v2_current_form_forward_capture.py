@@ -110,8 +110,12 @@ OLD_CUTOFF = pd.Timestamp("2026-07-01")
 
 
 def _require_current_form_forward_rights() -> dict:
-    """Require owner live hold, distinct provider scopes, and private artifact storage."""
+    """Require owner opt-in and canonical repository/main before provider or input access."""
     require_v2_live_access()
+    if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
+        raise RuntimeError("current-form forward capture must run in the original GitHub repository")
+    if os.environ.get("GITHUB_REF") != "refs/heads/main":
+        raise RuntimeError("current-form V2 source/forecast workflow must run from main")
     source_capture = direct_access.require_v2_source_capture_access()
     inference = direct_access.require_v2_inference_access()
     return {"source_capture": source_capture, "inference": inference}
