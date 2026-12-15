@@ -1011,7 +1011,8 @@ def test_current_form_forward_cli_reads_saved_supabase_quotes_only_after_source_
         calls.append("identity_gate")
         return synthetic_current_gate_identities()
 
-    def read_saved_quotes(_client, *, now):
+    def read_saved_quotes(_client, *, now, _authorization=None):
+        assert _authorization is forward_module._SAVED_QUOTE_READER_AUTHORITY
         calls.append("saved_quotes")
         return [saved_quote]
 
@@ -1411,26 +1412,70 @@ def test_unchecked_current_form_forward_helpers_require_internal_capability_befo
 
 
 
-def test_current_form_quote_reader_uses_only_saved_row_reader_after_internal_preflight(monkeypatch):
+def test_current_form_quote_reader_bridges_to_original_forward_capability(monkeypatch):
+    import serie_a_v2_forward_capture as original_forward
+
     calls = []
-    client = object()
     now = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
 
-    def fake_reader(received_client, *, now):
-        calls.append((received_client, now))
-        return []
+    class Response:
+        data = []
+
+    class Query:
+        def select(self, fields):
+            calls.append(("select", fields))
+            return self
+
+        def eq(self, key, value):
+            calls.append(("eq", key, value))
+            return self
+
+        def gt(self, key, value):
+            calls.append(("gt", key, value))
+            return self
+
+        def order(self, key, **kwargs):
+            calls.append(("order", key, kwargs))
+            return self
+
+        def limit(self, value):
+            calls.append(("limit", value))
+            return self
+
+        def execute(self):
+            calls.append(("execute",))
+            return Response()
+
+    class Client:
+        def table(self, name):
+            calls.append(("table", name))
+            return Query()
+
+    def allow_original_forward_rights():
+        calls.append(("rights",))
 
     monkeypatch.setattr(
-        forward_module, "fetch_saved_upcoming_serie_a_quotes", fake_reader
+        original_forward, "require_v2_forward_access", allow_original_forward_rights
+    )
+    assert (
+        forward_module._SAVED_QUOTE_READER_AUTHORITY
+        is original_forward._ORIGINAL_FORWARD_INTERNAL_AUTHORITY
     )
     assert forward_module._fetch_saved_quotes_after_source_preflight(
-        client, now=now, _authorization=forward_module._FORWARD_INTERNAL_AUTHORITY
+        Client(),
+        now=now,
+        _authorization=forward_module._FORWARD_INTERNAL_AUTHORITY,
     ) == []
-    assert calls == [(client, now)]
+    assert calls[0] == ("rights",)
+    assert calls[1] == ("table", "odds_snapshots")
+    assert calls[-1] == ("execute",)
+    assert ("eq", "league", "SERIE_A") in calls
+    assert ("gt", "commence_time_utc", now.isoformat()) in calls
+    assert ("order", "id", {"desc": True}) in calls
 
     calls.clear()
     with pytest.raises(PermissionError, match="unchecked current-form forward helper"):
-        forward_module._fetch_saved_quotes_after_source_preflight(client, now=now)
+        forward_module._fetch_saved_quotes_after_source_preflight(Client(), now=now)
     assert calls == []
 
 

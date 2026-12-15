@@ -15,6 +15,7 @@ on:
       - research/v2-current-form-filtered-source-restack-on-1190-20261215-run11
       - research/v2-frozen-shadow-source-first-restack-on-1191-20261215-run11
       - research/v2-saved-quote-pagination-restack-on-1192-20261215-run11
+      - research/v2-current-form-quote-capability-bridge-on-1193-20261215-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
@@ -79,6 +80,7 @@ on:
       - research/v2-current-form-direct-entrypoint-rights-on-1189-20261215-run11
       - research/v2-current-form-filtered-source-restack-on-1190-20261215-run11
       - research/v2-frozen-shadow-source-first-restack-on-1191-20261215-run11
+      - research/v2-saved-quote-pagination-restack-on-1192-20261215-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
