@@ -78,11 +78,16 @@ def _read_bounded_public_csv(response, *, max_bytes: int | None = None) -> bytes
     if not hasattr(headers, "get"):
         raise ValueError("historical CSV response headers are malformed")
     declared_length = headers.get("Content-Length")
+    expected_length = None
+    content_encoding = str(headers.get("Content-Encoding", "identity") or "identity").strip().lower()
     if declared_length is not None:
         token = str(declared_length).strip()
         if not token.isascii() or not token.isdecimal():
             raise ValueError("historical CSV response has invalid Content-Length")
-        if int(token) > max_bytes:
+        expected_length = int(token)
+        if expected_length <= 0:
+            raise ValueError("historical CSV response has empty Content-Length")
+        if expected_length > max_bytes:
             raise ValueError("historical CSV response exceeds byte limit")
     iterator = getattr(response, "iter_content", None)
     if not callable(iterator):
@@ -98,6 +103,15 @@ def _read_bounded_public_csv(response, *, max_bytes: int | None = None) -> bytes
         body.extend(chunk)
     if not body:
         raise ValueError("historical CSV response is empty")
+    # requests.iter_content returns decoded bytes. Compare Content-Length only
+    # for identity-encoded bodies; compressed transfer lengths describe a
+    # different byte sequence and are already bounded by the decoded-byte cap.
+    if (
+        expected_length is not None
+        and content_encoding in ("", "identity")
+        and len(body) != expected_length
+    ):
+        raise ValueError("historical CSV response Content-Length mismatch")
     return bytes(body)
 
 
