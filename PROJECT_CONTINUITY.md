@@ -10522,3 +10522,11 @@ This is only pre-kickoff quote inventory. The `odds_snapshots` schema has no ind
 - No prospective quote, shadow forecast, Brier/LogLoss evaluation, or evidence of V2 superiority exists.
 
 No Supabase writes/DDL, paid API requests, protected outcome reads, production `.pkl` changes, main updates, merges, or schedule changes occurred in this checkpoint.
+
+
+### Current-form source parser hazard reaffirmed — 2026-12-16 01:39 UTC
+
+- Main source-capture script blob is `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4`. It calls `pandas.read_csv(BytesIO(raw))`, inspects `FTR` and goal fields before filtering, and writes the full raw current-season CSV response bytes to the public artifact. The scheduled [run #49694404216](https://github.com/MaksimBlud/football-ai/actions/runs/49694404216) uploaded artifact #16950853807 (444,237 bytes; ZIP SHA-256 `751545db5dda57d2aa56195ace8041bb5135a74af17ab6dccf020aa92dd40dbb`). Do not treat `target_outcomes_scored=false` as proof that no protected result fields were parsed; quarantine this artifact for prospective inference/evaluation.
+- The filtered parser already proposed in #1191 has source blob `53ee2d7399df10433a2bf0b2a2a33cc7dbcfcfaa`. It validates the preregistered outcome-read gate, parses only the date prefix for same-day/future rows, and archives only filtered prior-day rows. This remains branch-only and is not deployed on main.
+- Root hold #1119 includes the current-form source workflow and gates its live capture and artifact upload without changing schedule definitions. Manual merge remains required before the next scheduled capture.
+
