@@ -457,3 +457,77 @@ def test_public_history_rejects_redirect_history_even_if_final_url_matches(tmp_p
         fetch_public_history(get=fake_get, capture_dir=tmp_path)
     assert response.closed is True
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("declared_delta", [-1, 1])
+def test_public_history_rejects_identity_content_length_mismatch_before_archiving(
+    tmp_path, declared_delta
+):
+    csv_bytes = history_fixture().to_csv(index=False).encode()
+    expected_length = len(csv_bytes) + declared_delta
+    url = f"{PUBLIC_BASE}/{_source_codes()[0]}/I1.csv"
+
+    class Response:
+        status_code = 200
+        headers = {"Content-Length": str(expected_length)}
+        history = ()
+        def __init__(self):
+            self.url = url
+            self.closed = False
+        @property
+        def content(self):
+            raise AssertionError("bounded source reader must not access response.content")
+        def iter_content(self, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield csv_bytes
+        def close(self):
+            self.closed = True
+
+    response = Response()
+    def fake_get(requested, timeout, allow_redirects, stream):
+        assert requested == url and allow_redirects is False and stream is True
+        return response
+
+    with pytest.raises(ValueError, match="Content-Length mismatch"):
+        fetch_public_history(get=fake_get, capture_dir=tmp_path)
+    assert response.closed is True
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_public_history_rejects_zero_content_length_before_streaming():
+    url = f"{PUBLIC_BASE}/{_source_codes()[0]}/I1.csv"
+
+    class Response:
+        status_code = 200
+        headers = {"Content-Length": "0"}
+        history = ()
+        def __init__(self):
+            self.url = url
+            self.closed = False
+            self.iterated = False
+        def iter_content(self, chunk_size):
+            self.iterated = True
+            pytest.fail("zero-length source response must be rejected before streaming")
+        def close(self):
+            self.closed = True
+
+    response = Response()
+    def fake_get(requested, timeout, allow_redirects, stream):
+        assert requested == url and allow_redirects is False and stream is True
+        return response
+
+    with pytest.raises(ValueError, match="empty Content-Length"):
+        fetch_public_history(get=fake_get)
+    assert response.iterated is False
+    assert response.closed is True
+
+
+def test_public_history_keeps_compressed_content_length_separate_from_decoded_cap():
+    csv_bytes = history_fixture().to_csv(index=False).encode()
+
+    class Response:
+        headers = {"Content-Length": "5", "Content-Encoding": "gzip"}
+        def iter_content(self, chunk_size):
+            yield csv_bytes
+
+    assert diagnostic._read_bounded_public_csv(Response()) == csv_bytes
