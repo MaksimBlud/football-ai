@@ -58,6 +58,7 @@ LIVE_WORKFLOWS = (
     ROOT / ".github" / "workflows" / "serie-a-v2-current-form-source-capture.yml",
     ROOT / ".github" / "workflows" / "serie-a-v2-current-form-forward-preview.yml",
     ROOT / ".github" / "workflows" / "serie-a-v2-forward-preview.yml",
+    ROOT / ".github" / "workflows" / "serie-a-v2-free-real-quote-diagnostic.yml",
 )
 
 
