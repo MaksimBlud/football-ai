@@ -219,44 +219,144 @@ def test_github_source_catalog_requires_main_sha_and_does_not_trust_missing_dige
         discover_archives(token="test-token",get=invalid)
 
 
-def test_successful_exact_source_workflow_and_prequote_completion_required():
+def test_exact_source_job_completion_and_frozen_source_blobs_are_required():
     _, artifacts = make_source_archive()
     meta = artifacts[0]
+    quote_time = parse_utc("2026-10-14T06:00:00Z")
+
     class Response:
-        def __init__(self, data): self.data = data
-        def raise_for_status(self): pass
-        def json(self): return self.data
-    valid = {
+        def __init__(self, data):
+            self.data = data
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.data
+    run = {
         "id": 456, "path": SOURCE_WORKFLOW_PATH,
-        "head_branch": "main", "head_sha": "a"*40,
+        "name": forward_capture.SOURCE_CAPTURE_WORKFLOW_NAME,
+        "head_branch": "main", "head_sha": "a" * 40,
         "status": "completed", "conclusion": "success",
-        "event": "push",
+        "event": "push", "run_attempt": 1,
         "created_at": "2026-10-13T14:40:00Z",
-        "updated_at": "2026-10-13T15:01:00Z",
+        "run_started_at": "2026-10-13T14:41:00Z",
+        # Workflow finalization may be later; the job completion is authoritative.
+        "updated_at": "2026-10-14T06:01:00Z",
     }
+    job = {
+        "id": 789, "name": forward_capture.SOURCE_CAPTURE_JOB_NAME,
+        "workflow_name": forward_capture.SOURCE_CAPTURE_WORKFLOW_NAME,
+        "run_id": 456, "run_attempt": 1,
+        "head_branch": "main", "head_sha": "a" * 40,
+        "status": "completed", "conclusion": "success",
+        "created_at": "2026-10-13T14:41:30Z",
+        "started_at": "2026-10-13T14:42:00Z",
+        "completed_at": "2026-10-13T15:01:00Z",
+    }
+    workflow_blob = {
+        "path": SOURCE_WORKFLOW_PATH, "type": "file",
+        "sha": forward_capture.EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1,
+    }
+    script_blob = {
+        "path": forward_capture.SOURCE_CAPTURE_SCRIPT_PATH, "type": "file",
+        "sha": forward_capture.EXPECTED_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1,
+    }
+    run_url = "https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/456"
+    jobs_url = run_url + "/jobs?per_page=100"
+    workflow_url = (
+        "https://api.github.com/repos/MaksimBlud/football-ai/contents/"
+        + SOURCE_WORKFLOW_PATH + "?ref=" + "a" * 40
+    )
+    script_url = (
+        "https://api.github.com/repos/MaksimBlud/football-ai/contents/"
+        + forward_capture.SOURCE_CAPTURE_SCRIPT_PATH + "?ref=" + "a" * 40
+    )
     hits = []
+
     def get(url, headers, timeout, **kwargs):
         hits.append(url)
-        return _stream_json_response(Response(valid))
-    result = verify_source_run(meta, quote_time=parse_utc("2026-10-14T06:00:00Z"),
-                               token="test-token", get=get)
-    assert hits == ["https://api.github.com/repos/MaksimBlud/football-ai/actions/runs/456"]
-    assert result["workflow_path"] == SOURCE_WORKFLOW_PATH
-    assert result["run_completed_at_utc"] == "2026-10-13T15:01:00+00:00"
-    for altered, expected in [
-        ({"path":".github/workflows/other.yml"}, "verified original V2 collector"),
-        ({"head_sha":"b"*40}, "verified original V2 collector"),
-        ({"conclusion":"failure"}, "verified original V2 collector"),
-        ({"status":"in_progress"}, "verified original V2 collector"),
-        ({"event":"workflow_run"}, "verified original V2 collector"),
-        ({"updated_at":"2026-10-14T06:01:00Z"}, "not successfully finished before quote"),
-    ]:
-        def bad_get(url,headers,timeout, **kwargs):
-            return _stream_json_response(Response({**valid,**altered}))
-        with pytest.raises(ValueError, match=expected):
-            verify_source_run(meta, quote_time=parse_utc("2026-10-14T06:00:00Z"),
-                              token="test-token", get=bad_get)
+        if url == run_url:
+            data = run
+        elif url == jobs_url:
+            data = {"total_count": 1, "jobs": [job]}
+        elif url == workflow_url:
+            data = workflow_blob
+        elif url == script_url:
+            data = script_blob
+        else:
+            pytest.fail(f"unexpected GitHub metadata URL: {url}")
+        return _stream_json_response(Response(data))
 
+    result = verify_source_run(meta, quote_time=quote_time, token="test-token", get=get)
+    assert hits == [run_url, jobs_url, workflow_url, script_url]
+    assert result["workflow_path"] == SOURCE_WORKFLOW_PATH
+    assert result["source_job_id"] == 789
+    assert result["source_job_name"] == "free-diagnostic"
+    assert result["source_workflow_blob_sha1"] == forward_capture.EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1
+    assert result["source_capture_script_blob_sha1"] == forward_capture.EXPECTED_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1
+    assert result["source_artifact_created_at_utc"] == "2026-10-13T15:00:00+00:00"
+    assert result["source_job_completed_at_utc"] == "2026-10-13T15:01:00+00:00"
+    assert result["run_completed_at_utc"] == "2026-10-13T15:01:00+00:00"
+
+    def verify_with(run_data=run, job_data=None, workflow_data=workflow_blob,
+                    script_data=script_blob, quote=quote_time, archive=meta):
+        def bad_get(url, headers, timeout, **kwargs):
+            if url == run_url:
+                data = run_data
+            elif url == jobs_url:
+                data = {"total_count": 1, "jobs": [job]} if job_data is None else job_data
+            elif url == workflow_url:
+                data = workflow_data
+            elif url == script_url:
+                data = script_data
+            else:
+                pytest.fail(f"unexpected GitHub metadata URL: {url}")
+            return _stream_json_response(Response(data))
+        return verify_source_run(archive, quote_time=quote, token="test-token", get=bad_get)
+
+    for altered in [
+        {"path": ".github/workflows/other.yml"},
+        {"name": "unrelated workflow"},
+        {"head_sha": "b" * 40},
+        {"conclusion": "failure"},
+        {"status": "in_progress"},
+        {"event": "workflow_run"},
+    ]:
+        with pytest.raises(ValueError, match="verified original V2 collector"):
+            verify_with(run_data={**run, **altered})
+    with pytest.raises(ValueError, match="job identity mismatch"):
+        verify_with(run_data={**run, "run_attempt": 2})
+
+    for altered in [
+        {"name": "other-job"},
+        {"workflow_name": "other workflow"},
+        {"run_id": 999},
+        {"run_attempt": 2},
+        {"head_branch": "untrusted"},
+        {"head_sha": "b" * 40},
+    ]:
+        with pytest.raises(ValueError, match="job identity mismatch"):
+            verify_with(job_data={"total_count": 1, "jobs": [{**job, **altered}]})
+
+    with pytest.raises(ValueError, match="job list is malformed or truncated"):
+        verify_with(job_data={"total_count": 2, "jobs": [job]})
+    with pytest.raises(ValueError, match="exactly one free-diagnostic job"):
+        verify_with(job_data={"total_count": 2, "jobs": [job, job]})
+    with pytest.raises(ValueError, match="lacks a successful free-diagnostic job"):
+        verify_with(job_data={"total_count": 1, "jobs": [{**job, "conclusion": "failure"}]})
+    with pytest.raises(ValueError, match="timestamps are not strictly ordered"):
+        verify_with(job_data={"total_count": 1, "jobs": [{**job, "completed_at": "2026-10-13T14:41:00Z"}]})
+    with pytest.raises(ValueError, match="not created inside its verified source job"):
+        verify_with(archive={**meta, "created_at": parse_utc("2026-10-13T15:02:00Z")})
+    with pytest.raises(ValueError, match="job was not successfully finished before quote"):
+        verify_with(job_data={"total_count": 1, "jobs": [{**job, "completed_at": "2026-10-14T06:01:00Z"}]})
+    with pytest.raises(ValueError, match="workflow YAML blob"):
+        verify_with(workflow_data={**workflow_blob, "sha": "0" * 40})
+    with pytest.raises(ValueError, match="capture script blob"):
+        verify_with(script_data={**script_blob, "sha": "0" * 40})
+    with pytest.raises(ValueError, match="quote time must be timezone-aware"):
+        verify_with(quote=datetime(2026, 10, 14, 6, 0))
 
 def test_forward_v2_refuses_unknown_or_late_parent_workflow_before_zip_download():
     raw, metadata = make_source_archive()
