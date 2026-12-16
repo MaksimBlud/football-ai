@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import re
 from typing import Any, Mapping
+from urllib.parse import urlsplit
 import zipfile
 
 import pandas as pd
@@ -191,23 +192,126 @@ def verify_source_run(
     }
 
 
+def _validated_artifact_download_location(location: Any) -> str:
+    """Accept only GitHub Actions' HTTPS Azure artifact-download redirect."""
+    if not isinstance(location, str) or not location or len(location) > 4096:
+        raise ValueError("GitHub artifact redirect Location is missing or invalid")
+    try:
+        parsed = urlsplit(location)
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("GitHub artifact redirect Location is malformed") from exc
+    host = (parsed.hostname or "").lower()
+    if (
+        parsed.scheme != "https"
+        or port not in (None, 443)
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.fragment
+        or not re.fullmatch(r"productionresultssa\\d+\\.blob\\.core\\.windows\\.net", host)
+        or not parsed.path.startswith("/actions-results/")
+        or not parsed.query
+        or any(part in {".", ".."} for part in parsed.path.split("/"))
+    ):
+        raise ValueError("GitHub artifact redirect origin or URL shape is not allowed")
+    return location
+
+
 def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
     if type(artifact_id) is not int or artifact_id <= 0:
         raise ValueError("invalid source artifact id")
-    response = get(
-        f"{GITHUB_API}/actions/artifacts/{artifact_id}/zip",
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-        },
+    if not token:
+        raise ValueError("GitHub token required")
+    url = f"{GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+
+    # GitHub's API redirect carries a short-lived signed URL. Do not follow it
+    # while the GitHub bearer token is attached; validate and fetch it separately.
+    response = get(url, headers={
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "Accept-Encoding": "identity",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }, timeout=90, allow_redirects=False)
+    try:
+        if (
+            type(getattr(response, "status_code", None)) is not int
+            or response.status_code != 302
+            or getattr(response, "url", None) != url
+            or not isinstance(getattr(response, "history", None), (list, tuple))
+            or len(response.history) != 0
+        ):
+            raise ValueError("GitHub artifact API must return one un-followed HTTP 302")
+        response.raise_for_status()
+        location = _validated_artifact_download_location(
+            getattr(response, "headers", {}).get("Location")
+        )
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
+
+    # The signed URL is untrusted. Never buffer .content or forward GitHub
+    # credentials; cap both declared and actual bytes from the storage host.
+    download = get(
+        location,
+        headers={"Accept-Encoding": "identity"},
         timeout=90,
+        allow_redirects=False,
+        stream=True,
     )
-    response.raise_for_status()
-    raw = response.content
-    if not raw or len(raw) > MAX_ARCHIVE_BYTES:
-        raise ValueError("current-form source archive is empty or too large")
-    return raw
+    try:
+        if (
+            type(getattr(download, "status_code", None)) is not int
+            or download.status_code != 200
+            or getattr(download, "url", None) != location
+            or not isinstance(getattr(download, "history", None), (list, tuple))
+            or len(download.history) != 0
+        ):
+            raise ValueError("GitHub artifact storage must return one un-followed HTTP 200")
+        download.raise_for_status()
+        headers = getattr(download, "headers", {})
+        if headers is None or not hasattr(headers, "get"):
+            raise ValueError("GitHub artifact response headers are malformed")
+        content_encoding = headers.get("Content-Encoding")
+        if content_encoding is not None and str(content_encoding).strip().lower() not in ("", "identity"):
+            raise ValueError("GitHub artifact response content encoding is not identity")
+        declared_length = headers.get("Content-Length")
+        expected_bytes = None
+        if declared_length is not None:
+            if (
+                not isinstance(declared_length, str)
+                or not re.fullmatch(r"[0-9]+", declared_length.strip())
+            ):
+                raise ValueError("invalid GitHub artifact Content-Length")
+            expected_bytes = int(declared_length.strip())
+            if expected_bytes <= 0:
+                raise ValueError("current-form source archive is empty")
+            if expected_bytes > MAX_ARCHIVE_BYTES:
+                raise ValueError("current-form source archive is too large")
+
+        chunks = []
+        total_bytes = 0
+        iterator = getattr(download, "iter_content", None)
+        if not callable(iterator):
+            raise ValueError("GitHub artifact response does not support bounded streaming")
+        for chunk in iterator(chunk_size=64 * 1024):
+            if not chunk:
+                continue
+            if not isinstance(chunk, bytes):
+                raise ValueError("GitHub artifact stream returned non-bytes")
+            total_bytes += len(chunk)
+            if total_bytes > MAX_ARCHIVE_BYTES:
+                raise ValueError("current-form source archive is too large")
+            chunks.append(chunk)
+        if total_bytes == 0:
+            raise ValueError("current-form source archive is empty")
+        if expected_bytes is not None and total_bytes != expected_bytes:
+            raise ValueError("GitHub artifact Content-Length mismatch")
+        return b"".join(chunks)
+    finally:
+        close = getattr(download, "close", None)
+        if callable(close):
+            close()
 
 
 def verify_and_load_archive(
