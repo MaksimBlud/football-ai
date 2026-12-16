@@ -359,18 +359,30 @@ def valid_parent(archive, *, quote_time):
 
 
 def _github_response(payload, *, url):
+    body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
     class Response:
         status_code = 200
         history = []
 
         def __init__(self):
             self.url = url
+            self.headers = {
+                "Content-Type": "application/json; charset=utf-8",
+                "Content-Encoding": "identity",
+                "Content-Length": str(len(body)),
+            }
+            self.closed = False
 
         def raise_for_status(self):
             return None
 
-        def json(self):
-            return payload
+        def iter_content(self, *, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield body
+
+        def close(self):
+            self.closed = True
 
     return Response()
 
@@ -1474,15 +1486,26 @@ def test_current_form_source_artifact_catalog_rejects_truncated_page_before_pare
 
     url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
 
+    body = json.dumps({"total_count": 150, "artifacts": [{} for _ in range(50)]}).encode("utf-8")
+
     class Response:
         status_code = 200
         history = []
 
         def __init__(self):
             self.url = url
+            self.headers = {
+                "Content-Type": "application/json",
+                "Content-Encoding": "identity",
+                "Content-Length": str(len(body)),
+            }
+            self.closed = False
 
         def raise_for_status(self): pass
-        def json(self): return {"total_count": 150, "artifacts": [{} for _ in range(50)]}
+        def iter_content(self, *, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield body
+        def close(self): self.closed = True
     calls = []
 
     def get(requested_url, headers, timeout, **kwargs):
@@ -1506,11 +1529,20 @@ def test_current_form_source_artifact_catalog_rejects_duplicate_ids_across_pages
         history = []
 
         def __init__(self, data, response_url):
-            self.data = data
             self.url = response_url
+            self.body = json.dumps(data, separators=(",", ":")).encode("utf-8")
+            self.headers = {
+                "Content-Type": "application/json",
+                "Content-Encoding": "identity",
+                "Content-Length": str(len(self.body)),
+            }
+            self.closed = False
 
         def raise_for_status(self): pass
-        def json(self): return self.data
+        def iter_content(self, *, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield self.body
+        def close(self): self.closed = True
     pages = {
         first_url: {"total_count": 101, "artifacts": [
             {"id": i, "name": ARTIFACT_NAME, "expired": True} for i in range(1, 101)
@@ -1786,12 +1818,17 @@ def test_current_form_github_metadata_rejects_redirects_and_noncanonical_respons
             self.status_code = status_code
             self.url = response_url
             self.history = history
+            self.headers = {"Content-Type": "application/json", "Content-Encoding": "identity"}
+            self.closed = False
 
         def raise_for_status(self):
             raise AssertionError("invalid metadata response must fail before status parsing")
 
-        def json(self):
-            raise AssertionError("invalid metadata response must not be parsed")
+        def iter_content(self, *, chunk_size):
+            raise AssertionError("invalid metadata response must not be read")
+
+        def close(self):
+            self.closed = True
 
     calls = []
 
@@ -1805,10 +1842,190 @@ def test_current_form_github_metadata_rejects_redirects_and_noncanonical_respons
     assert len(calls) == 1
     assert calls[0][0] == requested_url
     assert calls[0][1] == 30
-    assert calls[0][2] == {"allow_redirects": False}
+    assert calls[0][2] == {"allow_redirects": False, "stream": True}
 
 
 def test_current_form_github_metadata_accepts_exact_nonredirected_response(monkeypatch):
+    monkeypatch.setattr(forward_module, "_require_current_form_forward_rights", lambda: None)
+    requested_url = f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+
+    body = json.dumps({"total_count": 0, "artifacts": []}).encode("utf-8")
+
+    class Response:
+        status_code = 200
+        url = requested_url
+        history = []
+
+        def __init__(self):
+            self.headers = {
+                "Content-Type": "application/json",
+                "Content-Encoding": "identity",
+                "Content-Length": str(len(body)),
+            }
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, *, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield body
+
+        def close(self):
+            self.closed = True
+
+    response = Response()
+
+    calls = []
+
+    def fake_get(url, *, headers, timeout, **kwargs):
+        calls.append((url, headers, timeout, kwargs))
+        return response
+
+    assert discover_archives(token="synthetic-token", get=fake_get) == []
+    assert len(calls) == 1
+    assert calls[0][0] == requested_url
+    assert calls[0][1]["Accept-Encoding"] == "identity"
+    assert calls[0][2] == 30
+    assert calls[0][3] == {"allow_redirects": False, "stream": True}
+    assert response.closed is True
+
+
+
+
+
+def test_current_form_github_metadata_streams_bounded_identity_json_and_closes_response(monkeypatch):
+    monkeypatch.setattr(forward_module, "_require_current_form_forward_rights", lambda: None)
+    requested_url = f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    body = json.dumps({"total_count": 0, "artifacts": []}, separators=(",", ":")).encode("utf-8")
+
+    class Response:
+        status_code = 200
+        url = requested_url
+        history = []
+
+        def __init__(self):
+            self.headers = {
+                "Content-Type": "application/json; charset=utf-8",
+                "Content-Encoding": "identity",
+                "Content-Length": str(len(body)),
+            }
+            self.closed = False
+            self.read = False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, *, chunk_size):
+            assert chunk_size == 64 * 1024
+            self.read = True
+            yield body[:7]
+            yield body[7:]
+
+        def close(self):
+            self.closed = True
+
+    response = Response()
+    calls = []
+
+    def fake_get(url, *, headers, timeout, **kwargs):
+        calls.append((url, headers, timeout, kwargs))
+        return response
+
+    assert discover_archives(token="synthetic-token", get=fake_get) == []
+    assert calls[0][0] == requested_url
+    assert calls[0][1]["Accept-Encoding"] == "identity"
+    assert calls[0][1]["Accept"] == "application/vnd.github+json"
+    assert calls[0][2] == 30
+    assert calls[0][3] == {"allow_redirects": False, "stream": True}
+    assert response.read is True
+    assert response.closed is True
+
+
+def test_current_form_github_metadata_rejects_oversized_content_length_before_body_read(monkeypatch):
+    monkeypatch.setattr(forward_module, "_require_current_form_forward_rights", lambda: None)
+    monkeypatch.setattr(forward_module, "MAX_GITHUB_METADATA_BYTES", 32)
+    requested_url = f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+
+    class Response:
+        status_code = 200
+        url = requested_url
+        history = []
+        headers = {
+            "Content-Type": "application/json",
+            "Content-Encoding": "identity",
+            "Content-Length": "33",
+        }
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, *, chunk_size):
+            raise AssertionError("oversized metadata must fail before body read")
+
+        def close(self):
+            self.closed = True
+
+    response = Response()
+    with pytest.raises(ValueError, match="exceeds byte limit"):
+        discover_archives(
+            token="synthetic-token",
+            get=lambda *_args, **_kwargs: response,
+        )
+    assert response.closed is True
+
+
+def test_current_form_github_metadata_rejects_streamed_overflow_and_content_length_mismatch(monkeypatch):
+    monkeypatch.setattr(forward_module, "_require_current_form_forward_rights", lambda: None)
+    monkeypatch.setattr(forward_module, "MAX_GITHUB_METADATA_BYTES", 8)
+    requested_url = f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+
+    class Response:
+        status_code = 200
+        url = requested_url
+        history = []
+
+        def __init__(self, chunks, declared_length=None):
+            self.chunks = chunks
+            self.headers = {
+                "Content-Type": "application/json",
+                "Content-Encoding": "identity",
+            }
+            if declared_length is not None:
+                self.headers["Content-Length"] = str(declared_length)
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, *, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield from self.chunks
+
+        def close(self):
+            self.closed = True
+
+    overflow = Response([b'{"a":', b'"0123456789"}'])
+    with pytest.raises(ValueError, match="exceeds byte limit"):
+        discover_archives(
+            token="synthetic-token",
+            get=lambda *_args, **_kwargs: overflow,
+        )
+    assert overflow.closed is True
+
+    mismatch = Response([b'{"a":1}'], declared_length=6)
+    with pytest.raises(ValueError, match="Content-Length mismatch"):
+        discover_archives(
+            token="synthetic-token",
+            get=lambda *_args, **_kwargs: mismatch,
+        )
+    assert mismatch.closed is True
+
+
+def test_current_form_github_metadata_rejects_compression_and_non_json_content_type_before_read(monkeypatch):
     monkeypatch.setattr(forward_module, "_require_current_form_forward_rights", lambda: None)
     requested_url = f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
 
@@ -1817,21 +2034,72 @@ def test_current_form_github_metadata_accepts_exact_nonredirected_response(monke
         url = requested_url
         history = []
 
+        def __init__(self, headers):
+            self.headers = headers
+            self.closed = False
+
         def raise_for_status(self):
             return None
 
-        def json(self):
-            return {"total_count": 0, "artifacts": []}
+        def iter_content(self, *, chunk_size):
+            raise AssertionError("invalid metadata encoding/type must fail before body read")
 
-    calls = []
+        def close(self):
+            self.closed = True
 
-    def fake_get(url, *, headers, timeout, **kwargs):
-        calls.append((url, timeout, kwargs))
-        return Response()
+    for headers, message in [
+        ({"Content-Type": "application/json", "Content-Encoding": "gzip"}, "content encoding is not identity"),
+        ({"Content-Type": "text/plain", "Content-Encoding": "identity"}, "not application/json"),
+    ]:
+        response = Response(headers)
+        with pytest.raises(ValueError, match=message):
+            discover_archives(
+                token="synthetic-token",
+                get=lambda *_args, **_kwargs: response,
+            )
+        assert response.closed is True
 
-    assert discover_archives(token="synthetic-token", get=fake_get) == []
-    assert len(calls) == 1
-    assert calls[0][2] == {"allow_redirects": False}
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        (b"\\xff", "not valid UTF-8 JSON"),
+        (b"[]", "unexpected GitHub API response"),
+    ],
+)
+def test_current_form_github_metadata_rejects_invalid_utf8_json_and_non_object(monkeypatch, body, message):
+    monkeypatch.setattr(forward_module, "_require_current_form_forward_rights", lambda: None)
+    requested_url = f"{GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+
+    class Response:
+        status_code = 200
+        url = requested_url
+        history = []
+
+        def __init__(self):
+            self.headers = {
+                "Content-Type": "application/json",
+                "Content-Encoding": "identity",
+                "Content-Length": str(len(body)),
+            }
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, *, chunk_size):
+            yield body
+
+        def close(self):
+            self.closed = True
+
+    response = Response()
+    with pytest.raises(ValueError, match=message):
+        discover_archives(
+            token="synthetic-token",
+            get=lambda *_args, **_kwargs: response,
+        )
+    assert response.closed is True
 
 
 def _rewrite_synthetic_archive_member(raw, filename, payload):
