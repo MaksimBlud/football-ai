@@ -523,3 +523,195 @@ def test_current_form_github_metadata_rejects_invalid_utf8_json_and_non_object(b
         )
     assert response.closed is True
 
+
+def test_current_form_archive_download_validates_signed_redirect_and_streams_without_token(monkeypatch):
+    monkeypatch.setattr(forward_module, "MAX_ARCHIVE_BYTES", 128)
+    artifact_id = 123
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+    location = "https://productionresultssa1.blob.core.windows.net/actions-results/signed/archive.zip?sig=synthetic"
+    body = b"synthetic-zip-payload"
+    api_response = _fake_github_metadata_response(
+        [],
+        url=api_url,
+        status_code=302,
+        headers={"Location": location},
+        fail_on_read=True,
+    )
+    download_response = _fake_github_metadata_response(
+        [body[:4], body[4:]],
+        url=location,
+        headers={
+            "Content-Encoding": "identity",
+            "Content-Length": str(len(body)),
+        },
+    )
+    calls = []
+
+    def fake_get(url, *, headers=None, timeout, **kwargs):
+        calls.append((url, headers, timeout, kwargs))
+        if url == api_url:
+            return api_response
+        if url == location:
+            return download_response
+        raise AssertionError("unexpected artifact download URL")
+
+    assert forward_module.get_archive(
+        artifact_id, token="synthetic-token", get=fake_get
+    ) == body
+    assert len(calls) == 2
+    assert calls[0][0] == api_url
+    assert calls[0][1]["Authorization"] == "Bearer synthetic-token"
+    assert calls[0][3] == {"allow_redirects": False}
+    assert calls[1][0] == location
+    assert calls[1][1] == {"Accept-Encoding": "identity"}
+    assert "Authorization" not in calls[1][1]
+    assert calls[1][3] == {"allow_redirects": False, "stream": True}
+    assert api_response.closed is True
+    assert download_response.closed is True
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        "https://evil.example/actions-results/a.zip?sig=x",
+        "https://productionresultssa1.blob.core.windows.net.evil.example/actions-results/a.zip?sig=x",
+        "https://user@productionresultssa1.blob.core.windows.net/actions-results/a.zip?sig=x",
+        "https://productionresultssa1.blob.core.windows.net/other/a.zip?sig=x",
+        "https://productionresultssa1.blob.core.windows.net/actions-results/a.zip",
+        "https://productionresultssa1.blob.core.windows.net/actions-results/../a.zip?sig=x",
+        "http://productionresultssa1.blob.core.windows.net/actions-results/a.zip?sig=x",
+    ],
+)
+def test_current_form_archive_download_rejects_untrusted_signed_locations(location):
+    artifact_id = 123
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+    api_response = _fake_github_metadata_response(
+        [],
+        url=api_url,
+        status_code=302,
+        headers={"Location": location},
+        fail_on_read=True,
+    )
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        return api_response
+
+    with pytest.raises(ValueError, match="redirect origin or URL shape is not allowed"):
+        forward_module.get_archive(
+            artifact_id, token="synthetic-token", get=fake_get
+        )
+    assert calls == [api_url]
+    assert api_response.closed is True
+
+
+def test_current_form_archive_download_rejects_oversize_stream_overflow_and_length_mismatch(monkeypatch):
+    monkeypatch.setattr(forward_module, "MAX_ARCHIVE_BYTES", 8)
+    artifact_id = 123
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+    location = "https://productionresultssa1.blob.core.windows.net/actions-results/signed/archive.zip?sig=synthetic"
+    api_headers = {"Location": location}
+
+    def run_download(response, message, *, fail_on_read=False):
+        api_response = _fake_github_metadata_response(
+            [],
+            url=api_url,
+            status_code=302,
+            headers=api_headers,
+            fail_on_read=True,
+        )
+        calls = []
+
+        def fake_get(url, **kwargs):
+            calls.append(url)
+            return api_response if url == api_url else response
+
+        with pytest.raises(ValueError, match=message):
+            forward_module.get_archive(
+                artifact_id, token="synthetic-token", get=fake_get
+            )
+        assert calls == [api_url, location]
+        assert api_response.closed is True
+        assert response.closed is True
+
+    oversized = _fake_github_metadata_response(
+        [],
+        url=location,
+        headers={"Content-Encoding": "identity", "Content-Length": "9"},
+        fail_on_read=True,
+    )
+    run_download(oversized, "source archive is too large")
+
+    overflow = _fake_github_metadata_response(
+        [b"12345", b"67890"],
+        url=location,
+        headers={"Content-Encoding": "identity"},
+    )
+    run_download(overflow, "source archive is too large")
+
+    mismatch = _fake_github_metadata_response(
+        [b"1234567"],
+        url=location,
+        headers={"Content-Encoding": "identity", "Content-Length": "6"},
+    )
+    run_download(mismatch, "Content-Length mismatch")
+
+
+def test_current_form_archive_download_rejects_redirected_or_compressed_blob_response(monkeypatch):
+    monkeypatch.setattr(forward_module, "MAX_ARCHIVE_BYTES", 128)
+    artifact_id = 123
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+    location = "https://productionresultssa1.blob.core.windows.net/actions-results/signed/archive.zip?sig=synthetic"
+
+    api_response = _fake_github_metadata_response(
+        [],
+        url=api_url,
+        status_code=302,
+        headers={"Location": location},
+        fail_on_read=True,
+    )
+    blob_response = _fake_github_metadata_response(
+        [],
+        url=location,
+        history=(object(),),
+        headers={"Content-Encoding": "gzip"},
+        fail_on_read=True,
+    )
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        return api_response if url == api_url else blob_response
+
+    with pytest.raises(ValueError, match="one un-followed HTTP 200"):
+        forward_module.get_archive(
+            artifact_id, token="synthetic-token", get=fake_get
+        )
+    assert calls == [api_url, location]
+    assert api_response.closed is True
+    assert blob_response.closed is True
+
+    api_response = _fake_github_metadata_response(
+        [],
+        url=api_url,
+        status_code=302,
+        headers={"Location": location},
+        fail_on_read=True,
+    )
+    blob_response = _fake_github_metadata_response(
+        [b"zip"],
+        url=location,
+        headers={"Content-Encoding": "gzip", "Content-Length": "3"},
+    )
+
+    def compressed_get(url, **kwargs):
+        return api_response if url == api_url else blob_response
+
+    with pytest.raises(ValueError, match="content encoding is not identity"):
+        forward_module.get_archive(
+            artifact_id, token="synthetic-token", get=compressed_get
+        )
+    assert api_response.closed is True
+    assert blob_response.closed is True
+
