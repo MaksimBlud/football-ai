@@ -15,7 +15,7 @@ import os
 from pathlib import Path
 import re
 from typing import Any, Mapping
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 import zipfile
 
 import pandas as pd
@@ -202,6 +202,7 @@ def _validated_artifact_download_location(location: Any) -> str:
     except ValueError as exc:
         raise ValueError("GitHub artifact redirect Location is malformed") from exc
     host = (parsed.hostname or "").lower()
+    decoded_path = unquote(parsed.path)
     if (
         parsed.scheme != "https"
         or port not in (None, 443)
@@ -209,9 +210,9 @@ def _validated_artifact_download_location(location: Any) -> str:
         or parsed.password is not None
         or parsed.fragment
         or not re.fullmatch(r"productionresultssa\d+\.blob\.core\.windows\.net", host)
-        or not parsed.path.startswith("/actions-results/")
+        or not decoded_path.startswith("/actions-results/")
         or not parsed.query
-        or any(part in {".", ".."} for part in parsed.path.split("/"))
+        or any(part in {".", ".."} for part in decoded_path.split("/"))
     ):
         raise ValueError("GitHub artifact redirect origin or URL shape is not allowed")
     return location
@@ -242,9 +243,10 @@ def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
         ):
             raise ValueError("GitHub artifact API must return one un-followed HTTP 302")
         response.raise_for_status()
-        location = _validated_artifact_download_location(
-            getattr(response, "headers", {}).get("Location")
-        )
+        api_headers = getattr(response, "headers", {})
+        if api_headers is None or not hasattr(api_headers, "get"):
+            raise ValueError("GitHub artifact API response headers are malformed")
+        location = _validated_artifact_download_location(api_headers.get("Location"))
     finally:
         close = getattr(response, "close", None)
         if callable(close):
