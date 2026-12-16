@@ -10447,3 +10447,32 @@ No score, result, settlement, or odds-price fields were selected.
 5. Only after valid provider authorization and private storage may real pre-match frozen-19 inference resume. Retain the separate 30-eligible-prospective-forecast evaluation gate.
 
 No merge, main change, workflow dispatch, paid API request, Supabase write/DDL, target-outcome read, production `.pkl` change, model refit, feature/weight/lambda/gate change, schedule change, or other-agent setting change occurred in this iteration.
+
+
+## 2026-12-16 01:40 UTC — fresh main current-form capture/forward run; rights and raw-archive hold
+
+### Fresh main runtime proof
+
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- [Current-Form Source Capture #49694404216](https://github.com/MaksimBlud/football-ai/actions/runs/49694404216) completed SUCCESS at 2026-12-16 01:38:40Z. Its log reports 150 completed-primary identity-gate events, 150 prior-day current-season rows, ten historical CSVs / eleven source files, candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, zero paid calls and zero Supabase writes. It uploaded public artifact #16950853807, 444,237 bytes, ZIP SHA-256 `751545db5dda57d2aa56195ace8041bb5135a74af17ab6dccf020aa92dd40dbb`.
+- [Current-Form Forward-Only #49694553596](https://github.com/MaksimBlud/football-ai/actions/runs/49694553596) completed SUCCESS at 01:39:23Z. It verified the exact source artifact digest and parent run before checking saved quotes; source age at verification was 41 seconds. It reports 3,950 old-season historical rows, 150 current-form rows, `quotes_seen=0`, `v2_current_form_shadow_captured=0`, evaluation gate closed, target evaluation outcomes unread/unscored, zero paid calls and zero writes. It uploaded forward artifact #16952453429, 445,420 bytes, ZIP SHA-256 `67470e87d537a296689c37383f652a32fcda965d762e3a88ed3f425debd13e2a`.
+
+### Quarantine and rights correction
+
+- Main source-capture script blob `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4` still uses `pd.read_csv(BytesIO(raw))`, reads the `FTR` result field during row validation, and writes the entire upstream response using `current_path.write_bytes(raw)`. The 150-event feature-input gate passed, but the separate evaluation gate still requires 30 eligible prospective forecasts. The forward log's `target_outcomes_read=false` refers to the separate evaluation reader; it does not mean the source CSV was outcome-blind.
+- Neither public artifact was downloaded/opened in this checkpoint. Quarantine both; do not use them for V2 inference/evaluation. Filtered date-prefix/archive changes in #1143/#1144/#1191 are not on main.
+- Current rights manifest on the #1186 chain: blob `65be51353eac45a505cc64ef25693fa7b3782c53`; `research_source_capture_permitted=false`, `research_inference_permitted=false`, `authorization=null`. The scheduled main source run executed because the default-deny root hold #1119 is not merged. This is an operational failure of the current main controls, not source authorization.
+
+### Pre-match quote metadata only
+
+A SELECT-only aggregate over `public.odds_snapshots` used league/event identities and timestamps. Serie A: 625 snapshots / 63 events; 620 satisfy `snapshot_time_utc < created_at < commence_time_utc`; zero future events have strict saved pre-match quotes; latest strict quote timestamp 2026-10-13 14:48:53 UTC. All queried leagues have zero future events with strict saved pre-match quotes.
+
+### Next safe order
+
+1. HUMAN-MERGE root hold #1119 before any further automated live source/quote workflow.
+2. Keep provider rights/private-storage preflight (#1120/#1186) and direct source/quote capability guards (#1188–#1194) default-denied until written scope is resolved.
+3. Integrate date-prefix-only parsing and prior-day-only archive (#1143/#1144/#1191) in dependency order; do not use the current main artifacts.
+4. Keep #1195 runtime parity stacked after #1194; its exact-head offline CI is not a main deployment.
+5. The separate prospective evaluation gate remains closed at 0 eligible forecasts; no Brier/LogLoss comparison or superiority claim is available.
+
+No merge, main change, artifact download, target evaluation-outcome read, paid provider call, Supabase write/DDL, model/production change, or schedule change occurred in this checkpoint.
