@@ -196,3 +196,6 @@ jobs:
             exit 1
           fi
           echo "PASS: no .pkl changes in PR"
+
+      - name: Run V2 current-form source metadata audit tests
+        run: python -m unittest discover -s tests -p test_v2_current_form_source_metadata_audit.py -v
