@@ -976,10 +976,11 @@ def test_current_form_forward_cli_reads_saved_supabase_quotes_only_after_source_
     sources = tmp_path / "sources"
     raw, archives = make_archive()
     archive = archives[0]
-    parent = valid_parent(archive, quote_time=datetime.now(timezone.utc))
+    quote_now = datetime.now(timezone.utc).replace(microsecond=0)
+    parent = valid_parent(archive, quote_time=quote_now)
     saved_quote = quote(
-        snapshot="2026-12-15T12:00:00Z",
-        kickoff="2026-12-16T18:00:00Z",
+        snapshot=(quote_now - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        kickoff=(quote_now + timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ"),
     )
     calls = []
     client = object()
