@@ -37,6 +37,7 @@ ARTIFACT_NAME = "serie-a-v2-free-real-quote-diagnostic"
 SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
 GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
 SCHEMA_VERSION = "SERIE_A_ORIGINAL_V2_FORWARD_SOURCE_BEFORE_QUOTE_V1"
+MAX_GITHUB_METADATA_BYTES = 1_000_000
 LIVE_ACCESS_FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
 _ORIGINAL_FORWARD_INTERNAL_AUTHORITY = object()
 
@@ -59,6 +60,51 @@ def require_v2_forward_access() -> dict:
     return require_v2_workflow_access()
 
 
+def _read_bounded_github_metadata_body(response: Any) -> bytes:
+    """Read GitHub JSON metadata with a strict decoded-body and length bound."""
+    headers = getattr(response, "headers", {})
+    if headers is None or not hasattr(headers, "get"):
+        raise ValueError("GitHub metadata response headers are malformed")
+
+    content_encoding = headers.get("Content-Encoding")
+    if content_encoding is not None and str(content_encoding).strip().lower() not in ("", "identity"):
+        raise ValueError("GitHub metadata response content encoding is not identity")
+    content_type = headers.get("Content-Type")
+    if content_type is not None:
+        media_type = str(content_type).split(";", 1)[0].strip().lower()
+        if media_type != "application/json":
+            raise ValueError("GitHub metadata response is not application/json")
+
+    declared_length = headers.get("Content-Length")
+    expected_bytes = None
+    if declared_length is not None:
+        if not isinstance(declared_length, str) or not re.fullmatch(r"[0-9]+", declared_length.strip()):
+            raise ValueError("GitHub metadata response has invalid Content-Length")
+        expected_bytes = int(declared_length.strip())
+        if expected_bytes <= 0:
+            raise ValueError("GitHub metadata response is empty")
+        if expected_bytes > MAX_GITHUB_METADATA_BYTES:
+            raise ValueError("GitHub metadata response exceeds byte limit")
+
+    iterator = getattr(response, "iter_content", None)
+    if not callable(iterator):
+        raise ValueError("GitHub metadata response does not support bounded streaming")
+    body = bytearray()
+    for chunk in iterator(chunk_size=64 * 1024):
+        if not chunk:
+            continue
+        if not isinstance(chunk, (bytes, bytearray)):
+            raise ValueError("GitHub metadata response yielded a non-byte chunk")
+        if len(body) + len(chunk) > MAX_GITHUB_METADATA_BYTES:
+            raise ValueError("GitHub metadata response exceeds byte limit")
+        body.extend(chunk)
+    if not body:
+        raise ValueError("GitHub metadata response is empty")
+    if expected_bytes is not None and len(body) != expected_bytes:
+        raise ValueError("GitHub metadata Content-Length mismatch")
+    return bytes(body)
+
+
 def _github_json(url: str, *, token: str, get=requests.get) -> dict:
     if not token:
         raise ValueError("GitHub Actions read token missing")
@@ -67,8 +113,9 @@ def _github_json(url: str, *, token: str, get=requests.get) -> dict:
     response = get(url, headers={
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
+        "Accept-Encoding": "identity",
         "X-GitHub-Api-Version": "2022-11-28",
-    }, timeout=30, allow_redirects=False)
+    }, timeout=30, allow_redirects=False, stream=True)
     try:
         if (
             getattr(response, "status_code", 200) != 200
@@ -77,7 +124,11 @@ def _github_json(url: str, *, token: str, get=requests.get) -> dict:
         ):
             raise ValueError("GitHub metadata API must return exact HTTP 200 without redirects")
         response.raise_for_status()
-        data = response.json()
+        raw = _read_bounded_github_metadata_body(response)
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("GitHub metadata response is not valid UTF-8 JSON") from exc
         if not isinstance(data, dict):
             raise ValueError("unexpected GitHub artifact response")
         return data
