@@ -53,3 +53,22 @@ def test_saved_quote_pagination_workflow_uses_the_locked_runtime() -> None:
     assert "tests/test_v2_saved_quote_runtime_lock.py" in workflow
     assert "git diff --exit-code origin/main...HEAD -- research/models/market_anchor_v2_serie_a_frozen_candidate.json" in workflow
     assert "git diff --name-only origin/main...HEAD -- '*.pkl'" in workflow
+
+LIVE_WORKFLOWS = (
+    ROOT / ".github" / "workflows" / "serie-a-v2-current-form-source-capture.yml",
+    ROOT / ".github" / "workflows" / "serie-a-v2-current-form-forward-preview.yml",
+    ROOT / ".github" / "workflows" / "serie-a-v2-forward-preview.yml",
+)
+
+
+def test_all_live_original_v2_workflows_use_the_same_locked_runtime() -> None:
+    for path in LIVE_WORKFLOWS:
+        workflow = path.read_text(encoding="utf-8")
+        assert 'python-version: "3.11.18"' in workflow
+        assert "cache-dependency-path: requirements/v2-core-py311.lock" in workflow
+        assert "python -m pip install -r requirements/v2-core-py311.lock" in workflow
+        assert "python -m pip check" in workflow
+        assert "python -m pip freeze --all | sort" in workflow
+        assert "python -m pip install pandas numpy scipy scikit-learn requests supabase python-dotenv pytest" not in workflow
+        assert 'MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED: "false"' in workflow
+        assert "tests/test_v2_saved_quote_runtime_lock.py" in workflow
