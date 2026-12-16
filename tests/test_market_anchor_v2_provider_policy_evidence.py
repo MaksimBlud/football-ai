@@ -11,7 +11,7 @@ from market_anchor_v2_provider_policy_evidence import (
 )
 from market_anchor_v2_source_rights import DEFAULT_RIGHTS_MANIFEST_PATH
 
-NOW = datetime(2026, 12, 16, 1, 57, 24, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 16, 20, 54, 16, tzinfo=timezone.utc)
 
 
 def _write_note(root: Path, name: str, content: bytes) -> str:
@@ -19,8 +19,8 @@ def _write_note(root: Path, name: str, content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
-def _manifest(root: Path, *, data_date="2026-12-15", fair_date="2026-12-15",
-              data_checked="2026-12-16T01:57:24Z", fair_checked="2026-12-16T01:57:24Z"):
+def _manifest(root: Path, *, data_date="2026-12-16", fair_date="2026-12-15",
+              data_checked="2026-12-16T20:54:16Z", fair_checked="2026-12-16T01:57:24Z"):
     data = b"synthetic data-page policy note"
     fair = b"synthetic fair-use policy note"
     data_sha = _write_note(root, "data.md", data)
@@ -44,7 +44,7 @@ def _manifest(root: Path, *, data_date="2026-12-15", fair_date="2026-12-15",
 def test_checked_in_policy_pages_are_current_sha_pinned_and_still_deny_access():
     manifest = __import__("json").loads(DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
     result = verify_checked_in_policy_evidence(now_utc=NOW)
-    assert result["policy_page_updated_date"] == "2026-12-15"
+    assert result["policy_page_updated_date"] == "2026-12-16"
     assert result["fair_use_policy_page_updated_date"] == "2026-12-15"
     assert result["policy_evidence_sha256"] == manifest["policy_evidence_sha256"]
     assert result["fair_use_policy_evidence_sha256"] == manifest["fair_use_policy_evidence_sha256"]
