@@ -62,6 +62,7 @@ QUOTE_CAPTURE_JOB_NAME = "snapshot"
 _ORIGINAL_FORWARD_INTERNAL_AUTHORITY = object()
 require_v2_live_access = require_v2_forward_access
 MAX_QUOTE_AGE = timedelta(hours=24)
+MAX_GITHUB_METADATA_BYTES = 1_000_000
 
 
 def _quote_row_sha256(row: dict) -> str:
@@ -160,22 +161,46 @@ def _github_json_unchecked(
     response = get(url, headers={
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
+        "Accept-Encoding": "identity",
         "X-GitHub-Api-Version": "2022-11-28",
-    }, timeout=30, allow_redirects=False)
-    history = getattr(response, "history", None)
-    if (
-        type(getattr(response, "status_code", None)) is not int
-        or response.status_code != 200
-        or getattr(response, "url", None) != url
-        or not isinstance(history, (list, tuple))
-        or len(history) != 0
-    ):
-        raise ValueError("GitHub metadata API must return exact HTTP 200 without redirects")
-    response.raise_for_status()
-    data = response.json()
-    if not isinstance(data, dict):
-        raise ValueError("unexpected GitHub API response")
-    return data
+    }, timeout=30, allow_redirects=False, stream=True)
+    try:
+        history = getattr(response, "history", None)
+        if (
+            type(getattr(response, "status_code", None)) is not int
+            or response.status_code != 200
+            or getattr(response, "url", None) != url
+            or not isinstance(history, (list, tuple))
+            or len(history) != 0
+        ):
+            raise ValueError("GitHub metadata API must return exact HTTP 200 without redirects")
+        response.raise_for_status()
+
+        headers = getattr(response, "headers", {})
+        if headers is None or not isinstance(headers, Mapping):
+            raise ValueError("GitHub metadata response headers are malformed")
+        content_type = headers.get("Content-Type")
+        if content_type is not None:
+            media_type = str(content_type).split(";", 1)[0].strip().lower()
+            if media_type != "application/json":
+                raise ValueError("GitHub metadata response is not application/json")
+
+        raw = _read_bounded_response_body(
+            response,
+            max_bytes=MAX_GITHUB_METADATA_BYTES,
+            label="GitHub metadata",
+        )
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("GitHub metadata response is not valid UTF-8 JSON") from exc
+        if not isinstance(data, dict):
+            raise ValueError("unexpected GitHub API response")
+        return data
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
 
 
 
