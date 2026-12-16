@@ -102,3 +102,33 @@ This is a documentation, SELECT-only audit, and offline-test PR.
 - No candidate, 19-feature contract, weights, scaler, imputer, lambda, production .pkl, schedule, or main change.
 
 Any privilege remediation must be separately reviewed by the database owner with the site's required access paths and policies understood first. Do not run ad hoc GRANT/REVOKE or RLS changes from this audit.
+
+
+
+## 2026-12-16 fresh SELECT-only follow-up
+
+**Scope:** repeat only the current-season fixture-identity/source-clock aggregate on live Supabase. No score, result, odds, probability, or settlement columns were selected. The current source ZIP was not downloaded or opened in this follow-up because main's current source-capture implementation still archives the unfiltered raw response; its SHA and parent timing alone do not prove the prior-day-only archive policy.
+
+For `public.league_finished_results`, `league='SERIE_A'`, `season='2026-2027'`:
+
+| Field | 2026-12-16 observation |
+|---|---:|
+| Raw identity rows | 153 |
+| Distinct raw (date, home, away) identities | 153 |
+| Canonical unique fixture identities after the existing V2-local Atalanta alias | 150 |
+| Alias duplicate rows | 3 |
+| Earliest match date | 2026-08-22 |
+| Latest match date | 2026-12-14 |
+| Missing/blank source | 142 / 153 |
+| Missing source_updated_at_utc | 153 / 153 |
+| Earliest persisted_at_utc | 2026-08-29 09:00:44.281441 UTC |
+| Latest persisted_at_utc | 2026-12-15 09:58:18.790707 UTC |
+| SHA-256 of sorted canonical identity payload | `f9deeac17db3f05a65ba3dc51c49126b3b8874e06866367d9ca3e4d3c68cd25a` |
+
+The 150 canonical identity count is a fresh **feature-input identity count only**. It is not a source archive parity proof, does not establish provider first-observed clocks, and does not open the separate 30-eligible-prospective-forecast evaluation gate.
+
+The contemporaneous main source run [#49844662775](https://github.com/MaksimBlud/football-ai/actions/runs/49844662775) reported 150 prior-day current-season rows and uploaded artifact `17023305111` (ZIP SHA-256 `71d4f8d992edda9db36cdffb28772e090f78067e40af1c1d68676ea633c990a9`). The subsequent main forward run [#49878119059](https://github.com/MaksimBlud/football-ai/actions/runs/49878119059) verified the parent run and artifact digest, but captured **0** quotes and **0** V2 shadow rows, and read/scored **0** target outcomes. Because main's source capture writes the raw response bytes before prior-day filtering, the artifact remains quarantined and was not inspected here.
+
+The original 2026-12-14 identity reconciliation (140 canonical identities) remains historical evidence for that earlier capture. It must not be silently carried forward as the current count. This follow-up confirms 150 canonical identities on 2026-12-16, while the independent provider/source-clock deficiency remains: 142/153 source names missing and 153/153 source update clocks missing.
+
+**Safety:** SELECT-only; no Supabase writes/DDL; no artifact download; no protected outcomes read; no model inference, training, refit, threshold tuning, or promotion; no production `.pkl`, main, schedule, or agent-setting changes.
