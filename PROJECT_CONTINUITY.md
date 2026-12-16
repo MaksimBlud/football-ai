@@ -10578,3 +10578,12 @@ There are **0 future events with a strict saved quote**. Latest strict snapshot 
 - #1188–#1196 remain stacked draft PRs; exact-head push and PR checks are successful on their respective heads, but none is in main. #1195 pins four V2 live workflows to Python 3.11.18 and the existing exact lock; #1196 refreshes rights evidence but keeps source capture/inference denied.
 
 No merge, main update, Supabase write/DDL, paid request, target-outcome read, production `.pkl` change, model/feature/weight/lambda/gate change, schedule edit, or other-agent setting change occurred in this checkpoint.
+
+
+## 2026-12-16 05:57 UTC — Football API complimentary-tier candidate audit
+
+A public-documentation-only audit was added for [Football API](https://footballapi.org/), operated by DeveloperData.net. Official terms were last updated 2026-10-21: the complimentary key is limited to the current-season Premier League, 50 calls/day and 10/minute; all other leagues, including Serie A, require membership ($29/month or $299/year). The documented match-stats endpoint includes shots, shots on target, corners, fouls, cards and xG, but that does not make the original Serie A candidate available on the free tier. Terms permit use in one's own work/apps/sites but prohibit raw-data redistribution, bulk downloads to rebuild the collection, and building a competing product. The intended Football AI inference/product scope is not expressly cleared. Documentation examples show response-level `data_as_of`, not per-record first-observed or correction timestamps; source-before-quote remains unproven.
+
+Machine-readable decision: `research/source_rights/footballapi_org_candidate.json`, status `HOLD_NOT_APPLICABLE_TO_SERIE_A_FREE_TIER`. Static fail-closed regression: `tests/test_v2_footballapi_org_source_audit.py`, included in the original frozen V2 shadow test workflow. No account/key was created, no API request or data download occurred, no paid call or Supabase operation occurred, and no protected outcome was read. The candidate is not used for original V2 source capture, inference or training.
+
+Evidence: [official terms](https://footballapi.org/terms), [official documentation](https://footballapi.org/documentation), [match-stats endpoint](https://footballapi.org/documentation/match-stats), [match endpoint](https://footballapi.org/documentation/match). The original candidate, 19 features, weights, scaler/imputer, lambdas and evaluation gates remain unchanged.
