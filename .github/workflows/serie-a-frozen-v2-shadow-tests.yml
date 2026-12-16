@@ -19,6 +19,7 @@ on:
       - research/v2-live-forward-runtime-lock-on-1194-20261215-run11
       - research/v2-football-data-policy-refresh-20261215-on-1195-run11
       - research/v2-current-form-metadata-bounds-on-1191-20261216-run11
+      - research/v2-current-form-metadata-content-type-required-on-1206-20261216-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
@@ -88,6 +89,7 @@ on:
       - research/v2-current-form-quote-capability-bridge-on-1193-20261215-run11
       - research/v2-live-forward-runtime-lock-on-1194-20261215-run11
       - research/v2-football-data-policy-refresh-20261215-on-1195-run11
+      - research/v2-current-form-metadata-bounds-on-1191-20261216-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
