@@ -27,6 +27,66 @@ SOURCE_DIR = "serie_a_v2_source_capture/"
 CUTOFF_DAY = pd.Timestamp("2026-07-01")
 MAX_ZIP_BYTES = 12_000_000
 MAX_CSV_BYTES = 2_000_000
+MAX_ARCHIVE_REPORT_BYTES = 3_000_000
+MAX_TOTAL_UNCOMPRESSED_BYTES = MAX_CSV_BYTES * len(_source_codes()) + MAX_ARCHIVE_REPORT_BYTES
+
+
+def _validate_archive_members(z: zipfile.ZipFile, required_paths: set[str]) -> None:
+    """Validate the exact member set and expansion budget before decompression."""
+    infos = z.infolist()
+    names = [info.filename for info in infos]
+    if len(infos) != len(required_paths) or len(names) != len(set(names)) or set(names) != required_paths:
+        raise ValueError("source archive files do not match strictly frozen season list")
+
+    total_uncompressed = 0
+    for info in infos:
+        if info.is_dir():
+            raise ValueError("source archive directory entries are forbidden")
+        if (
+            type(info.file_size) is not int or info.file_size < 0
+            or type(info.compress_size) is not int or info.compress_size < 0
+        ):
+            raise ValueError("source archive member sizes are malformed")
+        if info.flag_bits & 0x1:
+            raise ValueError("encrypted source archive members are forbidden")
+        if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+            raise ValueError("unsupported source archive compression method")
+
+        member_limit = MAX_ARCHIVE_REPORT_BYTES if info.filename == ARCHIVE_REPORT else MAX_CSV_BYTES
+        if info.file_size > member_limit:
+            if info.filename == ARCHIVE_REPORT:
+                raise ValueError("oversized archived source audit")
+            raise ValueError("oversized archived CSV")
+        total_uncompressed += info.file_size
+        if total_uncompressed > MAX_TOTAL_UNCOMPRESSED_BYTES:
+            raise ValueError("source archive exceeds aggregate uncompressed byte limit")
+
+
+def _read_bounded_zip_member(
+    z: zipfile.ZipFile, filename: str, *, max_bytes: int
+) -> bytes:
+    """Incrementally decompress one member and cap actual bytes, not ZIP metadata."""
+    if type(max_bytes) is not int or max_bytes <= 0:
+        raise ValueError("invalid source archive member byte limit")
+    info = z.getinfo(filename)
+    if type(info.file_size) is not int or info.file_size < 0 or info.file_size > max_bytes:
+        raise ValueError("archived source member exceeds uncompressed byte limit")
+    body = bytearray()
+    with z.open(filename, "r") as stream:
+        while True:
+            remaining = max_bytes - len(body)
+            chunk = stream.read(min(64 * 1024, remaining + 1))
+            if not chunk:
+                break
+            if not isinstance(chunk, (bytes, bytearray)):
+                raise ValueError("source archive member yielded a non-byte chunk")
+            if len(body) + len(chunk) > max_bytes:
+                raise ValueError("archived source member exceeds uncompressed byte limit")
+            body.extend(chunk)
+    if len(body) != info.file_size:
+        raise ValueError("archived source member length differs from declared size")
+    return bytes(body)
+
 
 
 def verify_archive(archive_path: Path, quotes: list[Mapping[str, Any]], *,
@@ -61,15 +121,10 @@ def verify_archive(archive_path: Path, quotes: list[Mapping[str, Any]], *,
         raise ValueError("future GitHub artifact timestamp")
     source_times = []
     with zipfile.ZipFile(archive_path, "r") as z:
-        names = z.namelist()
-        if len(names) != len(required_paths) or set(names) != required_paths:
-            raise ValueError("source archive files do not match strictly frozen season list")
-        for info in z.infolist():
-            if info.file_size > MAX_CSV_BYTES and info.filename != ARCHIVE_REPORT:
-                raise ValueError("oversized archived CSV")
-            if info.file_size > 3_000_000 and info.filename == ARCHIVE_REPORT:
-                raise ValueError("oversized archived source audit")
-        report = json.loads(z.read(ARCHIVE_REPORT))
+        _validate_archive_members(z, required_paths)
+        report = json.loads(_read_bounded_zip_member(
+            z, ARCHIVE_REPORT, max_bytes=MAX_ARCHIVE_REPORT_BYTES
+        ))
         if report.get("frozen_candidate_sha256") != FROZEN_SHA:
             raise ValueError("archived frozen candidate mismatch")
         if report.get("2026_27_public_results_downloaded") is not False:
@@ -90,7 +145,7 @@ def verify_archive(archive_path: Path, quotes: list[Mapping[str, Any]], *,
                 or item.get("source_url") != expected_url):
                 raise ValueError("unexpected protected or duplicate source metadata")
             seen.add(code)
-            raw = z.read(expected_name)
+            raw = _read_bounded_zip_member(z, expected_name, max_bytes=MAX_CSV_BYTES)
             if hashlib.sha256(raw).hexdigest() != item.get("csv_sha256"):
                 raise ValueError("archived source CSV SHA256 mismatch")
             observed = parse_utc(item["source_observed_at_utc"])

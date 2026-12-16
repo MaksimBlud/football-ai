@@ -180,7 +180,7 @@ def test_github_source_catalog_requires_main_sha_and_does_not_trust_missing_dige
         def raise_for_status(self): pass
         def json(self): return self.data
     calls=[]
-    def get(url,headers,timeout):
+    def get(url,headers,timeout, **kwargs):
         calls.append(url)
         return Response({"total_count": 2, "artifacts": [
             {"id": 123, "name": ARTIFACT_NAME,"expired":False,
@@ -196,7 +196,7 @@ def test_github_source_catalog_requires_main_sha_and_does_not_trust_missing_dige
     assert [x["artifact_id"] for x in rows] == [123]
     assert len(calls) == 1
 
-    def invalid(url,headers,timeout):
+    def invalid(url,headers,timeout, **kwargs):
         return Response({"total_count": 1, "artifacts": [
             {"id": 125, "name": ARTIFACT_NAME,"expired":False,
              "workflow_run":{"head_branch":"main", "id":456,"head_sha":"a"*40},
@@ -222,7 +222,7 @@ def test_successful_exact_source_workflow_and_prequote_completion_required():
         "updated_at": "2026-10-13T15:01:00Z",
     }
     hits = []
-    def get(url, headers, timeout):
+    def get(url, headers, timeout, **kwargs):
         hits.append(url)
         return Response(valid)
     result = verify_source_run(meta, quote_time=parse_utc("2026-10-14T06:00:00Z"),
@@ -238,7 +238,7 @@ def test_successful_exact_source_workflow_and_prequote_completion_required():
         ({"event":"workflow_run"}, "verified original V2 collector"),
         ({"updated_at":"2026-10-14T06:01:00Z"}, "not successfully finished before quote"),
     ]:
-        def bad_get(url,headers,timeout):
+        def bad_get(url,headers,timeout, **kwargs):
             return Response({**valid,**altered})
         with pytest.raises(ValueError, match=expected):
             verify_source_run(meta, quote_time=parse_utc("2026-10-14T06:00:00Z"),
@@ -277,7 +277,7 @@ def test_catalog_rejects_missing_parent_run_identity_even_with_valid_digest():
             ]}
     with pytest.raises(ValueError,match="missing GitHub parent run identity"):
         discover_archives(token="test-token",
-                          get=lambda url,headers,timeout:Response())
+                          get=lambda url,headers,timeout, **kwargs:Response())
 
 
 
@@ -290,7 +290,7 @@ def test_original_source_artifact_catalog_rejects_truncated_page_before_parent_l
     url = f"{forward_capture.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
     calls = []
 
-    def get(requested_url, headers, timeout):
+    def get(requested_url, headers, timeout, **kwargs):
         calls.append(requested_url)
         assert requested_url == url
         return Response()
@@ -321,7 +321,7 @@ def test_original_source_artifact_catalog_rejects_duplicate_ids_across_pages():
     }
     calls = []
 
-    def get(url, headers, timeout):
+    def get(url, headers, timeout, **kwargs):
         calls.append(url)
         return Response(pages[url])
 
@@ -675,3 +675,242 @@ def test_original_forward_cli_rejects_non_main_ref_before_any_live_access(monkey
     assert not output.parent.exists()
     assert not sources.exists()
 
+
+
+class _BoundedArtifactResponse:
+    def __init__(self, status_code, url, *, headers=None, chunks=(), history=()):
+        self.status_code = status_code
+        self.url = url
+        self.headers = headers or {}
+        self.history = history
+        self.chunks = list(chunks)
+        self.closed = False
+        self.iterated = False
+        self.content_accessed = False
+        self.chunks_consumed = 0
+        self.json_called = False
+
+    @property
+    def content(self):
+        self.content_accessed = True
+        raise AssertionError("bounded artifact transport must not read .content")
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}")
+
+    def json(self):
+        self.json_called = True
+        raise AssertionError("redirected metadata must not be parsed")
+
+    def iter_content(self, chunk_size):
+        self.iterated = True
+        assert chunk_size == 64 * 1024
+        for chunk in self.chunks:
+            self.chunks_consumed += 1
+            yield chunk
+
+    def close(self):
+        self.closed = True
+
+
+def test_original_forward_metadata_rejects_redirect_before_json(monkeypatch):
+    url = f"{forward_capture.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    response = _BoundedArtifactResponse(302, url)
+    calls = []
+
+    def fake_get(requested_url, **kwargs):
+        calls.append((requested_url, kwargs))
+        return response
+
+    with pytest.raises(ValueError, match="exact HTTP 200 without redirects"):
+        forward_capture._github_json(url, token="synthetic-token", get=fake_get)
+    assert calls[0][0] == url
+    assert calls[0][1]["allow_redirects"] is False
+    assert response.json_called is False
+    assert response.closed is True
+
+
+def test_original_forward_artifact_download_streams_signed_url_without_github_headers():
+    api_url = f"{forward_capture.GITHUB_API}/actions/artifacts/123/zip"
+    signed_url = (
+        "https://productionresultssa0.blob.core.windows.net/"
+        "actions-results/container/archive.zip?sig=synthetic"
+    )
+    archive = b"PK\\x03\\x04synthetic-original-v2-archive"
+    api_response = _BoundedArtifactResponse(302, api_url, headers={"Location": signed_url})
+    download_response = _BoundedArtifactResponse(
+        200, signed_url, headers={"Content-Length": str(len(archive))},
+        chunks=[archive[:7], archive[7:]],
+    )
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append((url, kwargs))
+        return api_response if len(calls) == 1 else download_response
+
+    assert forward_capture.get_archive(123, token="synthetic-token", get=fake_get) == archive
+    assert len(calls) == 2
+    assert calls[0][0] == api_url
+    assert calls[0][1]["allow_redirects"] is False
+    assert calls[0][1]["headers"]["Authorization"] == "Bearer synthetic-token"
+    assert calls[1][0] == signed_url
+    assert calls[1][1]["allow_redirects"] is False
+    assert calls[1][1]["stream"] is True
+    assert "headers" not in calls[1][1]
+    assert api_response.closed is True
+    assert download_response.iterated is True
+    assert download_response.content_accessed is False
+    assert download_response.closed is True
+
+
+def test_original_forward_artifact_download_rejects_declared_oversize_before_streaming(monkeypatch):
+    monkeypatch.setattr(forward_capture, "MAX_ZIP_BYTES", 16)
+    api_url = f"{forward_capture.GITHUB_API}/actions/artifacts/123/zip"
+    signed_url = (
+        "https://productionresultssa0.blob.core.windows.net/"
+        "actions-results/container/archive.zip?sig=synthetic"
+    )
+    api_response = _BoundedArtifactResponse(302, api_url, headers={"Location": signed_url})
+    download_response = _BoundedArtifactResponse(
+        200, signed_url, headers={"Content-Length": "17"}, chunks=[b"x" * 17]
+    )
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append((url, kwargs))
+        return api_response if len(calls) == 1 else download_response
+
+    with pytest.raises(ValueError, match="oversized source archive"):
+        forward_capture.get_archive(123, token="synthetic-token", get=fake_get)
+    assert download_response.iterated is False
+    assert download_response.closed is True
+    assert api_response.closed is True
+
+
+def test_original_forward_artifact_download_stops_chunked_overflow_and_closes(monkeypatch):
+    monkeypatch.setattr(forward_capture, "MAX_ZIP_BYTES", 16)
+    api_url = f"{forward_capture.GITHUB_API}/actions/artifacts/123/zip"
+    signed_url = (
+        "https://productionresultssa0.blob.core.windows.net/"
+        "actions-results/container/archive.zip?sig=synthetic"
+    )
+    api_response = _BoundedArtifactResponse(302, api_url, headers={"Location": signed_url})
+    download_response = _BoundedArtifactResponse(
+        200, signed_url, chunks=[b"a" * 8, b"b" * 9, b"c"]
+    )
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append((url, kwargs))
+        return api_response if len(calls) == 1 else download_response
+
+    with pytest.raises(ValueError, match="oversized source archive"):
+        forward_capture.get_archive(123, token="synthetic-token", get=fake_get)
+    assert download_response.chunks_consumed == 2
+    assert download_response.closed is True
+    assert api_response.closed is True
+
+
+def test_original_forward_artifact_download_rejects_short_body_and_closes(monkeypatch):
+    api_url = f"{forward_capture.GITHUB_API}/actions/artifacts/123/zip"
+    signed_url = (
+        "https://productionresultssa0.blob.core.windows.net/"
+        "actions-results/container/archive.zip?sig=synthetic"
+    )
+    api_response = _BoundedArtifactResponse(302, api_url, headers={"Location": signed_url})
+    download_response = _BoundedArtifactResponse(
+        200, signed_url, headers={"Content-Length": "10"}, chunks=[b"short"]
+    )
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append((url, kwargs))
+        return api_response if len(calls) == 1 else download_response
+
+    with pytest.raises(ValueError, match="Content-Length mismatch"):
+        forward_capture.get_archive(123, token="synthetic-token", get=fake_get)
+    assert download_response.closed is True
+    assert api_response.closed is True
+
+
+def test_original_forward_artifact_download_rejects_untrusted_signed_host():
+    api_url = f"{forward_capture.GITHUB_API}/actions/artifacts/123/zip"
+    api_response = _BoundedArtifactResponse(
+        302, api_url,
+        headers={"Location": "https://attacker.example/actions-results/container.zip?sig=x"},
+    )
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append((url, kwargs))
+        return api_response
+
+    with pytest.raises(ValueError, match="origin or URL shape is not allowed"):
+        forward_capture.get_archive(123, token="synthetic-token", get=fake_get)
+    assert len(calls) == 1
+    assert api_response.closed is True
+
+
+@pytest.mark.parametrize(
+    ("location", "message"),
+    [
+        (
+            "http://productionresultssa0.blob.core.windows.net/actions-results/archive.zip?sig=x",
+            "origin or URL shape is not allowed",
+        ),
+        (
+            "https://user:secret@productionresultssa0.blob.core.windows.net/actions-results/archive.zip?sig=x",
+            "origin or URL shape is not allowed",
+        ),
+        (
+            "https://productionresultssa0.blob.core.windows.net:444/actions-results/archive.zip?sig=x",
+            "origin or URL shape is not allowed",
+        ),
+        (
+            "https://productionresultssa0.blob.core.windows.net/actions-results/archive.zip?sig=x#fragment",
+            "origin or URL shape is not allowed",
+        ),
+        (
+            "https://productionresultssa0.blob.core.windows.net/not-actions-results/archive.zip?sig=x",
+            "origin or URL shape is not allowed",
+        ),
+        (
+            "https://productionresultssa0.blob.core.windows.net/actions-results/../archive.zip?sig=x",
+            "origin or URL shape is not allowed",
+        ),
+        (
+            "https://productionresultssa0.blob.core.windows.net/actions-results/archive.zip",
+            "origin or URL shape is not allowed",
+        ),
+        (
+            "https://productionresultssa0.blob.core.windows.net.evil.example/actions-results/archive.zip?sig=x",
+            "origin or URL shape is not allowed",
+        ),
+        (
+            "https://productionresultssa0.blob.core.windows.net./actions-results/archive.zip?sig=x",
+            "origin or URL shape is not allowed",
+        ),
+        (
+            "https://productionresultssa0.blob.core.windows.net:not-a-port/actions-results/archive.zip?sig=x",
+            "malformed",
+        ),
+    ],
+)
+def test_original_forward_artifact_redirect_rejects_untrusted_url_shapes(location, message):
+    with pytest.raises(ValueError, match=message):
+        forward_capture._validated_artifact_download_location(location)
+
+
+@pytest.mark.parametrize("location", [None, "", 7, "x" * 4097])
+def test_original_forward_artifact_redirect_rejects_missing_or_oversized_location(location):
+    with pytest.raises(ValueError, match="missing or invalid"):
+        forward_capture._validated_artifact_download_location(location)
+
+
+def test_original_forward_artifact_redirect_accepts_only_expected_azure_origin_with_https_443():
+    location = (
+        "https://productionresultssa0.blob.core.windows.net:443/"
+        "actions-results/container/archive.zip?sig=synthetic"
+    )
+    assert forward_capture._validated_artifact_download_location(location) == location
