@@ -42,7 +42,53 @@ SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V1"
 MAX_QUOTE_AGE = timedelta(hours=24)
 MAX_SOURCE_AGE = timedelta(hours=24)
 MAX_ARCHIVE_BYTES = 16_000_000
+MAX_GITHUB_METADATA_BYTES = 1_000_000
 OLD_CUTOFF = pd.Timestamp("2026-07-01")
+
+
+def _read_bounded_github_metadata_body(response: Any) -> bytes:
+    """Read identity-encoded GitHub JSON with strict streaming and length bounds."""
+    headers = getattr(response, "headers", {})
+    if headers is None or not hasattr(headers, "get"):
+        raise ValueError("GitHub metadata response headers are malformed")
+
+    content_encoding = headers.get("Content-Encoding")
+    if content_encoding is not None and str(content_encoding).strip().lower() not in ("", "identity"):
+        raise ValueError("GitHub metadata response content encoding is not identity")
+    content_type = headers.get("Content-Type")
+    if content_type is not None:
+        media_type = str(content_type).split(";", 1)[0].strip().lower()
+        if media_type != "application/json":
+            raise ValueError("GitHub metadata response is not application/json")
+
+    declared_length = headers.get("Content-Length")
+    expected_bytes = None
+    if declared_length is not None:
+        if not isinstance(declared_length, str) or not re.fullmatch(r"[0-9]+", declared_length.strip()):
+            raise ValueError("GitHub metadata response has invalid Content-Length")
+        expected_bytes = int(declared_length.strip())
+        if expected_bytes <= 0:
+            raise ValueError("GitHub metadata response is empty")
+        if expected_bytes > MAX_GITHUB_METADATA_BYTES:
+            raise ValueError("GitHub metadata response exceeds byte limit")
+
+    iterator = getattr(response, "iter_content", None)
+    if not callable(iterator):
+        raise ValueError("GitHub metadata response does not support bounded streaming")
+    body = bytearray()
+    for chunk in iterator(chunk_size=64 * 1024):
+        if not chunk:
+            continue
+        if not isinstance(chunk, (bytes, bytearray)):
+            raise ValueError("GitHub metadata response yielded a non-byte chunk")
+        if len(body) + len(chunk) > MAX_GITHUB_METADATA_BYTES:
+            raise ValueError("GitHub metadata response exceeds byte limit")
+        body.extend(chunk)
+    if not body:
+        raise ValueError("GitHub metadata response is empty")
+    if expected_bytes is not None and len(body) != expected_bytes:
+        raise ValueError("GitHub metadata Content-Length mismatch")
+    return bytes(body)
 
 
 def _github_json(url: str, *, token: str, get=requests.get) -> dict:
@@ -53,13 +99,32 @@ def _github_json(url: str, *, token: str, get=requests.get) -> dict:
     response = get(url, headers={
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
+        "Accept-Encoding": "identity",
         "X-GitHub-Api-Version": "2022-11-28",
-    }, timeout=30)
-    response.raise_for_status()
-    data = response.json()
-    if not isinstance(data, dict):
-        raise ValueError("unexpected GitHub API response")
-    return data
+    }, timeout=30, allow_redirects=False, stream=True)
+    try:
+        history = getattr(response, "history", None)
+        if (
+            type(getattr(response, "status_code", None)) is not int
+            or response.status_code != 200
+            or getattr(response, "url", None) != url
+            or not isinstance(history, (list, tuple))
+            or len(history) != 0
+        ):
+            raise ValueError("GitHub metadata API must return exact HTTP 200 without redirects")
+        response.raise_for_status()
+        raw = _read_bounded_github_metadata_body(response)
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("GitHub metadata response is not valid UTF-8 JSON") from exc
+        if not isinstance(data, dict):
+            raise ValueError("unexpected GitHub API response")
+        return data
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
 
 
 def discover_archives(*, token: str, get=requests.get) -> list[dict]:
