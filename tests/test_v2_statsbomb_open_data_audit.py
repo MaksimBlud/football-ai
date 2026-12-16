@@ -14,7 +14,6 @@ def test_statsbomb_candidate_remains_fail_closed_for_original_v2():
     candidate = json.loads(CANDIDATE_PATH.read_text(encoding="utf-8"))
 
     assert candidate["decision"]["status"] == "HOLD"
-    assert candidate["decision"]["eligible_for_v2_source_capture"] if "eligible_for_v2_source_capture" in candidate["decision"] else True
     assert candidate["v2_compatibility"]["eligible_for_v2_source_capture"] is False
     assert candidate["v2_compatibility"]["eligible_for_v2_inference"] is False
     assert candidate["v2_compatibility"]["eligible_for_v2_training"] is False
