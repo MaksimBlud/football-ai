@@ -500,7 +500,7 @@ def test_current_form_github_metadata_rejects_compression_and_non_json_type_befo
 @pytest.mark.parametrize(
     ("body", "message"),
     [
-        (b"\\xff", "not valid UTF-8 JSON"),
+        (b"\xff", "not valid UTF-8 JSON"),
         (b"[]", "unexpected GitHub API response"),
     ],
 )
