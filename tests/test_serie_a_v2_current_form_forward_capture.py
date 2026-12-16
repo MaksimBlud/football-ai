@@ -579,6 +579,7 @@ def test_current_form_archive_download_validates_signed_redirect_and_streams_wit
         "https://productionresultssa1.blob.core.windows.net/other/a.zip?sig=x",
         "https://productionresultssa1.blob.core.windows.net/actions-results/a.zip",
         "https://productionresultssa1.blob.core.windows.net/actions-results/../a.zip?sig=x",
+        "https://productionresultssa1.blob.core.windows.net/actions-results/%2e%2e/a.zip?sig=x",
         "http://productionresultssa1.blob.core.windows.net/actions-results/a.zip?sig=x",
     ],
 )
@@ -604,6 +605,44 @@ def test_current_form_archive_download_rejects_untrusted_signed_locations(locati
         )
     assert calls == [api_url]
     assert api_response.closed is True
+
+
+
+
+
+@pytest.mark.parametrize(
+    ("status_code", "response_url", "history"),
+    [
+        (200, f"{forward_module.GITHUB_API}/actions/artifacts/123/zip", ()),
+        (302, "https://attacker.example/actions/artifacts/123/zip", ()),
+        (302, f"{forward_module.GITHUB_API}/actions/artifacts/123/zip", (object(),)),
+    ],
+)
+def test_current_form_archive_download_rejects_noncanonical_api_redirect_response(
+    status_code, response_url, history
+):
+    artifact_id = 123
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+    response = _fake_github_metadata_response(
+        [],
+        url=response_url,
+        status_code=status_code,
+        history=history,
+        headers={"Location": "https://productionresultssa1.blob.core.windows.net/actions-results/a.zip?sig=x"},
+        fail_on_read=True,
+    )
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        return response
+
+    with pytest.raises(ValueError, match="one un-followed HTTP 302"):
+        forward_module.get_archive(
+            artifact_id, token="synthetic-token", get=fake_get
+        )
+    assert calls == [api_url]
+    assert response.closed is True
 
 
 def test_current_form_archive_download_rejects_oversize_stream_overflow_and_length_mismatch(monkeypatch):
