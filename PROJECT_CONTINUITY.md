@@ -10476,3 +10476,49 @@ A SELECT-only aggregate over `public.odds_snapshots` used league/event identitie
 5. The separate prospective evaluation gate remains closed at 0 eligible forecasts; no Brier/LogLoss comparison or superiority claim is available.
 
 No merge, main change, artifact download, target evaluation-outcome read, paid provider call, Supabase write/DDL, model/production change, or schedule change occurred in this checkpoint.
+
+
+## 2026-12-16 02:15 UTC — latest main free-diagnostic run, root hold, and pre-match quote inventory
+
+Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; main `PROJECT_CONTINUITY.md` remains blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`. This checkpoint is added only to the open continuity PR branch.
+
+### Scheduled Free Real-Quote Diagnostic — rights hold still required
+
+- [Run #49699642994](https://github.com/MaksimBlud/football-ai/actions/runs/49699642994), created 2026-12-16 02:13:53 UTC, completed SUCCESS on exact main SHA above.
+- The job log confirms job-wide `SUPABASE_URL` and `SUPABASE_KEY`; the live public-source fetch step executed and made **10 HTTP requests** to Football-Data.
+- Diagnostic summary: **3,800** historical rows, **19** frozen features, **0** saved quotes, **0** diagnostic-scored rows, **0** paid-provider requests, **0** Supabase writes.
+- `quotes_with_source_observed_after_quote=0` is vacuous because there were no quotes; it is not evidence of a source-before-quote sample.
+- The next step uploaded **11 files including raw CSV bytes** to public artifact [#16954781401](https://github.com/MaksimBlud/football-ai/actions/runs/49699642994/artifacts/16954781401), 425,065 bytes, GitHub ZIP SHA-256 `fe09acb6415d30e48f8c0a20326a9ab37efc7ebd1edd2fdf0970a3ab517aa8f2`.
+- Treat that artifact as quarantined; it is not prospective source-before-quote proof and must not be used for original V2 inference or evaluation. No protected 2026/27 target outcomes were read in this run.
+
+The root hold [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) changes the free-diagnostic workflow itself. Exact HEAD remains `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; eight PR validations plus one push regression are **9/9 SUCCESS**. The proposed workflow keeps schedule definitions unchanged, sets `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`, and gates live fetch/diagnostic and artifact upload. HUMAN-MERGE only; main was not changed.
+
+### Existing direct-entrypoint fix — do not duplicate
+
+The downstream [#1192](https://github.com/MaksimBlud/football-ai/pull/1192) already retires the standalone diagnostic CLI, requires the live-access flag, and applies separate source-capture and inference rights guards to its helpers. Its exact-head push [#49669830294](https://github.com/MaksimBlud/football-ai/actions/runs/49669830294) and PR [#49669911301](https://github.com/MaksimBlud/football-ai/actions/runs/49669911301) both SUCCESS. Do not create a duplicate direct-diagnostic guard PR.
+
+### Supabase — pre-match quote metadata only
+
+A fresh SELECT-only query against `public.odds_snapshots` used only pre-kickoff rows where `snapshot_time_utc < commence_time_utc` and `created_at < commence_time_utc`. It returned **3,915** snapshots across **327** events in nine leagues, with **0** future-fixture snapshots as of the query time (2026-12-16 02:54 UTC).
+
+Latest stored pre-kickoff snapshot by league:
+- Bundesliga: 2026-09-11 15:49:52 UTC
+- EPL: 2026-10-09 15:25:57 UTC
+- Eredivisie: 2026-09-11 15:50:20 UTC
+- La Liga: 2026-09-11 15:45:28 UTC
+- Ligue 1: 2026-09-11 15:49:24 UTC
+- Primeira Liga: 2026-09-11 16:06:24 UTC
+- RPL: 2026-09-05 15:07:55 UTC
+- Serie A: 2026-10-13 14:48:53 UTC
+- Turkey Super Lig: 2026-09-11 16:06:26 UTC
+
+This is only pre-kickoff quote inventory. The `odds_snapshots` schema has no independent upstream feature-source first-observed timestamp, so this query cannot prove source-before-quote. No `league_finished_results`, score, result, settlement, or protected-outcome fields were queried.
+
+### Current V2 stack status
+
+- #1192–#1196 exact-head push and PR validation pairs are all SUCCESS (2/2 per head).
+- #1196 HEAD: `efa1d34358feeb86af9095a93c63d3ad9b4ba141`; its 2026-12-15 official Football-Data policy refresh continues to deny automated source capture and inference; no provider-issued authorization was added.
+- Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19-feature order, 20×2 weights, scaler/imputer, training cutoff, `active_lambda=0`, `shadow_residual_lambda=1`, and frozen gates unchanged.
+- No prospective quote, shadow forecast, Brier/LogLoss evaluation, or evidence of V2 superiority exists.
+
+No Supabase writes/DDL, paid API requests, protected outcome reads, production `.pkl` changes, main updates, merges, or schedule changes occurred in this checkpoint.
