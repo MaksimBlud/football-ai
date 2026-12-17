@@ -1,0 +1,138 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_AUDIT_V1",
+  "experiment_id": "MARKET_ANCHOR_1X2_V2",
+  "reviewed_at_utc": "2026-12-17T18:57:26Z",
+  "decision": "HOLD_FREE_PLAN_EXCLUDES_REQUIRED_STATISTICS_AND_POINT_IN_TIME_PROVENANCE_UNRESOLVED",
+  "integration_allowed": false,
+  "automated_capture_authorized": false,
+  "frozen_inference_authorized": false,
+  "source": {
+    "name": "Football Soccer API",
+    "operator": "New Tabs",
+    "site": "https://footballsoccerapi.com",
+    "api_base": "https://api.footballsoccerapi.com/v1",
+    "candidate_scope": "Serie A 2026/27 lagged match statistics",
+    "free_plan": {
+      "price_usd": 0,
+      "calls_per_day": 50,
+      "calls_per_minute": 60,
+      "window": "yesterday_only_utc",
+      "statistics_available": false,
+      "prices_available": false,
+      "older_seasons_available": false,
+      "today_or_upcoming_fixtures_available": false,
+      "all_competitions_yesterday": true
+    },
+    "documentation_conflict": {
+      "match_detail_page_claims_free_key": true,
+      "match_detail_page_lists_team_figures": true,
+      "pricing_page_excludes_statistics_from_free": true,
+      "decision": "Treat the current pricing plan as the controlling plan statement; do not assume the endpoint documentation grants free statistics access.",
+      "unresolved": true
+    },
+    "point_in_time_provenance": {
+      "global_meta_data_as_of_documented": true,
+      "per_match_first_observed_at_documented": false,
+      "per_field_first_observed_at_documented": false,
+      "correction_or_revision_history_documented": false,
+      "immutable_source_revision_or_receipt_documented": false,
+      "source_before_quote_provable": false
+    },
+    "coverage": {
+      "serie_a_yesterday_results_claimed": true,
+      "serie_a_current_season_statistics_on_free_plan": false,
+      "complete_19_feature_coverage_verified": false,
+      "current_season_backfill_available_on_free_plan": false,
+      "historical_2026_27_rolling_form_recoverable_from_free_plan_now": false
+    }
+  },
+  "rights": {
+    "terms_last_updated": "2026-10-27",
+    "acceptable_use_last_updated": "2026-09-05",
+    "provider_terms_allow_own_apps_and_commercial_use": true,
+    "acceptable_use_allows_models_research_and_storage": true,
+    "keep_stored_data_after_cancellation_allowed": true,
+    "bulk_archive_redistribution_or_competing_feed_allowed": false,
+    "provider_says_results_prices_and_context_are_collected_derived_and_recorded_by_provider": true,
+    "upstream_field_level_rights_and_lineage_mapped": false,
+    "no_infringement_of_third_party_rights_required": true
+  },
+  "official_evidence": [
+    {
+      "page": "pricing",
+      "url": "https://footballsoccerapi.com/pricing",
+      "retrieved_on_utc": "2026-12-17",
+      "claims": [
+        "Free key reaches yesterday only as one UTC day",
+        "50 calls per day and 60 per minute",
+        "No prices, statistics, or older seasons on Free",
+        "Statistics and form endpoints are in Archive/paid access"
+      ]
+    },
+    {
+      "page": "match_detail_documentation",
+      "url": "https://footballsoccerapi.com/documentation/match",
+      "retrieved_on_utc": "2026-12-17",
+      "claims": [
+        "Page labels match detail as requiring a Free key",
+        "Describes team_figures including xG, shots, shots on target, corners, fouls, cards, and possession",
+        "Documents a global meta.data_as_of timestamp"
+      ],
+      "conflict_with_pricing": true
+    },
+    {
+      "page": "changelog",
+      "url": "https://footballsoccerapi.com/documentation/changelog",
+      "relevant_entry_date": "2026-10-20",
+      "claims": [
+        "Free key reverted to yesterday-only after a one-month trial",
+        "Today, upcoming fixtures, and in-play access moved to Live"
+      ]
+    },
+    {
+      "page": "terms",
+      "url": "https://footballsoccerapi.com/terms",
+      "last_updated": "2026-10-27",
+      "claims": [
+        "API responses may be used in own work, apps and sites, including commercial ones",
+        "Bulk resale, redistribution, republication, archive rebuilding, and competing feeds are prohibited",
+        "Provider does not warrant completeness or accuracy"
+      ]
+    },
+    {
+      "page": "acceptable_use",
+      "url": "https://footballsoccerapi.com/acceptable-use",
+      "last_updated": "2026-09-05",
+      "claims": [
+        "Models, research, and storage in own systems are permitted",
+        "Stored data may be kept after cancellation",
+        "Bulk competing-feed redistribution and infringement of third-party rights are prohibited"
+      ]
+    }
+  ],
+  "original_v2_frozen_contract": {
+    "candidate_artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "weights_shape": [20, 2],
+    "training_rows": 3799,
+    "training_data_through_utc": "2026-06-30T23:59:59Z",
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1,
+    "stability_gate_passed": false,
+    "automatic_promotion": false,
+    "changed": false
+  },
+  "safety": {
+    "account_created": false,
+    "api_key_created": false,
+    "api_requests_made": 0,
+    "source_data_downloaded": false,
+    "supabase_access": false,
+    "supabase_writes_or_ddl": false,
+    "protected_2026_27_target_outcomes_read": false,
+    "inference_or_training_performed": false,
+    "production_pkl_changed": false,
+    "model_or_weight_changed": false,
+    "schedule_changed": false
+  }
+}
