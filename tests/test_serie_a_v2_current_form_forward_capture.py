@@ -365,12 +365,23 @@ def _github_response(payload, *, url):
 
         def __init__(self):
             self.url = url
+            self.body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+            self.headers = {
+                "Content-Type": "application/json",
+                "Content-Encoding": "identity",
+                "Content-Length": str(len(self.body)),
+            }
+            self.closed = False
 
         def raise_for_status(self):
             return None
 
-        def json(self):
-            return payload
+        def iter_content(self, *, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield self.body
+
+        def close(self):
+            self.closed = True
 
     return Response()
 
