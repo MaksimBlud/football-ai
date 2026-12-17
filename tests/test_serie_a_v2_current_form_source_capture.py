@@ -353,6 +353,7 @@ def test_gate_open_captures_only_prior_day_rows_and_keeps_target_evaluation_clos
     class Response:
         status_code = 200
         url = CURRENT_URL
+        history = []
         headers = {"Content-Length": str(len(raw))}
 
         def __init__(self):
@@ -553,6 +554,7 @@ def test_source_capture_rejects_same_count_different_fixture_identity_before_his
     class Response:
         status_code = 200
         url = CURRENT_URL
+        history = []
         headers = {"Content-Length": str(len(raw))}
 
         def __init__(self):
@@ -675,7 +677,7 @@ def test_current_form_identity_metadata_reader_rejects_noncanonical_context_befo
 
 @pytest.mark.parametrize(
     "response_kind",
-    ["http_downgrade", "cross_host", "different_path", "missing_url", "redirect_status"],
+    ["http_downgrade", "cross_host", "different_path", "missing_url", "redirect_status", "redirect_history"],
 )
 def test_current_form_source_rejects_redirected_response_before_body_or_archive(
     tmp_path, response_kind
@@ -691,6 +693,8 @@ def test_current_form_source_rejects_redirected_response_before_body_or_archive(
         response_url, status_code = expected_url.replace("/I1.csv", "/other.csv", 1), 200
     elif response_kind == "missing_url":
         response_url, status_code = None, 200
+    elif response_kind == "redirect_history":
+        response_url, status_code = expected_url, 200
     else:
         response_url, status_code = expected_url, 302
 
@@ -701,6 +705,7 @@ def test_current_form_source_rejects_redirected_response_before_body_or_archive(
             self.status_code = status_code
             self.url = response_url
             self.headers = {}
+            self.history = [object()] if response_kind == "redirect_history" else []
             self.closed = False
 
         def raise_for_status(self):
@@ -714,8 +719,9 @@ def test_current_form_source_rejects_redirected_response_before_body_or_archive(
 
     redirected_response = RedirectedResponse()
 
-    def fake_get(url, *, timeout, allow_redirects, stream):
-        calls.append((url, timeout, allow_redirects, stream))
+    def fake_get(url, *, headers, timeout, allow_redirects, stream):
+        calls.append((url, headers, timeout, allow_redirects, stream))
+        assert headers == {"Accept-Encoding": "identity"}
         assert allow_redirects is False
         assert stream is True
         return redirected_response
@@ -733,7 +739,7 @@ def test_current_form_source_rejects_redirected_response_before_body_or_archive(
             history_fetch=forbidden_history,
         )
 
-    assert calls == [(CURRENT_URL, 30, False, True)]
+    assert calls == [(CURRENT_URL, {"Accept-Encoding": "identity"}, 30, False, True)]
     assert redirected_response.closed is True
     assert not output_dir.exists()
 
@@ -744,6 +750,7 @@ def test_current_source_rejects_oversized_content_length_before_reading_body(tmp
     class Response:
         status_code = 200
         url = CURRENT_URL
+        history = []
         headers = {"Content-Length": str(MAX_CURRENT_CSV_BYTES + 1)}
 
         def __init__(self):
@@ -761,8 +768,9 @@ def test_current_source_rejects_oversized_content_length_before_reading_body(tmp
 
     response = Response()
 
-    def fake_get(url, *, timeout, allow_redirects, stream):
-        calls.append((url, timeout, allow_redirects, stream))
+    def fake_get(url, *, headers, timeout, allow_redirects, stream):
+        calls.append((url, headers, timeout, allow_redirects, stream))
+        assert headers == {"Accept-Encoding": "identity"}
         return response
 
     output_dir = tmp_path / "oversized-content-length"
@@ -775,7 +783,7 @@ def test_current_source_rejects_oversized_content_length_before_reading_body(tmp
             history_fetch=lambda **_kwargs: pytest.fail("history download must not start"),
         )
 
-    assert calls == [(CURRENT_URL, 30, False, True)]
+    assert calls == [(CURRENT_URL, {"Accept-Encoding": "identity"}, 30, False, True)]
     assert response.closed is True
     assert not output_dir.exists()
 
@@ -788,6 +796,7 @@ def test_current_source_rejects_oversized_chunked_body_at_first_excess_chunk(tmp
     class Response:
         status_code = 200
         url = CURRENT_URL
+        history = []
         headers = {}
 
         def __init__(self):
@@ -807,7 +816,8 @@ def test_current_source_rejects_oversized_chunked_body_at_first_excess_chunk(tmp
 
     response = Response()
 
-    def fake_get(url, *, timeout, allow_redirects, stream):
+    def fake_get(url, *, headers, timeout, allow_redirects, stream):
+        assert headers == {"Accept-Encoding": "identity"}
         assert (url, timeout, allow_redirects, stream) == (CURRENT_URL, 30, False, True)
         return response
 
@@ -822,6 +832,102 @@ def test_current_source_rejects_oversized_chunked_body_at_first_excess_chunk(tmp
         )
 
     assert state["yielded"] == expected_chunks
+    assert response.closed is True
+    assert not output_dir.exists()
+
+
+@pytest.mark.parametrize(
+    ("declared_length", "body"),
+    [("4", b"abc"), ("2", b"abc")],
+)
+def test_current_source_rejects_declared_content_length_mismatch_before_history_or_archive(
+    tmp_path, declared_length, body
+):
+    class Response:
+        status_code = 200
+        url = CURRENT_URL
+        history = []
+        headers = {"Content-Length": declared_length}
+
+        def __init__(self):
+            self.closed = False
+            self.body_read = False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, *, chunk_size):
+            assert chunk_size == 64 * 1024
+            self.body_read = True
+            yield body
+
+        def close(self):
+            self.closed = True
+
+    response = Response()
+
+    def fake_get(url, *, headers, timeout, allow_redirects, stream):
+        assert url == CURRENT_URL
+        assert headers == {"Accept-Encoding": "identity"}
+        assert (timeout, allow_redirects, stream) == (30, False, True)
+        return response
+
+    output_dir = tmp_path / "content-length-mismatch"
+    with pytest.raises(ValueError, match="Content-Length mismatch"):
+        capture_source_archive(
+            output_dir=output_dir,
+            client=FakeQuery(event_rows(30)),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=fake_get,
+            history_fetch=lambda **_kwargs: pytest.fail(
+                "historical source download must not start after current-source byte mismatch"
+            ),
+        )
+
+    assert response.body_read is True
+    assert response.closed is True
+    assert not output_dir.exists()
+
+
+def test_current_source_rejects_compressed_response_before_body_read_or_archive(tmp_path):
+    class Response:
+        status_code = 200
+        url = CURRENT_URL
+        history = []
+        headers = {"Content-Encoding": "gzip", "Content-Length": "3"}
+
+        def __init__(self):
+            self.closed = False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, *, chunk_size):
+            pytest.fail("compressed source response must be rejected before decoding or reading")
+
+        def close(self):
+            self.closed = True
+
+    response = Response()
+
+    def fake_get(url, *, headers, timeout, allow_redirects, stream):
+        assert url == CURRENT_URL
+        assert headers == {"Accept-Encoding": "identity"}
+        assert (timeout, allow_redirects, stream) == (30, False, True)
+        return response
+
+    output_dir = tmp_path / "compressed-current-source"
+    with pytest.raises(ValueError, match="content encoding is not identity"):
+        capture_source_archive(
+            output_dir=output_dir,
+            client=FakeQuery(event_rows(30)),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=fake_get,
+            history_fetch=lambda **_kwargs: pytest.fail(
+                "historical source download must not start after compressed current-source response"
+            ),
+        )
+
     assert response.closed is True
     assert not output_dir.exists()
 
