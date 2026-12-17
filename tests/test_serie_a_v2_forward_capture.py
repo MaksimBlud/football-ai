@@ -23,9 +23,12 @@ from serie_a_v2_forward_capture import (
 )
 
 
-def _stream_json_response(response):
-    """Adapt legacy synthetic JSON fixtures to the production streaming contract."""
+def _stream_json_response(response, *, url):
+    """Adapt synthetic JSON fixtures to the exact production metadata contract."""
     body = json.dumps(response.json(), separators=(",", ":")).encode("utf-8")
+    response.status_code = 200
+    response.url = url
+    response.history = []
     response.headers = {
         "Content-Length": str(len(body)),
         "Content-Type": "application/json",
@@ -237,7 +240,7 @@ def test_github_source_catalog_requires_main_sha_and_does_not_trust_missing_dige
              "workflow_run":{"head_branch":"research-tampered", "id":457,"head_sha":"b"*40},
              "digest":"sha256:"+"b"*64,
              "created_at":"2026-10-13T14:00:00Z"},
-        ]}))
+        ]}), url=url)
     rows=discover_archives(token="test-token",get=get)
     assert [x["artifact_id"] for x in rows] == [123]
     assert len(calls) == 1
@@ -247,7 +250,7 @@ def test_github_source_catalog_requires_main_sha_and_does_not_trust_missing_dige
             {"id": 125, "name": ARTIFACT_NAME,"expired":False,
              "workflow_run":{"head_branch":"main", "id":456,"head_sha":"a"*40},
              "digest":None, "created_at":"2026-10-13T15:00:00Z"},
-        ]}))
+        ]}), url=url)
     with pytest.raises(ValueError,match="missing GitHub source archive SHA256 digest"):
         discover_archives(token="test-token",get=invalid)
 
@@ -319,7 +322,7 @@ def test_exact_source_job_completion_and_frozen_source_blobs_are_required():
             data = script_blob
         else:
             pytest.fail(f"unexpected GitHub metadata URL: {url}")
-        return _stream_json_response(Response(data))
+        return _stream_json_response(Response(data), url=url)
 
     result = verify_source_run(meta, quote_time=quote_time, token="test-token", get=get)
     assert hits == [run_url, jobs_url, workflow_url, script_url]
@@ -345,7 +348,7 @@ def test_exact_source_job_completion_and_frozen_source_blobs_are_required():
                 data = script_data
             else:
                 pytest.fail(f"unexpected GitHub metadata URL: {url}")
-            return _stream_json_response(Response(data))
+            return _stream_json_response(Response(data), url=url)
         return verify_source_run(archive, quote_time=quote, token="test-token", get=bad_get)
 
     for altered in [
@@ -423,7 +426,7 @@ def test_catalog_rejects_missing_parent_run_identity_even_with_valid_digest():
             ]}
     with pytest.raises(ValueError,match="missing GitHub parent run identity"):
         discover_archives(token="test-token",
-                          get=lambda url,headers,timeout, **kwargs:_stream_json_response(Response()))
+                          get=lambda url,headers,timeout, **kwargs:_stream_json_response(Response(), url=url))
 
 
 
@@ -439,7 +442,7 @@ def test_original_source_artifact_catalog_rejects_truncated_page_before_parent_l
     def get(requested_url, headers, timeout, **kwargs):
         calls.append(requested_url)
         assert requested_url == url
-        return _stream_json_response(Response())
+        return _stream_json_response(Response(), url=requested_url)
 
     with pytest.raises(ValueError, match="pagination is incomplete or inconsistent"):
         discover_archives(token="synthetic-token", get=get)
@@ -469,7 +472,7 @@ def test_original_source_artifact_catalog_rejects_duplicate_ids_across_pages():
 
     def get(url, headers, timeout, **kwargs):
         calls.append(url)
-        return _stream_json_response(Response(pages[url]))
+        return _stream_json_response(Response(pages[url]), url=url)
 
     with pytest.raises(ValueError, match="duplicate GitHub artifact catalog id"):
         discover_archives(token="synthetic-token", get=get)
@@ -827,7 +830,7 @@ class _BoundedArtifactResponse:
     def __init__(self, status_code, url, *, headers=None, chunks=(), history=()):
         self.status_code = status_code
         self.url = url
-        self.headers = headers or {}
+        self.headers = {"Content-Type": "application/json"} if headers is None else headers
         self.history = history
         self.chunks = list(chunks)
         self.closed = False
@@ -1089,11 +1092,49 @@ def test_original_forward_metadata_streams_bounded_json_without_using_response_j
     assert response.closed is True
 
 
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},
+        {"Content-Type": None},
+        {"Content-Type": ""},
+        {"Content-Type": "   "},
+        {"Content-Type": "text/plain"},
+    ],
+)
+def test_original_forward_metadata_requires_explicit_json_content_type_before_streaming(headers):
+    url = f"{forward_capture.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    response = _BoundedArtifactResponse(200, url, headers=headers, chunks=[b"{}"])
+    with pytest.raises(ValueError, match="Content-Type is missing or malformed|not application/json"):
+        forward_capture._github_json(url, token="synthetic-token", get=lambda *_args, **_kwargs: response)
+    assert response.iterated is False
+    assert response.closed is True
+
+
+def test_original_forward_metadata_requires_exact_status_url_and_redirect_history():
+    url = f"{forward_capture.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    for field in ("status_code", "url", "history"):
+        response = _BoundedArtifactResponse(200, url, chunks=[b"{}"])
+        delattr(response, field)
+        with pytest.raises(ValueError, match="exact HTTP 200 without redirects"):
+            forward_capture._github_json(url, token="synthetic-token", get=lambda *_args, **_kwargs: response)
+        assert response.iterated is False
+        assert response.closed is True
+
+    for field, value in (("status_code", True), ("status_code", "200"), ("history", {}), ("history", [object()])):
+        response = _BoundedArtifactResponse(200, url, chunks=[b"{}"])
+        setattr(response, field, value)
+        with pytest.raises(ValueError, match="exact HTTP 200 without redirects"):
+            forward_capture._github_json(url, token="synthetic-token", get=lambda *_args, **_kwargs: response)
+        assert response.iterated is False
+        assert response.closed is True
+
+
 def test_original_forward_metadata_rejects_declared_oversize_before_streaming(monkeypatch):
     monkeypatch.setattr(forward_capture, "MAX_GITHUB_METADATA_BYTES", 16)
     url = f"{forward_capture.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
     response = _BoundedArtifactResponse(
-        200, url, headers={"Content-Length": "17"}, chunks=[b"x" * 17]
+        200, url, headers={"Content-Type": "application/json", "Content-Length": "17"}, chunks=[b"x" * 17]
     )
     with pytest.raises(ValueError, match="exceeds byte limit"):
         forward_capture._github_json(url, token="synthetic-token", get=lambda *_args, **_kwargs: response)
@@ -1115,7 +1156,7 @@ def test_original_forward_metadata_stops_actual_chunked_overflow_and_closes(monk
 def test_original_forward_metadata_rejects_content_length_mismatch_and_closes():
     url = f"{forward_capture.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
     response = _BoundedArtifactResponse(
-        200, url, headers={"Content-Length": "10"}, chunks=[b"{}"]
+        200, url, headers={"Content-Type": "application/json", "Content-Length": "10"}, chunks=[b"{}"]
     )
     with pytest.raises(ValueError, match="Content-Length mismatch"):
         forward_capture._github_json(url, token="synthetic-token", get=lambda *_args, **_kwargs: response)
@@ -1125,7 +1166,7 @@ def test_original_forward_metadata_rejects_content_length_mismatch_and_closes():
 def test_original_forward_metadata_rejects_compressed_body_before_streaming():
     url = f"{forward_capture.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
     response = _BoundedArtifactResponse(
-        200, url, headers={"Content-Encoding": "gzip"}, chunks=[b"{}"]
+        200, url, headers={"Content-Type": "application/json", "Content-Encoding": "gzip"}, chunks=[b"{}"]
     )
     with pytest.raises(ValueError, match="content encoding is not identity"):
         forward_capture._github_json(url, token="synthetic-token", get=lambda *_args, **_kwargs: response)
@@ -1137,7 +1178,7 @@ def test_original_forward_metadata_rejects_invalid_json_and_closes():
     url = f"{forward_capture.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
     body = b"not-json"
     response = _BoundedArtifactResponse(
-        200, url, headers={"Content-Length": str(len(body))}, chunks=[body]
+        200, url, headers={"Content-Type": "application/json", "Content-Length": str(len(body))}, chunks=[body]
     )
     with pytest.raises(ValueError, match="not valid UTF-8 JSON"):
         forward_capture._github_json(url, token="synthetic-token", get=lambda *_args, **_kwargs: response)

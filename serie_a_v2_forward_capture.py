@@ -85,10 +85,11 @@ def _read_bounded_github_metadata_body(response: Any) -> bytes:
     if content_encoding is not None and str(content_encoding).strip().lower() not in ("", "identity"):
         raise ValueError("GitHub metadata response content encoding is not identity")
     content_type = headers.get("Content-Type")
-    if content_type is not None:
-        media_type = str(content_type).split(";", 1)[0].strip().lower()
-        if media_type != "application/json":
-            raise ValueError("GitHub metadata response is not application/json")
+    if not isinstance(content_type, str) or not content_type.strip():
+        raise ValueError("GitHub metadata response Content-Type is missing or malformed")
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    if media_type != "application/json":
+        raise ValueError("GitHub metadata response is not application/json")
 
     declared_length = headers.get("Content-Length")
     expected_bytes = None
@@ -132,10 +133,15 @@ def _github_json(url: str, *, token: str, get=requests.get) -> dict:
         "X-GitHub-Api-Version": "2022-11-28",
     }, timeout=30, allow_redirects=False, stream=True)
     try:
+        status_code = getattr(response, "status_code", None)
+        response_url = getattr(response, "url", None)
+        history = getattr(response, "history", None)
         if (
-            getattr(response, "status_code", 200) != 200
-            or getattr(response, "url", url) != url
-            or getattr(response, "history", ())
+            type(status_code) is not int
+            or status_code != 200
+            or response_url != url
+            or not isinstance(history, (list, tuple))
+            or len(history) != 0
         ):
             raise ValueError("GitHub metadata API must return exact HTTP 200 without redirects")
         response.raise_for_status()
