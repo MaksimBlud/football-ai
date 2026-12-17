@@ -109,3 +109,37 @@ def test_pitchapi_audit_does_not_change_the_original_v2_candidate():
     assert candidate["active_lambda"] == 0.0
     assert candidate["shadow_residual_lambda"] == 1.0
     assert candidate["research_only"] is True
+
+def test_pitchapi_2026_12_17_recheck_keeps_corner_parity_and_upstream_rights_on_hold():
+    manifest = _manifest()
+    assert manifest["reviewed_at_utc"] == "2026-12-17T23:53:30Z"
+    assert manifest["terms_last_updated"] == "2026-12-11"
+    assert manifest["openapi_reviewed_at_utc"] == "2026-12-17"
+    assert manifest["pricing_reviewed_at_utc"] == "2026-12-17"
+    assert manifest["free_bulk_exports_available"] is False
+    assert manifest["bulk_exports_plan"] == "Data"
+    assert manifest["live_snapshot_fetched_at_documented"] is True
+    assert manifest["live_snapshot_fetched_at_is_historical_first_observed"] is False
+    assert manifest["historical_match_stats_first_observed_timestamp"] is False
+    assert manifest["historical_match_stats_correction_timestamp"] is False
+    assert manifest["event_type_enum_present"] is False
+    assert manifest["corner_event_documented"] is False
+    assert manifest["open_api_corner_literal_absent"] is True
+    assert manifest["frozen_v2_corner_feature_count"] == 6
+    assert manifest["frozen_v2_corner_feature_names"] == [
+        "diff_corners_for_5",
+        "diff_corners_for_10",
+        "diff_corners_against_5",
+        "diff_corners_against_10",
+        "diff_corners_for_venue5",
+        "diff_corners_against_venue5",
+    ]
+    assert manifest["upstream_rights_granted_or_cleared"] is False
+    assert manifest["source_before_quote_proven"] is False
+    assert manifest["integration_authorized"] is False
+    assert manifest["api_requests_made"] == 0
+    assert manifest["api_key_created"] is False
+    assert manifest["data_downloads"] == 0
+    assert manifest["protected_outcomes_read"] is False
+    assert manifest["feature_calculations"] == 0
+    assert manifest["inference_runs"] == 0
