@@ -10651,3 +10651,21 @@ All queries were read-only. No scores, outcome columns, odds prices, or settleme
 - `active_lambda=0` remains the market; `shadow_residual_lambda=1` remains research-only.
 - Provider authorization remains null; live capture/inference/training remain default-denied in the research chain.
 - No paid The Odds API request, no cron creation, no Supabase write/DDL, no production `.pkl` change, no target-outcome opening, no forecast, no bet, no auto-promotion, no main update, no merge, and no schedule/other-agent change.
+
+
+### Free-source candidate scan — 2026-12-16
+
+A fresh public-source check found one permissively licensed identity source and one free API candidate, but neither currently replaces a rights-cleared 19-feature Serie A source.
+
+- **OpenFootball Italy (CC0):** `openfootball/italy` is explicitly public-domain/CC0 and contains a `2026-27/1-seriea.txt` fixture/results file for 380 matches. The file currently shows completed scores only through the September matchdays while later fixtures through December remain unscored; it contains fixtures/results, not shots on target, corners, cards, or other detailed V2 inputs. The generated `football.json` repository says it refreshes daily from upstream Football.TXT, but the upstream sources themselves are not automatically updated daily. Decision: acceptable as an independent fixture-identity reference only; not a current-form statistics source and not a substitute for source-before-quote timestamps.
+  - https://github.com/openfootball/italy
+  - https://github.com/openfootball/italy/blob/master/2026-27/1-seriea.txt
+  - https://github.com/openfootball/football.json
+- **API-Football free tier:** the public pricing page advertises $0 / 100 requests per day and lists a Statistics endpoint. However, the terms say the data is obtained from partners, prohibit resale, do not grant publication licenses, and warn that competition data may carry third-party intellectual-property/commercial restrictions. They do not clearly grant rights for storing raw data as a public model feature source or for AI training. Decision: HOLD pending explicit written rights/permission; no account, key, API call, or request was made.
+  - https://www.api-football.com/pricing
+  - https://www.api-football.com/terms
+- **open-matchday:** its 2026/27 daily CSV claims detailed shots/cards/corners across 75 competitions, but its citation metadata uses a non-standard/other license and its disclaimer leaves upstream provider rights unresolved. Decision: HOLD; no download or artifact inspection.
+  - https://github.com/oladeeayo/open-matchday
+  - https://github.com/oladeeayo/open-matchday/blob/master/DISCLAIMER.md
+
+No new provider was enabled. No data were downloaded. OpenFootball is recorded only as a CC0 fixture-identity cross-check; API-Football and open-matchday remain blocked for feature capture until rights are clear.
