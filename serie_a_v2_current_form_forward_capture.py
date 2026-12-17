@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import re
 from typing import Any, Mapping
+from urllib.parse import unquote, urlsplit
 import zipfile
 
 import pandas as pd
@@ -42,7 +43,57 @@ SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V1"
 MAX_QUOTE_AGE = timedelta(hours=24)
 MAX_SOURCE_AGE = timedelta(hours=24)
 MAX_ARCHIVE_BYTES = 16_000_000
+MAX_GITHUB_METADATA_BYTES = 1_000_000
 OLD_CUTOFF = pd.Timestamp("2026-07-01")
+MAX_ARCHIVE_CSV_MEMBER_BYTES = 2_000_000
+MAX_ARCHIVE_MANIFEST_MEMBER_BYTES = 3_000_000
+MAX_ARCHIVE_UNCOMPRESSED_BYTES = 25_000_000
+
+
+def _read_bounded_github_metadata_body(response: Any) -> bytes:
+    """Read identity-encoded GitHub JSON with strict streaming and length bounds."""
+    headers = getattr(response, "headers", {})
+    if headers is None or not hasattr(headers, "get"):
+        raise ValueError("GitHub metadata response headers are malformed")
+
+    content_encoding = headers.get("Content-Encoding")
+    if content_encoding is not None and str(content_encoding).strip().lower() not in ("", "identity"):
+        raise ValueError("GitHub metadata response content encoding is not identity")
+    content_type = headers.get("Content-Type")
+    if not isinstance(content_type, str) or not content_type.strip():
+        raise ValueError("GitHub metadata response Content-Type is missing or malformed")
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    if media_type != "application/json":
+        raise ValueError("GitHub metadata response is not application/json")
+
+    declared_length = headers.get("Content-Length")
+    expected_bytes = None
+    if declared_length is not None:
+        if not isinstance(declared_length, str) or not re.fullmatch(r"[0-9]+", declared_length.strip()):
+            raise ValueError("GitHub metadata response has invalid Content-Length")
+        expected_bytes = int(declared_length.strip())
+        if expected_bytes <= 0:
+            raise ValueError("GitHub metadata response is empty")
+        if expected_bytes > MAX_GITHUB_METADATA_BYTES:
+            raise ValueError("GitHub metadata response exceeds byte limit")
+
+    iterator = getattr(response, "iter_content", None)
+    if not callable(iterator):
+        raise ValueError("GitHub metadata response does not support bounded streaming")
+    body = bytearray()
+    for chunk in iterator(chunk_size=64 * 1024):
+        if not chunk:
+            continue
+        if not isinstance(chunk, (bytes, bytearray)):
+            raise ValueError("GitHub metadata response yielded a non-byte chunk")
+        if len(body) + len(chunk) > MAX_GITHUB_METADATA_BYTES:
+            raise ValueError("GitHub metadata response exceeds byte limit")
+        body.extend(chunk)
+    if not body:
+        raise ValueError("GitHub metadata response is empty")
+    if expected_bytes is not None and len(body) != expected_bytes:
+        raise ValueError("GitHub metadata Content-Length mismatch")
+    return bytes(body)
 
 
 def _github_json(url: str, *, token: str, get=requests.get) -> dict:
@@ -53,13 +104,32 @@ def _github_json(url: str, *, token: str, get=requests.get) -> dict:
     response = get(url, headers={
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
+        "Accept-Encoding": "identity",
         "X-GitHub-Api-Version": "2022-11-28",
-    }, timeout=30)
-    response.raise_for_status()
-    data = response.json()
-    if not isinstance(data, dict):
-        raise ValueError("unexpected GitHub API response")
-    return data
+    }, timeout=30, allow_redirects=False, stream=True)
+    try:
+        history = getattr(response, "history", None)
+        if (
+            type(getattr(response, "status_code", None)) is not int
+            or response.status_code != 200
+            or getattr(response, "url", None) != url
+            or not isinstance(history, (list, tuple))
+            or len(history) != 0
+        ):
+            raise ValueError("GitHub metadata API must return exact HTTP 200 without redirects")
+        response.raise_for_status()
+        raw = _read_bounded_github_metadata_body(response)
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("GitHub metadata response is not valid UTF-8 JSON") from exc
+        if not isinstance(data, dict):
+            raise ValueError("unexpected GitHub API response")
+        return data
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
 
 
 def discover_archives(*, token: str, get=requests.get) -> list[dict]:
@@ -126,23 +196,177 @@ def verify_source_run(
     }
 
 
+def _validated_artifact_download_location(location: Any) -> str:
+    """Accept only GitHub Actions' HTTPS Azure artifact-download redirect."""
+    if not isinstance(location, str) or not location or len(location) > 4096:
+        raise ValueError("GitHub artifact redirect Location is missing or invalid")
+    try:
+        parsed = urlsplit(location)
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("GitHub artifact redirect Location is malformed") from exc
+    host = (parsed.hostname or "").lower()
+    decoded_path = unquote(parsed.path)
+    if (
+        parsed.scheme != "https"
+        or port not in (None, 443)
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.fragment
+        or not re.fullmatch(r"productionresultssa\d+\.blob\.core\.windows\.net", host)
+        or not decoded_path.startswith("/actions-results/")
+        or not parsed.query
+        or any(part in {".", ".."} for part in decoded_path.split("/"))
+    ):
+        raise ValueError("GitHub artifact redirect origin or URL shape is not allowed")
+    return location
+
+
 def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
     if type(artifact_id) is not int or artifact_id <= 0:
         raise ValueError("invalid source artifact id")
-    response = get(
-        f"{GITHUB_API}/actions/artifacts/{artifact_id}/zip",
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-        },
+    if not token:
+        raise ValueError("GitHub token required")
+    url = f"{GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+
+    # GitHub's API redirect carries a short-lived signed URL. Do not follow it
+    # while the GitHub bearer token is attached; validate and fetch it separately.
+    response = get(url, headers={
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "Accept-Encoding": "identity",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }, timeout=90, allow_redirects=False)
+    try:
+        if (
+            type(getattr(response, "status_code", None)) is not int
+            or response.status_code != 302
+            or getattr(response, "url", None) != url
+            or not isinstance(getattr(response, "history", None), (list, tuple))
+            or len(response.history) != 0
+        ):
+            raise ValueError("GitHub artifact API must return one un-followed HTTP 302")
+        response.raise_for_status()
+        api_headers = getattr(response, "headers", {})
+        if api_headers is None or not hasattr(api_headers, "get"):
+            raise ValueError("GitHub artifact API response headers are malformed")
+        location = _validated_artifact_download_location(api_headers.get("Location"))
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
+
+    # The signed URL is untrusted. Never buffer .content or forward GitHub
+    # credentials; cap both declared and actual bytes from the storage host.
+    download = get(
+        location,
+        headers={"Accept-Encoding": "identity"},
         timeout=90,
+        allow_redirects=False,
+        stream=True,
     )
-    response.raise_for_status()
-    raw = response.content
-    if not raw or len(raw) > MAX_ARCHIVE_BYTES:
-        raise ValueError("current-form source archive is empty or too large")
-    return raw
+    try:
+        if (
+            type(getattr(download, "status_code", None)) is not int
+            or download.status_code != 200
+            or getattr(download, "url", None) != location
+            or not isinstance(getattr(download, "history", None), (list, tuple))
+            or len(download.history) != 0
+        ):
+            raise ValueError("GitHub artifact storage must return one un-followed HTTP 200")
+        download.raise_for_status()
+        headers = getattr(download, "headers", {})
+        if headers is None or not hasattr(headers, "get"):
+            raise ValueError("GitHub artifact response headers are malformed")
+        content_encoding = headers.get("Content-Encoding")
+        if content_encoding is not None and str(content_encoding).strip().lower() not in ("", "identity"):
+            raise ValueError("GitHub artifact response content encoding is not identity")
+        declared_length = headers.get("Content-Length")
+        expected_bytes = None
+        if declared_length is not None:
+            if (
+                not isinstance(declared_length, str)
+                or not re.fullmatch(r"[0-9]+", declared_length.strip())
+            ):
+                raise ValueError("invalid GitHub artifact Content-Length")
+            expected_bytes = int(declared_length.strip())
+            if expected_bytes <= 0:
+                raise ValueError("current-form source archive is empty")
+            if expected_bytes > MAX_ARCHIVE_BYTES:
+                raise ValueError("current-form source archive is too large")
+
+        chunks = []
+        total_bytes = 0
+        iterator = getattr(download, "iter_content", None)
+        if not callable(iterator):
+            raise ValueError("GitHub artifact response does not support bounded streaming")
+        for chunk in iterator(chunk_size=64 * 1024):
+            if not chunk:
+                continue
+            if not isinstance(chunk, bytes):
+                raise ValueError("GitHub artifact stream returned non-bytes")
+            total_bytes += len(chunk)
+            if total_bytes > MAX_ARCHIVE_BYTES:
+                raise ValueError("current-form source archive is too large")
+            chunks.append(chunk)
+        if total_bytes == 0:
+            raise ValueError("current-form source archive is empty")
+        if expected_bytes is not None and total_bytes != expected_bytes:
+            raise ValueError("GitHub artifact Content-Length mismatch")
+        return b"".join(chunks)
+    finally:
+        close = getattr(download, "close", None)
+        if callable(close):
+            close()
+
+
+def _validate_current_form_archive_members(z: zipfile.ZipFile, expected: set[str]) -> None:
+    """Reject oversized or unsupported ZIP members before any decompression."""
+    infos = z.infolist()
+    if len(infos) != len(expected) or {info.filename for info in infos} != expected:
+        raise ValueError("current-form archive has unexpected/missing files")
+    total_uncompressed = 0
+    for info in infos:
+        if info.is_dir():
+            raise ValueError("current-form archive directory entries are forbidden")
+        if (
+            type(info.file_size) is not int or info.file_size < 0
+            or type(info.compress_size) is not int or info.compress_size < 0
+        ):
+            raise ValueError("current-form archive member sizes are malformed")
+        if info.flag_bits & 0x1:
+            raise ValueError("encrypted current-form archive members are forbidden")
+        if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+            raise ValueError("unsupported current-form archive compression method")
+        member_limit = (
+            MAX_ARCHIVE_MANIFEST_MEMBER_BYTES
+            if info.filename == MANIFEST_FILENAME
+            else MAX_ARCHIVE_CSV_MEMBER_BYTES
+        )
+        if info.file_size > member_limit:
+            raise ValueError("current-form archive member exceeds uncompressed byte limit")
+        total_uncompressed += info.file_size
+        if total_uncompressed > MAX_ARCHIVE_UNCOMPRESSED_BYTES:
+            raise ValueError("current-form archive exceeds aggregate uncompressed byte limit")
+
+
+def _read_bounded_zip_member(z: zipfile.ZipFile, filename: str, *, max_bytes: int) -> bytes:
+    """Read one ZIP member incrementally, enforcing the cap on actual decompressed bytes."""
+    if type(max_bytes) is not int or max_bytes <= 0:
+        raise ValueError("invalid current-form ZIP member byte limit")
+    body = bytearray()
+    with z.open(filename, "r") as stream:
+        while True:
+            remaining = max_bytes - len(body)
+            chunk = stream.read(min(64 * 1024, remaining + 1))
+            if not chunk:
+                break
+            if not isinstance(chunk, (bytes, bytearray)):
+                raise ValueError("current-form ZIP member yielded a non-byte chunk")
+            if len(body) + len(chunk) > max_bytes:
+                raise ValueError("current-form archive member exceeds uncompressed byte limit")
+            body.extend(chunk)
+    return bytes(body)
 
 
 def verify_and_load_archive(
@@ -156,10 +380,10 @@ def verify_and_load_archive(
     with zipfile.ZipFile(BytesIO(raw), "r") as z:
         old_names = {f"serie_a_{code}.csv" for code in _source_codes()}
         expected = old_names | {CURRENT_FILENAME, MANIFEST_FILENAME}
-        names = z.namelist()
-        if len(names) != len(expected) or set(names) != expected:
-            raise ValueError("current-form archive has unexpected/missing files")
-        manifest = json.loads(z.read(MANIFEST_FILENAME))
+        _validate_current_form_archive_members(z, expected)
+        manifest = json.loads(_read_bounded_zip_member(
+            z, MANIFEST_FILENAME, max_bytes=MAX_ARCHIVE_MANIFEST_MEMBER_BYTES
+        ))
         if (manifest.get("schema_version") != "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V1"
                 or manifest.get("experiment_id") != "MARKET_ANCHOR_1X2_V2_CURRENT_FORM_FORWARD_ONLY"
                 or manifest.get("workflow_path") != SOURCE_WORKFLOW_PATH
@@ -213,7 +437,9 @@ def verify_and_load_archive(
             if (item.get("archived_source_name") != filename
                     or item.get("source_url") != expected_url):
                 raise ValueError("unexpected frozen historical source URL/file")
-            body = z.read(filename)
+            body = _read_bounded_zip_member(
+                z, filename, max_bytes=MAX_ARCHIVE_CSV_MEMBER_BYTES
+            )
             if hashlib.sha256(body).hexdigest() != item.get("csv_sha256"):
                 raise ValueError("frozen historical source CSV hash mismatch")
             observed = parse_utc(item["source_observed_at_utc"])
@@ -235,7 +461,9 @@ def verify_and_load_archive(
                 or current_item.get("csv_sha256") != manifest.get("current_season_source_sha256")
                 or current_item.get("source_observed_at_utc") != manifest.get("current_season_source_observed_at_utc")):
             raise ValueError("current-season source audit mismatch")
-        current_raw = z.read(CURRENT_FILENAME)
+        current_raw = _read_bounded_zip_member(
+            z, CURRENT_FILENAME, max_bytes=MAX_ARCHIVE_CSV_MEMBER_BYTES
+        )
         if hashlib.sha256(current_raw).hexdigest() != current_item.get("csv_sha256"):
             raise ValueError("current-season source CSV hash mismatch")
         current_observed = parse_utc(current_item["source_observed_at_utc"])
