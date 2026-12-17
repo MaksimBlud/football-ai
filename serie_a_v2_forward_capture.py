@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 from io import BytesIO
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -35,11 +36,25 @@ from serie_a_v2_prequote_source_archive_gate import (
 REPOSITORY = "MaksimBlud/football-ai"
 ARTIFACT_NAME = "serie-a-v2-free-real-quote-diagnostic"
 SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
+SOURCE_CAPTURE_WORKFLOW_NAME = "Serie A V2 Free Real-Quote Diagnostic"
+SOURCE_CAPTURE_JOB_NAME = "free-diagnostic"
+SOURCE_CAPTURE_SCRIPT_PATH = "serie_a_v2_live_diagnostic_report.py"
+EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1 = "e48c576b127ee0e4ae6c6b2f514bf3dbc50c7f0d"
+EXPECTED_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "92c793b48f1e61fc1830d1aa1665e4fc6a6869b2"
 GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
 SCHEMA_VERSION = "SERIE_A_ORIGINAL_V2_FORWARD_SOURCE_BEFORE_QUOTE_V1"
 MAX_GITHUB_METADATA_BYTES = 1_000_000
 LIVE_ACCESS_FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
 _ORIGINAL_FORWARD_INTERNAL_AUTHORITY = object()
+
+
+def _quote_row_sha256(row: dict) -> str:
+    if not isinstance(row, dict):
+        raise ValueError("saved quote row must be an object before hashing")
+    canonical = json.dumps(
+        row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def _require_original_forward_internal_authority(authorization: object | None) -> None:
@@ -205,36 +220,121 @@ def discover_archives(*, token: str, get=requests.get) -> list[dict]:
 
 def verify_source_run(archive: dict, *, quote_time: datetime,
                       token: str, get=requests.get) -> dict:
-    """Authenticate artifact parent as our exact successful public CSV collector.
+    """Authenticate the exact source-producing job and frozen source components.
 
-    The artifact name+main branch alone are NOT evidence that its bytes came
-    from the verified source workflow. A successful parent run must also have
-    finished BEFORE the saved bookmaker quote, not only before inspection.
+    A workflow-level updated_at is not the source job's completion boundary.
+    The archive must be created inside the unique successful free-diagnostic
+    job, and that exact job must finish strictly before the saved quote.
     """
     require_v2_forward_access()
-    run_id = archive["run_id"]
+    if (not isinstance(quote_time, datetime)
+            or quote_time.tzinfo is None or quote_time.utcoffset() is None):
+        raise ValueError("source quote time must be timezone-aware")
+    run_id = archive.get("run_id")
+    head_sha = archive.get("head_sha")
     if type(run_id) is not int or run_id <= 0:
         raise ValueError("source archive is missing a parent GitHub run")
-    j = _github_json(f"{GITHUB_API}/actions/runs/{run_id}", token=token, get=get)
-    if (j.get("id") != run_id or j.get("path") != SOURCE_WORKFLOW_PATH
-            or j.get("head_branch") != "main"
-            or j.get("head_sha") != archive["head_sha"]
-            or j.get("status") != "completed" or j.get("conclusion") != "success"
-            or j.get("event") not in ("push", "schedule", "workflow_dispatch")):
+    if not isinstance(head_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", head_sha):
+        raise ValueError("source archive has an invalid parent commit SHA")
+
+    run = _github_json(f"{GITHUB_API}/actions/runs/{run_id}", token=token, get=get)
+    if (run.get("id") != run_id
+            or run.get("path") != SOURCE_WORKFLOW_PATH
+            or run.get("name") != SOURCE_CAPTURE_WORKFLOW_NAME
+            or run.get("head_branch") != "main"
+            or run.get("head_sha") != head_sha
+            or run.get("status") != "completed"
+            or run.get("conclusion") != "success"
+            or run.get("event") not in ("push", "schedule", "workflow_dispatch")):
         raise ValueError("source artifact parent run is not the verified original V2 collector")
-    completed = parse_utc(j["updated_at"])
-    if not completed < quote_time:
-        raise ValueError("source workflow was not successfully finished before quote")
-    created = parse_utc(j["created_at"])
-    if not created <= archive["created_at"] or not archive["created_at"] <= completed:
-        raise ValueError("source workflow and archived artifact times conflict")
+
+    run_attempt = run.get("run_attempt")
+    if type(run_attempt) is not int or run_attempt <= 0:
+        raise ValueError("source workflow run has an invalid attempt")
+    try:
+        run_created = parse_utc(run["created_at"])
+        run_started = parse_utc(run["run_started_at"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("source workflow run timestamps are missing or invalid") from exc
+    if run_created > run_started:
+        raise ValueError("source workflow run timestamps are not ordered")
+
+    jobs_url = f"{GITHUB_API}/actions/runs/{run_id}/jobs?per_page=100"
+    jobs_data = _github_json(jobs_url, token=token, get=get)
+    jobs = jobs_data.get("jobs")
+    total_count = jobs_data.get("total_count")
+    if (not isinstance(jobs, list) or type(total_count) is not int
+            or total_count != len(jobs)):
+        raise ValueError("source workflow job list is malformed or truncated")
+    if len(jobs) != 1 or not isinstance(jobs[0], dict):
+        raise ValueError("source workflow must contain exactly one free-diagnostic job")
+    job = jobs[0]
+    if (job.get("name") != SOURCE_CAPTURE_JOB_NAME
+            or job.get("workflow_name") != SOURCE_CAPTURE_WORKFLOW_NAME
+            or job.get("run_id") != run_id
+            or job.get("run_attempt") != run_attempt
+            or job.get("head_branch") != "main"
+            or job.get("head_sha") != head_sha):
+        raise ValueError("source workflow free-diagnostic job identity mismatch")
+    if job.get("status") != "completed" or job.get("conclusion") != "success":
+        raise ValueError("source workflow lacks a successful free-diagnostic job")
+    job_id = job.get("id")
+    if type(job_id) is not int or job_id <= 0:
+        raise ValueError("source workflow free-diagnostic job has an invalid id")
+    try:
+        job_created = parse_utc(job["created_at"])
+        job_started = parse_utc(job["started_at"])
+        job_completed = parse_utc(job["completed_at"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("source workflow job timestamps are missing or invalid") from exc
+    if not (run_created <= job_created <= job_started
+            and run_started <= job_started < job_completed):
+        raise ValueError("source workflow job timestamps are not strictly ordered")
+
+    artifact_created = archive.get("created_at")
+    if (not isinstance(artifact_created, datetime)
+            or artifact_created.tzinfo is None
+            or artifact_created.utcoffset() is None):
+        raise ValueError("source archive artifact creation time must be timezone-aware")
+    if not job_started < artifact_created <= job_completed:
+        raise ValueError("source archive artifact was not created inside its verified source job")
+    if not job_completed < quote_time:
+        raise ValueError("source workflow job was not successfully finished before quote")
+
+    workflow_url = f"{GITHUB_API}/contents/{SOURCE_WORKFLOW_PATH}?ref={head_sha}"
+    workflow_blob = _github_json(workflow_url, token=token, get=get)
+    if (workflow_blob.get("path") != SOURCE_WORKFLOW_PATH
+            or workflow_blob.get("type") != "file"
+            or workflow_blob.get("sha") != EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1):
+        raise ValueError("source workflow YAML blob does not match frozen original V2 provenance")
+
+    script_url = f"{GITHUB_API}/contents/{SOURCE_CAPTURE_SCRIPT_PATH}?ref={head_sha}"
+    script_blob = _github_json(script_url, token=token, get=get)
+    if (script_blob.get("path") != SOURCE_CAPTURE_SCRIPT_PATH
+            or script_blob.get("type") != "file"
+            or script_blob.get("sha") != EXPECTED_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1):
+        raise ValueError("source capture script blob does not match frozen original V2 provenance")
+
     return {
         "run_id": run_id,
-        "run_head_sha": archive["head_sha"],
+        "run_head_sha": head_sha,
         "workflow_path": SOURCE_WORKFLOW_PATH,
-        "run_completed_at_utc": completed.isoformat(),
+        "workflow_name": SOURCE_CAPTURE_WORKFLOW_NAME,
+        "source_workflow_blob_sha1": workflow_blob["sha"],
+        "source_capture_script_path": SOURCE_CAPTURE_SCRIPT_PATH,
+        "source_capture_script_blob_sha1": script_blob["sha"],
+        "run_attempt": run_attempt,
+        "source_job_id": job_id,
+        "source_job_name": SOURCE_CAPTURE_JOB_NAME,
+        "source_job_run_attempt": run_attempt,
+        "source_job_head_sha": head_sha,
+        "source_job_started_at_utc": job_started.isoformat(),
+        "source_job_completed_at_utc": job_completed.isoformat(),
+        "source_artifact_created_at_utc": artifact_created.isoformat(),
+        # Downstream source-before-quote checks use the exact source job
+        # completion, not the broader workflow updated_at timestamp.
+        "run_completed_at_utc": job_completed.isoformat(),
     }
-
 
 def _validated_artifact_download_location(location: Any) -> str:
     """Accept only GitHub Actions' HTTPS Azure artifact-download redirect."""
@@ -390,6 +490,16 @@ def _prepare_forward_capture_unchecked(
         kickoff = parse_utc(q["commence_time_utc"])
         if quote_time > now or not quote_time < kickoff:
             raise ValueError("invalid stored quote timing")
+        if "created_at" not in q:
+            raise ValueError("saved quote row is missing created_at")
+        created_at = parse_utc(q["created_at"])
+        if not quote_time < created_at:
+            raise ValueError("saved quote row persisted at or before declared snapshot time")
+        if not created_at < kickoff:
+            raise ValueError("saved quote row persisted at or after kickoff")
+        if created_at > now:
+            raise ValueError("saved quote row persisted after capture clock")
+        quote_row_sha256 = _quote_row_sha256(q)
         if not now < kickoff:
             continue
         key = (q["event_id"], quote_time)
@@ -398,6 +508,9 @@ def _prepare_forward_capture_unchecked(
         record = {
             "event_id": q["event_id"],
             "quote_time_utc": quote_time.isoformat(),
+            "quote_row_created_at_utc": created_at.isoformat(),
+            "quote_row_timestamp_order": "snapshot_time_utc < created_at < commence_time_utc",
+            "quote_row_sha256": quote_row_sha256,
             "kickoff_utc": kickoff.isoformat(),
             "status": "NO_EARLIER_SOURCE_ARCHIVE",
             "v2_preview": None,
@@ -424,8 +537,13 @@ def _prepare_forward_capture_unchecked(
             verified_runs[artifact_id] = verify_parent_run(chosen, quote_time)
         if not isinstance(verified_runs[artifact_id], dict) or not verified_runs[artifact_id].get("run_completed_at_utc"):
             raise ValueError("missing verified source workflow provenance")
-        if not parse_utc(verified_runs[artifact_id]["run_completed_at_utc"]) < quote_time:
+        parent_completed = parse_utc(verified_runs[artifact_id]["run_completed_at_utc"])
+        if not parent_completed < quote_time:
             raise ValueError("source workflow finished after another quote")
+        record["source_parent_completed_at_utc"] = parent_completed.isoformat()
+        record["quote_row_timestamp_order"] = (
+            "source_parent_completed < snapshot_time_utc < created_at < commence_time_utc"
+        )
         if artifact_id not in cache:
             raw = load_archive(artifact_id)
             if not isinstance(raw, bytes) or not raw or len(raw) > MAX_ZIP_BYTES:
