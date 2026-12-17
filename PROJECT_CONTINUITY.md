@@ -10726,3 +10726,53 @@ The current-main Original Forward path was rechecked against main HEAD `84c9f61e
 Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, with 19 ordered features, 20×2 weights, 3,799 training rows through 2026-06-30, `active_lambda=0`, `shadow_lambda=1`, and historical stability gate FAILED. No admissible prospective cohort has been evaluated: **0/30**. No Brier/LogLoss or superiority claim is available.
 
 No merge, main change, Supabase write/DDL, paid request, production `.pkl` change, protected outcome read, forecast, bet, promotion, schedule change or other-agent setting change occurred.
+
+
+## 2026-12-17 20:55 UTC — automation run 11 checkpoint
+
+### Fresh main and original V2 invariants
+
+- Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; main `PROJECT_CONTINUITY.md` remains the older blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b` (top entry 2026-10-18). This checkpoint is appended only to this research PR branch; main is unchanged.
+- Frozen original candidate remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`: 19 ordered features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`; historical stability gate remains FAILED. No feature, weight, scaler, imputer, threshold, candidate or production `.pkl` change.
+
+### Current-main runtime defects and latest real runs
+
+- Re-read main `serie_a_v2_forward_capture.py`: it still calls `fetch_saved_upcoming_serie_a_quotes(...)` before `discover_archives(...)`. The main Original Forward entrypoint therefore remains quote-first; the source-first fix is only in the open #1208/#1209 child chain.
+- Re-read main `serie_a_v2_current_form_source_capture.py`: it still parses the complete raw CSV with pandas before filtering and writes the complete raw response bytes to the current-season archive. The prefix-only/filter-before-persist fix remains in the open #1191 child chain; the main artifact stays quarantined.
+- Latest checked main scheduled Original Forward run [#50082451152](https://github.com/MaksimBlud/football-ai/actions/runs/50082451152): 71 tests PASS; job log reports 0 quotes, 0 future quotes, 0 diagnostic previews, 0 forecasts, 0 paid calls and 0 Supabase writes.
+- Latest checked main Current-Form Forward run [#50083772382](https://github.com/MaksimBlud/football-ai/actions/runs/50083772382): 53 tests PASS; job log reports 0 quotes, 0 current-form shadow rows, target outcomes not read/scored, and 0 Supabase writes. A successful no-op/test run is not evidence of prospective model quality.
+
+### Fresh strictly pre-match-only Supabase quote aggregate
+
+A read-only aggregate selected only `event_id`, `snapshot_time_utc`, `created_at` and `commence_time_utc), with the strict predicate `snapshot_time_utc < created_at < commence_time_utc`:
+
+| Metric | 2026-12-17 20:55 UTC |
+|---|---:|
+| Strict pre-match snapshots | 3,915 |
+| Distinct events | 327 |
+| Future-event strict snapshots | 0 |
+| Future events with a strict snapshot | 0 |
+| Latest strict snapshot time | 2026-10-13 14:48:53.042620 UTC |
+| Latest strict persisted time | 2026-10-13 14:48:53.157404 UTC |
+
+No odds values, scores, results, settlement fields or target outcomes were selected. The #1184 SELECT-only catalog audit documents that `created_at` is mutable under current table grants, no non-internal trigger enforces immutability, `track_commit_timestamp=off`, and the quote table has no per-row source-run/artifact/SHA receipt columns. Thus the chronology predicate alone is not a tamper-resistant receipt.
+
+### Exact-head PRs available for HUMAN-MERGE
+
+- [#1119 default-deny root hold](https://github.com/MaksimBlud/football-ai/pull/1119), HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`: 8/8 exact-head PR validation runs SUCCESS and 1/1 exact-head push validation SUCCESS. Ready/non-Draft, mergeable, not merged. It gates live source/quote/inference/artifact steps while leaving existing schedule declarations unchanged and moving Supabase credentials from job-wide scope to gated steps.
+- [#1184 odds snapshot storage integrity audit](https://github.com/MaksimBlud/football-ai/pull/1184), HEAD `159ec925211f4e8b28e5b6a0c7633fa11ce90f01`: 7/7 exact-head PR checks SUCCESS; SELECT-only catalog SQL and offline tests, no live database workflow.
+- [#1185 current-form source metadata provenance audit](https://github.com/MaksimBlud/football-ai/pull/1185), HEAD `ac1a2d0cb8cd9f10a14b1bd1409156a516049e6e`: 6/6 exact-head PR checks SUCCESS; identity/provenance-only audit, no outcome columns in the documented SELECTs.
+- [#1121 continuity/source-candidate refresh](https://github.com/MaksimBlud/football-ai/pull/1121) is the branch receiving this checkpoint. Its workflow diff changes PR path filters only; no `schedule` or `cron` declaration is added or modified. Its exact-head CI must be rechecked after this append.
+- #1203/#1205 remain divergent (two commits each side from their common base) and touch overlapping current-form source files; do not merge them as a pair. #1208/#1209 remain Draft; their exact-head CI does not change main behavior until HUMAN-MERGE.
+
+### Free-source status
+
+- Big Balls remains the most promising current-season candidate: its Terms allow private response storage and internal model training/evaluation/backtesting, while raw-field redistribution is prohibited. Its OpenAPI/registry/FAQ mark `GET /v1/matches/{id}/statistics` Free and document `corner_kicks`, `yellow_cards`, `red_cards`, plus `stats_as_of`; Free history is current-season only and the route is stored/post-match. However the Serie A capability matrix still says Edge, the API attributes football data to Football-Data.org, and field-level upstream sublicense/coverage are not independently established. Existing #952 therefore remains HOLD; no account, key or API request was created.
+- FootyStats Free remains Premier-League-only, not applicable to this Serie A candidate; official Lega reports still require written permission. API-Football Free advertises 100 requests/day and statistics, but its terms do not grant publication/competition rights; no account or API request was made.
+- No source is yet authorized for automated capture/inference. Do not infer authorization from a free endpoint label alone.
+
+### Scientific gate and safety
+
+- Eligible prospective forecasts: 0/30. No Brier/LogLoss is available and no superiority over the market is claimed.
+- The 30-primary-completed-event feature-input gate is distinct from the 30-eligible-prospective-forecast evaluation gate.
+- No target outcomes were opened, no model inference was performed, no provider account/key or paid API request was used, no Supabase write/DDL occurred, no production `.pkl` or schedule was changed, no PR was merged, and main/other-agent settings were untouched.
