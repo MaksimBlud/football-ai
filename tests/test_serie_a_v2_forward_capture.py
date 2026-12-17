@@ -138,7 +138,7 @@ def test_forward_v2_scores_only_after_real_prior_archive_and_never_promotes():
     assert report["no_bet"] is True
     row = report["rows"][0]
     assert row["source_artifact_sha256"] == metadata[0]["sha256"]
-    assert row["quote_row_created_at_utc"] == quote()["created_at"]
+    assert row["quote_row_created_at_utc"] == parse_utc(quote()["created_at"]).isoformat()
     assert row["quote_row_timestamp_order"] == "source_parent_completed < snapshot_time_utc < created_at < commence_time_utc"
     assert row["quote_row_sha256"] == forward_capture._quote_row_sha256(quote())
     assert len(row["quote_row_sha256"]) == 64
