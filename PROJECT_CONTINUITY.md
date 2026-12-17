@@ -10587,3 +10587,67 @@ A public-documentation-only audit was added for [Football API](https://footballa
 Machine-readable decision: `research/source_rights/footballapi_org_candidate.json`, status `HOLD_NOT_APPLICABLE_TO_SERIE_A_FREE_TIER`. Static fail-closed regression: `tests/test_v2_footballapi_org_source_audit.py`, included in the original frozen V2 shadow test workflow. No account/key was created, no API request or data download occurred, no paid call or Supabase operation occurred, and no protected outcome was read. The candidate is not used for original V2 source capture, inference or training.
 
 Evidence: [official terms](https://footballapi.org/terms), [official documentation](https://footballapi.org/documentation), [match-stats endpoint](https://footballapi.org/documentation/match-stats), [match endpoint](https://footballapi.org/documentation/match). The original candidate, 19 features, weights, scaler/imputer, lambdas and evaluation gates remain unchanged.
+
+
+## Fresh V2 checkpoint — 2026-12-16 (main / runtime / pre-match-only audit)
+
+Scope remains exclusively the original `MARKET_ANCHOR_1X2_V2`. This checkpoint records a fresh main read, current main workflow runs, SELECT-only Supabase checks, and exact open-PR state. No main update or merge was performed.
+
+### Main and frozen candidate
+
+- Fresh main HEAD observed in all four current scheduled V2 runs: `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- Main `PROJECT_CONTINUITY.md` blob: `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b` (still stale; the current evidence is being recorded only in this open continuity PR).
+- Frozen candidate path: `research/models/market_anchor_v2_serie_a_frozen_candidate.json`; Git blob SHA `ac1303f6b096664983fbf52443bd0a381b23ba21`.
+- Frozen artifact SHA-256: `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
+- Training fingerprint SHA-256: `f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098`.
+- 3,799 training rows through `2026-06-30T23:59:59Z`; 19 ordered features; weights shape 20×2; imputer medians, scaler mean and scaler scale each have 19 entries.
+- `active_lambda=0`; `shadow_residual_lambda=1`; `stability_gate_passed=false`; `research_only=true`; `automatic_promotion=false`; `opened_2026_27_outcomes_used=false`.
+- No candidate, feature, weight, scaler, imputer, cutoff, or lambda change.
+
+### Real main workflow runs and artifact metadata
+
+All four runs below used main HEAD `84c9f61e...`. Artifact metadata and logs were read; no artifact ZIP was downloaded or opened.
+
+| Workflow | Run / job | Artifact | Runtime result |
+|---|---|---|---|
+| Current-Form Source Capture | [#49844662775](https://github.com/MaksimBlud/football-ai/actions/runs/49844662775) / job `153587242418` | `17023305111`, SHA-256 `71d4f8d992edda9db36cdffb28772e090f78067e40af1c1d68676ea633c990a9`, 444,238 bytes | 150 prior-day rows reported; archive is quarantined |
+| Free Real-Quote Diagnostic | [#49854535120](https://github.com/MaksimBlud/football-ai/actions/runs/49854535120) / job `153622570547` | `17026983306`, SHA-256 `1962e73039c96cb8c2541e2dad0b3de83972297f50b204b973ba7481f0f36846`, 425,066 bytes | 3,800 historical rows, 10 historical CSVs; 0 new quotes, 0 scored diagnostics |
+| Original V2 Forward-Only | [#49876713202](https://github.com/MaksimBlud/football-ai/actions/runs/49876713202) / job `153701178230` | `17034954721`, SHA-256 `0eadcd875183682c7fd8f705d2828c561c30fcba9b6c9af4333c6ccdafc6df4e`, 1,455 bytes | 71 tests passed; 0 quotes, 0 previews, 0 forecasts |
+| Current-Form Forward-Only | [#49878119059](https://github.com/MaksimBlud/football-ai/actions/runs/49878119059) / job `153706089614` | `17038325045`, SHA-256 `ef043afdf6504ac3f66dfcc7eccc9e1e9de9da66b36ec726e49fd8b0875dccf4`, 445,441 bytes | 53 tests passed; 0 quotes, 0 shadow rows; target-outcome counters false |
+
+Artifact creation was inside the corresponding source/forward job windows: current-form source artifact at 16:21:23 UTC, job completed at 16:21:26; free diagnostic artifact at 17:06:21, job completed at 17:06:24; original forward artifact at 18:50:44, job completed at 18:50:46; current-form forward artifact at 18:57:48, job completed at 18:57:51.
+
+**Critical main-code finding:** main `serie_a_v2_current_form_source_capture.py` (blob `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4`) still reads the complete `response.content`, parses the complete CSV, and writes the full raw current-season response to the archive before a safe prior-day-only serialization step. Therefore the log counters `target_outcomes_read=false` do not prove that protected current-season rows were not parsed. The current-form source artifact `17023305111` remains quarantined and was not downloaded/opened. The new filtered-source implementation is in the open #1196/#1201 chain.
+
+### Source-before-quote and SHA status
+
+- Main original forward script blob `5db02cbd1367ed25b994b152acf371421859a014` fetches saved quotes before archive discovery/parent verification. Main original forward workflow blob: `48ce3b0d8e31c4cf293b94500e9c320047311467`. This ordering does not meet the required source-before-quote contract.
+- Main free-diagnostic workflow blob `60bd304153e5c731ff6246c76fe2f3ace1bc0dcb`; main source script blob `fae3698769f857fbcb6c8d3ea7826eb81135fec4`.
+- The current original-forward source-job attestation in #1208 pins workflow blob `e48c576b127ee0e4ae6c6b2f514bf3dbc50c7f0d` and script blob `92c793b48f1e61fc1830d1aa1665e4fc6a6869b2`; those exact blobs were verified on the #1200 parent branch. They do not match main. Thus the main-created archive cannot pass the new pinned provenance gate.
+- #1208 now performs rights/source/ZIP/SHA/job preflight first and only then invokes the saved-quote callback. Its exact HEAD is `32f09dbc1d5243460092a6357e3d8e0a4b77b244`, one commit ahead of #1200 `120e1f9edf80561bc2a430037e5ec8ea4fb061b4`; push CI [#49926414959](https://github.com/MaksimBlud/football-ai/actions/runs/49926414959) succeeded (310 V2 tests + 53 rights/preflight tests, production `.pkl` guard PASS). It remains Draft; no PR-event CI is claimed.
+- Main current-form source workflow blob `9722416862b42d55ff7181003353c39620f23cf2`; source script blob `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4`; current-form forward workflow blob `6ebbcaff290a78e9ccffa4ac9a09bc0982eaff35`; forward script blob `326ac1921ce901a31aa6d73e6cbddb0782071964`.
+- The #1196 chain adds exact source-job and quote-job verification, source-workflow/script blob checks, prior-day identity filtering, and default-deny rights. #1201 is now stacked directly on #1196 and includes bounded source CSV transport plus bounded GitHub metadata JSON transport.
+- #1201 exact parent: #1196 HEAD `c839c41eeba95a2f8135de6aeebbe0e3b98e211c`. Current exact HEAD: `87596a11d7c6c20414dff326d89c0c2925348833`; 4 commits ahead / 0 behind; 5 files changed. Exact push CI [#49956290360](https://github.com/MaksimBlud/football-ai/actions/runs/49956290360) passed: 278 V2 tests, 53 rights/preflight tests, `pip check`, frozen-candidate and production `.pkl` guards. No PR-event run is claimed for this stacked base. It remains Draft.
+- The previous exact #1201 HEAD `e36a8519...` failed run #49955872260 (253 passed, 25 failed) because synthetic source-job metadata mocks still exposed only `.json()` after the new bounded streaming requirement. Those fixtures were corrected to stream identity JSON with exact Content-Length and close semantics; the new exact HEAD then passed.
+- The unique metadata-transport changes from #1205 have been ported into #1201. ZIP expansion limits were already in #1196. #1205 is explicitly marked not to be merged independently; no duplicate ZIP patch was copied.
+- #1119 default-deny hold remains open, non-Draft, mergeable, not merged: HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; exact PR validation 8/8 plus push CI success. It preserves the existing schedules while setting live access false. Main remains active until HUMAN-MERGE.
+
+### Supabase — SELECT only, pre-match/identity metadata only
+
+All queries were read-only. No scores, outcome columns, odds prices, or settlement data were selected.
+
+- All leagues: 3,966 odds snapshots across 327 events; 3,915 strictly pre-match rows; 51 non-strict rows; 0 future events with a strict quote. Latest strict snapshot: `2026-10-13 14:48:53.042620 UTC`.
+- Serie A: 625 snapshots across 63 events; 620 strictly pre-match; 5 persisted at/after kickoff; 0 rows with snapshot time at/after persistence; 0 future events with a strict quote.
+- Serie A 2026/27 identity-only metadata: 153 raw rows / 153 distinct raw identities; 150 canonical identities after the existing `Atalanta BC → Atalanta` alias (3 duplicate rows across three fixture dates). Canonical identity SHA-256: `f9deeac17db3f05a65ba3dc51c49126b3b8874e06866367d9ca3e4d3c68cd25a`. Date span 2026-08-22 to 2026-12-14; missing/blank source 142/153; missing `source_updated_at_utc` 153/153; latest persisted timestamp 2026-12-15 09:58:18.790707 UTC.
+- The source-capture log count of 150 prior-day rows equals the 150 canonical metadata count, but exact identity-set SHA parity is not established because the source archive was not opened.
+- `public.odds_snapshots`: RLS enabled but not forced; `authenticated` has SELECT/INSERT/UPDATE/DELETE/TRUNCATE/TRIGGER privileges; `created_at` defaults to now(); no non-internal triggers exist. Therefore `created_at` is not an immutable source-receipt attestation under the current grants. This is documented in read-only PR #1184; no policy, trigger, or DDL change was made.
+- PR #1185 report/body updated with the fresh 153/150 metadata-only reconciliation. No archive download occurred.
+
+### Scientific status and safety
+
+- Original frozen candidate unchanged; historical stability gate remains FAILED.
+- Feature-input identity count is not the independent prospective evaluation gate.
+- Eligible prospective forecasts: 0/30. Brier and LogLoss are not calculated. No claim of superiority over market.
+- `active_lambda=0` remains the market; `shadow_residual_lambda=1` remains research-only.
+- Provider authorization remains null; live capture/inference/training remain default-denied in the research chain.
+- No paid The Odds API request, no cron creation, no Supabase write/DDL, no production `.pkl` change, no target-outcome opening, no forecast, no bet, no auto-promotion, no main update, no merge, and no schedule/other-agent change.
