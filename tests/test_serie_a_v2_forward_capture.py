@@ -2,7 +2,7 @@
 import hashlib
 from io import BytesIO
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import sys
 from types import SimpleNamespace
 import zipfile
@@ -57,10 +57,14 @@ def _allow_only_synthetic_forward_access(monkeypatch):
 
 
 def quote(ts="2026-10-14T06:00:00Z"):
+    snapshot = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    created = (snapshot + timedelta(minutes=1)).isoformat().replace("+00:00", "Z")
     return {
+        "id": 1001,
         "league": "SERIE_A", "event_id": "new-fixture-original-v2",
         "home_team": "Juventus", "away_team": "Napoli",
         "snapshot_time_utc": ts,
+        "created_at": created,
         "commence_time_utc": "2026-10-20T18:00:00Z",
         "home_odds": 1.92, "draw_odds": 3.45, "away_odds": 4.22,
     }
@@ -134,6 +138,11 @@ def test_forward_v2_scores_only_after_real_prior_archive_and_never_promotes():
     assert report["no_bet"] is True
     row = report["rows"][0]
     assert row["source_artifact_sha256"] == metadata[0]["sha256"]
+    assert row["quote_row_created_at_utc"] == quote()["created_at"]
+    assert row["quote_row_timestamp_order"] == "source_parent_completed < snapshot_time_utc < created_at < commence_time_utc"
+    assert row["quote_row_sha256"] == forward_capture._quote_row_sha256(quote())
+    assert len(row["quote_row_sha256"]) == 64
+    assert row["source_parent_completed_at_utc"] == "2026-10-13T15:01:00+00:00"
     assert row["status"] == "SOURCE_BEFORE_QUOTE_V2_DIAGNOSTIC_ONLY"
     assert row["v2_preview"]["model_candidate_sha256"] == FROZEN_SHA
     assert row["v2_preview"]["market_1x2"] == pytest.approx(
@@ -141,6 +150,30 @@ def test_forward_v2_scores_only_after_real_prior_archive_and_never_promotes():
     )
     assert row["v2_preview"]["eligible_for_frozen_prospective_cohort"] is False
 
+
+
+@pytest.mark.parametrize(
+    ("bad_created_at", "error"),
+    [
+        (None, "missing created_at"),
+        ("2026-10-14T06:00:00Z", "persisted at or before declared snapshot time"),
+        ("2026-10-20T18:00:00Z", "persisted at or after kickoff"),
+        ("2026-10-14T07:01:00Z", "persisted after capture clock"),
+    ],
+)
+def test_original_forward_rejects_invalid_quote_row_persistence_order(bad_created_at, error):
+    raw, metadata = make_source_archive()
+    q = quote()
+    if bad_created_at is None:
+        q.pop("created_at")
+    else:
+        q["created_at"] = bad_created_at
+    with pytest.raises(ValueError, match=error):
+        prepare_forward_capture(
+            [q], metadata, as_of_utc=NOW,
+            load_archive=lambda _artifact_id: pytest.fail("invalid quote receipt must fail before archive read"),
+            verify_parent_run=lambda *_args: pytest.fail("invalid quote receipt must fail before source verification"),
+        )
 
 def test_original_october_13_quote_is_not_backfilled_from_later_archive():
     raw, metadata = make_source_archive()
