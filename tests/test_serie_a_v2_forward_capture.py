@@ -23,9 +23,12 @@ from serie_a_v2_forward_capture import (
 )
 
 
-def _stream_json_response(response):
-    """Adapt legacy synthetic JSON fixtures to the production streaming contract."""
+def _stream_json_response(response, *, url):
+    """Adapt synthetic JSON fixtures to the exact production metadata contract."""
     body = json.dumps(response.json(), separators=(",", ":")).encode("utf-8")
+    response.status_code = 200
+    response.url = url
+    response.history = []
     response.headers = {
         "Content-Length": str(len(body)),
         "Content-Type": "application/json",
@@ -237,7 +240,7 @@ def test_github_source_catalog_requires_main_sha_and_does_not_trust_missing_dige
              "workflow_run":{"head_branch":"research-tampered", "id":457,"head_sha":"b"*40},
              "digest":"sha256:"+"b"*64,
              "created_at":"2026-10-13T14:00:00Z"},
-        ]}))
+        ]}), url=url)
     rows=discover_archives(token="test-token",get=get)
     assert [x["artifact_id"] for x in rows] == [123]
     assert len(calls) == 1
@@ -247,7 +250,7 @@ def test_github_source_catalog_requires_main_sha_and_does_not_trust_missing_dige
             {"id": 125, "name": ARTIFACT_NAME,"expired":False,
              "workflow_run":{"head_branch":"main", "id":456,"head_sha":"a"*40},
              "digest":None, "created_at":"2026-10-13T15:00:00Z"},
-        ]}))
+        ]}), url=url)
     with pytest.raises(ValueError,match="missing GitHub source archive SHA256 digest"):
         discover_archives(token="test-token",get=invalid)
 
@@ -319,7 +322,7 @@ def test_exact_source_job_completion_and_frozen_source_blobs_are_required():
             data = script_blob
         else:
             pytest.fail(f"unexpected GitHub metadata URL: {url}")
-        return _stream_json_response(Response(data))
+        return _stream_json_response(Response(data), url=url)
 
     result = verify_source_run(meta, quote_time=quote_time, token="test-token", get=get)
     assert hits == [run_url, jobs_url, workflow_url, script_url]
@@ -345,7 +348,7 @@ def test_exact_source_job_completion_and_frozen_source_blobs_are_required():
                 data = script_data
             else:
                 pytest.fail(f"unexpected GitHub metadata URL: {url}")
-            return _stream_json_response(Response(data))
+            return _stream_json_response(Response(data), url=url)
         return verify_source_run(archive, quote_time=quote, token="test-token", get=bad_get)
 
     for altered in [
@@ -423,7 +426,7 @@ def test_catalog_rejects_missing_parent_run_identity_even_with_valid_digest():
             ]}
     with pytest.raises(ValueError,match="missing GitHub parent run identity"):
         discover_archives(token="test-token",
-                          get=lambda url,headers,timeout, **kwargs:_stream_json_response(Response()))
+                          get=lambda url,headers,timeout, **kwargs:_stream_json_response(Response(), url=url))
 
 
 
@@ -439,7 +442,7 @@ def test_original_source_artifact_catalog_rejects_truncated_page_before_parent_l
     def get(requested_url, headers, timeout, **kwargs):
         calls.append(requested_url)
         assert requested_url == url
-        return _stream_json_response(Response())
+        return _stream_json_response(Response(), url=requested_url)
 
     with pytest.raises(ValueError, match="pagination is incomplete or inconsistent"):
         discover_archives(token="synthetic-token", get=get)
@@ -469,7 +472,7 @@ def test_original_source_artifact_catalog_rejects_duplicate_ids_across_pages():
 
     def get(url, headers, timeout, **kwargs):
         calls.append(url)
-        return _stream_json_response(Response(pages[url]))
+        return _stream_json_response(Response(pages[url]), url=url)
 
     with pytest.raises(ValueError, match="duplicate GitHub artifact catalog id"):
         discover_archives(token="synthetic-token", get=get)
