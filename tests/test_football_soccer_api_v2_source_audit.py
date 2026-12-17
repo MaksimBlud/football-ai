@@ -86,7 +86,7 @@ class FootballSoccerApiV2SourceAuditTests(unittest.TestCase):
         self.assertFalse(safety["schedule_changed"])
 
     def test_audit_note_records_the_controlling_conflict(self):
-        self.assertIn("Decision: **HOLD", AUDIT)
+        self.assertIn("Decision: HOLD", AUDIT)
         self.assertIn("statistics, prices and older seasons", AUDIT)
         self.assertIn("source-before-quote", AUDIT)
         self.assertIn("30-prospective-forecast target-outcome gate", AUDIT)
