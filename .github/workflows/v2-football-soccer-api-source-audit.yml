@@ -14,7 +14,7 @@ on:
     paths:
       - ".github/workflows/v2-football-soccer-api-source-audit.yml"
       - "research/source_rights/football_soccer_api_free_tier_20261217.json"
-      - "research/FOOTBALL_SOCCER_API_V2_SOURCE_AUDIT_20261217.md"
+      - "research/FOOTBALL_SOCCER_API_FREE_TIER_AUDIT_20261217.md"
       - "tests/test_football_soccer_api_v2_source_audit.py"
 
 permissions:
