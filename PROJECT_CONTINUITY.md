@@ -10693,3 +10693,36 @@ Documentation-only screen: FootyStats' API terms/FAQ permit use in own apps and 
 ## 2026-12-17 — original forward quote-row receipt added to #1208
 
 The Original Forward-Only branch #1208 now records a deterministic SHA-256 over each complete saved quote row and requires `source_parent_completed < snapshot_time_utc < created_at < commence_time_utc`, with the persistence timestamp not later than the capture clock. The receipt includes quote-row creation time, strict ordering label, quote-row SHA, source-parent completion time, and the verified source artifact/job SHA provenance. Synthetic negative tests cover missing `created_at`, persistence at/before snapshot, at/after kickoff, and after the capture clock. Exact HEAD `61315a0f161813b2c048aa9c2496489aaed7b531` passed push CI #49964385794: 314 V2/source/forward tests + 53 rights/preflight tests; frozen candidate and production `.pkl` unchanged. No real quote rows were fetched in CI; this remains a research-only, default-denied path. #1094's low-level `shadow_preview` guard is overlapping defense-in-depth and should be reconciled rather than blindly merged alongside #1208.
+
+
+## 2026-12-17 — Original Forward metadata transport hardening and exact-head validation
+
+The current-main Original Forward path was rechecked against main HEAD `84c9f61e0750e73d052a600b201c04a912edb5ae`, its workflow, and the real scheduled run [#49876713202](https://github.com/MaksimBlud/football-ai/actions/runs/49876713202).
+
+- Main workflow blob: `48ce3b0d8e31c4cf293b94500e9c320047311467`; main forward script blob: `5db02cbd1367ed25b994b152acf371421859a014`.
+- The real job log reports `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `paid_provider_calls=0`, and `supabase_writes=0`. It nevertheless executes the main script's saved-quote read before source archive discovery/parent verification. Therefore this successful no-op run is **not** source-before-quote proof. No quote rows were returned and no preview was produced.
+- The source-first orchestration and exact source-job/artifact attestation remain in the open #1208 child chain; the main workflow/script are unchanged until HUMAN-MERGE.
+
+### New child hardening — #1209
+
+- Draft [#1209](https://github.com/MaksimBlud/football-ai/pull/1209), child of #1208, exact HEAD `ee38188f320f6e18911d413330d3c1ceccc47180`.
+- Original Forward now requires an explicit non-empty `Content-Type: application/json` on every bounded GitHub metadata response. Missing, null, empty, whitespace-only and non-JSON values fail before body consumption.
+- HTTP metadata must include an exact integer 200 status, exact requested response URL, and an explicitly present empty redirect history. Missing or malformed status/URL/history fails closed.
+- Synthetic fixtures now model the complete HTTP response metadata. Negative tests cover all rejected media types and missing/malformed response identity.
+- Exact-head push CI [#49980162276](https://github.com/MaksimBlud/football-ai/actions/runs/49980162276) completed SUCCESS: **320** original V2/source/forward regression tests, **53** rights/private-artifact preflight tests, and frozen-candidate/production-`.pkl` unchanged guard PASS.
+- The first push attempt #49979921421 failed because older synthetic response fixtures omitted `status_code`, `url`, and `history`; those fixtures were corrected and the exact updated HEAD passed. No production code was relaxed to make tests pass.
+- #1209 remains Draft, exact-head push CI only; no PR-event validation is claimed. It changes no feature, weight, candidate, lambda, production artifact, database, schedule, or outcome gate.
+
+### Fresh pre-match-only Supabase SELECT
+
+- No future-event snapshot rows were returned.
+- Across strictly ordered historical pre-match snapshots, every league has **0 rows in the last 30 days**.
+- Serie A remains at **620** strict rows / **63** event identities; newest strict snapshot `2026-10-13 14:48:53.042620 UTC`.
+- The aggregate query selected only `league`, `event_id`, `snapshot_time_utc`, `created_at`, and `commence_time_utc`; no score, result, goals, settlement or target-outcome fields were read.
+- The latest row's `created_at` is still mutable under the current database grants; SHA-256 of a retrieved row detects content changes but cannot prove the historical first-write time. No Supabase write/DDL or schema change was performed.
+
+### Current scientific boundary
+
+Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, with 19 ordered features, 20×2 weights, 3,799 training rows through 2026-06-30, `active_lambda=0`, `shadow_lambda=1`, and historical stability gate FAILED. No admissible prospective cohort has been evaluated: **0/30**. No Brier/LogLoss or superiority claim is available.
+
+No merge, main change, Supabase write/DDL, paid request, production `.pkl` change, protected outcome read, forecast, bet, promotion, schedule change or other-agent setting change occurred.
