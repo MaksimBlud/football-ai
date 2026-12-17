@@ -5,6 +5,7 @@ import json
 import zipfile
 
 import pytest
+import serie_a_v2_current_form_forward_capture as forward_module
 
 from serie_a_v2_current_form_forward_capture import (
     ARTIFACT_NAME,
@@ -317,3 +318,470 @@ def test_unverified_parent_cannot_admit_quote():
     assert report["v2_current_form_shadow_captured"] == 0
     assert report["blocked"]["SOURCE_PARENT_UNVERIFIED"] == 1
     assert report["rows"][0]["status"] == "SOURCE_PARENT_UNVERIFIED"
+
+
+def _fake_github_metadata_response(
+    body_chunks, *, url, headers, status_code=200, history=(), fail_on_read=False
+):
+    class Response:
+        def __init__(self):
+            self.url = url
+            self.status_code = status_code
+            self.history = history
+            self.headers = headers
+            self.closed = False
+            self.read = False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, *, chunk_size):
+            assert chunk_size == 64 * 1024
+            if fail_on_read:
+                raise AssertionError("invalid or oversized metadata must fail before body read")
+            self.read = True
+            yield from body_chunks
+
+        def close(self):
+            self.closed = True
+
+    return Response()
+
+
+def test_current_form_github_metadata_streams_bounded_identity_json_and_closes_response(monkeypatch):
+    monkeypatch.setattr(forward_module, "MAX_GITHUB_METADATA_BYTES", 128)
+    requested_url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    body = json.dumps({"total_count": 0, "artifacts": []}, separators=(",", ":")).encode("utf-8")
+    response = _fake_github_metadata_response(
+        [body[:5], body[5:]],
+        url=requested_url,
+        headers={
+            "Content-Type": "application/json; charset=utf-8",
+            "Content-Encoding": "identity",
+            "Content-Length": str(len(body)),
+        },
+    )
+    calls = []
+
+    def fake_get(url, *, headers, timeout, **kwargs):
+        calls.append((url, headers, timeout, kwargs))
+        return response
+
+    assert forward_module._github_json(
+        requested_url, token="synthetic-token", get=fake_get
+    ) == {"total_count": 0, "artifacts": []}
+    assert calls[0][0] == requested_url
+    assert calls[0][1]["Accept-Encoding"] == "identity"
+    assert calls[0][1]["Accept"] == "application/vnd.github+json"
+    assert calls[0][2] == 30
+    assert calls[0][3] == {"allow_redirects": False, "stream": True}
+    assert response.read is True
+    assert response.closed is True
+
+
+@pytest.mark.parametrize(
+    ("status_code", "response_url", "history"),
+    [
+        (302, f"{forward_module.GITHUB_API}/actions/artifacts", ()),
+        (200, "https://attacker.example/forged", ()),
+        (200, f"{forward_module.GITHUB_API}/actions/artifacts", (object(),)),
+    ],
+)
+def test_current_form_github_metadata_rejects_redirects_and_noncanonical_responses(
+    status_code, response_url, history
+):
+    requested_url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    response = _fake_github_metadata_response(
+        [],
+        url=response_url,
+        status_code=status_code,
+        history=history,
+        headers={},
+        fail_on_read=True,
+    )
+    with pytest.raises(ValueError, match="exact HTTP 200 without redirects"):
+        forward_module._github_json(
+            requested_url,
+            token="synthetic-token",
+            get=lambda *_args, **_kwargs: response,
+        )
+    assert response.read is False
+    assert response.closed is True
+
+
+def test_current_form_github_metadata_rejects_oversized_content_length_before_body_read(monkeypatch):
+    monkeypatch.setattr(forward_module, "MAX_GITHUB_METADATA_BYTES", 32)
+    requested_url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    response = _fake_github_metadata_response(
+        [],
+        url=requested_url,
+        headers={
+            "Content-Type": "application/json",
+            "Content-Encoding": "identity",
+            "Content-Length": "33",
+        },
+        fail_on_read=True,
+    )
+    with pytest.raises(ValueError, match="exceeds byte limit"):
+        forward_module._github_json(
+            requested_url,
+            token="synthetic-token",
+            get=lambda *_args, **_kwargs: response,
+        )
+    assert response.read is False
+    assert response.closed is True
+
+
+def test_current_form_github_metadata_rejects_streamed_overflow_and_length_mismatch(monkeypatch):
+    monkeypatch.setattr(forward_module, "MAX_GITHUB_METADATA_BYTES", 8)
+    requested_url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    common = {"Content-Type": "application/json", "Content-Encoding": "identity"}
+
+    overflow = _fake_github_metadata_response(
+        [b'{"a":', b'"0123456789"}'],
+        url=requested_url,
+        headers=common,
+    )
+    with pytest.raises(ValueError, match="exceeds byte limit"):
+        forward_module._github_json(
+            requested_url,
+            token="synthetic-token",
+            get=lambda *_args, **_kwargs: overflow,
+        )
+    assert overflow.closed is True
+
+    mismatch = _fake_github_metadata_response(
+        [b'{"a":1}'],
+        url=requested_url,
+        headers={**common, "Content-Length": "6"},
+    )
+    with pytest.raises(ValueError, match="Content-Length mismatch"):
+        forward_module._github_json(
+            requested_url,
+            token="synthetic-token",
+            get=lambda *_args, **_kwargs: mismatch,
+        )
+    assert mismatch.closed is True
+
+
+@pytest.mark.parametrize(
+    ("headers", "message"),
+    [
+        (
+            {"Content-Type": "application/json", "Content-Encoding": "gzip"},
+            "content encoding is not identity",
+        ),
+        (
+            {"Content-Type": "text/plain", "Content-Encoding": "identity"},
+            "not application/json",
+        ),
+    ],
+)
+def test_current_form_github_metadata_rejects_compression_and_non_json_type_before_read(
+    headers, message
+):
+    requested_url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    response = _fake_github_metadata_response(
+        [],
+        url=requested_url,
+        headers=headers,
+        fail_on_read=True,
+    )
+    with pytest.raises(ValueError, match=message):
+        forward_module._github_json(
+            requested_url,
+            token="synthetic-token",
+            get=lambda *_args, **_kwargs: response,
+        )
+    assert response.read is False
+    assert response.closed is True
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        (b"\xff", "not valid UTF-8 JSON"),
+        (b"[]", "unexpected GitHub API response"),
+    ],
+)
+def test_current_form_github_metadata_rejects_invalid_utf8_json_and_non_object(body, message):
+    requested_url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    response = _fake_github_metadata_response(
+        [body],
+        url=requested_url,
+        headers={
+            "Content-Type": "application/json",
+            "Content-Encoding": "identity",
+            "Content-Length": str(len(body)),
+        },
+    )
+    with pytest.raises(ValueError, match=message):
+        forward_module._github_json(
+            requested_url,
+            token="synthetic-token",
+            get=lambda *_args, **_kwargs: response,
+        )
+    assert response.closed is True
+
+
+def test_current_form_archive_download_validates_signed_redirect_and_streams_without_token(monkeypatch):
+    monkeypatch.setattr(forward_module, "MAX_ARCHIVE_BYTES", 128)
+    artifact_id = 123
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+    location = "https://productionresultssa1.blob.core.windows.net/actions-results/signed/archive.zip?sig=synthetic"
+    body = b"synthetic-zip-payload"
+    api_response = _fake_github_metadata_response(
+        [],
+        url=api_url,
+        status_code=302,
+        headers={"Location": location},
+        fail_on_read=True,
+    )
+    download_response = _fake_github_metadata_response(
+        [body[:4], body[4:]],
+        url=location,
+        headers={
+            "Content-Encoding": "identity",
+            "Content-Length": str(len(body)),
+        },
+    )
+    calls = []
+
+    def fake_get(url, *, headers=None, timeout, **kwargs):
+        calls.append((url, headers, timeout, kwargs))
+        if url == api_url:
+            return api_response
+        if url == location:
+            return download_response
+        raise AssertionError("unexpected artifact download URL")
+
+    assert forward_module.get_archive(
+        artifact_id, token="synthetic-token", get=fake_get
+    ) == body
+    assert len(calls) == 2
+    assert calls[0][0] == api_url
+    assert calls[0][1]["Authorization"] == "Bearer synthetic-token"
+    assert calls[0][3] == {"allow_redirects": False}
+    assert calls[1][0] == location
+    assert calls[1][1] == {"Accept-Encoding": "identity"}
+    assert "Authorization" not in calls[1][1]
+    assert calls[1][3] == {"allow_redirects": False, "stream": True}
+    assert api_response.closed is True
+    assert download_response.closed is True
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        "https://evil.example/actions-results/a.zip?sig=x",
+        "https://productionresultssa1.blob.core.windows.net.evil.example/actions-results/a.zip?sig=x",
+        "https://user@productionresultssa1.blob.core.windows.net/actions-results/a.zip?sig=x",
+        "https://productionresultssa1.blob.core.windows.net/other/a.zip?sig=x",
+        "https://productionresultssa1.blob.core.windows.net/actions-results/a.zip",
+        "https://productionresultssa1.blob.core.windows.net/actions-results/../a.zip?sig=x",
+        "https://productionresultssa1.blob.core.windows.net/actions-results/%2e%2e/a.zip?sig=x",
+        "http://productionresultssa1.blob.core.windows.net/actions-results/a.zip?sig=x",
+    ],
+)
+def test_current_form_archive_download_rejects_untrusted_signed_locations(location):
+    artifact_id = 123
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+    api_response = _fake_github_metadata_response(
+        [],
+        url=api_url,
+        status_code=302,
+        headers={"Location": location},
+        fail_on_read=True,
+    )
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        return api_response
+
+    with pytest.raises(ValueError, match="redirect origin or URL shape is not allowed"):
+        forward_module.get_archive(
+            artifact_id, token="synthetic-token", get=fake_get
+        )
+    assert calls == [api_url]
+    assert api_response.closed is True
+
+
+
+
+
+@pytest.mark.parametrize(
+    ("status_code", "response_url", "history"),
+    [
+        (200, f"{forward_module.GITHUB_API}/actions/artifacts/123/zip", ()),
+        (302, "https://attacker.example/actions/artifacts/123/zip", ()),
+        (302, f"{forward_module.GITHUB_API}/actions/artifacts/123/zip", (object(),)),
+    ],
+)
+def test_current_form_archive_download_rejects_noncanonical_api_redirect_response(
+    status_code, response_url, history
+):
+    artifact_id = 123
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+    response = _fake_github_metadata_response(
+        [],
+        url=response_url,
+        status_code=status_code,
+        history=history,
+        headers={"Location": "https://productionresultssa1.blob.core.windows.net/actions-results/a.zip?sig=x"},
+        fail_on_read=True,
+    )
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        return response
+
+    with pytest.raises(ValueError, match="one un-followed HTTP 302"):
+        forward_module.get_archive(
+            artifact_id, token="synthetic-token", get=fake_get
+        )
+    assert calls == [api_url]
+    assert response.closed is True
+
+
+def test_current_form_archive_download_rejects_oversize_stream_overflow_and_length_mismatch(monkeypatch):
+    monkeypatch.setattr(forward_module, "MAX_ARCHIVE_BYTES", 8)
+    artifact_id = 123
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+    location = "https://productionresultssa1.blob.core.windows.net/actions-results/signed/archive.zip?sig=synthetic"
+    api_headers = {"Location": location}
+
+    def run_download(response, message, *, fail_on_read=False):
+        api_response = _fake_github_metadata_response(
+            [],
+            url=api_url,
+            status_code=302,
+            headers=api_headers,
+            fail_on_read=True,
+        )
+        calls = []
+
+        def fake_get(url, **kwargs):
+            calls.append(url)
+            return api_response if url == api_url else response
+
+        with pytest.raises(ValueError, match=message):
+            forward_module.get_archive(
+                artifact_id, token="synthetic-token", get=fake_get
+            )
+        assert calls == [api_url, location]
+        assert api_response.closed is True
+        assert response.closed is True
+
+    oversized = _fake_github_metadata_response(
+        [],
+        url=location,
+        headers={"Content-Encoding": "identity", "Content-Length": "9"},
+        fail_on_read=True,
+    )
+    run_download(oversized, "source archive is too large")
+
+    overflow = _fake_github_metadata_response(
+        [b"12345", b"67890"],
+        url=location,
+        headers={"Content-Encoding": "identity"},
+    )
+    run_download(overflow, "source archive is too large")
+
+    mismatch = _fake_github_metadata_response(
+        [b"1234567"],
+        url=location,
+        headers={"Content-Encoding": "identity", "Content-Length": "6"},
+    )
+    run_download(mismatch, "Content-Length mismatch")
+
+
+def test_current_form_archive_download_rejects_redirected_or_compressed_blob_response(monkeypatch):
+    monkeypatch.setattr(forward_module, "MAX_ARCHIVE_BYTES", 128)
+    artifact_id = 123
+    api_url = f"{forward_module.GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+    location = "https://productionresultssa1.blob.core.windows.net/actions-results/signed/archive.zip?sig=synthetic"
+
+    api_response = _fake_github_metadata_response(
+        [],
+        url=api_url,
+        status_code=302,
+        headers={"Location": location},
+        fail_on_read=True,
+    )
+    blob_response = _fake_github_metadata_response(
+        [],
+        url=location,
+        history=(object(),),
+        headers={"Content-Encoding": "gzip"},
+        fail_on_read=True,
+    )
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        return api_response if url == api_url else blob_response
+
+    with pytest.raises(ValueError, match="one un-followed HTTP 200"):
+        forward_module.get_archive(
+            artifact_id, token="synthetic-token", get=fake_get
+        )
+    assert calls == [api_url, location]
+    assert api_response.closed is True
+    assert blob_response.closed is True
+
+    api_response = _fake_github_metadata_response(
+        [],
+        url=api_url,
+        status_code=302,
+        headers={"Location": location},
+        fail_on_read=True,
+    )
+    blob_response = _fake_github_metadata_response(
+        [b"zip"],
+        url=location,
+        headers={"Content-Encoding": "gzip", "Content-Length": "3"},
+    )
+
+    def compressed_get(url, **kwargs):
+        return api_response if url == api_url else blob_response
+
+    with pytest.raises(ValueError, match="content encoding is not identity"):
+        forward_module.get_archive(
+            artifact_id, token="synthetic-token", get=compressed_get
+        )
+    assert api_response.closed is True
+    assert blob_response.closed is True
+
+
+
+@pytest.mark.parametrize(
+    ("headers", "message"),
+    [
+        ({"Content-Encoding": "identity"}, "Content-Type is missing or malformed"),
+        ({"Content-Type": None, "Content-Encoding": "identity"}, "Content-Type is missing or malformed"),
+        ({"Content-Type": "", "Content-Encoding": "identity"}, "Content-Type is missing or malformed"),
+        ({"Content-Type": "   ", "Content-Encoding": "identity"}, "Content-Type is missing or malformed"),
+        ({"Content-Type": 123, "Content-Encoding": "identity"}, "Content-Type is missing or malformed"),
+        ({"Content-Type": "text/plain", "Content-Encoding": "identity"}, "not application/json"),
+    ],
+)
+def test_current_form_github_metadata_requires_explicit_json_content_type_before_body_read(
+    headers, message
+):
+    requested_url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    response = _fake_github_metadata_response(
+        [],
+        url=requested_url,
+        headers=headers,
+        fail_on_read=True,
+    )
+    with pytest.raises(ValueError, match=message):
+        forward_module._github_json(
+            requested_url,
+            token="synthetic-token",
+            get=lambda *_args, **_kwargs: response,
+        )
+    assert response.read is False
+    assert response.closed is True
