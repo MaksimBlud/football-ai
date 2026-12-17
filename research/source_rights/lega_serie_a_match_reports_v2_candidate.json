@@ -1,0 +1,86 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_RIGHTS_CANDIDATE_V1",
+  "candidate_id": "LEGA_SERIE_A_OFFICIAL_MATCH_REPORTS",
+  "reviewed_at_utc": "2026-12-17T02:50:12Z",
+  "source": {
+    "official_terms_url": "https://en.legaseriea.it/terms-and-conditions",
+    "official_documentation_url": "https://en.legaseriea.it/lega-serie-a/documentazione",
+    "secondary_repository": "https://github.com/matteovezzoli/serie-a-observatory",
+    "secondary_repository_license": "MIT",
+    "secondary_repository_data_rights_note": "The repository states that match data belongs to Lega Serie A and is not covered by its MIT code license."
+  },
+  "rights": {
+    "official_tools_use_scope": "personal_and_non_commercial_only",
+    "data_compilations_owned_by_league_partners_or_content_suppliers": true,
+    "extraction_or_reuse_without_express_written_consent_prohibited": true,
+    "data_mining_robots_or_similar_extraction_tools_prohibited_without_written_consent": true,
+    "written_permission_for_football_ai": null,
+    "automated_capture_authorization": false,
+    "private_raw_retention_authorization": null,
+    "ai_inference_authorization": null,
+    "ai_training_authorization": null,
+    "commercial_use_authorization": null,
+    "upstream_provider_rights_verified": false
+  },
+  "provenance": {
+    "official_report_created_or_printed_timestamp_may_be_present": true,
+    "per_match_first_observed_timestamp_documented": false,
+    "per_field_first_observed_timestamp_documented": false,
+    "correction_or_revision_history_documented": false,
+    "secondary_repository_reports_log_has_publication_and_last_update_dates": true,
+    "last_update_is_not_first_observed": true,
+    "reports_may_be_republished_or_corrected_after_match": true,
+    "source_before_quote_proven": false,
+    "local_receipt_sha_feasible_if_lawfully_authorized": true
+  },
+  "coverage": {
+    "2026_2027_serie_a_match_reports_documented": true,
+    "team_statistics_documented": true,
+    "exact_original_v2_19_feature_mapping_validated": false,
+    "per_fixture_coverage_and_null_rates_validated": false,
+    "historical_version_reconstruction_available": false
+  },
+  "v2_compatibility": {
+    "candidate_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "weights_shape": [20, 2],
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1,
+    "eligible_for_v2_source_capture": false,
+    "eligible_for_v2_inference": false,
+    "eligible_for_v2_training": false
+  },
+  "audit_scope": {
+    "official_terms_and_repository_documentation_only": true,
+    "match_report_pdfs_downloaded": false,
+    "2026_2027_match_report_contents_opened": false,
+    "match_rows_or_statistics_read": false,
+    "dataset_rows_downloaded": false,
+    "data_ingested": false,
+    "api_requests_made": 0,
+    "supabase_reads": 0,
+    "supabase_writes": 0,
+    "supabase_ddl": 0,
+    "paid_api_calls": 0,
+    "protected_2026_27_outcomes_read_or_scored": 0,
+    "production_pickle_changed": false,
+    "main_updated": false
+  },
+  "decision": {
+    "status": "HOLD_WRITTEN_PERMISSION_REQUIRED",
+    "reason": [
+      "The official Terms of Use limit the Tools to personal and non-commercial purposes.",
+      "The official terms state that data compilations belong to Lega Serie A, partners or content suppliers and prohibit extraction or reuse without express written consent, including data mining, robots and similar extraction tools.",
+      "The third-party repository's MIT license covers code only; its README explicitly excludes match data and says the data belongs to Lega Serie A.",
+      "Publication/last-update metadata and a created/printed timestamp do not establish immutable first-observed time or historical correction state.",
+      "The secondary repository describes reports being republished or corrected after matches, so a present-day file cannot reconstruct the exact data version available before an earlier quote.",
+      "No written authorization, upstream rights clearance, or exact frozen 19-feature parity has been established."
+    ],
+    "next_required_evidence": [
+      "Written permission from Lega Serie A covering automated retrieval, private retention, internal research inference, AI/ML use and any intended product use.",
+      "Clarification of upstream provider rights and whether the permission extends to the official data providers.",
+      "A prospective lawful capture design with immutable per-report bytes, SHA-256, observation time, publication/update metadata and correction lineage.",
+      "A frozen 19-feature mapping and coverage audit performed only after authorization and without opening protected 2026/27 target outcomes."
+    ]
+  }
+}
