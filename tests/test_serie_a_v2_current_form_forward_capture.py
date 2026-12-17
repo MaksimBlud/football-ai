@@ -1525,9 +1525,24 @@ def test_current_form_source_artifact_catalog_rejects_truncated_page_before_pare
 
         def __init__(self):
             self.url = url
+            self.body = json.dumps(
+                {"total_count": 150, "artifacts": [{} for _ in range(50)]},
+                separators=(",", ":"),
+            ).encode("utf-8")
+            self.headers = {
+                "Content-Type": "application/json",
+                "Content-Encoding": "identity",
+                "Content-Length": str(len(self.body)),
+            }
+            self.closed = False
 
         def raise_for_status(self): pass
-        def json(self): return {"total_count": 150, "artifacts": [{} for _ in range(50)]}
+
+        def iter_content(self, *, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield self.body
+
+        def close(self): self.closed = True
     calls = []
 
     def get(requested_url, headers, timeout, **kwargs):
@@ -1551,11 +1566,22 @@ def test_current_form_source_artifact_catalog_rejects_duplicate_ids_across_pages
         history = []
 
         def __init__(self, data, response_url):
-            self.data = data
             self.url = response_url
+            self.body = json.dumps(data, separators=(",", ":")).encode("utf-8")
+            self.headers = {
+                "Content-Type": "application/json",
+                "Content-Encoding": "identity",
+                "Content-Length": str(len(self.body)),
+            }
+            self.closed = False
 
         def raise_for_status(self): pass
-        def json(self): return self.data
+
+        def iter_content(self, *, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield self.body
+
+        def close(self): self.closed = True
     pages = {
         first_url: {"total_count": 101, "artifacts": [
             {"id": i, "name": ARTIFACT_NAME, "expired": True} for i in range(1, 101)
