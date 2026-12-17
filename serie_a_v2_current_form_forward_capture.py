@@ -60,10 +60,11 @@ def _read_bounded_github_metadata_body(response: Any) -> bytes:
     if content_encoding is not None and str(content_encoding).strip().lower() not in ("", "identity"):
         raise ValueError("GitHub metadata response content encoding is not identity")
     content_type = headers.get("Content-Type")
-    if content_type is not None:
-        media_type = str(content_type).split(";", 1)[0].strip().lower()
-        if media_type != "application/json":
-            raise ValueError("GitHub metadata response is not application/json")
+    if not isinstance(content_type, str) or not content_type.strip():
+        raise ValueError("GitHub metadata response Content-Type is missing or malformed")
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    if media_type != "application/json":
+        raise ValueError("GitHub metadata response is not application/json")
 
     declared_length = headers.get("Content-Length")
     expected_bytes = None
