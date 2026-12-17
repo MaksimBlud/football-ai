@@ -14,7 +14,7 @@ on:
     paths:
       - ".github/workflows/v2-football-soccer-api-source-audit.yml"
       - "research/source_rights/football_soccer_api_free_tier_20261217.json"
-      - "research/FOOTBALL_SOCCER_API_FREE_TIER_AUDIT_20261217.md"
+      - "research/FOOTBALL_SOCCER_API_V2_SOURCE_AUDIT_20261217.md"
       - "tests/test_football_soccer_api_v2_source_audit.py"
 
 permissions:
@@ -43,7 +43,7 @@ jobs:
         run: |
           git fetch origin main --quiet
           git diff --exit-code origin/main...HEAD -- research/models/market_anchor_v2_serie_a_frozen_candidate.json experiments/market_anchor_1x2_v2_protocol.json
-          if git diff --name-only origin/main...HEAD | grep -E '(^|/)\\.pkl$'; then
+          if git diff --name-only origin/main...HEAD | grep -E '(^|/)[^/]+[.]pkl$'; then
             echo "Unexpected production .pkl change"
             exit 1
           fi
