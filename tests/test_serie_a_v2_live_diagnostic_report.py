@@ -1,5 +1,6 @@
 """Tests for actual historical-source + stored-market, always research-only."""
 from datetime import datetime, timezone
+import hashlib
 
 import pandas as pd
 import pytest
@@ -133,7 +134,7 @@ def test_missing_source_stats_fail_closed_and_do_not_impute_fake_history():
         make_report([quote()],history_fixture().drop(columns=["HC"]),source_audit(),as_of_utc=NOW)
 
 
-def test_public_free_history_never_downloads_protected_2026_27_outcomes():
+def test_public_free_history_never_downloads_protected_2026_27_outcomes(tmp_path):
     # The current-season CSV includes frozen-prospective outcomes and must
     # NOT be fetched, even if its rows might later be filtered in-memory.
     current = "2627"
@@ -141,28 +142,62 @@ def test_public_free_history_never_downloads_protected_2026_27_outcomes():
     assert len(_source_codes()) == 10
     csv_completed = history_fixture().to_csv(index=False).encode()
     calls = []
+    responses = []
+
     class Response:
         status_code = 200
-        content = csv_completed
-    def fake_get(url, timeout):
-        calls.append((url, timeout))
+        headers = {"Content-Length": str(len(csv_completed))}
+        history = ()
+        def __init__(self, url):
+            self.url = url
+            self.closed = False
+        def iter_content(self, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield csv_completed
+        def close(self):
+            self.closed = True
+
+    def fake_get(url, timeout, allow_redirects, stream):
+        calls.append((url, timeout, allow_redirects, stream))
+        assert allow_redirects is False
+        assert stream is True
         assert url.startswith(PUBLIC_BASE + "/") and url.endswith("/I1.csv")
         assert f"/{current}/" not in url
-        return Response()
-    history, audit = fetch_public_history(get=fake_get)
+        response = Response(url)
+        responses.append(response)
+        return response
+
+    history, audit = fetch_public_history(get=fake_get, capture_dir=tmp_path)
     assert len(calls) == 10
+    assert all(call[2] is False and call[3] is True for call in calls)
     assert len(audit) == len(calls)
-    assert len(history) == 3*len(calls)
+    assert len(history) == 3 * len(calls)
     assert all(x["csv_sha256"] and x["source_observed_at_utc"] for x in audit)
+    assert all(response.closed for response in responses)
+    for row in audit:
+        archived = tmp_path / row["archived_source_name"]
+        assert hashlib.sha256(archived.read_bytes()).hexdigest() == row["csv_sha256"]
 
 
 def test_upstream_status_failure_is_not_filled_with_guessed_data():
     class BadResponse:
-        status_code=503
-        content=b""
-    with pytest.raises(RuntimeError,match="unavailable"):
-        fetch_public_history(get=lambda url,timeout: BadResponse())
+        status_code = 503
+        url = f"{PUBLIC_BASE}/{_source_codes()[0]}/I1.csv"
+        headers = {}
+        history = ()
+        closed = False
+        def close(self):
+            self.closed = True
 
+    response = BadResponse()
+    def fail_get(url, timeout, allow_redirects, stream):
+        assert allow_redirects is False
+        assert stream is True
+        return response
+
+    with pytest.raises(RuntimeError, match="unavailable"):
+        fetch_public_history(get=fail_get)
+    assert response.closed is True
 
 
 def test_real_quote_diagnostic_distinguishes_original_v2_partial_imputation():
@@ -201,7 +236,7 @@ def test_public_history_requires_provider_source_rights_before_http_or_filesyste
     output = tmp_path / "must-not-be-created"
     with pytest.raises(PermissionError, match="provider source-capture rights unresolved"):
         fetch_public_history(
-            get=lambda url, timeout: calls.append((url, timeout)),
+            get=lambda url, timeout, **kwargs: calls.append((url, timeout, kwargs)),
             capture_dir=output,
         )
     assert calls == []
@@ -261,3 +296,164 @@ def test_standalone_live_diagnostic_cli_is_retired_before_database_or_network(mo
     with pytest.raises(RuntimeError, match="standalone free diagnostic CLI is retired"):
         diagnostic.main()
 
+
+
+
+def test_public_history_rejects_oversized_content_length_before_streaming(monkeypatch):
+    monkeypatch.setattr(diagnostic, "MAX_HISTORICAL_CSV_BYTES", 10)
+    url = f"{PUBLIC_BASE}/{_source_codes()[0]}/I1.csv"
+
+    class Response:
+        status_code = 200
+        headers = {"Content-Length": "11"}
+        history = ()
+        def __init__(self):
+            self.url = url
+            self.closed = False
+            self.iterated = False
+        @property
+        def content(self):
+            raise AssertionError("bounded source reader must not access response.content")
+        def iter_content(self, chunk_size):
+            self.iterated = True
+            yield b"x" * 11
+        def close(self):
+            self.closed = True
+
+    response = Response()
+    def fake_get(requested, timeout, allow_redirects, stream):
+        assert requested == url and allow_redirects is False and stream is True
+        return response
+
+    with pytest.raises(ValueError, match="exceeds byte limit"):
+        fetch_public_history(get=fake_get)
+    assert response.iterated is False
+    assert response.closed is True
+
+
+def test_public_history_stops_chunked_body_at_first_over_limit_chunk(monkeypatch):
+    monkeypatch.setattr(diagnostic, "MAX_HISTORICAL_CSV_BYTES", 10)
+    url = f"{PUBLIC_BASE}/{_source_codes()[0]}/I1.csv"
+
+    class Response:
+        status_code = 200
+        headers = {}
+        history = ()
+        def __init__(self):
+            self.url = url
+            self.closed = False
+            self.chunks_read = 0
+        @property
+        def content(self):
+            raise AssertionError("bounded source reader must not access response.content")
+        def iter_content(self, chunk_size):
+            assert chunk_size == 64 * 1024
+            for chunk in (b"123456", b"78901", b"must-not-be-read"):
+                self.chunks_read += 1
+                yield chunk
+        def close(self):
+            self.closed = True
+
+    response = Response()
+    def fake_get(requested, timeout, allow_redirects, stream):
+        assert requested == url and allow_redirects is False and stream is True
+        return response
+
+    with pytest.raises(ValueError, match="exceeds byte limit"):
+        fetch_public_history(get=fake_get)
+    assert response.chunks_read == 2
+    assert response.closed is True
+
+
+def test_public_history_rejects_malformed_content_length_and_closes_response(monkeypatch):
+    url = f"{PUBLIC_BASE}/{_source_codes()[0]}/I1.csv"
+
+    class Response:
+        status_code = 200
+        headers = {"Content-Length": "10, 10"}
+        history = ()
+        def __init__(self):
+            self.url = url
+            self.closed = False
+            self.iterated = False
+        @property
+        def content(self):
+            raise AssertionError("bounded source reader must not access response.content")
+        def iter_content(self, chunk_size):
+            self.iterated = True
+            yield b"123"
+        def close(self):
+            self.closed = True
+
+    response = Response()
+    def fake_get(requested, timeout, allow_redirects, stream):
+        assert requested == url and allow_redirects is False and stream is True
+        return response
+
+    with pytest.raises(ValueError, match="invalid Content-Length"):
+        fetch_public_history(get=fake_get)
+    assert response.iterated is False
+    assert response.closed is True
+
+
+@pytest.mark.parametrize("wrong_url_kind", ["http_downgrade", "cross_host", "different_path"])
+def test_public_history_rejects_redirected_response_url_before_archiving(tmp_path, wrong_url_kind):
+    expected_url = f"{PUBLIC_BASE}/{_source_codes()[0]}/I1.csv"
+    if wrong_url_kind == "http_downgrade":
+        response_url = expected_url.replace("https://", "http://", 1)
+    elif wrong_url_kind == "cross_host":
+        response_url = expected_url.replace("www.football-data.co.uk", "evil.example", 1)
+    else:
+        response_url = expected_url.replace("/I1.csv", "/unexpected.csv", 1)
+
+    class RedirectedResponse:
+        status_code = 200
+        headers = {}
+        history = ()
+        closed = False
+        def __init__(self):
+            self.url = response_url
+        @property
+        def content(self):
+            raise AssertionError("redirected source body must not be read")
+        def iter_content(self, chunk_size):
+            pytest.fail("redirected source body must not be streamed")
+        def close(self):
+            self.closed = True
+
+    response = RedirectedResponse()
+    def fake_get(url, timeout, allow_redirects, stream):
+        assert url == expected_url
+        assert allow_redirects is False and stream is True
+        return response
+
+    with pytest.raises(RuntimeError, match="response URL mismatch"):
+        fetch_public_history(get=fake_get, capture_dir=tmp_path)
+    assert response.closed is True
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_public_history_rejects_redirect_history_even_if_final_url_matches(tmp_path):
+    expected_url = f"{PUBLIC_BASE}/{_source_codes()[0]}/I1.csv"
+    csv_bytes = history_fixture().to_csv(index=False).encode()
+
+    class RedirectedResponse:
+        status_code = 200
+        url = expected_url
+        headers = {"Content-Length": str(len(csv_bytes))}
+        history = (object(),)
+        closed = False
+        def iter_content(self, chunk_size):
+            pytest.fail("redirected source body must not be streamed")
+        def close(self):
+            self.closed = True
+
+    response = RedirectedResponse()
+    def fake_get(url, timeout, allow_redirects, stream):
+        assert url == expected_url and allow_redirects is False and stream is True
+        return response
+
+    with pytest.raises(RuntimeError, match="response URL mismatch"):
+        fetch_public_history(get=fake_get, capture_dir=tmp_path)
+    assert response.closed is True
+    assert list(tmp_path.iterdir()) == []
