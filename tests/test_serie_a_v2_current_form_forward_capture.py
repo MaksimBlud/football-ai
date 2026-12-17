@@ -707,6 +707,9 @@ def test_current_form_v2_scores_only_future_quote_with_prequote_source_and_stays
     row = report["rows"][0]
     assert row["status"] == "CURRENT_FORM_V2_SHADOW_CAPTURED_PREKICKOFF"
     assert row["quote_row_created_at_utc"] == quote()["created_at"]
+    assert row["quote_row_timestamp_order"] == "source_parent_completed < snapshot_time_utc < created_at < commence_time_utc"
+    assert row["quote_row_sha256"] == forward_module._quote_row_sha256(quote())
+    assert len(row["quote_row_sha256"]) == 64
     preview = row["v2_preview"]
     assert preview["model_candidate_sha256"] == FROZEN_SHA
     assert preview["eligible_for_current_form_forward_shadow"] is True
