@@ -18,6 +18,24 @@ These updates supersede the earlier claims that no official service Terms were l
 
 **Decision remains HOLD.** The Terms expressly say PitchAPI does not claim ownership of third-party competition data and that nothing grants exclusive rights to that data. The upstream provider identities and their rights are not disclosed. The public docs also do not publish stable exact statistic keys/definitions or per-fixture Serie A 2026/27 completeness. Therefore the permissive PitchAPI terms alone do not establish the upstream rights chain or prove the unchanged 19-feature vector is complete and semantically equivalent to the frozen training source.
 
+## Superseding official evidence — 2026-12-17
+
+**Rechecked:** official Terms, pricing, API reference, Matches API, Events API, OpenAPI 3.1 and changelog on 2026-12-17. Documentation only: no account/key, API call, response download, Supabase access, feature calculation or inference.
+
+### What changed or was reconfirmed
+
+- The Terms page now reports **Last updated: 11 December 2026**. It permits research, internal tools, commercial products, publishing and redistribution of returned API data, but still says PitchAPI claims no ownership of third-party competition data. Upstream identities and licences remain undisclosed.
+- The Free REST plan still covers all 77 leagues and endpoints for the current and previous season (Serie A 2026/27 and 2025/26), with 15,000 requests/day and 600 requests/minute. The archive before those seasons is Pro; bulk exports are Data-plan functionality.
+- The current OpenAPI 3.1 `MatchStats` response is a list of periods and generic `MatchStatItem` values. `key` and `title` are unconstrained strings; there is no enum or published stable key catalogue. The OpenAPI contains no literal corner field name. The Events schema's `event_type` is also an unconstrained string; the Events documentation enumerates goals, yellow/red cards, substitutions and penalties, not corner events.
+- The frozen V2 candidate requires **six corner-derived inputs**: `diff_corners_for_5`, `diff_corners_for_10`, `diff_corners_against_5`, `diff_corners_against_10`, `diff_corners_for_venue5` and `diff_corners_against_venue5`. High-level claims that match statistics include corners do not establish the exact REST keys, counting definitions, home/away semantics or fixture-level completeness needed to reproduce these inputs unchanged.
+- The documented `fetched_at`/freshness fields belong to live snapshots. Export `updated_at` is a change signal for Data-plan incremental exports, not a historical per-match first-observed or per-field correction receipt. The public docs still do not provide historical first-observed or correction timestamps for stored match statistics.
+
+### Binding decision
+
+**HOLD — no integration.** The current and previous seasons may be enough in principle for prospective lagged inputs without refitting the frozen candidate, but exact 19-feature parity is not documented, upstream rights are not cleared, and no project-side immutable capture has been authorized or implemented. A future local capture could prove that the exact response bytes were received before a later quote only if receipt UTC, fixture/endpoint identity, workflow run/commit and SHA-256 are persisted before quote access and kickoff. It would not prove the provider's upstream first-observed time or correction history.
+
+No API key, account, API request, data download, source archive, Supabase operation, protected 2026/27 outcome read, feature calculation, inference, refit, production change or schedule change was performed. Keep the existing default-deny V2 hold in force.
+
 ## Superseding official evidence — 2026-12-05
 
 Official pages reviewed:
