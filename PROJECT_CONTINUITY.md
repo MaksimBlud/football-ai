@@ -10669,3 +10669,12 @@ A fresh public-source check found one permissively licensed identity source and 
   - https://github.com/oladeeayo/open-matchday/blob/master/DISCLAIMER.md
 
 No new provider was enabled. No data were downloaded. OpenFootball is recorded only as a CC0 fixture-identity cross-check; API-Football and open-matchday remain blocked for feature capture until rights are clear.
+
+
+### Quote-receipt timestamp integrity follow-up — 2026-12-16
+
+A further read-only PostgreSQL 17.6 check found `current_setting('track_commit_timestamp', true) = 'off'`. The database therefore cannot supply `pg_xact_commit_timestamp(xmin)` as a commit-time receipt fallback.
+
+Together with the live catalog results above — `public.odds_snapshots` RLS enabled but not forced, authenticated UPDATE/DELETE/TRUNCATE/TRIGGER grants, `created_at DEFAULT now()`, and no non-internal triggers — this means the current Supabase row cannot independently prove its original quote-receipt time. A mutable `created_at` is not a tamper-resistant timestamp, and the current database has no commit-timestamp feature enabled to cross-check it.
+
+The #1184 read-only audit body now records this result. No server setting, privilege, RLS policy, trigger, schema, or row was changed. Until a separately authorized append-only external quote receipt exists, the 3,915 timestamp-ordered rows are only candidate historical snapshots; they are not a complete immutable source-before-quote proof. No future quote capture or paid provider request was made.
