@@ -13,7 +13,7 @@ def _manifest():
 def test_pitchapi_terms_are_permissive_but_upstream_rights_remain_uncleared():
     manifest = _manifest()
     assert manifest["terms_url"] == "https://pitchapi.dev/terms"
-    assert manifest["terms_last_updated"] == "2026-11-29"
+    assert manifest["terms_last_updated"] == "2026-12-11"
     assert manifest["provider_terms_allow_commercial_products"] is True
     assert manifest["provider_terms_allow_internal_tools"] is True
     assert manifest["provider_terms_allow_research"] is True
