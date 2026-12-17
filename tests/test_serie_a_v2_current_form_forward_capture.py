@@ -2005,6 +2005,11 @@ def test_current_form_github_metadata_rejects_streamed_overflow_and_length_misma
 @pytest.mark.parametrize(
     ("headers", "message"),
     [
+        ({}, "Content-Type is missing or malformed"),
+        ({"Content-Type": None}, "Content-Type is missing or malformed"),
+        ({"Content-Type": ""}, "Content-Type is missing or malformed"),
+        ({"Content-Type": "   "}, "Content-Type is missing or malformed"),
+        ({"Content-Type": 123}, "Content-Type is missing or malformed"),
         (
             {"Content-Type": "application/json", "Content-Encoding": "gzip"},
             "content encoding is not identity",
