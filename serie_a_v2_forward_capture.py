@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 from io import BytesIO
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -45,6 +46,15 @@ SCHEMA_VERSION = "SERIE_A_ORIGINAL_V2_FORWARD_SOURCE_BEFORE_QUOTE_V1"
 MAX_GITHUB_METADATA_BYTES = 1_000_000
 LIVE_ACCESS_FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
 _ORIGINAL_FORWARD_INTERNAL_AUTHORITY = object()
+
+
+def _quote_row_sha256(row: dict) -> str:
+    if not isinstance(row, dict):
+        raise ValueError("saved quote row must be an object before hashing")
+    canonical = json.dumps(
+        row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def _require_original_forward_internal_authority(authorization: object | None) -> None:
@@ -480,6 +490,16 @@ def _prepare_forward_capture_unchecked(
         kickoff = parse_utc(q["commence_time_utc"])
         if quote_time > now or not quote_time < kickoff:
             raise ValueError("invalid stored quote timing")
+        if "created_at" not in q:
+            raise ValueError("saved quote row is missing created_at")
+        created_at = parse_utc(q["created_at"])
+        if not quote_time < created_at:
+            raise ValueError("saved quote row persisted at or before declared snapshot time")
+        if not created_at < kickoff:
+            raise ValueError("saved quote row persisted at or after kickoff")
+        if created_at > now:
+            raise ValueError("saved quote row persisted after capture clock")
+        quote_row_sha256 = _quote_row_sha256(q)
         if not now < kickoff:
             continue
         key = (q["event_id"], quote_time)
@@ -488,6 +508,9 @@ def _prepare_forward_capture_unchecked(
         record = {
             "event_id": q["event_id"],
             "quote_time_utc": quote_time.isoformat(),
+            "quote_row_created_at_utc": created_at.isoformat(),
+            "quote_row_timestamp_order": "snapshot_time_utc < created_at < commence_time_utc",
+            "quote_row_sha256": quote_row_sha256,
             "kickoff_utc": kickoff.isoformat(),
             "status": "NO_EARLIER_SOURCE_ARCHIVE",
             "v2_preview": None,
@@ -514,8 +537,13 @@ def _prepare_forward_capture_unchecked(
             verified_runs[artifact_id] = verify_parent_run(chosen, quote_time)
         if not isinstance(verified_runs[artifact_id], dict) or not verified_runs[artifact_id].get("run_completed_at_utc"):
             raise ValueError("missing verified source workflow provenance")
-        if not parse_utc(verified_runs[artifact_id]["run_completed_at_utc"]) < quote_time:
+        parent_completed = parse_utc(verified_runs[artifact_id]["run_completed_at_utc"])
+        if not parent_completed < quote_time:
             raise ValueError("source workflow finished after another quote")
+        record["source_parent_completed_at_utc"] = parent_completed.isoformat()
+        record["quote_row_timestamp_order"] = (
+            "source_parent_completed < snapshot_time_utc < created_at < commence_time_utc"
+        )
         if artifact_id not in cache:
             raw = load_archive(artifact_id)
             if not isinstance(raw, bytes) or not raw or len(raw) > MAX_ZIP_BYTES:
