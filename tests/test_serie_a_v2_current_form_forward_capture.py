@@ -754,3 +754,34 @@ def test_current_form_archive_download_rejects_redirected_or_compressed_blob_res
     assert api_response.closed is True
     assert blob_response.closed is True
 
+
+
+@pytest.mark.parametrize(
+    ("headers", "message"),
+    [
+        ({"Content-Encoding": "identity"}, "Content-Type is missing or malformed"),
+        ({"Content-Type": None, "Content-Encoding": "identity"}, "Content-Type is missing or malformed"),
+        ({"Content-Type": "", "Content-Encoding": "identity"}, "Content-Type is missing or malformed"),
+        ({"Content-Type": "   ", "Content-Encoding": "identity"}, "Content-Type is missing or malformed"),
+        ({"Content-Type": 123, "Content-Encoding": "identity"}, "Content-Type is missing or malformed"),
+        ({"Content-Type": "text/plain", "Content-Encoding": "identity"}, "not application/json"),
+    ],
+)
+def test_current_form_github_metadata_requires_explicit_json_content_type_before_body_read(
+    headers, message
+):
+    requested_url = f"{forward_module.GITHUB_API}/actions/artifacts?name={ARTIFACT_NAME}&per_page=100&page=1"
+    response = _fake_github_metadata_response(
+        [],
+        url=requested_url,
+        headers=headers,
+        fail_on_read=True,
+    )
+    with pytest.raises(ValueError, match=message):
+        forward_module._github_json(
+            requested_url,
+            token="synthetic-token",
+            get=lambda *_args, **_kwargs: response,
+        )
+    assert response.read is False
+    assert response.closed is True
