@@ -1325,7 +1325,7 @@ def prepare_forward_capture(
             "quote_capture_job_id": quote_run["job_id"] if quote_run else None,
             "quote_capture_job_started_at_utc": quote_run["job_started_at"].isoformat() if quote_run else None,
             "quote_capture_job_completed_at_utc": quote_run["job_completed_at"].isoformat() if quote_run else None,
-            "quote_row_timestamp_order": "source_parent_completed < snapshot_time_utc <= created_at < commence_time_utc",
+            "quote_row_timestamp_order": "source_parent_completed < snapshot_time_utc < created_at < commence_time_utc",
             "quote_row_sha256": _quote_row_sha256(quote),
             "historical_match_rows": source_meta["historical_match_rows"],
             "current_season_history_rows": source_meta["current_season_history_rows"],
