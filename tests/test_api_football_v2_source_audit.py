@@ -105,7 +105,7 @@ def test_no_provider_access_or_protected_outcome_use():
         "production_pickle_changed": False,
     }
     text = AUDIT.read_text(encoding="utf-8")
-    assert "HOLD_RIGHTS_AND_FREE_2026_27_SERIE_A_ENTITLEMENT_UNVERIFIED" in text
+    assert "HOLD_FREE_PLAN_EXCLUDES_CURRENT_AND_PREVIOUS_SERIE_A_SEASONS_AND_RIGHTS_UNRESOLVED" in text
     assert "No account/key was created" in text
 
 
