@@ -1,0 +1,88 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_AUDIT_V1",
+  "candidate_id": "SOCCERDATAAPI_LEGACY_FREE_TIER",
+  "reviewed_at_utc": "2026-12-18",
+  "decision": "HOLD_WRITTEN_PERMISSION_SCHEMA_AND_PROVENANCE_REQUIRED",
+  "source": {
+    "name": "SoccerdataAPI (legacy service; migration notice points to StatPal)",
+    "website": "https://www.soccerdataapi.com/",
+    "documentation_url": "https://www.soccerdataapi.com/docs/",
+    "coverage_url": "https://www.soccerdataapi.com/coverage/",
+    "terms_url": "https://www.soccerdataapi.com/terms-of-service/",
+    "terms_effective_date": "2023-09-01",
+    "documentation_last_updated": "2023-10-10"
+  },
+  "public_plan_claims": {
+    "free_price_usd_per_month": 0,
+    "requests_per_day": 75,
+    "all_leagues_claimed": true,
+    "all_countries_claimed": true,
+    "historical_data_up_to_years_claimed": 7,
+    "credit_card_required_claimed": false,
+    "live_scores_and_stats_claimed": true,
+    "serie_a_statistics_entitlement_verified": false,
+    "exact_19_feature_coverage_verified": false,
+    "historical_match_statistics_coverage_verified": false
+  },
+  "service_transition": {
+    "migration_to_statpal_announced": true,
+    "existing_customers_legacy_access_until_utc": "2027-01-01",
+    "durable_new_customer_access_verified": false
+  },
+  "documentation_and_provenance": {
+    "api_docs_last_updated": "2023-10-10",
+    "documented_match_statistics_schema_for_required_fields": false,
+    "per_match_first_observed_timestamp_documented": false,
+    "per_field_first_observed_timestamp_documented": false,
+    "correction_or_revision_history_documented": false,
+    "immutable_source_revision_or_receipt_documented": false,
+    "source_before_quote_provable": false
+  },
+  "rights": {
+    "terms_identify_automated_retrieval_without_written_permission_as_allowed": false,
+    "terms_prohibit_bots_or_scripts": true,
+    "terms_prohibit_systematic_retrieval_without_written_permission": true,
+    "terms_treat_data_and_databases_as_proprietary": true,
+    "express_written_permission_obtained": false,
+    "private_raw_retention_authorization": null,
+    "internal_model_inference_authorization": null,
+    "ai_training_authorization": null,
+    "commercial_use_authorization": null,
+    "upstream_field_level_rights_verified": false
+  },
+  "v2_contract": {
+    "candidate_artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "weights_shape": [20, 2],
+    "training_rows": 3799,
+    "training_data_through_utc": "2026-06-30T23:59:59Z",
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1,
+    "stability_gate_passed": false,
+    "prospective_target_outcome_gate_minimum_completed_forecasts": 30
+  },
+  "execution": {
+    "account_created": false,
+    "api_key_requested_or_created": false,
+    "api_requests_made": 0,
+    "source_data_downloaded": false,
+    "supabase_access": false,
+    "supabase_writes": 0,
+    "supabase_ddl": 0,
+    "protected_2026_27_target_outcomes_read": false,
+    "feature_calculation": false,
+    "inference": false,
+    "training_or_refit": false,
+    "model_or_weight_changed": false,
+    "schedule_changed": false,
+    "production_pkl_changed": false
+  },
+  "next_required_evidence": [
+    "Written provider permission for automated capture and private raw retention.",
+    "Written permission for internal model inference and any intended AI training or product use.",
+    "Current successor StatPal terms, pricing, API documentation, and a durable free Serie A statistics entitlement.",
+    "Exact match-level schema and measured coverage for every required frozen V2 feature family.",
+    "Per-match/per-field first-observed or immutable revision timestamps sufficient to prove source-before-quote.",
+    "Upstream rights and lineage for the statistics fields."
+  ]
+}
