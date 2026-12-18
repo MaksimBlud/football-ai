@@ -11,7 +11,7 @@ The candidate is considered only as a possible free Serie A source for lagged in
 
 ## Public free-plan claims
 
-The current website advertises a $0 plan with 75 requests/day, all leagues and countries, live scores/statistics, and historical data up to seven years; it says a credit card is not required. These are marketing-level plan claims, not verified Serie A match-statistics entitlements or a measured coverage result.
+The detailed pricing table advertises a $0 plan with 75 requests/day, all leagues and countries, live scores/statistics, and historical data up to seven years, and the FAQ says no card is required. However, the homepage hero simultaneously says plans start at $14/month. This is an internal pricing-page inconsistency; the $0 detailed-plan claim is not evidence of durable new-customer access or rights to automate. These remain marketing-level claims, not verified Serie A match-statistics entitlements or a measured coverage result.
 
 The public API documentation is version 1.0.0 and says it was last updated on 2023-10-10. It documents fixture/match retrieval and example result fields, but the reviewed documentation does not specify a match-statistics response schema proving all fields needed by the frozen 19-feature builder. It does not establish exact Serie A 2026/27 availability, per-match completeness, or historical statistics coverage for the advertised seven-year period.
 
