@@ -50,6 +50,22 @@ class SoccerdataApiV2SourceAuditTests(unittest.TestCase):
         self.assertFalse(provenance["immutable_source_revision_or_receipt_documented"])
         self.assertFalse(provenance["source_before_quote_provable"])
 
+    def test_successor_statpal_is_not_a_permanent_free_or_authorized_source(self) -> None:
+        successor = self.audit["successor_statpal"]
+        self.assertEqual(successor["terms_effective_date"], "2025-01-22")
+        plan = successor["plan_marketing"]
+        self.assertFalse(plan["permanent_free_plan_claimed"])
+        self.assertEqual(plan["free_trial_days"], 14)
+        self.assertTrue(plan["card_charged_after_trial_unless_cancelled"])
+        self.assertEqual(plan["listed_starter_price_usd_per_month"], 29)
+        self.assertEqual(plan["listed_all_sports_price_usd_per_month"], 129)
+        self.assertFalse(plan["exact_serie_a_statistics_entitlement_verified"])
+        rights = successor["rights"]
+        self.assertTrue(rights["systematic_retrieval_without_written_permission_prohibited"])
+        self.assertTrue(rights["unauthorized_automated_systems_scrapers_offline_readers_prohibited"])
+        self.assertTrue(rights["revenue_generating_commercial_or_personal_benefit_use_prohibited"])
+        self.assertFalse(rights["express_written_permission_obtained"])
+
     def test_service_transition_is_recorded_as_a_continuity_risk(self) -> None:
         transition = self.audit["service_transition"]
         self.assertTrue(transition["migration_to_statpal_announced"])
@@ -94,11 +110,15 @@ class SoccerdataApiV2SourceAuditTests(unittest.TestCase):
             "https://www.soccerdataapi.com/docs/",
             "https://www.soccerdataapi.com/coverage/",
             "https://www.soccerdataapi.com/terms-of-service/",
+            "https://statpal.io/",
+            "https://statpal.io/tos/",
+            "https://statpal.io/quick-start-tutorial/",
         ):
             self.assertIn(url, self.report)
         self.assertIn("HOLD", self.report)
         self.assertIn("source-before-quote is not established", self.report)
         self.assertIn("No account/key, API request, source-data download", self.report)
+        self.assertIn("StatPal is not an admissible free replacement", self.report)
 
 
 if __name__ == "__main__":
