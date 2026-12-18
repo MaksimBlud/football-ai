@@ -41,6 +41,14 @@ A project-side SHA-256 and receipt time could identify bytes lawfully received b
 
 The public plan claims all leagues and up to seven years of historical data, but the exact free entitlement for Serie A match statistics and complete parity with all 19 frozen V2 inputs are unverified. No fixture-level or field-level data was accessed to test coverage.
 
+## Successor service — StatPal is not an admissible free replacement
+
+The successor StatPal site advertises a 14-day free trial, but says the card will be charged after the trial unless cancelled. Its pricing page lists a Starter plan at $29/month and an all-sports plan at $129/month, while the page header separately says plans start at $19/month. No permanent $0 plan was found. The site advertises soccer match statistics (including shots, corners and cards) and historical matches, but the exact Serie A entitlement and parity with all 19 frozen V2 inputs remain unverified.
+
+StatPal's Terms of Service (effective/last updated 2025-01-22) prohibit systematic data retrieval without written permission, unauthorized automated systems/scrapers/offline readers, and use of the service/data for a revenue-generating endeavor, commercial purpose, or personal benefit. No written permission was obtained. A trial is not a durable free tier and must not be used as a workaround for the rights restrictions.
+
+Decision for the successor: `HOLD_NO_PERMANENT_FREE_TIER_AND_WRITTEN_PERMISSION_REQUIRED`. Do not register, use the trial, enter payment details, request a key, or make API calls. The public documentation/marketing claims are not evidence of permission or point-in-time provenance.
+
 ## Decision and next admissible step
 
 Keep `SOCCERDATAAPI_LEGACY_FREE_TIER` on HOLD. Reconsider only after receiving written provider permission for automated capture, private retention, internal inference and any intended AI training/product use; confirming the successor StatPal service's current free Serie A statistics entitlement; and obtaining a documented per-record provenance/revision contract that supports source-before-quote.
