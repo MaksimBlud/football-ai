@@ -34,6 +34,10 @@ class SoccerdataApiV2SourceAuditTests(unittest.TestCase):
         plan = self.audit["public_plan_claims"]
         self.assertEqual(plan["free_price_usd_per_month"], 0)
         self.assertEqual(plan["requests_per_day"], 75)
+        self.assertEqual(plan["homepage_headline_starting_price_usd_per_month"], 14)
+        self.assertTrue(plan["detailed_free_plan_claimed"])
+        self.assertTrue(plan["detailed_free_plan_no_credit_card_required"])
+        self.assertTrue(plan["homepage_pricing_claims_discrepancy"])
         self.assertTrue(plan["all_leagues_claimed"])
         self.assertEqual(plan["historical_data_up_to_years_claimed"], 7)
         self.assertFalse(plan["serie_a_statistics_entitlement_verified"])
@@ -116,6 +120,7 @@ class SoccerdataApiV2SourceAuditTests(unittest.TestCase):
         ):
             self.assertIn(url, self.report)
         self.assertIn("HOLD", self.report)
+        self.assertIn("homepage hero simultaneously says plans start at $14/month", self.report)
         self.assertIn("source-before-quote is not established", self.report)
         self.assertIn("No account/key, API request, source-data download", self.report)
         self.assertIn("StatPal is not an admissible free replacement", self.report)
