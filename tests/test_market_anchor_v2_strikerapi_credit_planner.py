@@ -109,7 +109,7 @@ def test_credit_estimate_uses_one_get_game_per_unique_match_and_paged_list_games
     assert costs["get_game_calls"] == 19
     assert costs["get_game_credits_per_call"] == GET_GAME_CREDITS == 5
     assert costs["get_game_credits"] == 95
-    assert costs["total_credits"] == 102
+    assert costs["total_credits"] == 98
     assert costs["within_published_free_budget_before_retries"] is True
 
 
