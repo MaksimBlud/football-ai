@@ -1,14 +1,15 @@
 # API-Football (API-SPORTS) — original MARKET_ANCHOR_1X2_V2 source-candidate audit
 
-**Review time:** 2026-12-10 06:53 UTC  
-**Decision:** HOLD_RIGHTS_AND_FREE_2026_27_SERIE_A_ENTITLEMENT_UNVERIFIED  
+**Initial review:** 2026-12-10 06:53 UTC  
+**Superseding review:** 2026-12-18 08:48 UTC  
+**Decision:** HOLD_FREE_PLAN_EXCLUDES_CURRENT_AND_PREVIOUS_SERIE_A_SEASONS_AND_RIGHTS_UNRESOLVED  
 **Scope:** official pricing, coverage, documentation and terms only. No account/key was created; no API request or dataset download was performed.
 
 ## Potential technical fit
 
 The official API-Football pricing page lists the Free plan at **100 requests/day** and includes the fixtures, statistics, events and related endpoints. The official API-SPORTS rate-limit article documents **10 requests/minute** for Free.
 
-The current coverage page, last updated **2026-12-09**, lists Italy / Serie A. However, the pricing page explicitly says Free plans are limited by available seasons. The public coverage page does not establish that the account-level Free plan includes the 2026/27 Serie A season. Therefore current-season Free entitlement remains **unverified**.
+The current coverage page, last updated **2026-12-09**, lists Italy / Serie A. The pricing page says Free plans are season-limited. The official guide published **2026-10-26** now resolves the relevant window: Free covers seasons from `Year-4` through `Year-2`, which in 2026 means season start-years **2022, 2023 and 2024**. Thus neither Serie A 2025/26 nor 2026/27 is within the documented Free window. The fact that Statistics appears in the Free endpoint list does not override the season restriction. No dashboard login or API request was made.
 
 The official v3 documentation describes:
 - fixture records with stable fixture IDs, kickoff, status and goals;
@@ -73,3 +74,12 @@ No legacy XGBoost model, refit, threshold tuning, production .pkl change, paid o
 - [Terms of service — data use, resale and third-party rights](https://www.api-football.com/terms)
 - [API-SPORTS rate limits — Free 10 requests/minute, 2026-06-12](https://www.api-football.com/news/post/how-ratelimit-works)
 - [API-Football getting-started guide — fixture details and multi-ID batching](https://www.api-football.com/news/post/how-to-get-started-with-api-football)
+
+
+## Superseding official Free-season evidence — 2026-12-18
+
+The official guide [How to get all data from a league with API-Football](https://www.api-football.com/news/post/how-to-get-all-data-from-a-league-with-api-football), published **2026-10-26**, explicitly states that Free access covers seasons from `Year-4` through `Year-2` and that, in 2026, these are **2022, 2023 and 2024**. Its example 2021 season is explicitly unavailable on Free. This is stronger than the prior public-coverage-only evidence and rules out the two seasons needed for current-form Serie A V2 work: **2025/26 and 2026/27**.
+
+The pricing page still lists Statistics among Free endpoints, but that is endpoint breadth, not season entitlement. The current-season coverage page listing Serie A does not grant Free access to those seasons. The audit therefore changes the prior `UNVERIFIED` conclusion to `NOT_INCLUDED_BY_DOCUMENTED_YEAR_WINDOW` for both 2025/26 and 2026/27.
+
+No API key, account, API request, quota, dataset download, match row, feature calculation, inference, Supabase operation, or protected 2026/27 outcome read was performed. The source remains **HOLD**; no integration is allowed. The terms and upstream-rights blockers are unchanged.

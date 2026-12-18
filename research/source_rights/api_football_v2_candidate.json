@@ -21,7 +21,7 @@
     "official_terms": "https://www.api-football.com/terms",
     "rate_limit_reference": "https://www.api-football.com/news/post/how-ratelimit-works",
     "multi_fixture_reference": "https://www.api-football.com/news/post/how-to-get-started-with-api-football",
-    "review_time_utc": "2026-12-10T06:53:00Z",
+    "review_time_utc": "2026-12-18T08:48:39Z",
     "terms_last_updated": "2025-05-21",
     "documentation_version": "3.9.3",
     "coverage_page_last_updated": "2026-12-09",
@@ -39,7 +39,15 @@
       ],
       "seasons_limited": true,
       "italy_serie_a_listed_on_public_coverage_page": true,
-      "current_2026_27_serie_a_free_entitlement": "UNVERIFIED"
+      "current_2026_27_serie_a_free_entitlement": "NOT_INCLUDED_BY_DOCUMENTED_YEAR_WINDOW",
+      "free_season_start_years_as_of_2026": [
+        2022,
+        2023,
+        2024
+      ],
+      "free_season_window_reference": "https://www.api-football.com/news/post/how-to-get-all-data-from-a-league-with-api-football",
+      "free_season_window_published_at": "2026-10-26",
+      "previous_2025_26_serie_a_free_entitlement": "NOT_INCLUDED_BY_DOCUMENTED_YEAR_WINDOW"
     },
     "fixture_schema": {
       "fixture_id_stable": true,
@@ -88,7 +96,7 @@
     "source_before_quote_local_receipt_sha_feasible": true,
     "upstream_first_publication_and_correction_history_documented": false
   },
-  "decision": "HOLD_RIGHTS_AND_FREE_2026_27_SERIE_A_ENTITLEMENT_UNVERIFIED",
+  "decision": "HOLD_FREE_PLAN_EXCLUDES_CURRENT_AND_PREVIOUS_SERIE_A_SEASONS_AND_RIGHTS_UNRESOLVED",
   "evidence_boundary": {
     "documentation_only_review": true,
     "account_or_key_created": false,

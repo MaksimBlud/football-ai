@@ -29,9 +29,13 @@ def test_free_tier_limit_and_serie_a_entitlement_are_not_overstated():
     assert free["requests_per_day"] == 100
     assert free["requests_per_minute"] == 10
     assert free["seasons_limited"] is True
+    assert free["free_season_start_years_as_of_2026"] == [2022, 2023, 2024]
+    assert free["free_season_window_published_at"] == "2026-10-26"
+    assert free["free_season_window_reference"] == "https://www.api-football.com/news/post/how-to-get-all-data-from-a-league-with-api-football"
     assert free["italy_serie_a_listed_on_public_coverage_page"] is True
-    assert free["current_2026_27_serie_a_free_entitlement"] == "UNVERIFIED"
-    assert manifest["decision"] == "HOLD_RIGHTS_AND_FREE_2026_27_SERIE_A_ENTITLEMENT_UNVERIFIED"
+    assert free["current_2026_27_serie_a_free_entitlement"] == "NOT_INCLUDED_BY_DOCUMENTED_YEAR_WINDOW"
+    assert free["previous_2025_26_serie_a_free_entitlement"] == "NOT_INCLUDED_BY_DOCUMENTED_YEAR_WINDOW"
+    assert manifest["decision"] == "HOLD_FREE_PLAN_EXCLUDES_CURRENT_AND_PREVIOUS_SERIE_A_SEASONS_AND_RIGHTS_UNRESOLVED"
 
 
 def test_documented_fixture_schema_is_not_claimed_as_exact_v2_parity():
