@@ -1,0 +1,177 @@
+{
+  "schema_version": "MARKET_ANCHOR_1X2_V2_5DOLLAR_OFFICIAL_RECHECK_20261218_V1",
+  "provider": "5DollarFootballAPI",
+  "reviewed_at_utc": "2026-12-18T10:49:10Z",
+  "evidence_scope": "First-party public documentation only. No provider account/key, API request, source download, fixture-level provider response, or match-level dataset was requested.",
+  "official_sources": {
+    "terms_url": "https://5dollarfootballapi.com/terms",
+    "pricing_url": "https://5dollarfootballapi.com/pricing",
+    "serie_a_url": "https://5dollarfootballapi.com/serie-a-api",
+    "data_quality_url": "https://5dollarfootballapi.com/docs/data-quality/3405541143",
+    "api_docs_url": "https://5dollarfootballapi.com/docs",
+    "fixture_statistics_url": "https://5dollarfootballapi.com/docs/statistics",
+    "changelog_url": "https://5dollarfootballapi.com/docs/changelog",
+    "terms_last_updated_display": "December 2026"
+  },
+  "free_plan": {
+    "monthly_price_usd": 0,
+    "requests_per_hour": 60,
+    "requests_per_minute_ceiling": 20,
+    "top_five_leagues": [
+      "EPL",
+      "La Liga",
+      "Serie A",
+      "Bundesliga",
+      "Ligue 1"
+    ],
+    "results_history_months": 3,
+    "pricing_page_explicitly_lists_full_historical_match_statistics": false,
+    "dedicated_serie_a_page_claims_free_statistics_and_odds": true,
+    "data_quality_page_plan_labels": [
+      "Pro",
+      "Ultra"
+    ],
+    "authenticated_free_statistics_entitlement_verified": false,
+    "free_statistics_entitlement": "UNRESOLVED_CONFLICT"
+  },
+  "community_access": {
+    "monthly_price_usd": 0,
+    "requests_per_hour": 300,
+    "results_history_months": 12,
+    "top_five_plus_one_country_pack": true,
+    "account_holder_eligibility_self_attestation_required": true,
+    "activated": false,
+    "eligibility_selected": false
+  },
+  "provider_terms": {
+    "models_and_internal_tools_allowed": true,
+    "commercial_products_allowed": true,
+    "api_response_caching_allowed": true,
+    "free_plan_public_product_attribution_required": true,
+    "raw_feed_resale_or_redistribution_allowed": false,
+    "upstream_provider_identities_disclosed": false,
+    "field_level_upstream_sublicensing_verified": false,
+    "private_raw_archive_retention_duration_explicit": false
+  },
+  "coverage": {
+    "competition": "Italy Serie A",
+    "league_id": 3405541143,
+    "data_quality_page_plan_labels": [
+      "Pro",
+      "Ultra"
+    ],
+    "aggregate_coverage_page_reports_corners": true,
+    "aggregate_coverage_page_reports_half_time_corners": true,
+    "aggregate_coverage_page_reports_corner_line": true,
+    "aggregate_coverage_page_reports_odds": true,
+    "aggregate_coverage_page_reports_events": true,
+    "aggregate_coverage_page_reports_live_statistics": true,
+    "aggregate_coverage_page_reports_cards": true,
+    "authenticated_free_fixture_level_coverage_verified": false
+  },
+  "feature_parity": {
+    "frozen_candidate_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "features": [
+      "diff_points_5",
+      "diff_points_10",
+      "diff_points_venue5",
+      "diff_goals_for_5",
+      "diff_goals_for_10",
+      "diff_goals_against_5",
+      "diff_goals_against_10",
+      "diff_corners_for_5",
+      "diff_corners_for_10",
+      "diff_corners_against_5",
+      "diff_corners_against_10",
+      "diff_yellow_5",
+      "diff_yellow_10",
+      "diff_red_5",
+      "diff_red_10",
+      "diff_goals_for_venue5",
+      "diff_goals_against_venue5",
+      "diff_corners_for_venue5",
+      "diff_corners_against_venue5"
+    ],
+    "documented_fixture_field_families": [
+      "goals",
+      "corners",
+      "cards"
+    ],
+    "documented_statistics_endpoint_scope": "Live attacks, shots, possession and xG; not a demonstrated historical 19-feature feed",
+    "exact_historical_keys_and_semantics_verified": false,
+    "points_derivation_verified": false,
+    "second_yellow_convention_verified": false,
+    "null_vs_zero_semantics_verified": false,
+    "per_fixture_free_plan_completeness_verified": false,
+    "complete_rolling_5_10_venue5_history_verified": false
+  },
+  "provenance": {
+    "provider_per_fixture_first_observed_timestamp_documented": false,
+    "provider_per_field_correction_history_documented": false,
+    "local_receipt_utc_and_raw_body_sha_can_prove_project_possession_before_quote": true,
+    "local_receipt_utc_and_sha_prove_provider_first_observation": false,
+    "private_immutable_archive_authorized": false
+  },
+  "source_before_quote": {
+    "raw_response_sha256_required": true,
+    "local_received_at_utc_required": true,
+    "request_parameters_without_credentials_required": true,
+    "response_headers_required": true,
+    "private_immutable_archive_required": true,
+    "source_receipt_must_precede_quote_snapshot": true,
+    "quote_snapshot_and_persistence_must_precede_kickoff": true,
+    "public_raw_artifact_upload_allowed": false,
+    "automated_capture_authorized": false
+  },
+  "access_control_incident": {
+    "occurred": true,
+    "date": "2026-12-18",
+    "page_opened": "https://5dollarfootballapi.com/serie-a-api",
+    "page_included_individual_current_season_results": true,
+    "prior_2026_12_10_incident_already_recorded": true,
+    "result_values_transcribed": false,
+    "result_values_extracted": false,
+    "result_values_calculated": false,
+    "result_values_saved": false,
+    "result_values_used_for_v2": false,
+    "do_not_revisit_before_preregistered_target_outcome_gate": true
+  },
+  "project_actions": {
+    "provider_account_created": false,
+    "provider_api_key_created": false,
+    "provider_api_requests": 0,
+    "provider_source_downloads": 0,
+    "supabase_read_only_pre_match_metadata_queries": 1,
+    "supabase_writes": 0,
+    "supabase_ddl": 0,
+    "supabase_odds_values_selected": false,
+    "supabase_outcome_or_score_columns_selected": false,
+    "feature_calculation_performed": false,
+    "inference_performed": false,
+    "paid_requests": 0,
+    "the_odds_api_requests": 0,
+    "production_pickle_changed": false,
+    "main_changed": false,
+    "schedule_changed": false,
+    "other_agent_settings_changed": false,
+    "supabase_target_outcome_fields_selected_or_read": false
+  },
+  "frozen_v2": {
+    "experiment_id": "MARKET_ANCHOR_1X2_V2",
+    "candidate_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "training_fingerprint_sha256": "f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098",
+    "training_rows": 3799,
+    "feature_count": 19,
+    "weight_shape": [
+      20,
+      2
+    ],
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1,
+    "historical_stability_gate_passed": false,
+    "prospective_completed_event_gate": "CLOSED_0_OF_30",
+    "automatic_promotion": false
+  },
+  "decision": "HOLD_FREE_PLAN_ENTITLEMENT_UPSTREAM_RIGHTS_AND_FEATURE_PARITY_UNVERIFIED"
+}
