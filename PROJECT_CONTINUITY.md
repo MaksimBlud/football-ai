@@ -10937,3 +10937,10 @@ No source was enabled; no provider request, payment, protected-outcome read, inf
 ### No authorization or model state change
 
 The current Football-Data policy refresh confirms the existing source-rights HOLD. The historical candidate remains frozen; no new training/refit or inference was performed. No 2026/27 target outcomes were read, no evaluation gate was advanced, and no weights/features/lambdas/thresholds were changed. Main and Supabase remain untouched.
+
+
+## 2026-12-18 13:12 UTC — exact-head closeout for source audits
+
+- [#1212](https://github.com/MaksimBlud/football-ai/pull/1212) final exact HEAD `52fa2d3a10b8b2c66457180b4ce5195588163b38`: 7/7 PR checks and 1/1 push check SUCCESS; the dedicated offline audit ran 8 unit tests. The final report records the SoccerdataAPI pricing discrepancy (homepage headline from $14/month versus detailed $0/75-requests/day plan), legacy migration deadline, restrictive 2023 terms, and the StatPal successor's trial-only/free-plan and rights restrictions. No account, trial, payment, API request, or data download occurred.
+- [#1196](https://github.com/MaksimBlud/football-ai/pull/1196) final exact HEAD `df31054c86bedd6ebd01413c00db6ec8641a0b5a`: 1/1 PR check and 1/1 push check SUCCESS, 53 tests each. The 2026-12-18 Football-Data fair-use note is SHA-256 pinned; manifest blob SHA-1 and workflow preflight agree; all usage permissions remain denied and authorization remains null.
+- This is a source-rights outcome, not a model-quality result. No new source is authorized, no prospective feature calculation or inference is permitted, and no protected outcome gate is advanced.
