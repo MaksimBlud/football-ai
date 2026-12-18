@@ -45,6 +45,9 @@ MAX_SOURCE_AGE = timedelta(hours=24)
 MAX_ARCHIVE_BYTES = 16_000_000
 MAX_GITHUB_METADATA_BYTES = 1_000_000
 OLD_CUTOFF = pd.Timestamp("2026-07-01")
+MAX_ARCHIVE_CSV_MEMBER_BYTES = 2_000_000
+MAX_ARCHIVE_MANIFEST_MEMBER_BYTES = 3_000_000
+MAX_ARCHIVE_UNCOMPRESSED_BYTES = 25_000_000
 
 
 def _read_bounded_github_metadata_body(response: Any) -> bytes:
@@ -317,6 +320,55 @@ def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
             close()
 
 
+def _validate_current_form_archive_members(z: zipfile.ZipFile, expected: set[str]) -> None:
+    """Reject oversized or unsupported ZIP members before any decompression."""
+    infos = z.infolist()
+    if len(infos) != len(expected) or {info.filename for info in infos} != expected:
+        raise ValueError("current-form archive has unexpected/missing files")
+    total_uncompressed = 0
+    for info in infos:
+        if info.is_dir():
+            raise ValueError("current-form archive directory entries are forbidden")
+        if (
+            type(info.file_size) is not int or info.file_size < 0
+            or type(info.compress_size) is not int or info.compress_size < 0
+        ):
+            raise ValueError("current-form archive member sizes are malformed")
+        if info.flag_bits & 0x1:
+            raise ValueError("encrypted current-form archive members are forbidden")
+        if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+            raise ValueError("unsupported current-form archive compression method")
+        member_limit = (
+            MAX_ARCHIVE_MANIFEST_MEMBER_BYTES
+            if info.filename == MANIFEST_FILENAME
+            else MAX_ARCHIVE_CSV_MEMBER_BYTES
+        )
+        if info.file_size > member_limit:
+            raise ValueError("current-form archive member exceeds uncompressed byte limit")
+        total_uncompressed += info.file_size
+        if total_uncompressed > MAX_ARCHIVE_UNCOMPRESSED_BYTES:
+            raise ValueError("current-form archive exceeds aggregate uncompressed byte limit")
+
+
+def _read_bounded_zip_member(z: zipfile.ZipFile, filename: str, *, max_bytes: int) -> bytes:
+    """Read one ZIP member incrementally, enforcing the cap on actual decompressed bytes."""
+    if type(max_bytes) is not int or max_bytes <= 0:
+        raise ValueError("invalid current-form ZIP member byte limit")
+    body = bytearray()
+    with z.open(filename, "r") as stream:
+        while True:
+            remaining = max_bytes - len(body)
+            chunk = stream.read(min(64 * 1024, remaining + 1))
+            if not chunk:
+                break
+            if not isinstance(chunk, (bytes, bytearray)):
+                raise ValueError("current-form ZIP member yielded a non-byte chunk")
+            if len(body) + len(chunk) > max_bytes:
+                raise ValueError("current-form archive member exceeds uncompressed byte limit")
+            body.extend(chunk)
+    return bytes(body)
+
+
 def verify_and_load_archive(
     raw: bytes, archive: Mapping[str, Any], parent: Mapping[str, Any]
 ) -> tuple[pd.DataFrame, dict]:
@@ -328,10 +380,10 @@ def verify_and_load_archive(
     with zipfile.ZipFile(BytesIO(raw), "r") as z:
         old_names = {f"serie_a_{code}.csv" for code in _source_codes()}
         expected = old_names | {CURRENT_FILENAME, MANIFEST_FILENAME}
-        names = z.namelist()
-        if len(names) != len(expected) or set(names) != expected:
-            raise ValueError("current-form archive has unexpected/missing files")
-        manifest = json.loads(z.read(MANIFEST_FILENAME))
+        _validate_current_form_archive_members(z, expected)
+        manifest = json.loads(_read_bounded_zip_member(
+            z, MANIFEST_FILENAME, max_bytes=MAX_ARCHIVE_MANIFEST_MEMBER_BYTES
+        ))
         if (manifest.get("schema_version") != "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V1"
                 or manifest.get("experiment_id") != "MARKET_ANCHOR_1X2_V2_CURRENT_FORM_FORWARD_ONLY"
                 or manifest.get("workflow_path") != SOURCE_WORKFLOW_PATH
@@ -385,7 +437,9 @@ def verify_and_load_archive(
             if (item.get("archived_source_name") != filename
                     or item.get("source_url") != expected_url):
                 raise ValueError("unexpected frozen historical source URL/file")
-            body = z.read(filename)
+            body = _read_bounded_zip_member(
+                z, filename, max_bytes=MAX_ARCHIVE_CSV_MEMBER_BYTES
+            )
             if hashlib.sha256(body).hexdigest() != item.get("csv_sha256"):
                 raise ValueError("frozen historical source CSV hash mismatch")
             observed = parse_utc(item["source_observed_at_utc"])
@@ -407,7 +461,9 @@ def verify_and_load_archive(
                 or current_item.get("csv_sha256") != manifest.get("current_season_source_sha256")
                 or current_item.get("source_observed_at_utc") != manifest.get("current_season_source_observed_at_utc")):
             raise ValueError("current-season source audit mismatch")
-        current_raw = z.read(CURRENT_FILENAME)
+        current_raw = _read_bounded_zip_member(
+            z, CURRENT_FILENAME, max_bytes=MAX_ARCHIVE_CSV_MEMBER_BYTES
+        )
         if hashlib.sha256(current_raw).hexdigest() != current_item.get("csv_sha256"):
             raise ValueError("current-season source CSV hash mismatch")
         current_observed = parse_utc(current_item["source_observed_at_utc"])
