@@ -141,6 +141,11 @@ def test_matchday_16_identity_only_cohort_budget_is_not_admissible_or_within_500
     assert cohort["provider_list_games_match_count_verified"] is False
     assert cohort["api_requests_performed"] is False
     assert cohort["target_outcomes_read"] is False
+    assert cohort["identity_source_query_fields"] == ["match_date", "home_team", "away_team"]
+    assert cohort["source_before_quote_proof_status"] == "PLAN_ONLY_NOT_ATTESTED"
+    assert cohort["supabase_writes"] == 0
+    assert cohort["paid_provider_calls"] == 0
+    assert cohort["decision"] == "OFFLINE_ESTIMATE_ONLY_PROVIDER_REMAINS_HOLD"
 
 
 def test_provider_terms_allow_model_training_but_upstream_rights_remain_unresolved():
