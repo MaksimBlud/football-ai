@@ -126,7 +126,7 @@ def test_missing_authorization_validity_bound_fails_closed(tmp_path, field):
 
 
 def test_expired_source_capture_grant_fails_closed(tmp_path):
-    path, _ = _synthetic_capture_grant(tmp_path, valid_until="2026-11-18T00:00:00Z")
+    path, _ = _synthetic_capture_grant(tmp_path, valid_from="2026-10-01T00:00:00Z", valid_until="2026-11-18T00:00:00Z")
     with pytest.raises(PermissionError, match="authorization has expired"):
         capture_rights.require_personal_research_source_capture_scope(path, repo_root=tmp_path, now=NOW)
 
