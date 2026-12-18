@@ -2212,3 +2212,37 @@ def test_read_current_gate_identities_uses_only_completed_pre_quote_fixture_meta
     assert calls == [(client, now)]
     assert len(identities) == 1
     assert next(iter(identities))[0] == "2026-08-01"
+
+
+def test_current_form_archive_reads_manifest_and_every_csv_with_bounded_member_reader(monkeypatch):
+    """Prove every archive member is read through the bounded decompressor."""
+    raw, archives = make_archive()
+    original = forward_module._read_bounded_zip_member
+    reads = []
+
+    def recording_reader(archive, filename, *, max_bytes):
+        reads.append((filename, max_bytes))
+        return original(archive, filename, max_bytes=max_bytes)
+
+    monkeypatch.setattr(forward_module, "_read_bounded_zip_member", recording_reader)
+    forward_module.verify_and_load_archive(
+        raw,
+        archives[0],
+        valid_parent(
+            archives[0],
+            quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+        ),
+    )
+    expected_members = {
+        MANIFEST_FILENAME,
+        CURRENT_FILENAME,
+        *(f"serie_a_{code}.csv" for code in _source_codes()),
+    }
+    assert len(reads) == 12
+    assert {filename for filename, _limit in reads} == expected_members
+    assert (MANIFEST_FILENAME, forward_module.MAX_ARCHIVE_MANIFEST_MEMBER_BYTES) in reads
+    assert all(
+        limit == forward_module.MAX_ARCHIVE_CSV_MEMBER_BYTES
+        for filename, limit in reads
+        if filename != MANIFEST_FILENAME
+    )
