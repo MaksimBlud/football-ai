@@ -10917,3 +10917,23 @@ The prior checkpoint said the successor's terms and pricing had not yet been est
 The updated [#1121](https://github.com/MaksimBlud/football-ai/pull/1121) head `ba42fe5e228d5fadbe7f85f6cb3658680caf0d39` has 8/8 exact-head PR checks and 2/2 exact-head push audits SUCCESS, but its diff is 177 commits ahead of main, 23 files, 10,130 additions and 3,984 deletions. It is mergeable according to GitHub but remains too broad for a blind merge; review or split the accumulated continuity/source-audit bundle first.
 
 No source was enabled; no provider request, payment, protected-outcome read, inference, training/refit, production artifact change, Supabase write/DDL, main update, PR merge, schedule change or other-agent configuration change occurred.
+
+
+## 2026-12-18 13:09 UTC — final policy-refresh CI and source-candidate validation
+
+### Football-Data fair-use page refreshed in the existing rights stack
+
+- [#1196](https://github.com/MaksimBlud/football-ai/pull/1196) now points to exact HEAD `df31054c86bedd6ebd01413c00db6ec8641a0b5a`, remains Draft and stacked on #1195 (not a direct-main merge candidate).
+- The official contact/fair-use page was accessible on 2026-12-18 and displayed `Updated: 16/12/26`. A local paraphrase note was added at `research/source_rights/evidence/football_data_contact_fair_use_20261218.md`, SHA-256 `2ad6b37938bb926175691fe617b6617a8faaa895760eb4b2ad12c66c6434e491`. A separate report `research/MARKET_ANCHOR_V2_PROVIDER_POLICY_EVIDENCE_20261218.md` records the review.
+- The manifest now pins that note and keeps all source-capture, inference, AI-training, commercial and public-product permissions false with `authorization=null`. Manifest Git blob SHA-1 is `db7868d294b1c70d454866981cb6e92662fdd88c`; `market_anchor_v2_workflow_access_preflight.py` pins the same blob.
+- Fresh exact-head PR CI [#50301705062](https://github.com/MaksimBlud/football-ai/actions/runs/50301705062) and push CI [#50301698454](https://github.com/MaksimBlud/football-ai/actions/runs/50301698454) both SUCCESS; each ran 53 tests. Logs explicitly confirm the frozen candidate and production `.pkl` files are unchanged.
+- The two-session-per-week limit is not authorization for the project's daily collector. No provider data was downloaded, no provider was contacted, and no paid subscription was used.
+
+### SoccerdataAPI / StatPal candidate audit complete
+
+- [#1212](https://github.com/MaksimBlud/football-ai/pull/1212), exact HEAD `bb1b8e18fb97b789e62ce826dec485d4ba2c736c`, has 7/7 exact-head PR checks and 1/1 push check SUCCESS. It remains a documentation-only HOLD: legacy SoccerdataAPI has no written automated-capture rights; successor StatPal has no permanent free tier and its published terms prohibit unauthorized automation and personal/commercial-benefit use.
+- No account, trial, payment detail, API key, API request, or data download occurred.
+
+### No authorization or model state change
+
+The current Football-Data policy refresh confirms the existing source-rights HOLD. The historical candidate remains frozen; no new training/refit or inference was performed. No 2026/27 target outcomes were read, no evaluation gate was advanced, and no weights/features/lambdas/thresholds were changed. Main and Supabase remain untouched.
