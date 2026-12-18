@@ -1,0 +1,91 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_RIGHTS_CANDIDATE_V1",
+  "candidate_id": "FOOTBALLAPI_ORG_COMPLIMENTARY_PL",
+  "verified_at_utc": "2026-12-16T05:57:12Z",
+  "operator": "DeveloperData.net",
+  "source": {
+    "website": "https://footballapi.org/",
+    "terms_url": "https://footballapi.org/terms",
+    "documentation_url": "https://footballapi.org/documentation",
+    "match_stats_documentation_url": "https://footballapi.org/documentation/match-stats",
+    "match_documentation_url": "https://footballapi.org/documentation/match",
+    "terms_last_updated": "2026-10-21"
+  },
+  "access": {
+    "complimentary_price_usd": 0,
+    "complimentary_competitions": ["Premier League"],
+    "complimentary_season_scope": "current season only",
+    "calls_per_day": 50,
+    "calls_per_minute": 10,
+    "serie_a_access": "membership_required",
+    "membership_price_month_usd": 29,
+    "membership_price_year_usd": 299,
+    "api_key_requested": false,
+    "api_requests_made": 0,
+    "paid_requests_made": 0
+  },
+  "field_coverage": {
+    "documented_match_stats_endpoint": true,
+    "documented_fields": [
+      "shots",
+      "shots_on_target",
+      "corners",
+      "fouls",
+      "yellow_cards",
+      "red_cards",
+      "expected_goals"
+    ],
+    "exact_frozen_19_feature_mapping_validated": false,
+    "serie_a_match_stats_available_on_complimentary_key": false
+  },
+  "rights": {
+    "terms_allow_use_in_own_work_apps_and_sites": true,
+    "terms_prohibit_raw_data_resale_or_redistribution": true,
+    "terms_prohibit_bulk_download_to_rebuild_collection": true,
+    "terms_prohibit_building_competing_product": true,
+    "football_ai_intended_inference_authorization": null,
+    "ai_training_authorization": null,
+    "commercial_use_authorization": null,
+    "raw_data_bulk_archive_authorization": false
+  },
+  "provenance": {
+    "response_level_data_as_of_example_documented": true,
+    "per_record_first_observed_at_documented": false,
+    "field_correction_history_documented": false,
+    "immutable_release_sha_workflow_documented": false,
+    "source_before_quote_proven": false
+  },
+  "v2_compatibility": {
+    "original_primary_league": "SERIE_A",
+    "free_tier_covers_original_primary_league": false,
+    "eligible_for_v2_source_capture": false,
+    "eligible_for_v2_inference": false,
+    "eligible_for_v2_training": false
+  },
+  "audit_scope": {
+    "public_documentation_and_terms_only": true,
+    "account_created": false,
+    "api_key_requested": false,
+    "api_requests_made": 0,
+    "data_downloaded": false,
+    "supabase_reads": 0,
+    "supabase_writes": 0,
+    "paid_api_calls": 0,
+    "protected_2026_27_outcomes_read": 0
+  },
+  "decision": {
+    "status": "HOLD_NOT_APPLICABLE_TO_SERIE_A_FREE_TIER",
+    "reason": [
+      "The complimentary key is limited to the current-season Premier League; Serie A requires paid membership, which is outside the user's no-paid-API constraint.",
+      "The documented match-stats endpoint exposes potentially relevant fields, but the free entitlement does not cover the original Serie A candidate.",
+      "The terms permit use in one's own work, apps and sites but prohibit bulk raw-data redistribution, bulk downloading to rebuild the collection, and building a competing product; the intended Football AI use is not expressly cleared.",
+      "The documentation shows response-level data_as_of metadata but does not document per-record first-observed or correction timestamps, so source-before-quote is not established.",
+      "No exact mapping to the frozen original 19-feature Serie A contract or complete Serie A prospective feed is established."
+    ],
+    "next_required_evidence": [
+      "No paid membership or API request under the current authorization.",
+      "If reconsidered for a different project scope, obtain written clarification of permitted internal inference, retention, and any product use.",
+      "For original Serie A V2, require a free Serie A entitlement and independently verifiable source-before-quote capture before any inference."
+    ]
+  }
+}

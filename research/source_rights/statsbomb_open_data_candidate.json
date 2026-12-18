@@ -1,0 +1,109 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_RIGHTS_CANDIDATE_V1",
+  "candidate_id": "STATSBOMB_HUDL_OPEN_DATA",
+  "verified_at_utc": "2026-12-16T04:52:00Z",
+  "source_repository": "https://github.com/hudl/open-data",
+  "source_branch": "master",
+  "repository_metadata": {
+    "repository_id": 136174015,
+    "updated_at_utc": "2026-12-15T13:34:29Z",
+    "pushed_at_utc": "2026-11-12T17:17:15Z",
+    "license_key": "other",
+    "license_name": "Other",
+    "license_spdx_id": "NOASSERTION"
+  },
+  "rights": {
+    "license_file": "LICENSE.pdf",
+    "license_file_blob_sha1": "66c0b4be6bf38b720d347bb140d70b9c47d9a676",
+    "user_agreement_reviewed": false,
+    "readme_research_use_statement": true,
+    "attribution_required": true,
+    "logo_required_for_published_research": true,
+    "upstream_rights_verified": false,
+    "ai_training_authorization": null,
+    "commercial_use_authorization": null,
+    "raw_data_redistribution_authorization": null,
+    "authorization": null
+  },
+  "provenance": {
+    "readme_blob_sha1": "6b55bd017eb520c99948958f56a410f716ca1b40",
+    "competition_catalog_path": "data/competitions.json",
+    "competition_catalog_blob_sha1": "bd6defcc115c97094e12d07fea152da42e999151",
+    "competition_season_entries": 80,
+    "first_observed_at_per_match_available": false,
+    "match_last_updated_field_present": true,
+    "last_updated_is_first_observed": false,
+    "source_before_quote_proven": false
+  },
+  "coverage": {
+    "mens_serie_a": {
+      "seasons": [
+        {
+          "season": "2015/2016",
+          "competition_id": 12,
+          "season_id": 27,
+          "matches": 380,
+          "first_match_date": "2015-08-22",
+          "last_match_date": "2016-05-15",
+          "match_file_path": "data/matches/12/27.json",
+          "match_file_blob_sha1": "3d4bb57463ab6590397b7b04bce944b32d11cd86",
+          "last_updated_min_utc": "2023-03-10T12:45:43.070117",
+          "last_updated_max_utc": "2025-08-15T14:28:50.169562",
+          "records_last_updated_on_or_after_match_date": 380
+        },
+        {
+          "season": "1986/1987",
+          "competition_id": 12,
+          "season_id": 86,
+          "matches": 1,
+          "first_match_date": "1986-11-09",
+          "last_match_date": "1986-11-09",
+          "match_file_path": "data/matches/12/86.json",
+          "match_file_blob_sha1": "086b598b93d35de78459b0de592e6186e036c7ef",
+          "last_updated_utc": "2025-11-23T11:00:00.442491",
+          "records_last_updated_on_or_after_match_date": 1
+        }
+      ],
+      "complete_2016_17_through_2025_26_panel": false,
+      "season_2026_27_available": false
+    },
+    "womens_serie_a_2023_24": {
+      "matches": 130,
+      "match_file_path": "data/matches/131/281.json",
+      "not_eligible_for_mens_primary_cohort": true
+    }
+  },
+  "v2_compatibility": {
+    "frozen_19_feature_mapping_validated": false,
+    "current_season_lagged_statistics_available": false,
+    "prospective_feed_available": false,
+    "eligible_for_v2_source_capture": false,
+    "eligible_for_v2_inference": false,
+    "eligible_for_v2_training": false
+  },
+  "audit_scope": {
+    "read_only_catalogue_and_match_metadata": true,
+    "event_or_lineup_files_downloaded": false,
+    "bulk_parquet_release_downloaded": false,
+    "data_ingested_into_football_ai": false,
+    "supabase_writes": 0,
+    "paid_api_calls": 0,
+    "protected_2026_27_outcomes_read": 0
+  },
+  "decision": {
+    "status": "HOLD",
+    "reason": [
+      "The repository does not expose a standard SPDX license; a separate LICENSE.pdf user agreement exists and has not been reviewed.",
+      "The official README describes public research use and requires StatsBomb attribution and logo for published research; this does not establish the project's full intended-use rights.",
+      "The men's Serie A catalogue contains only 2015/2016 (380 matches) and 1986/1987 (one match), with no 2016/2017–2025/2026 panel and no 2026/2027 feed.",
+      "The match-level last_updated field is not a first-observed timestamp; all 380 2015/2016 records show last_updated on or after the match date.",
+      "No source-before-quote proof or frozen 19-feature compatibility has been established."
+    ],
+    "next_required_evidence": [
+      "Owner/legal review of LICENSE.pdf and upstream data rights.",
+      "Documented permission for the intended internal research, AI inference/training, and any redistribution or public product use.",
+      "A complete, timestamped, source-before-quote feed for the required current-season feature inputs.",
+      "A frozen 19-feature field mapping validated without changing the original model contract."
+    ]
+  }
+}

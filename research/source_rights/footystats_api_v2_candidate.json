@@ -1,0 +1,101 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_RIGHTS_CANDIDATE_V1",
+  "candidate_id": "FOOTYSTATS_SOCCER_STATS_API",
+  "reviewed_at_utc": "2026-12-17T02:56:00Z",
+  "source": {
+    "api_url": "https://footystats.org/api",
+    "api_documentation_url": "https://footystats.org/api/documentations",
+    "api_faq_url": "https://footystats.org/api/documentations/faq",
+    "api_terms_url": "https://footystats.org/api/documentations/terms-of-use-and-legal",
+    "pricing_page_last_reviewed": "2026-12-17"
+  },
+  "access": {
+    "free_plan_price": 0,
+    "free_plan_max_leagues": 1,
+    "free_plan_league": "Premier League",
+    "free_plan_season_scope": "past seasons up to 2025/26",
+    "free_plan_covers_serie_a": false,
+    "free_plan_covers_serie_a_2026_27": false,
+    "free_plan_request_limit_per_hour": 180,
+    "free_plan_api_endpoints": "limited",
+    "paid_hobby_price_gbp_per_month": 29.99,
+    "paid_serious_price_gbp_per_month": 69.99,
+    "paid_everything_price_gbp_per_month": 389.99,
+    "example_test_key_documented": true,
+    "example_test_key_scope": "documented Premier League sample only",
+    "account_created": false,
+    "api_key_requested": false,
+    "api_requests_made": 0,
+    "paid_requests_made": 0
+  },
+  "field_coverage": {
+    "documented_match_statistics": [
+      "goals",
+      "corners",
+      "cards",
+      "shots",
+      "shots_on_target",
+      "possession",
+      "xg",
+      "offsides"
+    ],
+    "match_statistics_typically_available_after_full_time_minutes": 20,
+    "exact_original_v2_19_feature_mapping_validated": false,
+    "serie_a_fields_available_on_free_plan": false
+  },
+  "rights": {
+    "api_terms_allow_use_in_own_apps_and_sites": true,
+    "api_faq_allows_ai_ml_and_prediction_model_use": true,
+    "api_faq_allows_storage_in_own_database": true,
+    "raw_data_resale_or_redistribution_allowed": false,
+    "site_automated_access_requires_api_or_written_authorization": true,
+    "football_ai_serie_a_free_tier_authorization": false,
+    "commercial_use_authorization_for_serie_a_free_tier": null,
+    "authorization_for_paid_plan": null
+  },
+  "provenance": {
+    "stated_database_refresh_frequency": "approximately every 20 minutes",
+    "per_record_first_observed_timestamp_documented": false,
+    "field_correction_history_documented": false,
+    "immutable_release_sha_workflow_documented": false,
+    "source_before_quote_proven": false,
+    "local_receipt_sha_feasible_if_lawfully_entitled": true
+  },
+  "v2_compatibility": {
+    "original_primary_league": "SERIE_A",
+    "free_tier_covers_original_primary_league": false,
+    "eligible_for_v2_source_capture": false,
+    "eligible_for_v2_inference": false,
+    "eligible_for_v2_training": false
+  },
+  "audit_scope": {
+    "public_documentation_only": true,
+    "account_created": false,
+    "api_key_requested": false,
+    "api_requests_made": 0,
+    "data_downloaded": false,
+    "supabase_reads": 0,
+    "supabase_writes": 0,
+    "supabase_ddl": 0,
+    "paid_api_calls": 0,
+    "protected_2026_27_outcomes_read": 0,
+    "main_updated": false,
+    "production_pickle_changed": false
+  },
+  "decision": {
+    "status": "HOLD_NOT_APPLICABLE_TO_SERIE_A_FREE_TIER",
+    "reason": [
+      "The free plan is limited to one league: Premier League, with past seasons only through 2025/26; it does not include the original V2 primary league Serie A or the current 2026/27 season.",
+      "Serie A access requires a paid package, which is outside the user's current authorization.",
+      "The API terms and FAQ are comparatively clear about use in models, own apps and private database storage, but this does not expand the free plan's league entitlement.",
+      "The documented update frequency and typical post-match statistics availability do not establish immutable per-record first-observed or correction timestamps.",
+      "No exact mapping to the frozen original 19-feature Serie A contract or source-before-quote proof is established."
+    ],
+    "next_required_evidence": [
+      "No paid subscription, membership or API request under the current authorization.",
+      "For original Serie A V2, require an expressly free Serie A 2026/27 entitlement.",
+      "Require a per-record point-in-time or prospective local receipt design, correction lineage and SHA evidence before any inference.",
+      "Validate exact original 19-feature parity only after a lawful Serie A entitlement exists."
+    ]
+  }
+}

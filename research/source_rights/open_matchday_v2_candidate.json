@@ -1,0 +1,60 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_AUDIT_V1",
+  "candidate": {
+    "experiment_id": "MARKET_ANCHOR_1X2_V2",
+    "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "weights_shape": [20, 2],
+    "active_lambda": 0.0,
+    "shadow_residual_lambda": 1.0
+  },
+  "source": {
+    "name": "open-matchday",
+    "repository": "https://github.com/oladeeayo/open-matchday",
+    "default_branch": "master",
+    "review_time_utc": "2026-12-09T07:50:47Z",
+    "dataset_license": "CUSTOM_INFORMATIONAL_NON_COMMERCIAL_TERMS",
+    "noncommercial_only": true,
+    "osi_approved_license_file_present": false,
+    "no_sale_or_sublicensing": true,
+    "provider_rights_remain_with_upstream_publishers": true,
+    "serie_a_sources_in_league_index": ["fixturedownload", "espn", "fd.co.uk"],
+    "top_ten_corner_split_source": "FotMob",
+    "per_row_winning_provider_field": true,
+    "per_field_upstream_mapping": false,
+    "per_record_first_observed_timestamp": false,
+    "per_record_correction_timestamp": false,
+    "release_level_build_timestamp_documented": true,
+    "release_level_data_sha256_manifest_documented": false,
+    "release_signature_documented": false,
+    "published_build_generated_utc": "2026-12-08T10:30:47Z",
+    "serie_a_latest_date_in_build_summary": "2026-12-07",
+    "serie_a_results_row_count_metadata_only": 140,
+    "serie_a_fixture_row_count_metadata_only": 240,
+    "overall_match_statistics_coverage_approx_percent": 19,
+    "serie_a_row_level_field_coverage_verified": false,
+    "exact_original_v2_feature_builder_parity_verified": false
+  },
+  "rights_and_provenance": {
+    "intended_project_use_classified": false,
+    "noncommercial_scope_confirmed": false,
+    "upstream_provider_rights_verified": false,
+    "automated_capture_scope_cleared": false,
+    "frozen_inference_scope_cleared": false,
+    "ai_training_scope_cleared": false,
+    "public_artifact_upload_cleared": false,
+    "authorization_evidence": null
+  },
+  "decision": "HOLD_NONCOMMERCIAL_AND_UPSTREAM_RIGHTS_AND_ROW_LEVEL_PROVENANCE_UNRESOLVED",
+  "evidence_boundary": {
+    "documentation_only_review": true,
+    "dataset_assets_downloaded": false,
+    "results_rows_opened": false,
+    "fixtures_rows_opened": false,
+    "goals_rows_opened": false,
+    "match_pages_opened": false,
+    "2026_27_outcome_rows_read": false,
+    "feature_calculation_run": false,
+    "inference_run": false
+  }
+}
