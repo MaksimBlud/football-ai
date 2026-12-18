@@ -8841,3 +8841,36 @@ The tables are exposed to the anon/authenticated PostgREST roles without RLS. Th
 - Provider rights: Football Charts #1147, Live Football API #1148 and StrikerAPI #1149 remain HOLD; no account, key, API call, or download.
 - No future admissible Serie A quotes are currently available in Supabase.
 - No target outcomes were read. No Brier/LogLoss comparison exists. No production `.pkl`, original weights, feature order, lambda, main, Supabase data/schema, schedules or other-agent settings changed. No paid request, bet, refit, threshold tuning, promotion or merge occurred.
+
+
+## 2026-12-18 22:15 UTC — StrikerAPI credit planner correction and current Matchday 16 budget
+
+Scope remains exclusively the original frozen `MARKET_ANCHOR_1X2_V2`. This is a research-branch checkpoint only; it is not on main and does not authorize source capture or inference.
+
+### Fresh main and frozen V2
+
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; main `PROJECT_CONTINUITY.md` remains blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b` and is still stale relative to December research.
+- Original frozen candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`: 19 ordered features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1`, historical stability FAILED.
+- The feature-input gate is satisfied by 150 canonical Serie A 2026/27 fixture identities (153 raw identity rows after Atalanta alias duplication is removed). This does **not** open the separate target-outcome gate: 0/30 eligible prospective primary forecasts completed; gate remains CLOSED. No target outcomes were read.
+
+### Original Forward and current-form runtime
+
+- Main Original Forward workflow remains `.github/workflows/serie-a-v2-forward-preview.yml`, blob `48ce3b0d8e31c4cf293b94500e9c320047311467`. Latest verified main run remains [#50320178949](https://github.com/MaksimBlud/football-ai/actions/runs/50320178949): 71 tests, source/quote checks, 0 admissible future quotes, 0 predictions, 0 paid calls, 0 Supabase writes.
+- Latest current-form forward main run remains [#50321586904](https://github.com/MaksimBlud/football-ai/actions/runs/50321586904): 53 tests, 0 quotes, 0 shadow forecasts, no target-outcome read, no paid calls or Supabase writes.
+- The main current-form source capture still archives the unfiltered raw response in a public-repository artifact. It remains quarantined. The filtered lagged-only correction #1191 is not on main; do not download or inspect the raw artifact.
+- Supabase read-only Serie A aggregate: 620 strict pre-match snapshots under `snapshot_time_utc < created_at < commence_time_utc`, 0 future events with admissible quotes; latest strict snapshot remains 2026-10-13 14:48:53 UTC. The separate identity-only current-season query used only `match_date, home_team, away_team`; no scores/results/settlements were selected.
+
+### StrikerAPI credit planner — exact offline correction
+
+- Official OpenAPI schema documents `list_games.limit` default 50, maximum 200. The offline planner now explicitly budgets `limit=200`; no API request was made.
+- The 140-match full-detail upper bound is corrected to 703 credits (700 get_game + 2 list_games + 1 get_data_status), still above the 500-credit free monthly allowance.
+- For the eight remaining official Matchday 16 fixtures on 19–20 December, the identity-only union of each of 16 target teams' last 10 completed Serie A matches overall plus last 5 at target venue is 100 unique history matches. Conditional on one list_games page at limit 200, total is 503 credits; the first seven fixtures in schedule order require 93 unique history matches and 468 credits. This is a planning estimate, not permission to omit a fixture.
+- Supabase's identity table has no StrikerAPI match-ID column; provider list count, provider IDs, per-fixture completeness and card semantics remain unverified. Provider upstream rights are not cleared. StrikerAPI remains HOLD; no account/key/API call, source archive, feature calculation or inference.
+- Updated offline planner, manifest, audit report and regression tests are in [PR #1149](https://github.com/MaksimBlud/football-ai/pull/1149), current exact HEAD `4ce05d8aa26ff4e362b6836e6f73dbeb36317294`. Dedicated source audit [run #50399604952](https://github.com/MaksimBlud/football-ai/actions/runs/50399604952) passed 24/24; exact-head frozen-contract validation [run #50399611130](https://github.com/MaksimBlud/football-ai/actions/runs/50399611130) passed 6/6 and confirmed `outcomes_available_to_runner=false`, `production_promotion=false`, and unchanged tracked production artifact hashes. The PR remains Draft and nested under #1148/#1147/#1121; HUMAN-MERGE only.
+
+### Current blockers and invariants
+
+- Root live-workflow hold [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open/non-Draft, exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`, 8/8 PR checks plus 1/1 push check successful; manual merge only.
+- Strict quote chronology #1094, quote-row receipt #1208, and filtered source archive #1191 remain unmerged in their dependent PR chain.
+- No future admissible quotes, no prospective V2 forecasts, no Brier/LogLoss comparison, no superiority claim.
+- No main change/merge, Supabase write/DDL, paid API request, The Odds API request, protected outcome read, production `.pkl` change, model weight/feature/lambda change, threshold tuning, auto-promotion, bet, schedule change or other-agent setting change.
