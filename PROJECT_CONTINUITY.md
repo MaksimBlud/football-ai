@@ -10884,3 +10884,36 @@ No odds prices, scores, results, settlement fields or target-outcome columns wer
 - #1212 is a new direct-main documentation-only source audit; await exact-head PR and push CI before treating it as complete.
 
 No PR was merged; main, production `.pkl`, original weights/features/lambdas, Supabase data/schema, schedules and other-agent settings were not changed. No paid request, target-outcome opening, inference, bet, publication or auto-promotion occurred.
+
+
+## 2026-12-18 13:01 UTC — follow-up: successor terms, exact PR validation, and overlapping root holds
+
+### StatPal successor review completed
+
+The prior checkpoint said the successor's terms and pricing had not yet been established. That statement was true at 12:57 UTC and is superseded by this follow-up:
+
+- StatPal's homepage now advertises a 14-day trial and states that the card is charged after 14 days unless cancelled. The pricing table lists Starter at $29/month and All Sports at $129/month, while the homepage header separately says plans start at $19/month. No permanent $0 plan was found.
+- StatPal's Terms of Service are effective/last updated 2025-01-22. They prohibit systematic retrieval without written permission, unauthorized automated systems/scrapers/offline readers, and use of service/data for a revenue-generating endeavor, commercial purpose, or personal benefit.
+- Public coverage advertises soccer stats (shots, corners, cards) and historical matches, but exact Serie A entitlement, all-19-feature parity, and per-record first-observed/revision timestamps remain unverified.
+- No account, trial, payment details, API key, API call, or data download was used. The successor is not a permissible free replacement under the evidence reviewed.
+- [#1212](https://github.com/MaksimBlud/football-ai/pull/1212) now has final exact HEAD `bb1b8e18fb97b789e62ce826dec485d4ba2c736c`, 7/7 exact-head PR checks and 1/1 exact-head push check SUCCESS. It remains documentation-only and does not authorize either legacy SoccerdataAPI or StatPal.
+
+### Existing source-rights work — do not duplicate
+
+- [#1196](https://github.com/MaksimBlud/football-ai/pull/1196) is the existing Dec-16 Football-Data policy refresh on the current rights stack. Its fail-closed manifest denies automated capture, frozen inference, AI training, commercial use and public-product use; authorization remains null. It is Draft and stacked, with 1/1 PR and 1/1 push checks SUCCESS.
+- [#1170](https://github.com/MaksimBlud/football-ai/pull/1170) already audits the soccer-dataset repackaging. It documents the repository-level CC-BY claim versus unresolved upstream Football-Data/API-Football rights and rejects its timestamps as source-before-quote proof. It is open, non-Draft, with 6/6 exact-head PR checks SUCCESS.
+- Existing audits #1153 (API-Football), #1169 (Open-Matchday), #1157 (Sports Data Vault), and #1147 (Football Charts) are already open. Do not create duplicate audits for these candidates.
+- The original V2 historical candidate's training source lineage includes Football-Data.co.uk data. Its current published fair-use policy excludes commercial or AI data-training projects involving automated bots/scrapers and limits the free use to personal betting/academic research with manual or light twice-weekly retrieval. This does not grant rights for the current model/product workflow. Do not add automated downloads, refit, or expand the training set from this source without written rights clearance; the frozen candidate remains untouched.
+
+### Root live-access holds overlap
+
+- [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) and [#1130](https://github.com/MaksimBlud/football-ai/pull/1130) are both open, non-Draft, direct-main, mergeable, and each has 8/8 exact-head PR checks plus 1/1 push check SUCCESS.
+- They overlap on the same four live workflows (current-form source capture, current-form forward, original forward, free quote diagnostic) and both set `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`, remove job-wide Supabase credentials, and gate live steps.
+- #1119 is the newer root restack and additionally guards candidate recovery and the frozen shadow-test workflow with a large external-access hold test. #1130 has a separate dedicated live-access-hold validation workflow. These are overlapping alternatives, not two independent changes to merge blindly. HUMAN-MERGE must select/reconcile one root hold; do not merge both without a file-level conflict/redundancy review.
+- #1119 remains the newer root candidate for manual review; #1130 is not a second merge instruction.
+
+### Continuity bundle size
+
+The updated [#1121](https://github.com/MaksimBlud/football-ai/pull/1121) head `ba42fe5e228d5fadbe7f85f6cb3658680caf0d39` has 8/8 exact-head PR checks and 2/2 exact-head push audits SUCCESS, but its diff is 177 commits ahead of main, 23 files, 10,130 additions and 3,984 deletions. It is mergeable according to GitHub but remains too broad for a blind merge; review or split the accumulated continuity/source-audit bundle first.
+
+No source was enabled; no provider request, payment, protected-outcome read, inference, training/refit, production artifact change, Supabase write/DDL, main update, PR merge, schedule change or other-agent configuration change occurred.
