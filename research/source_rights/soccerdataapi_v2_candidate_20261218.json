@@ -53,7 +53,10 @@
   "v2_contract": {
     "candidate_artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
     "feature_count": 19,
-    "weights_shape": [20, 2],
+    "weights_shape": [
+      20,
+      2
+    ],
     "training_rows": 3799,
     "training_data_through_utc": "2026-06-30T23:59:59Z",
     "active_lambda": 0,
@@ -83,6 +86,45 @@
     "Current successor StatPal terms, pricing, API documentation, and a durable free Serie A statistics entitlement.",
     "Exact match-level schema and measured coverage for every required frozen V2 feature family.",
     "Per-match/per-field first-observed or immutable revision timestamps sufficient to prove source-before-quote.",
-    "Upstream rights and lineage for the statistics fields."
-  ]
+    "Upstream rights and lineage for the statistics fields.",
+    "For the successor StatPal service, written permission overriding the published automated-retrieval and personal/commercial-use restrictions, plus a no-charge durable plan and exact Serie A entitlement."
+  ],
+  "successor_statpal": {
+    "website": "https://statpal.io/",
+    "terms_url": "https://statpal.io/tos/",
+    "quick_start_url": "https://statpal.io/quick-start-tutorial/",
+    "coverage_url": "https://statpal.io/coverage/",
+    "terms_effective_date": "2025-01-22",
+    "plan_marketing": {
+      "permanent_free_plan_claimed": false,
+      "free_trial_days": 14,
+      "card_charged_after_trial_unless_cancelled": true,
+      "homepage_stated_starting_price_usd_per_month": 19,
+      "listed_starter_price_usd_per_month": 29,
+      "listed_all_sports_price_usd_per_month": 129,
+      "listed_starter_sports_limit": 2,
+      "exact_serie_a_statistics_entitlement_verified": false
+    },
+    "rights": {
+      "systematic_retrieval_without_written_permission_prohibited": true,
+      "unauthorized_automated_systems_scrapers_offline_readers_prohibited": true,
+      "revenue_generating_commercial_or_personal_benefit_use_prohibited": true,
+      "express_written_permission_obtained": false
+    },
+    "public_coverage_claims": {
+      "soccer_leagues_claimed": 1000,
+      "live_match_stats_claimed": [
+        "possession",
+        "shots on target",
+        "fouls",
+        "corners",
+        "yellow cards",
+        "red cards"
+      ],
+      "historical_matches_claimed": true,
+      "per_record_first_observed_or_revision_timestamps_documented": false,
+      "exact_19_feature_coverage_verified": false
+    },
+    "decision": "HOLD_NO_PERMANENT_FREE_TIER_AND_WRITTEN_PERMISSION_REQUIRED"
+  }
 }
