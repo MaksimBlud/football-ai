@@ -53,14 +53,37 @@ Official documentation lists:
 
 The Serie A coverage page lists 140 matches and 12,899 events for 2026/27 as of 9 December 2026, with box scores documented from 2007/08.
 
-A conservative full-season upper-bound calculation is:
+The OpenAPI schema at https://mcp.strikerapi.com/openapi.json documents `list_games.limit` with a default of 50 and a maximum of 200. The offline planner now explicitly assumes `limit=200` (it does not make the request). For the 140-match provider coverage count documented on 9 December:
 - 140 get_game calls × 5 = 700 credits;
-- 3 list_games pages at the documented default page size of 50 × 2 = 6 credits;
+- one list_games page at limit=200 × 2 = 2 credits;
 - one get_data_status freshness preflight = 1 credit;
-- total 707 credits with the preflight (706 if deliberately omitted), before retries.
-- after three list pages and one preflight, at most 98 get_game calls fit inside the published 500-credit monthly allowance, before retries.
+- minimum total 703 credits with the preflight (702 without it), before retries;
+- at most 99 get_game calls fit after one list_games page and one preflight.
 
-That is at least two monthly free-credit periods at 500 credits each. It is not a one-month full-season backfill. The number of unique previous matches actually needed for a 30-primary-event feature cohort has not been computed; it may be smaller. No paid plan or top-up is allowed.
+The full 140-match detail backfill still requires at least two 500-credit free periods. No paid plan or top-up is allowed.
+
+### Current Matchday 16 cohort estimate — 18 December 2026
+
+A separate identity-only planning query used only `match_date, home_team, away_team` from `public.league_finished_results` for Serie A 2026/27. It returned 153 raw identities, reduced to 150 canonical fixture identities after the documented `Atalanta BC` alias normalization and duplicate removal. No score, result, odds, settlement or target-outcome fields were selected.
+
+The official Lega Serie A schedule lists eight remaining Matchday 16 fixtures for 19–20 December:
+- Sassuolo–Parma;
+- Milan–Como;
+- Roma–Juventus;
+- Fiorentina–Bologna;
+- Torino–Cagliari;
+- Venezia–Monza;
+- Genoa–Udinese;
+- Atalanta–Napoli.
+
+Using the unchanged last-10 overall plus last-5 target-venue windows for the 16 teams, the deduplicated union is 100 prior matches. Conditional on the provider returning no more than 200 matching league fixtures in one list_games page:
+- 100 get_game calls × 5 = 500 credits;
+- one list_games page = 2 credits;
+- one get_data_status preflight = 1 credit;
+- total = 503 credits, 3 above the free monthly allowance (502 if the status preflight is omitted).
+- The first seven fixtures in schedule order require 93 unique history matches and 468 credits including list_games and status; the eighth fixture would take the full eight-match cohort over budget.
+
+This is an offline planning estimate only. Supabase has no provider match-ID column in this identity table, the provider's list_games count and per-fixture completeness were not queried, and no StrikerAPI request was made. It is not the preregistered 30-primary-event cohort and does not authorize capture or inference.
 
 ## 3. Source-before-quote and SHA
 
@@ -109,6 +132,7 @@ Until then: no account/key, no API requests, no current-season result download, 
 - [get_game response fields and price](https://strikerapi.com/docs/get-game)
 - [get_events response and price](https://strikerapi.com/docs/get-events)
 - [list_games, league-stage filter and pagination](https://strikerapi.com/docs/list-games)
+- [OpenAPI schema, including the list_games maximum limit of 200](https://mcp.strikerapi.com/openapi.json)
 - [get_team_stats and its league-plus-cup aggregation method](https://strikerapi.com/docs/get-team-stats)
 - [Data timing and rights](https://strikerapi.com/docs/timing-and-rights)
 - [Usage rights](https://strikerapi.com/docs/usage-rights)

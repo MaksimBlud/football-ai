@@ -103,15 +103,44 @@ def test_free_credit_budget_is_explicit_and_never_uses_paid_topups():
     assert data["credit_costs"]["POST /v1/list_games"] == 2
     assert budget["serie_a_2026_27_documented_match_count_as_of_2026_12_09"] == 140
     assert budget["get_game_credits_for_full_match_detail_backfill"] == 700
-    assert budget["list_games_credits_for_140_matches"] == 6
-    assert budget["minimum_credits_without_status_preflight"] == 706
+    assert budget["list_games_default_page_size"] == 50
+    assert budget["list_games_max_page_size"] == 200
+    assert budget["list_games_planned_page_size"] == 200
+    assert budget["list_games_pages_at_default_page_size"] == 3
+    assert budget["list_games_pages_at_max_page_size"] == 1
+    assert budget["list_games_credits_for_140_matches_at_max_page_size"] == 2
+    assert budget["minimum_credits_without_status_preflight"] == 702
     assert budget["get_data_status_preflight_calls"] == 1
     assert budget["get_data_status_preflight_credits"] == 1
-    assert budget["minimum_credits_for_full_backfill_at_documented_rates"] == 707
-    assert budget["max_get_game_calls_per_month_if_all_credits_used_for_get_game"] == 99
-    assert budget["max_get_game_calls_after_three_list_games_pages"] == 98
+    assert budget["minimum_credits_for_full_backfill_at_documented_rates"] == 703
+    assert budget["max_get_game_calls_per_month_if_all_credits_used_for_get_game"] == 100
+    assert budget["max_get_game_calls_after_one_list_games_page_and_preflight"] == 99
     assert budget["minimum_months_at_free_allowance_for_full_backfill"] == 2
     assert budget["paid_topups_or_paid_plan_allowed"] is False
+
+
+
+def test_matchday_16_identity_only_cohort_budget_is_not_admissible_or_within_500():
+    cohort = candidate()["credit_budget"]["current_matchday_16_cohort"]
+    assert cohort["canonical_completed_fixture_identity_count"] == 150
+    assert cohort["raw_identity_rows"] == 153
+    assert cohort["target_fixture_count"] == 8
+    assert cohort["target_team_count"] == 16
+    assert cohort["required_unique_history_matches"] == 100
+    assert cohort["get_game_credits"] == 500
+    assert cohort["list_games_max_limit"] == 200
+    assert cohort["list_games_pages_assumed"] == 1
+    assert cohort["list_games_credits"] == 2
+    assert cohort["get_data_status_credits"] == 1
+    assert cohort["total_credits_with_status_preflight"] == 503
+    assert cohort["over_budget_by"] == 3
+    assert cohort["first_seven_fixture_subset"]["required_unique_history_matches"] == 93
+    assert cohort["first_seven_fixture_subset"]["total_credits"] == 468
+    assert cohort["first_seven_fixture_subset"]["within_free_budget"] is True
+    assert cohort["provider_match_ids_verified"] is False
+    assert cohort["provider_list_games_match_count_verified"] is False
+    assert cohort["api_requests_performed"] is False
+    assert cohort["target_outcomes_read"] is False
 
 
 def test_provider_terms_allow_model_training_but_upstream_rights_remain_unresolved():

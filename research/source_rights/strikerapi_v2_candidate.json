@@ -58,16 +58,124 @@
     "list_games_default_page_size": 50,
     "list_games_pages_at_default_page_size": 3,
     "list_games_credits_for_140_matches": 6,
-    "minimum_credits_for_full_backfill_at_documented_rates": 707,
-    "max_get_game_calls_per_month_if_all_credits_used_for_get_game": 99,
-    "max_get_game_calls_after_three_list_games_pages": 98,
+    "minimum_credits_for_full_backfill_at_documented_rates": 703,
+    "max_get_game_calls_per_month_if_all_credits_used_for_get_game": 100,
     "minimum_months_at_free_allowance_for_full_backfill": 2,
     "paid_topups_or_paid_plan_allowed": false,
-    "estimate_scope": "Gross upper bound for all 140 listed 2026/27 Serie A matches: 140 get_game details, 3 list_games pages and one get_data_status preflight. The actual unique prior-match union for a 30-event cohort is not yet known. No API calls were made.",
-    "minimum_credits_without_status_preflight": 706,
+    "estimate_scope": "Full 140-match detail backfill upper bound: 140 get_game details (700 credits), one list_games page at limit=200 (2 credits), and one get_data_status freshness preflight (1 credit), total 703 before retries. Current Matchday 16 cohort estimate is recorded separately below. Provider match IDs and per-fixture completeness remain unverified; no API calls were made.",
+    "minimum_credits_without_status_preflight": 702,
     "get_data_status_preflight_calls": 1,
     "get_data_status_preflight_credits": 1,
-    "status_preflight_included_by_planner": true
+    "status_preflight_included_by_planner": true,
+    "list_games_max_page_size": 200,
+    "list_games_planned_page_size": 200,
+    "list_games_credits_for_140_matches_at_default_page_size": 6,
+    "list_games_pages_at_max_page_size": 1,
+    "list_games_credits_for_140_matches_at_max_page_size": 2,
+    "max_get_game_calls_after_one_list_games_page_and_preflight": 99,
+    "credit_budget_recalculated_at_utc": "2026-12-18",
+    "list_games_openapi_spec": "https://mcp.strikerapi.com/openapi.json",
+    "list_games_limit_assumption": "Explicit limit=200, the OpenAPI maximum; no provider request was made.",
+    "current_matchday_16_cohort": {
+      "as_of_date_utc": "2026-12-18",
+      "schedule_source": "Official Lega Serie A Matchday 16 schedule",
+      "schedule_url": "https://en.legaseriea.it/serie-a/fixtures-results",
+      "identity_source_table": "public.league_finished_results",
+      "identity_source_query_fields": [
+        "match_date",
+        "home_team",
+        "away_team"
+      ],
+      "identity_source_season": "2026-2027",
+      "raw_identity_rows": 153,
+      "canonical_completed_fixture_identity_count": 150,
+      "alias_normalization": "Atalanta BC -> Atalanta; duplicate fixture identities deduplicated",
+      "target_fixture_count": 8,
+      "target_team_count": 16,
+      "target_fixtures": [
+        {
+          "match_date": "2026-12-19",
+          "home_team": "Sassuolo",
+          "away_team": "Parma"
+        },
+        {
+          "match_date": "2026-12-19",
+          "home_team": "Milan",
+          "away_team": "Como"
+        },
+        {
+          "match_date": "2026-12-19",
+          "home_team": "Roma",
+          "away_team": "Juventus"
+        },
+        {
+          "match_date": "2026-12-20",
+          "home_team": "Fiorentina",
+          "away_team": "Bologna"
+        },
+        {
+          "match_date": "2026-12-20",
+          "home_team": "Torino",
+          "away_team": "Cagliari"
+        },
+        {
+          "match_date": "2026-12-20",
+          "home_team": "Venezia",
+          "away_team": "Monza"
+        },
+        {
+          "match_date": "2026-12-20",
+          "home_team": "Genoa",
+          "away_team": "Udinese"
+        },
+        {
+          "match_date": "2026-12-20",
+          "home_team": "Atalanta",
+          "away_team": "Napoli"
+        }
+      ],
+      "history_policy": "For each target team, union its last 10 completed Serie A matches overall with its last 5 matches at the target venue; preserve original frozen windows.",
+      "required_unique_history_matches": 100,
+      "get_game_calls": 100,
+      "get_game_credits": 500,
+      "list_games_match_count_estimate": 150,
+      "list_games_max_limit": 200,
+      "list_games_pages_assumed": 1,
+      "list_games_credits": 2,
+      "get_data_status_calls": 1,
+      "get_data_status_credits": 1,
+      "total_credits_with_status_preflight": 503,
+      "total_credits_without_status_preflight": 502,
+      "free_monthly_budget": 500,
+      "over_budget_by": 3,
+      "first_seven_fixture_subset": {
+        "target_fixture_count": 7,
+        "required_unique_history_matches": 93,
+        "get_game_credits": 465,
+        "list_games_credits": 2,
+        "get_data_status_credits": 1,
+        "total_credits": 468,
+        "within_free_budget": true,
+        "excluded_eighth_fixture": "Atalanta vs Napoli"
+      },
+      "provider_match_ids_verified": false,
+      "provider_list_games_match_count_verified": false,
+      "provider_per_fixture_completeness_verified": false,
+      "source_before_quote_proof_status": "PLAN_ONLY_NOT_ATTESTED",
+      "api_requests_performed": false,
+      "paid_provider_calls": 0,
+      "supabase_writes": 0,
+      "target_outcomes_read": false,
+      "feature_calculation_performed": false,
+      "model_inference_performed": false,
+      "decision": "OFFLINE_ESTIMATE_ONLY_PROVIDER_REMAINS_HOLD",
+      "notes": [
+        "Only fixture identity metadata was queried from Supabase; no scores, results, odds, settlement fields or protected target outcomes were selected.",
+        "The provider's list_games count and match IDs were not queried. One list page is conditional on no more than 200 matching fixtures.",
+        "The eight target fixtures are from the official Serie A schedule for 19-20 December 2026; no target outcome was read.",
+        "This is a current-round planning example, not the preregistered 30-primary-event cohort and not a source or model approval."
+      ]
+    }
   },
   "coverage": {
     "serie_a_match_history": "2001-02 through 2026-27",

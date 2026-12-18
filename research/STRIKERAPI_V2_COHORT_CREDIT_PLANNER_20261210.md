@@ -21,7 +21,7 @@ Official documentation reviewed on 2026-12-10:
 - get_team_stats: https://strikerapi.com/docs/get-team-stats — season/team aggregate averages; not a substitute for the original rolling 5/10 match and venue-specific feature construction.
 - Usage rights: https://strikerapi.com/docs/usage-rights and data timing and rights: https://strikerapi.com/docs/timing-and-rights — storage and model training are described as allowed while an account is open, but upstream source lists and revision history are not supplied.
 
-The planner includes one get_data_status freshness preflight (1 credit) per capture, then assumes the documented default list_games page size of 50 and 2 credits per page. It estimates one get_game call (5 credits) per unique prior match. It does not call get_events, get_team_stats, get_odds, or any market endpoint. It never consumes the odds object returned alongside get_game data; the model's market anchor remains the existing market with active_lambda=0.
+The planner includes one get_data_status freshness preflight (1 credit) per capture. The OpenAPI schema sets list_games.limit to a default of 50 and a maximum of 200; the planner now explicitly assumes the maximum 200-row page and 2 credits per page. It estimates one get_game call (5 credits) per unique prior match. It does not call get_events, get_team_stats, get_odds, or any market endpoint. It never consumes the odds object returned alongside get_game data; the model's market anchor remains the existing market with active_lambda=0.
 
 ## Exact planner behavior
 
@@ -45,13 +45,13 @@ The timestamp check is strictly:
 
 planned_source_received_at_utc < quote_snapshot_utc < kickoff_utc
 
-The output is a gross estimate before retries. It counts one data-status preflight, every required unique get_game match once, and list_games page costs. For a synthetic 19-match union with three list pages, the estimate is 102 credits (1 + 6 + 95); this is not a real cohort measurement. It does not subtract previously archived matches, because this planner cannot independently verify their archive bytes or GitHub artifact metadata. A future incremental planner may count cached matches only after the actual source archive SHA and parent workflow have been independently verified.
+The output is a gross estimate before retries. It counts one data-status preflight, every required unique get_game match once, and list_games page costs. For a synthetic 19-match union with one list page at limit=200, the estimate is 98 credits (1 + 2 + 95); this is not a real cohort measurement. It does not subtract previously archived matches, because this planner cannot independently verify their archive bytes or GitHub artifact metadata. A future incremental planner may count cached matches only after the actual source archive SHA and parent workflow have been independently verified.
 
 ## Important limits
 
 - source_before_quote_proof_status is always PLAN_ONLY_NOT_ATTESTED.
 - The planner does not verify response bytes, archive SHA-256 contents, GitHub artifact digest, parent workflow completion, provider rights, or per-fixture statistics completeness.
-- The published 500-credit allowance is not a read of an account balance and does not guarantee that credits are available. With three list pages and one data-status preflight, the published allowance leaves room for at most 98 get_game calls before retries.
+- The published 500-credit allowance is not a read of an account balance and does not guarantee that credits are available. With one list page at limit=200 and one data-status preflight, the published allowance leaves room for at most 99 get_game calls before retries.
 - No retry allowance is included.
 - The get_game endpoint returns sportsbook lines as part of its documented response; those lines are not used. They must not replace the existing de-vigged market anchor.
 - The provider still does not disclose upstream dataset sources or a per-record correction history. Its terms and current source audit remain HOLD pending written clarification and per-fixture completeness/card-semantics proof.
@@ -67,3 +67,19 @@ The output is a gross estimate before retries. It counts one data-status preflig
 - No refit, threshold tuning, feature substitution, promotion, or betting.
 
 The planner is a credit-estimation aid only. It does not make StrikerAPI an approved source and does not create prospective evidence.
+
+
+## 18 December 2026 — current Matchday 16 budget refresh
+
+The official Lega Serie A schedule lists eight remaining Matchday 16 fixtures on 19–20 December 2026. A read-only Supabase query used only `match_date, home_team, away_team` from `public.league_finished_results` for season 2026–27: 153 raw identity rows, 150 canonical fixture identities after `Atalanta BC` alias normalization and deduplication. No score, result, odds, settlement or protected target-outcome field was selected.
+
+For the eight scheduled target fixtures, the union of each of the 16 teams' last 10 completed league matches overall plus its last 5 at the target venue is 100 unique history matches. The conditional gross estimate is:
+
+- 100 `get_game` calls × 5 = 500 credits;
+- one `list_games` page at the OpenAPI maximum `limit=200` = 2 credits;
+- one `get_data_status` freshness preflight = 1 credit;
+- total 503 credits, 3 above the published 500-credit free allowance (502 if the status preflight is omitted).
+
+The first seven fixtures in schedule order require 93 unique history matches and 468 credits including list_games and status. The eighth fixture, Atalanta–Napoli, raises the full cohort to 503. This does not authorize silently omitting a fixture; it shows that the whole eight-match round does not fit the free budget as currently specified.
+
+The estimate assumes no more than 200 provider list_games rows and does not verify provider match IDs, per-fixture completeness, upstream rights or card semantics. The identity table has no provider match-ID column. No StrikerAPI account/key/API call was made; no paid credits were used; no source archive, feature calculation, inference, Supabase write or target-outcome read occurred. The provider remains HOLD. This example is not the preregistered 30-primary-event cohort.

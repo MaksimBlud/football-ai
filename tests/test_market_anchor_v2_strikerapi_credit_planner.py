@@ -11,6 +11,8 @@ from market_anchor_v2_strikerapi_credit_planner import (
     GET_DATA_STATUS_CREDITS,
     GET_GAME_CREDITS,
     LIST_GAMES_CREDITS,
+    LIST_GAMES_DEFAULT_PAGE_SIZE,
+    LIST_GAMES_MAX_PAGE_SIZE,
     LIST_GAMES_PAGE_SIZE,
     OVERALL_LAST_N,
     VENUE_LAST_N,
@@ -94,9 +96,14 @@ def test_unique_history_union_deduplicates_match_shared_by_both_teams():
 def test_credit_estimate_uses_one_get_game_per_unique_match_and_paged_list_games():
     report = plan()
     costs = report["costs"]
-    assert costs["list_games_page_size"] == LIST_GAMES_PAGE_SIZE == 50
-    assert costs["list_games_pages"] == 3
-    assert costs["list_games_credits"] == 3 * LIST_GAMES_CREDITS == 6
+    assert LIST_GAMES_DEFAULT_PAGE_SIZE == 50
+    assert LIST_GAMES_MAX_PAGE_SIZE == 200
+    assert costs["list_games_page_size"] == LIST_GAMES_PAGE_SIZE == 200
+    assert costs["list_games_default_page_size"] == 50
+    assert costs["list_games_max_page_size"] == 200
+    assert costs["list_games_requested_limit"] == 200
+    assert costs["list_games_pages"] == 1
+    assert costs["list_games_credits"] == LIST_GAMES_CREDITS == 2
     assert costs["planned_get_data_status_calls"] == 1
     assert costs["get_data_status_credits"] == GET_DATA_STATUS_CREDITS == 1
     assert costs["get_game_calls"] == 19
@@ -106,9 +113,18 @@ def test_credit_estimate_uses_one_get_game_per_unique_match_and_paged_list_games
     assert costs["within_published_free_budget_before_retries"] is True
 
 
+def test_maximum_list_games_limit_paginates_only_after_200_matches():
+    report = plan(list_count=201)
+    costs = report["costs"]
+    assert costs["list_games_page_size"] == 200
+    assert costs["list_games_pages"] == 2
+    assert costs["list_games_credits"] == 2 * LIST_GAMES_CREDITS == 4
+    assert costs["total_credits"] == 100
+
+
 def test_budget_overrun_is_reported_without_spending_or_changing_the_plan():
-    report = plan(budget=101)
-    assert report["costs"]["total_credits"] == 102
+    report = plan(budget=97)
+    assert report["costs"]["total_credits"] == 98
     assert report["costs"]["within_published_free_budget_before_retries"] is False
     assert report["costs"]["remaining_credits"] == -1
 

@@ -12,7 +12,10 @@ FROZEN_CANDIDATE_SHA256 = "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072
 FEATURE_COUNT = 19
 OVERALL_LAST_N = 10
 VENUE_LAST_N = 5
-LIST_GAMES_PAGE_SIZE = 50
+LIST_GAMES_DEFAULT_PAGE_SIZE = 50
+LIST_GAMES_MAX_PAGE_SIZE = 200
+# The planner assumes the future caller explicitly requests the documented maximum.
+LIST_GAMES_PAGE_SIZE = LIST_GAMES_MAX_PAGE_SIZE
 LIST_GAMES_CREDITS = 2
 GET_GAME_CREDITS = 5
 GET_DATA_STATUS_CREDITS = 1
@@ -238,6 +241,9 @@ def plan_strikerapi_credit_budget(
         "costs": {
             "list_games_match_count": list_games_match_count,
             "list_games_page_size": LIST_GAMES_PAGE_SIZE,
+            "list_games_default_page_size": LIST_GAMES_DEFAULT_PAGE_SIZE,
+            "list_games_max_page_size": LIST_GAMES_MAX_PAGE_SIZE,
+            "list_games_requested_limit": LIST_GAMES_PAGE_SIZE,
             "list_games_pages": list_pages,
             "planned_get_data_status_calls": 1,
             "get_data_status_credits": data_status_credits,
