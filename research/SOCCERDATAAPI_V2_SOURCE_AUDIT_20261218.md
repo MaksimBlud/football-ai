@@ -15,7 +15,7 @@ The current website advertises a $0 plan with 75 requests/day, all leagues and c
 
 The public API documentation is version 1.0.0 and says it was last updated on 2023-10-10. It documents fixture/match retrieval and example result fields, but the reviewed documentation does not specify a match-statistics response schema proving all fields needed by the frozen 19-feature builder. It does not establish exact Serie A 2026/27 availability, per-match completeness, or historical statistics coverage for the advertised seven-year period.
 
-The homepage and coverage page now state that SoccerdataAPI has moved to StatPal and that existing customers may continue using the legacy API until 2027-01-01. The successor's current terms, free-plan limits, Serie A entitlement, and endpoint contract have not been established in this review. A service transition shortly before the stated legacy-access date is an additional continuity risk for any proposed daily source archive.
+The homepage and coverage page now state that SoccerdataAPI has moved to StatPal and that existing customers may continue using the legacy API until 2027-01-01. The successor StatPal service has been separately reviewed below; its published terms and pricing do not provide a permanent free, authorized replacement. A service transition shortly before the stated legacy-access date is an additional continuity risk for any proposed daily source archive.
 
 ## Rights and automated collection
 
@@ -51,7 +51,7 @@ Decision for the successor: `HOLD_NO_PERMANENT_FREE_TIER_AND_WRITTEN_PERMISSION_
 
 ## Decision and next admissible step
 
-Keep `SOCCERDATAAPI_LEGACY_FREE_TIER` on HOLD. Reconsider only after receiving written provider permission for automated capture, private retention, internal inference and any intended AI training/product use; confirming the successor StatPal service's current free Serie A statistics entitlement; and obtaining a documented per-record provenance/revision contract that supports source-before-quote.
+Keep `SOCCERDATAAPI_LEGACY_FREE_TIER` on HOLD. Reconsider only if a provider supplies written permission for automated capture, private retention, internal inference and any intended AI training/product use; offers a durable no-charge Serie A statistics entitlement (not a time-limited trial); documents full parity with the frozen 19 inputs; and provides per-record provenance/revision evidence sufficient for source-before-quote.
 
 If those conditions are ever satisfied, a separate preregistered source adapter must first save exact authorized response bytes, immutable receipt metadata, and SHA-256 before any quote read. The adapter must then prove parity with the original 19-feature builder without changing feature order, weights, scaler, imputer, candidate, or gates.
 
@@ -67,3 +67,7 @@ No account/key, API request, source-data download, Supabase access/write/DDL, pr
 - API documentation (version 1.0.0; last updated 2023-10-10): https://www.soccerdataapi.com/docs/
 - Coverage page and migration notice: https://www.soccerdataapi.com/coverage/
 - Terms of Service (effective/last updated 2023-09-01): https://www.soccerdataapi.com/terms-of-service/
+- StatPal successor homepage, trial and pricing claims: https://statpal.io/
+- StatPal Terms of Service (effective/last updated 2025-01-22): https://statpal.io/tos/
+- StatPal API quick start: https://statpal.io/quick-start-tutorial/
+- StatPal soccer coverage: https://statpal.io/coverage/
