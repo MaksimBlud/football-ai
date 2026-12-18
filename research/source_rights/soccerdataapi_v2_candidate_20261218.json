@@ -22,7 +22,11 @@
     "live_scores_and_stats_claimed": true,
     "serie_a_statistics_entitlement_verified": false,
     "exact_19_feature_coverage_verified": false,
-    "historical_match_statistics_coverage_verified": false
+    "historical_match_statistics_coverage_verified": false,
+    "homepage_headline_starting_price_usd_per_month": 14,
+    "detailed_free_plan_claimed": true,
+    "detailed_free_plan_no_credit_card_required": true,
+    "homepage_pricing_claims_discrepancy": true
   },
   "service_transition": {
     "migration_to_statpal_announced": true,
