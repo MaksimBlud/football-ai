@@ -133,7 +133,7 @@ def test_missing_inference_validity_bound_fails_closed(tmp_path, field):
 
 
 def test_expired_inference_permission_fails_closed(tmp_path):
-    path, _ = _write_synthetic_grant(tmp_path, valid_until="2026-11-18T00:00:00Z")
+    path, _ = _write_synthetic_grant(tmp_path, valid_from="2026-10-01T00:00:00Z", valid_until="2026-11-18T00:00:00Z")
     with pytest.raises(PermissionError, match="authorization has expired"):
         require_personal_research_inference_scope(path, repo_root=tmp_path, now=NOW)
 
