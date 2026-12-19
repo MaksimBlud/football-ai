@@ -56,7 +56,7 @@ SOURCE_CAPTURE_SCRIPT_PATH = "serie_a_v2_current_form_source_capture.py"
 SOURCE_CAPTURE_WORKFLOW_NAME = "Serie A V2 Current-Form Source Capture"
 SOURCE_CAPTURE_JOB_NAME = "capture-current-form"
 EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1 = "7cb6bc20ad169a375f2cd251c306e1400ac07a8c"
-EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "53ee2d7399df10433a2bf0b2a2a33cc7dbcfcfaa"
+EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "21a2247eeb1631e0d799e683c77fa16c5cc3ea9f"
 SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V1"
 QUOTE_CAPTURE_WORKFLOW_PATH = ".github/workflows/serie-a-odds-snapshots.yml"
 QUOTE_CAPTURE_WORKFLOW_NAME = "Serie A Odds Snapshots"
@@ -105,6 +105,7 @@ def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
     )
 MAX_SOURCE_AGE = timedelta(hours=24)
 MAX_ARCHIVE_BYTES = 16_000_000
+MAX_GITHUB_METADATA_BYTES = 1_000_000
 MAX_ARCHIVE_CSV_MEMBER_BYTES = 2_000_000
 MAX_ARCHIVE_MANIFEST_MEMBER_BYTES = 3_000_000
 MAX_ARCHIVE_UNCOMPRESSED_BYTES = 25_000_000
@@ -155,6 +156,52 @@ def _require_forward_internal_authority(authorization: object | None) -> None:
         )
 
 
+def _read_bounded_github_metadata_body(response: Any) -> bytes:
+    """Read identity-encoded GitHub JSON with strict streaming and length bounds."""
+    headers = getattr(response, "headers", {})
+    if not isinstance(headers, Mapping):
+        raise ValueError("GitHub metadata response headers are malformed")
+
+    content_encoding = headers.get("Content-Encoding")
+    if content_encoding is not None and str(content_encoding).strip().lower() not in ("", "identity"):
+        raise ValueError("GitHub metadata response content encoding is not identity")
+    content_type = headers.get("Content-Type")
+    if not isinstance(content_type, str) or not content_type.strip():
+        raise ValueError("GitHub metadata response Content-Type is missing or malformed")
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    if media_type != "application/json":
+        raise ValueError("GitHub metadata response is not application/json")
+
+    declared_length = headers.get("Content-Length")
+    expected_bytes = None
+    if declared_length is not None:
+        if not isinstance(declared_length, str) or not re.fullmatch(r"[0-9]+", declared_length.strip()):
+            raise ValueError("GitHub metadata response has invalid Content-Length")
+        expected_bytes = int(declared_length.strip())
+        if expected_bytes <= 0:
+            raise ValueError("GitHub metadata response is empty")
+        if expected_bytes > MAX_GITHUB_METADATA_BYTES:
+            raise ValueError("GitHub metadata response exceeds byte limit")
+
+    iterator = getattr(response, "iter_content", None)
+    if not callable(iterator):
+        raise ValueError("GitHub metadata response does not support bounded streaming")
+    body = bytearray()
+    for chunk in iterator(chunk_size=64 * 1024):
+        if not chunk:
+            continue
+        if not isinstance(chunk, (bytes, bytearray)):
+            raise ValueError("GitHub metadata response yielded a non-byte chunk")
+        if len(body) + len(chunk) > MAX_GITHUB_METADATA_BYTES:
+            raise ValueError("GitHub metadata response exceeds byte limit")
+        body.extend(chunk)
+    if not body:
+        raise ValueError("GitHub metadata response is empty")
+    if expected_bytes is not None and len(body) != expected_bytes:
+        raise ValueError("GitHub metadata Content-Length mismatch")
+    return bytes(body)
+
+
 def _github_json_unchecked(
     url: str, *, token: str, get=requests.get, _authorization: object | None = None
 ) -> dict:
@@ -166,23 +213,32 @@ def _github_json_unchecked(
     response = get(url, headers={
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
+        "Accept-Encoding": "identity",
         "X-GitHub-Api-Version": "2022-11-28",
-    }, timeout=30, allow_redirects=False)
-    history = getattr(response, "history", None)
-    if (
-        type(getattr(response, "status_code", None)) is not int
-        or response.status_code != 200
-        or getattr(response, "url", None) != url
-        or not isinstance(history, (list, tuple))
-        or len(history) != 0
-    ):
-        raise ValueError("GitHub metadata API must return exact HTTP 200 without redirects")
-    response.raise_for_status()
-    data = response.json()
-    if not isinstance(data, dict):
-        raise ValueError("unexpected GitHub API response")
-    return data
-
+    }, timeout=30, allow_redirects=False, stream=True)
+    try:
+        history = getattr(response, "history", None)
+        if (
+            type(getattr(response, "status_code", None)) is not int
+            or response.status_code != 200
+            or getattr(response, "url", None) != url
+            or not isinstance(history, (list, tuple))
+            or len(history) != 0
+        ):
+            raise ValueError("GitHub metadata API must return exact HTTP 200 without redirects")
+        response.raise_for_status()
+        raw = _read_bounded_github_metadata_body(response)
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("GitHub metadata response is not valid UTF-8 JSON") from exc
+        if not isinstance(data, dict):
+            raise ValueError("unexpected GitHub API response")
+        return data
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
 
 
 def _github_json(url: str, *, token: str, get=requests.get) -> dict:
@@ -1270,7 +1326,7 @@ def prepare_forward_capture(
             "quote_capture_job_id": quote_run["job_id"] if quote_run else None,
             "quote_capture_job_started_at_utc": quote_run["job_started_at"].isoformat() if quote_run else None,
             "quote_capture_job_completed_at_utc": quote_run["job_completed_at"].isoformat() if quote_run else None,
-            "quote_row_timestamp_order": "source_parent_completed < snapshot_time_utc <= created_at < commence_time_utc",
+            "quote_row_timestamp_order": "source_parent_completed < snapshot_time_utc < created_at < commence_time_utc",
             "quote_row_sha256": _quote_row_sha256(quote),
             "historical_match_rows": source_meta["historical_match_rows"],
             "current_season_history_rows": source_meta["current_season_history_rows"],
