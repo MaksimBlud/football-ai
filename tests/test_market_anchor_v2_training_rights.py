@@ -10,7 +10,7 @@ from market_anchor_v2_source_rights import (
     require_ai_model_training_permission,
 )
 
-NOW = datetime(2026, 12, 18, 13, 2, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 19, 9, 52, 15, tzinfo=timezone.utc)
 
 
 def _write_grant(
@@ -20,7 +20,7 @@ def _write_grant(
     valid_from="2026-12-01T00:00:00Z",
     valid_until="2027-01-01T00:00:00Z",
     scope=None,
-    policy_page_updated_date="2026-12-16",
+    policy_page_updated_date="2026-12-18",
     provider_issued=True,
 ):
     evidence = tmp_path / "provider-permission.txt"
