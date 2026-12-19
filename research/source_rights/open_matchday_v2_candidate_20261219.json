@@ -81,13 +81,13 @@
     "provider_api_requests": 0,
     "provider_account_or_key_created": false,
     "provider_rows_used_for_model_or_metrics": false,
-    "supabase_reads": 0,
     "supabase_writes": 0,
     "production_artifact_changes": 0,
     "frozen_candidate_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
     "external_result_bearing_csv_accessed_accidentally": true,
     "external_result_rows_or_values_used": false,
     "exclude_external_file_from_all_v2_feature_and_evaluation_work": true,
-    "automation_blindness_incident_requires_disclosure": true
+    "automation_blindness_incident_requires_disclosure": true,
+    "supabase_source_candidate_reads": 0
   }
 }
