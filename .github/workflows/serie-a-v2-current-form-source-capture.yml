@@ -4,8 +4,17 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "50 5 * * *"
-  push:
+  pull_request:
     branches: [main]
+    paths:
+      - "serie_a_v2_current_form_source_capture.py"
+      - "experiments/market_anchor_1x2_v2_current_form_policy.json"
+      - "tests/test_serie_a_v2_current_form_source_capture.py"
+      - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
+  push:
+    branches:
+      - main
+      - research/v2-current-form-filtered-source-restack-on-1190-20261215-run11
     paths:
       - "serie_a_v2_current_form_source_capture.py"
       - "experiments/market_anchor_1x2_v2_current_form_policy.json"
