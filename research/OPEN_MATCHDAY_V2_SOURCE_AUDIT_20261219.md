@@ -5,7 +5,7 @@
 
 ## Scope
 
-This is a documentation and repository-metadata audit of [open-matchday](https://github.com/oladeeayo/open-matchday) as a possible free 2026/27 lagged-statistics source for the unchanged original `MARKET_ANCHOR_1X2_V2` 19-feature contract. No provider API request, account, key, paid call, or Supabase operation was made. No provider rows were used for feature calculation, inference, training, or metrics.
+This is a documentation and repository-metadata audit of [open-matchday](https://github.com/oladeeayo/open-matchday) as a possible free 2026/27 lagged-statistics source for the unchanged original `MARKET_ANCHOR_1X2_V2` 19-feature contract. No provider API request, account, key, or paid call was made for this candidate audit. No Supabase source-candidate read was made; the automation separately performed a read-only aggregate on the project's pre-match odds ledger, without selecting odds values or outcomes. No provider rows were used for feature calculation, inference, training, or metrics.
 
 **Evaluation hygiene incident:** during repository path verification, a result-bearing 2026/27 CSV was inadvertently opened. Its rows and values are excluded from this audit and must not be used in any V2 feature, prediction, cohort, or evaluation work. Treat this automation's exposure to that external result file as a blinding incident; do not claim that this automation remained outcome-blind. This audit relies only on the repository documentation and aggregate build metadata listed below.
 
