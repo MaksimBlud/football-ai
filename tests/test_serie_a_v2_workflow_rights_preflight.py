@@ -16,10 +16,10 @@ def test_checked_in_provider_rights_manifest_is_exactly_pinned_and_denies_automa
     assert manifest["research_inference_permitted"] is False
     assert manifest["ai_model_training_permitted"] is False
     assert manifest["provider_issued_ai_inference_license"] is False
-    assert manifest["policy_page_updated_date"] == "2026-12-14"
-    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-14"
-    assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261214.md")
-    assert manifest["fair_use_policy_evidence_file"].endswith("football_data_contact_fair_use_20261214.md")
+    assert manifest["policy_page_updated_date"] == "2026-12-18"
+    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-18"
+    assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261219.md")
+    assert manifest["fair_use_policy_evidence_file"].endswith("football_data_contact_fair_use_20261219.md")
     assert manifest["authorization"] is None
 
 

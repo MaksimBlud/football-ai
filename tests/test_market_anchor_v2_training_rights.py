@@ -10,17 +10,17 @@ from market_anchor_v2_source_rights import (
     require_ai_model_training_permission,
 )
 
-NOW = datetime(2026, 11, 19, 23, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 19, 9, 52, 15, tzinfo=timezone.utc)
 
 
 def _write_grant(
     tmp_path,
     *,
     evidence_url="https://football-data.co.uk/permission.pdf",
-    valid_from="2026-11-10T00:00:00Z",
-    valid_until="2026-12-01T00:00:00Z",
+    valid_from="2026-12-01T00:00:00Z",
+    valid_until="2027-01-01T00:00:00Z",
     scope=None,
-    policy_page_updated_date="2026-11-10",
+    policy_page_updated_date="2026-12-18",
     provider_issued=True,
 ):
     evidence = tmp_path / "provider-permission.txt"
@@ -41,7 +41,7 @@ def _write_grant(
             "license_name": "Synthetic training permission",
             "rights_holder": "Football-Data.co.uk",
             "reviewed_by": "synthetic-test-reviewer",
-            "reviewed_at_utc": "2026-11-11T12:00:00Z",
+            "reviewed_at_utc": "2026-12-18T12:00:00Z",
             "valid_from_utc": valid_from,
             "valid_until_utc": valid_until,
             "evidence_url": evidence_url,
@@ -65,8 +65,8 @@ def test_synthetic_bounded_provider_training_grant_is_sha_verified(tmp_path):
     assert result["scope_status"] == "GRANTED"
     assert result["scope"] == ["AI_MODEL_TRAINING", "NONCOMMERCIAL_RESEARCH"]
     assert result["evidence_sha256"] == hashlib.sha256(evidence.read_bytes()).hexdigest()
-    assert result["authorization_valid_from_utc"] == "2026-11-10T00:00:00+00:00"
-    assert result["authorization_valid_until_utc"] == "2026-12-01T00:00:00+00:00"
+    assert result["authorization_valid_from_utc"] == "2026-12-01T00:00:00+00:00"
+    assert result["authorization_valid_until_utc"] == "2027-01-01T00:00:00+00:00"
 
 
 def test_tampered_training_permission_evidence_fails_sha_check(tmp_path):
@@ -93,7 +93,7 @@ def test_training_grant_requires_both_validity_bounds(tmp_path, field):
 
 
 def test_expired_training_permission_fails_closed(tmp_path):
-    path, _ = _write_grant(tmp_path, valid_until="2026-11-18T00:00:00Z")
+    path, _ = _write_grant(tmp_path, valid_from="2026-10-01T00:00:00Z", valid_until="2026-11-18T00:00:00Z")
     with pytest.raises(PermissionError, match="authorization has expired"):
         require_ai_model_training_permission(path, repo_root=tmp_path, now=NOW)
 
@@ -121,6 +121,6 @@ def test_training_grant_requires_provider_issued_evidence(tmp_path):
 
 
 def test_policy_update_cannot_postdate_training_permission_review(tmp_path):
-    path, _ = _write_grant(tmp_path, policy_page_updated_date="2026-11-20")
+    path, _ = _write_grant(tmp_path, policy_page_updated_date="2026-12-19")
     with pytest.raises(PermissionError, match="updated later than policy review"):
         require_ai_model_training_permission(path, repo_root=tmp_path, now=NOW)

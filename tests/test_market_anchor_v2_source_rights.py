@@ -13,7 +13,7 @@ from market_anchor_v2_source_rights import (
     require_personal_research_inference_scope,
 )
 
-NOW = datetime(2026, 11, 21, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 18, 13, 2, tzinfo=timezone.utc)
 
 
 def _write_synthetic_grant(
@@ -21,8 +21,8 @@ def _write_synthetic_grant(
     *,
     policy_page_updated_date="2026-11-20",
     evidence_url="https://football-data.co.uk/data",
-    valid_from="2026-11-10T00:00:00Z",
-    valid_until="2026-12-01T00:00:00Z",
+    valid_from="2026-12-01T00:00:00Z",
+    valid_until="2027-01-01T00:00:00Z",
     scope=None,
 ):
     evidence = tmp_path / "provider-permission.txt"
@@ -32,7 +32,7 @@ def _write_synthetic_grant(
         "schema_version": "FOOTBALL_AI_SOURCE_RIGHTS_V1",
         "provider": "Football-Data.co.uk",
         "policy_url": "https://football-data.co.uk/data",
-        "policy_checked_at_utc": "2026-11-21T11:52:37Z",
+        "policy_checked_at_utc": "2026-12-18T12:00:00Z",
         "policy_page_updated_date": policy_page_updated_date,
         "rights_status": "GRANTED",
         "research_use_permitted": True,
@@ -56,7 +56,7 @@ def _write_synthetic_grant(
             "evidence_file": evidence.name,
             "evidence_sha256": hashlib.sha256(evidence_bytes).hexdigest(),
             "reviewed_by": "synthetic-test-reviewer",
-            "reviewed_at_utc": "2026-11-11T12:00:00Z",
+            "reviewed_at_utc": "2026-12-18T12:00:00Z",
             "valid_from_utc": valid_from,
             "valid_until_utc": valid_until,
         },
@@ -68,11 +68,11 @@ def _write_synthetic_grant(
 
 def test_current_repository_manifest_keeps_frozen_inference_closed():
     manifest = json.loads(DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
-    assert manifest["policy_page_updated_date"] == "2026-12-14"
-    assert manifest["policy_checked_at_utc"] == "2026-12-15T05:47:51Z"
-    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-14"
-    assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261214.md")
-    assert manifest["fair_use_policy_evidence_file"].endswith("football_data_contact_fair_use_20261214.md")
+    assert manifest["policy_page_updated_date"] == "2026-12-18"
+    assert manifest["policy_checked_at_utc"] == "2026-12-19T09:52:15Z"
+    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-18"
+    assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261219.md")
+    assert manifest["fair_use_policy_evidence_file"].endswith("football_data_contact_fair_use_20261219.md")
     assert manifest["research_source_capture_permitted"] is False
     assert manifest["research_inference_permitted"] is False
     assert manifest["ai_model_training_permitted"] is False
@@ -104,8 +104,8 @@ def test_synthetic_provider_issued_frozen_inference_permission_is_sha_verified(t
     assert result["scope_status"] == "GRANTED"
     assert result["research_inference_scope"] == "FROZEN_AI_INFERENCE_AND_NONCOMMERCIAL_RESEARCH"
     assert result["authorization_evidence_sha256"] == hashlib.sha256(evidence.read_bytes()).hexdigest()
-    assert result["authorization_valid_from_utc"] == "2026-11-10T00:00:00+00:00"
-    assert result["authorization_valid_until_utc"] == "2026-12-01T00:00:00+00:00"
+    assert result["authorization_valid_from_utc"] == "2026-12-01T00:00:00+00:00"
+    assert result["authorization_valid_until_utc"] == "2027-01-01T00:00:00+00:00"
     assert result["ai_model_training_permitted"] is False
     assert result["commercial_use_permitted"] is False
     assert result["public_product_use_permitted"] is False
@@ -133,7 +133,7 @@ def test_missing_inference_validity_bound_fails_closed(tmp_path, field):
 
 
 def test_expired_inference_permission_fails_closed(tmp_path):
-    path, _ = _write_synthetic_grant(tmp_path, valid_until="2026-11-18T00:00:00Z")
+    path, _ = _write_synthetic_grant(tmp_path, valid_from="2026-10-01T00:00:00Z", valid_until="2026-11-18T00:00:00Z")
     with pytest.raises(PermissionError, match="authorization has expired"):
         require_personal_research_inference_scope(path, repo_root=tmp_path, now=NOW)
 
@@ -161,7 +161,7 @@ def test_malformed_inference_scope_fails_closed_without_type_error(tmp_path):
 
 
 def test_policy_page_update_cannot_postdate_its_review(tmp_path):
-    path, _ = _write_synthetic_grant(tmp_path, policy_page_updated_date="2026-11-22")
+    path, _ = _write_synthetic_grant(tmp_path, policy_page_updated_date="2026-12-19")
     with pytest.raises(PermissionError, match="later than policy review"):
         require_personal_research_inference_scope(
             path,
