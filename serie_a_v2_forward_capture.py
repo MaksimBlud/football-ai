@@ -15,6 +15,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import re
 from typing import Any
+from urllib.parse import urlsplit
 import zipfile
 
 import pandas as pd
@@ -27,7 +28,8 @@ from serie_a_v2_frozen_shadow_preview import (
 from market_anchor_v2_workflow_access_preflight import require_v2_workflow_access
 from serie_a_v2_live_diagnostic_report import make_report
 from serie_a_v2_prequote_source_archive_gate import (
-    ARCHIVE_REPORT, SOURCE_DIR, MAX_ZIP_BYTES, verify_archive,
+    ARCHIVE_REPORT, SOURCE_DIR, MAX_ZIP_BYTES, MAX_CSV_BYTES,
+    MAX_ARCHIVE_REPORT_BYTES, _read_bounded_zip_member, verify_archive,
 )
 
 REPOSITORY = "MaksimBlud/football-ai"
@@ -62,16 +64,27 @@ def _github_json(url: str, *, token: str, get=requests.get) -> dict:
         raise ValueError("GitHub Actions read token missing")
     if not url.startswith(GITHUB_API + "/"):
         raise ValueError("external GitHub repository URL forbidden")
-    r = get(url, headers={
+    response = get(url, headers={
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-    }, timeout=30)
-    r.raise_for_status()
-    data = r.json()
-    if not isinstance(data, dict):
-        raise ValueError("unexpected GitHub artifact response")
-    return data
+    }, timeout=30, allow_redirects=False)
+    try:
+        if (
+            getattr(response, "status_code", 200) != 200
+            or getattr(response, "url", url) != url
+            or getattr(response, "history", ())
+        ):
+            raise ValueError("GitHub metadata API must return exact HTTP 200 without redirects")
+        response.raise_for_status()
+        data = response.json()
+        if not isinstance(data, dict):
+            raise ValueError("unexpected GitHub artifact response")
+        return data
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
 
 
 def discover_archives(*, token: str, get=requests.get) -> list[dict]:
@@ -172,23 +185,113 @@ def verify_source_run(archive: dict, *, quote_time: datetime,
     }
 
 
+def _validated_artifact_download_location(location: Any) -> str:
+    """Accept only GitHub Actions' HTTPS Azure artifact-download redirect."""
+    if not isinstance(location, str) or not location or len(location) > 4096:
+        raise ValueError("GitHub artifact redirect Location is missing or invalid")
+    try:
+        parsed = urlsplit(location)
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("GitHub artifact redirect Location is malformed") from exc
+    host = (parsed.hostname or "").lower()
+    if (
+        parsed.scheme != "https"
+        or port not in (None, 443)
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.fragment
+        or not re.fullmatch(r"productionresultssa\d+\.blob\.core\.windows\.net", host)
+        or not parsed.path.startswith("/actions-results/")
+        or not parsed.query
+        or any(part in {".", ".."} for part in parsed.path.split("/"))
+    ):
+        raise ValueError("GitHub artifact redirect origin or URL shape is not allowed")
+    return location
+
+
 def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
     require_v2_forward_access()
-    if not isinstance(artifact_id, int) or artifact_id <= 0:
-        raise ValueError("invalid artifact id")
-    url = f"{GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+    if type(artifact_id) is not int or artifact_id <= 0:
+        raise ValueError("invalid GitHub artifact id")
     if not token:
         raise ValueError("GitHub token required")
-    r = get(url, headers={
+    url = f"{GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+
+    # GitHub's API redirect carries a short-lived signed URL. Do not follow it
+    # while the GitHub bearer token is attached; validate and fetch it separately.
+    response = get(url, headers={
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-    }, timeout=90)
-    r.raise_for_status()
-    raw = r.content
-    if not raw or len(raw) > MAX_ZIP_BYTES:
-        raise ValueError("missing or oversized source archive")
-    return raw
+    }, timeout=90, allow_redirects=False)
+    try:
+        response.raise_for_status()
+        if (
+            getattr(response, "status_code", None) != 302
+            or getattr(response, "url", None) != url
+            or getattr(response, "history", ())
+        ):
+            raise ValueError("GitHub artifact API must return one un-followed HTTP 302")
+        location = _validated_artifact_download_location(
+            getattr(response, "headers", {}).get("Location")
+        )
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
+
+    # The signed URL is untrusted. Never buffer .content: cap both the declared
+    # size and actual streamed bytes, and never forward GitHub API headers.
+    download = get(location, timeout=90, allow_redirects=False, stream=True)
+    try:
+        download.raise_for_status()
+        if (
+            getattr(download, "status_code", None) != 200
+            or getattr(download, "url", None) != location
+            or getattr(download, "history", ())
+        ):
+            raise ValueError("GitHub artifact storage must return one un-followed HTTP 200")
+        headers = getattr(download, "headers", {})
+        if not hasattr(headers, "get"):
+            raise ValueError("GitHub artifact response headers are malformed")
+        declared_length = headers.get("Content-Length")
+        expected_bytes = None
+        if declared_length is not None:
+            if (
+                not isinstance(declared_length, str)
+                or not re.fullmatch(r"[0-9]+", declared_length.strip())
+            ):
+                raise ValueError("invalid GitHub artifact Content-Length")
+            expected_bytes = int(declared_length.strip())
+            if expected_bytes <= 0:
+                raise ValueError("missing or empty source archive")
+            if expected_bytes > MAX_ZIP_BYTES:
+                raise ValueError("oversized source archive")
+
+        chunks = []
+        total_bytes = 0
+        iterator = getattr(download, "iter_content", None)
+        if not callable(iterator):
+            raise ValueError("GitHub artifact response does not support bounded streaming")
+        for chunk in iterator(chunk_size=64 * 1024):
+            if not chunk:
+                continue
+            if not isinstance(chunk, bytes):
+                raise ValueError("GitHub artifact stream returned non-bytes")
+            total_bytes += len(chunk)
+            if total_bytes > MAX_ZIP_BYTES:
+                raise ValueError("oversized source archive")
+            chunks.append(chunk)
+        if total_bytes == 0:
+            raise ValueError("missing or empty source archive")
+        if expected_bytes is not None and total_bytes != expected_bytes:
+            raise ValueError("GitHub artifact Content-Length mismatch")
+        return b"".join(chunks)
+    finally:
+        close = getattr(download, "close", None)
+        if callable(close):
+            close()
 
 
 def prepare_forward_capture(
@@ -274,8 +377,8 @@ def _prepare_forward_capture_unchecked(
             raise ValueError("source workflow finished after another quote")
         if artifact_id not in cache:
             raw = load_archive(artifact_id)
-            if not isinstance(raw, bytes):
-                raise ValueError("archive loader returned non-bytes")
+            if not isinstance(raw, bytes) or not raw or len(raw) > MAX_ZIP_BYTES:
+                raise ValueError("archive loader returned empty or oversized bytes")
             cache[artifact_id] = raw
             if write_archives_to is not None:
                 (write_archives_to / f"source_artifact_{artifact_id}.zip").write_bytes(raw)
@@ -294,11 +397,13 @@ def _prepare_forward_capture_unchecked(
         if gate["source_archive_prequote_ready"] != 1:
             raise ValueError("source archive unexpectedly failed pre-quote gate")
         with zipfile.ZipFile(BytesIO(raw), "r") as z:
-            archived_report = json.loads(z.read(ARCHIVE_REPORT))
+            archived_report = json.loads(_read_bounded_zip_member(
+                z, ARCHIVE_REPORT, max_bytes=MAX_ARCHIVE_REPORT_BYTES
+            ))
             audits = archived_report["public_source_files"]
             history = pd.concat([
-                pd.read_csv(BytesIO(z.read(
-                    SOURCE_DIR + a["archived_source_name"]
+                pd.read_csv(BytesIO(_read_bounded_zip_member(
+                    z, SOURCE_DIR + a["archived_source_name"], max_bytes=MAX_CSV_BYTES
                 )), low_memory=False)
                 for a in audits
             ], ignore_index=True)
