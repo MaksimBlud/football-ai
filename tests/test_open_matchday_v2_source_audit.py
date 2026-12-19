@@ -52,7 +52,7 @@ class OpenMatchdayV2SourceAuditTests(unittest.TestCase):
         safety = self.audit["safety"]
         self.assertEqual(safety["provider_api_requests"], 0)
         self.assertFalse(safety["provider_rows_used_for_model_or_metrics"])
-        self.assertEqual(safety["supabase_reads"], 0)
+        self.assertEqual(safety["supabase_source_candidate_reads"], 0)
         self.assertEqual(safety["supabase_writes"], 0)
         self.assertEqual(safety["production_artifact_changes"], 0)
         self.assertTrue(safety["external_result_bearing_csv_accessed_accidentally"])
