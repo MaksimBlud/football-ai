@@ -1,13 +1,11 @@
-"""Read-only, non-promotable Serie A shadow inference using frozen Sept V2 weights.
+"""Pure frozen V2 diagnostics with source-first-gated saved-quote access.
 
-Reads the *existing* Supabase odds_snapshots ledger (optionally), never Odds API
-or outcome/settlement tables. Requires externally supplied exact pre-kickoff
-features, whose authenticity this module cannot independently attest.
-Results are ephemeral diagnostics, NEVER prospective-admissible or production.
+Live saved-quote reads are internal to the original-forward source-first pipeline.
+The standalone CLI is retired because it cannot prove source-before-quote archive
+provenance before reading the Supabase quote ledger.
 """
 from __future__ import annotations
 
-import argparse
 from datetime import datetime, timezone, timedelta
 import json
 import math
@@ -246,8 +244,18 @@ def shadow_preview(
     }
 
 
-def fetch_saved_upcoming_serie_a_quotes(client: Any, *, now: datetime) -> list[dict]:
-    """Read *existing* observations only. No odds provider call or DB write."""
+def fetch_saved_upcoming_serie_a_quotes(
+    client: Any, *, now: datetime, _authorization: object | None = None
+) -> list[dict]:
+    """Read saved quotes only inside the verified original source-first pipeline."""
+    from serie_a_v2_forward_capture import (
+        _require_original_forward_internal_authority,
+        require_v2_forward_access,
+    )
+    _require_original_forward_internal_authority(_authorization)
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("saved quote capture clock must have a real UTC offset")
+    require_v2_forward_access()
     items = (
         client.table("odds_snapshots")
         .select(",".join(MARKET_KEYS))
@@ -260,24 +268,13 @@ def fetch_saved_upcoming_serie_a_quotes(client: Any, *, now: datetime) -> list[d
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Pre-match Serie A frozen V2 shadow preview; read-only, no betting or promotion"
+    """Retired live CLI; use the original-forward source-first orchestrator."""
+    from serie_a_v2_forward_capture import require_v2_forward_access
+    require_v2_forward_access()
+    raise RuntimeError(
+        "standalone frozen-shadow CLI is retired; use serie_a_v2_forward_capture.py "
+        "so source-parent and archive SHA are verified before any saved quote read"
     )
-    parser.add_argument("--features-json", type=Path, required=True,
-                        help="External pre-kickoff feature manifest; cannot grant prospective evidence")
-    parser.add_argument("--saved-supabase-quotes", action="store_true", required=True,
-                        help="Read existing odds_snapshots only; never calls Odds API")
-    args = parser.parse_args()
-    from database import supabase
-    now = datetime.now(timezone.utc)
-    features = json.loads(args.features_json.read_text(encoding="utf-8"))
-    if not isinstance(features, list):
-        raise ValueError("features-json must contain a list")
-    report = shadow_preview(
-        fetch_saved_upcoming_serie_a_quotes(supabase, now=now),
-        features, as_of_utc=now,
-    )
-    print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))
 
 
 if __name__ == "__main__":

@@ -36,6 +36,14 @@ SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-free-real-quote-diagnostic.
 GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
 SCHEMA_VERSION = "SERIE_A_ORIGINAL_V2_FORWARD_SOURCE_BEFORE_QUOTE_V1"
 LIVE_ACCESS_FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
+_ORIGINAL_FORWARD_INTERNAL_AUTHORITY = object()
+
+
+def _require_original_forward_internal_authority(authorization: object | None) -> None:
+    if authorization is not _ORIGINAL_FORWARD_INTERNAL_AUTHORITY:
+        raise PermissionError(
+            "unchecked original-forward helper is internal; use guarded public entrypoint"
+        )
 
 
 def require_v2_forward_access() -> dict:
@@ -188,13 +196,29 @@ def prepare_forward_capture(
     as_of_utc: datetime, load_archive, verify_parent_run,
     write_archives_to: Path | None = None,
 ) -> dict:
+    """Guarded public entrypoint for original V2 source-before-quote diagnostics."""
+    require_v2_forward_access()
+    return _prepare_forward_capture_unchecked(
+        quotes, archive_metadata, as_of_utc=as_of_utc,
+        load_archive=load_archive, verify_parent_run=verify_parent_run,
+        write_archives_to=write_archives_to,
+        _authorization=_ORIGINAL_FORWARD_INTERNAL_AUTHORITY,
+    )
+
+
+def _prepare_forward_capture_unchecked(
+    quotes: list[dict], archive_metadata: list[dict], *,
+    as_of_utc: datetime, load_archive, verify_parent_run,
+    write_archives_to: Path | None = None,
+    _authorization: object | None = None,
+) -> dict:
     """Only score quotes with a GitHub source ZIP strictly older than the quote.
 
     A source-before-quote check is necessary but not sufficient for prospective
     admission: frozen incumbent, current-season form and outcome gate still
     missing. All resulting original-V2 probabilities are diagnostic only.
     """
-    require_v2_forward_access()
+    _require_original_forward_internal_authority(_authorization)
     if as_of_utc.tzinfo is None:
         raise ValueError("as_of_utc must be timezone-aware")
     now = as_of_utc.astimezone(timezone.utc)
@@ -278,7 +302,7 @@ def prepare_forward_capture(
                 )), low_memory=False)
                 for a in audits
             ], ignore_index=True)
-        scored = make_report([q], history, audits, as_of_utc=now)
+        scored = make_report([q], history, audits, as_of_utc=now, _authorization=_authorization)
         if scored["diagnostic_scored"] != 1:
             record["status"] = "STALE_QUOTE_OR_MISSING_FEATURES"
         else:
@@ -323,12 +347,35 @@ def capture_forward_with_source_preflight(
     verify_parent_run,
     write_archives_to: Path | None = None,
 ) -> dict:
+    """Guarded source-first entrypoint; quote callbacks run only after source attestation."""
+    require_v2_forward_access()
+    return _capture_forward_with_source_preflight_unchecked(
+        archive_metadata,
+        as_of_utc=as_of_utc,
+        fetch_quotes=fetch_quotes,
+        load_archive=load_archive,
+        verify_parent_run=verify_parent_run,
+        write_archives_to=write_archives_to,
+        _authorization=_ORIGINAL_FORWARD_INTERNAL_AUTHORITY,
+    )
+
+
+def _capture_forward_with_source_preflight_unchecked(
+    archive_metadata: list[dict],
+    *,
+    as_of_utc: datetime,
+    fetch_quotes,
+    load_archive,
+    verify_parent_run,
+    write_archives_to: Path | None = None,
+    _authorization: object | None = None,
+) -> dict:
     """Verify the newest source parent and exact ZIP SHA before the first quote read.
 
     No older archive fallback is allowed: if the newest archive or its parent
     cannot be authenticated, this run stops before touching saved quotes.
     """
-    require_v2_forward_access()
+    _require_original_forward_internal_authority(_authorization)
     if (
         not isinstance(as_of_utc, datetime)
         or as_of_utc.tzinfo is None
@@ -460,6 +507,8 @@ def main() -> None:
     args = parser.parse_args()
     if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
         raise RuntimeError("wrong GitHub repository scope")
+    if os.environ.get("GITHUB_REF") != "refs/heads/main":
+        raise RuntimeError("original V2 forward capture must run from main")
 
     # Rights, private storage and the explicit owner-controlled hold are checked
     # before GitHub source metadata, source ZIP bytes, Supabase or saved quotes.
@@ -489,7 +538,10 @@ def main() -> None:
         # Supabase is initialized only after the latest source parent and ZIP
         # have passed the source-before-quote preflight.
         from database import supabase
-        return fetch_saved_upcoming_serie_a_quotes(supabase, now=now)
+        return fetch_saved_upcoming_serie_a_quotes(
+            supabase, now=now,
+            _authorization=_ORIGINAL_FORWARD_INTERNAL_AUTHORITY,
+        )
 
     report = capture_forward_with_source_preflight(
         archives,
