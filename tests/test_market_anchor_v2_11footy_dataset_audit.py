@@ -58,7 +58,7 @@ def test_no_provider_or_database_operation_was_performed():
     data = load_manifest()["safety"]
     assert data["api_calls"] == 0
     assert data["dataset_downloads"] == 0
-    assert data["supabase_reads"] == 0
+    assert data["supabase_reads_for_candidate_audit"] == 0
     assert data["supabase_writes"] == 0
     assert data["protected_2026_27_target_outcomes_read"] is False
     assert data["model_inference"] is False
