@@ -21,11 +21,12 @@ class LegaSerieASdpV2SourceAuditTests(unittest.TestCase):
             "HOLD_OFFICIAL_DATA_RIGHTS_AND_FEATURE_PARITY_UNVERIFIED",
         )
         rights = self.audit["rights"]
-        self.assertFalse(rights["public_api_permission_for_automated_capture"])
-        self.assertFalse(rights["private_raw_retention_permission"])
-        self.assertFalse(rights["internal_model_inference_permission"])
-        self.assertFalse(rights["ai_training_permission"])
-        self.assertFalse(rights["commercial_use_permission"])
+        self.assertFalse(rights["public_api_permission_for_automated_capture_verified"])
+        self.assertFalse(rights["private_raw_retention_permission_verified"])
+        self.assertFalse(rights["internal_model_inference_permission_verified"])
+        self.assertFalse(rights["ai_training_permission_verified"])
+        self.assertFalse(rights["commercial_use_permission_verified"])
+        self.assertEqual(rights["authorization_status"], "NOT_ESTABLISHED")
         self.assertFalse(rights["written_provider_permission_obtained"])
         self.assertFalse(rights["upstream_opta_rights_chain_verified"])
         self.assertFalse(rights["legal_conclusion_claimed"])
@@ -122,7 +123,7 @@ class LegaSerieASdpV2SourceAuditTests(unittest.TestCase):
         self.assertTrue(rights["current_2025_26_2026_27_license_document_reviewed"])
         self.assertTrue(rights["current_season_reserved_data_commercialization_clause"])
         self.assertTrue(rights["current_season_scouting_data_package_listed"])
-        self.assertFalse(rights["current_season_package_is_public_api_permission"])
+        self.assertFalse(rights["current_season_package_public_api_permission_verified"])
         self.assertIn("licensed B2B database", rights["current_season_scouting_data_package_scope"])
         self.assertIn(
             "https://img.legaseriea.it/vimages/68873873/Contratto%20di%20Licenza%20Pacchetto%20non%20esclusivo%20stagioni%202025-26%20e%202026-27.pdf",

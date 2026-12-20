@@ -17,11 +17,6 @@
     "official_data_clause": "2.2(ii)",
     "official_data_clause_summary": "Absent a separate written agreement, official data is limited to the context and purposes of exploiting licensed Rights and in combination with the Signal; Lega reserves separate licensing/commercialisation of match and competition data, feeds and statistics.",
     "sports_betting_data_rights_reserved_category": "Data, Tracking Data and editorial products",
-    "public_api_permission_for_automated_capture": false,
-    "private_raw_retention_permission": false,
-    "internal_model_inference_permission": false,
-    "ai_training_permission": false,
-    "commercial_use_permission": false,
     "written_provider_permission_obtained": false,
     "upstream_opta_rights_chain_verified": false,
     "legal_conclusion_claimed": false,
@@ -30,7 +25,13 @@
     "current_season_reserved_data_commercialization_clause": true,
     "current_season_scouting_data_package_listed": true,
     "current_season_scouting_data_package_scope": "licensed B2B database with player, club and event statistics plus tactical-camera tracking; access restricted to professional clients in the football industry",
-    "current_season_package_is_public_api_permission": false
+    "authorization_status": "NOT_ESTABLISHED",
+    "public_api_permission_for_automated_capture_verified": false,
+    "private_raw_retention_permission_verified": false,
+    "internal_model_inference_permission_verified": false,
+    "ai_training_permission_verified": false,
+    "commercial_use_permission_verified": false,
+    "current_season_package_public_api_permission_verified": false
   },
   "repository_documentation": {
     "repository_url": "https://github.com/DanielTomaro13/football-invincibles",
