@@ -39,10 +39,12 @@ def test_release_level_build_clock_does_not_claim_field_level_source_before_quot
     data = load_manifest()["point_in_time_provenance"]
     assert data["release_level_built_at_available"] is True
     assert data["release_level_sha256_available"] is True
+    assert data["release_level_snapshot_before_quote_possible"] is True
+    assert data["release_snapshot_clock_is_not_upstream_field_first_seen"] is True
     assert data["provider_names_exposed_in_vdf"] is False
     assert data["row_level_first_seen_timestamp"] is False
     assert data["per_field_source_observed_timestamp"] is False
-    assert data["source_before_quote_sufficient_for_each_feature_value"] is False
+    assert data["field_level_upstream_provenance_sufficient"] is False
 
 
 def test_schema_level_feature_possibility_is_not_exact_19_feature_parity():
