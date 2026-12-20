@@ -114,12 +114,19 @@ def _read_bounded_response_body(
         headers = {}
     if not isinstance(headers, Mapping):
         raise ValueError(f"{label} response headers are malformed")
+    content_encoding = headers.get("Content-Encoding")
+    if content_encoding is not None:
+        encoding_token = str(content_encoding).strip().lower()
+        if encoding_token not in ("", "identity"):
+            raise ValueError(f"{label} response has unsupported Content-Encoding")
     declared_length = headers.get("Content-Length")
+    expected_length: int | None = None
     if declared_length is not None:
         length_token = str(declared_length).strip()
         if not length_token.isascii() or not length_token.isdecimal():
             raise ValueError(f"{label} response has invalid Content-Length")
-        if int(length_token) > max_bytes:
+        expected_length = int(length_token)
+        if expected_length > max_bytes:
             raise ValueError(f"{label} response exceeds byte limit")
 
     iter_content = getattr(response, "iter_content", None)
@@ -137,6 +144,8 @@ def _read_bounded_response_body(
         body.extend(chunk)
     if not body:
         raise ValueError(f"{label} response is empty")
+    if expected_length is not None and len(body) != expected_length:
+        raise ValueError(f"{label} response Content-Length does not match received bytes")
     return bytes(body)
 
 _CURRENT_DATE_TOKEN = re.compile(
@@ -606,7 +615,13 @@ def _capture_source_archive_unchecked(
 
     # Fetch and match the current-season fixture identities before spending any
     # historical-source download budget or creating an output directory.
-    response = get(CURRENT_URL, timeout=30, allow_redirects=False, stream=True)
+    response = get(
+        CURRENT_URL,
+        timeout=30,
+        allow_redirects=False,
+        stream=True,
+        headers={"Accept-Encoding": "identity"},
+    )
     try:
         response.raise_for_status()
         if getattr(response, "status_code", None) != 200 or getattr(response, "url", None) != CURRENT_URL:
