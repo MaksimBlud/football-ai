@@ -344,7 +344,8 @@ def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
 
         blobs = component_cache.get(head_sha)
         if blobs is None:
-            blobs = {}
+            candidate_blobs = {}
+            pinned_revision = True
             for label, component_path, expected_sha in components:
                 component_url = (
                     f"{GITHUB_API}/contents/{component_path}?ref={head_sha}"
@@ -354,12 +355,22 @@ def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
                     not isinstance(blob, dict)
                     or blob.get("path") != component_path
                     or blob.get("type") != "file"
-                    or blob.get("sha") != expected_sha
+                    or not isinstance(blob.get("sha"), str)
+                    or not re.fullmatch(r"[0-9a-f]{40}", blob["sha"])
                 ):
                     raise ValueError(
-                        f"quote capture {label} blob does not match frozen original V2 provenance"
+                        f"quote capture {label} blob metadata is malformed"
                     )
-                blobs[label] = blob["sha"]
+                if blob["sha"] != expected_sha:
+                    # A valid historical main run can predate the pinned collector
+                    # revision. It is not eligible, but must not prevent discovery
+                    # of a later successful run whose full code closure is pinned.
+                    pinned_revision = False
+                    break
+                candidate_blobs[label] = blob["sha"]
+            if not pinned_revision:
+                continue
+            blobs = candidate_blobs
             component_cache[head_sha] = blobs
 
         out.append({
