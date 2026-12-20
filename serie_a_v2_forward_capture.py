@@ -48,12 +48,30 @@ LIVE_ACCESS_FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
 QUOTE_CAPTURE_WORKFLOW_FILE = "serie-a-odds-snapshots.yml"
 QUOTE_CAPTURE_WORKFLOW_PATH = ".github/workflows/serie-a-odds-snapshots.yml"
 QUOTE_CAPTURE_WORKFLOW_NAME = "Serie A Odds Snapshots"
-EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1 = "ead2904052bf416472c763dca200cf77b8bdbe8d"
+EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1 = "1ae42b8b0eefd62e5b162797107d0278832c0b93"
 QUOTE_CAPTURE_JOB_NAME = "snapshot"
 QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH = "scheduled_serie_a_odds_snapshot.py"
 EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1 = "34f3e96150d379e5aa3ca2fa84c772dc979359a3"
 QUOTE_CAPTURE_WRITER_SCRIPT_PATH = "save_serie_a_odds_snapshot.py"
 EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1 = "2e4dfc5dc2ff4b6be393c2d874f840495436de18"
+# Full local code dependency closure for the manual quote collector. Package versions
+# installed by that workflow remain floating; these pins attest repository code only.
+QUOTE_CAPTURE_COMPONENTS = (
+    ("workflow", QUOTE_CAPTURE_WORKFLOW_PATH, EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1),
+    ("wrapper", QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH, EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1),
+    ("writer", QUOTE_CAPTURE_WRITER_SCRIPT_PATH, EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1),
+    ("odds_service", "the_odds_service.py", "c94c02819ecf7e7154d249431f12c0c7072911f5"),
+    ("bookmaker_snapshot", "h2h_bookmaker_snapshot.py", "e65b0ad480f4b632b3dc33991691b3f99802f5ed"),
+    ("db_writer_constants", "save_odds_snapshot.py", "db8b678e397260d177dfdaadb9b845eefe81da33"),
+    ("fixture_identity", "fixture_identity.py", "004ed0c208a89d271e5559f4a80c144ff99f156e"),
+    ("serie_a_runtime_config", "serie_a_runtime_config.py", "305472ca129459bda69a55a1c1c9501b3aea7b51"),
+    ("league_runtime_config", "league_runtime_config.py", "2bf99d6f80552021affff3a16c74019e3e78f633"),
+    ("league_config", "league_config.py", "905acd00503b498385230baefe23ed14ffe1b5f2"),
+    ("database_client", "database.py", "14826fdb0e9743713e856f4e66769bf24d4e602e"),
+    ("environment_config", "config.py", "eed3789e3114ec1c9a83449f457df687352d2819"),
+    ("odds_api_budget_guard", "odds_api_budget_guard.py", "34dfc4758af6e624621ff02af1b1348a4e2eace9"),
+    ("multi_market_policy", "multi_market_policy.py", "b34f3e72c59185add4c3c06d90abb72a65a1c9ef"),
+)
 _ORIGINAL_FORWARD_INTERNAL_AUTHORITY = object()
 
 
@@ -256,11 +274,7 @@ def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
     out = []
     seen_ids = set()
     component_cache: dict[str, dict[str, str]] = {}
-    components = (
-        ("workflow", QUOTE_CAPTURE_WORKFLOW_PATH, EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1),
-        ("wrapper", QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH, EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1),
-        ("writer", QUOTE_CAPTURE_WRITER_SCRIPT_PATH, EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1),
-    )
+    components = QUOTE_CAPTURE_COMPONENTS
     for item in items:
         if not isinstance(item, dict):
             raise ValueError("malformed GitHub quote workflow run")
@@ -359,6 +373,7 @@ def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
             "wrapper_script_blob_sha1": blobs["wrapper"],
             "writer_script_path": QUOTE_CAPTURE_WRITER_SCRIPT_PATH,
             "writer_script_blob_sha1": blobs["writer"],
+            "component_blob_sha1": dict(blobs),
             "head_branch": "main",
             "event": "workflow_dispatch",
             "status": "completed",
@@ -1078,6 +1093,7 @@ def _capture_forward_with_source_preflight_unchecked(
             "wrapper_script_blob_sha1": run["wrapper_script_blob_sha1"],
             "writer_script_path": run["writer_script_path"],
             "writer_script_blob_sha1": run["writer_script_blob_sha1"],
+            "component_blob_sha1": run["component_blob_sha1"],
             "job_id": run["job_id"],
             "job_name": run["job_name"],
             "job_run_attempt": run["job_run_attempt"],
@@ -1126,6 +1142,9 @@ def _capture_forward_with_source_preflight_unchecked(
         "quote_capture_workflow_blob_sha1": EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
         "quote_capture_wrapper_script_blob_sha1": EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1,
         "quote_capture_writer_script_blob_sha1": EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1,
+        "quote_capture_component_blob_sha1_by_run": {
+            str(run["run_id"]): run["component_blob_sha1"] for run in verified_quote_runs
+        },
         "quote_capture_runs_verified_after_source": len(verified_quote_runs),
         "quote_capture_run_ids": [run["run_id"] for run in verified_quote_runs],
         "quotes_read_after_source_preflight": not quote_read_skipped,
