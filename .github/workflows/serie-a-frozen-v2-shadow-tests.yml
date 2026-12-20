@@ -25,6 +25,8 @@ on:
       - research/v2-original-forward-bounded-metadata-on-1199-20261216-run11
       - research/v2-original-forward-source-job-attestation-on-1200-20261216-run11
       - research/v2-original-forward-content-type-required-on-1208-20261217-run11
+      - research/v2-original-forward-content-type-required-on-1208-20261217-run11
+      - research/v2-original-forward-quote-job-attestation-on-1209-20261220-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
