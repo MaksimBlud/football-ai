@@ -1,0 +1,119 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_AUDIT_V1",
+  "candidate_id": "LEGA_SERIE_A_SDP_UNOFFICIAL_REVERSE_ENGINEERED_API",
+  "reviewed_at_utc": "2026-12-20",
+  "decision": "HOLD_OFFICIAL_DATA_RIGHTS_AND_FEATURE_PARITY_UNVERIFIED",
+  "source": {
+    "name": "Lega Serie A SDP public JSON API, described by third-party reverse-engineered documentation",
+    "api_base": "https://api-sdp.legaseriea.it/v1/serie-a/football",
+    "authentication_claimed_by_third_party_docs": "none",
+    "official_api_data_terms_found": false,
+    "official_api_data_license_found": false,
+    "upstream_named_by_third_party_docs": "Opta"
+  },
+  "rights": {
+    "official_data_rights_documents_reviewed": true,
+    "media_rights_gtc_release_date": "2023-08-02",
+    "official_data_clause": "2.2(ii)",
+    "official_data_clause_summary": "Absent a separate written agreement, official data is limited to the context and purposes of exploiting licensed Rights and in combination with the Signal; Lega reserves separate licensing/commercialisation of match and competition data, feeds and statistics.",
+    "sports_betting_data_rights_reserved_category": "Data, Tracking Data and editorial products",
+    "public_api_permission_for_automated_capture": false,
+    "private_raw_retention_permission": false,
+    "internal_model_inference_permission": false,
+    "ai_training_permission": false,
+    "commercial_use_permission": false,
+    "written_provider_permission_obtained": false,
+    "upstream_opta_rights_chain_verified": false,
+    "legal_conclusion_claimed": false
+  },
+  "repository_documentation": {
+    "repository_url": "https://github.com/DanielTomaro13/football-invincibles",
+    "api_note_url": "https://github.com/DanielTomaro13/football-invincibles/blob/main/SERIE_A_API.md",
+    "repository_license": "MIT",
+    "repository_license_scope": "third-party repository software and documentation only; not Lega Serie A or Opta data",
+    "api_documentation_type": "third-party reverse-engineered note",
+    "documented_endpoints": [
+      "competition seasons",
+      "season detail",
+      "overall standings",
+      "season player statistics",
+      "season matches"
+    ],
+    "documented_match_endpoint_fields": [
+      "team identities",
+      "provider scores",
+      "status",
+      "UTC match date",
+      "stadium",
+      "matchday"
+    ],
+    "documented_match_level_team_corners": false,
+    "documented_match_level_team_cards": false,
+    "documented_per_match_team_stat_schema": false,
+    "documented_serie_a_committed_snapshots_through": "2025/26",
+    "documented_current_2026_27_match_level_team_stats": false,
+    "repository_refresh_status_note": "GitHub Actions paused as of September 2026"
+  },
+  "feature_coverage": {
+    "original_v2_feature_count": 19,
+    "exact_original_19_feature_parity_verified": false,
+    "six_corner_derived_features_documented": false,
+    "match_level_card_inputs_documented": false,
+    "season_player_aggregates_are_not_a_substitute_for_team_rolling_match_features": true
+  },
+  "provenance": {
+    "per_match_first_observed_timestamp_documented": false,
+    "per_field_first_observed_timestamp_documented": false,
+    "correction_or_revision_history_documented": false,
+    "immutable_source_revision_or_receipt_documented": false,
+    "provider_sha_or_signed_receipt_documented": false,
+    "source_before_quote_provable": false,
+    "future_project_side_sha_receipt_could_prove_project_capture_bytes_only": true
+  },
+  "v2_contract": {
+    "candidate_artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "weights_shape": [
+      20,
+      2
+    ],
+    "training_rows": 3799,
+    "training_data_through_utc": "2026-06-30T23:59:59Z",
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1,
+    "stability_gate_passed": false,
+    "prospective_target_outcome_gate_minimum_completed_forecasts": 30,
+    "prospective_target_outcome_gate_open": false,
+    "prospective_target_outcome_gate_completed": 0
+  },
+  "execution": {
+    "account_created": false,
+    "api_key_requested_or_created": false,
+    "api_requests_made": 0,
+    "source_data_downloaded": false,
+    "supabase_access": false,
+    "supabase_writes": 0,
+    "supabase_ddl": 0,
+    "protected_2026_27_target_outcomes_read": false,
+    "feature_calculation": false,
+    "inference": false,
+    "training_or_refit": false,
+    "model_or_weight_changed": false,
+    "schedule_changed": false,
+    "production_pkl_changed": false,
+    "main_updated": false,
+    "merged": false
+  },
+  "next_required_evidence": [
+    "Written permission for automated capture and private raw-response retention.",
+    "Written permission for internal inference and any intended AI training or product use.",
+    "Identified upstream providers and evidence that their statistics are covered by the permission.",
+    "Exact match-level team-statistics schema and measured parity for all original 19 V2 features.",
+    "Per-match/per-field revision or capture metadata sufficient for source-before-quote.",
+    "A separately reviewed offline adapter and regression proof that preserves the frozen original feature contract."
+  ],
+  "official_sources": [
+    "https://img.legaseriea.it/vimages/64ca8e48/INTERNATIONAL%20MEDIA%20RIGHTS_GENERAL%20TERMS%20AND%20CONDITIONS%20OF%20THE%20LICENSE%20AGREEMENT.pdf",
+    "https://img.legaseriea.it/vimages/64cd3abd/SPORTS%20BETTING%20AND%20DATA%20RIGHTS_GENERAL%20TERMS%20AND%20CONDITIONS%20OF%20THE%20LICENSE%20AGREEMENT.pdf"
+  ]
+}
