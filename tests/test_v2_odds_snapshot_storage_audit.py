@@ -60,3 +60,28 @@ def test_report_preserves_the_human_only_remediation_boundary():
     assert "authenticated_truncate=true" in report
     assert "does **not** prove" in report
     assert "owner-reviewed" in report
+
+
+def test_december_20_followup_records_only_pre_match_metadata_and_current_privileges():
+    report = REPORT_PATH.read_text(encoding="utf-8").lower()
+    for phrase in (
+        "2026-12-20 fresh select-only confirmation",
+        "625",
+        "63",
+        "620",
+        "snapshot_time_utc >= commence_time_utc",
+        "created_at >= commence_time_utc",
+        "created_at <= snapshot_time_utc",
+        "future events with a strict pre-kickoff quote",
+        "2026-10-13 14:48:53.157404 utc",
+        "authenticated",
+        "truncate",
+        "anon",
+        "no non-internal trigger",
+        "source_run_id",
+        "source_artifact_id",
+        "source_sha256",
+        "no supabase writes or ddl",
+        "no odds values or protected outcomes read",
+    ):
+        assert phrase in report
