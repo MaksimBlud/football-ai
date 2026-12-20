@@ -104,3 +104,21 @@ The five rejected rows overlap exactly with both snapshot-at/after-kickoff and p
 This is a fresh confirmation of the previously documented storage-integrity concern, not proof that a PostgREST path can execute TRUNCATE and not a claim that any row was altered. It reinforces that created_at must not be treated as an immutable timestamp. Source-before-quote evidence must continue to be established by the separately verified source workflow/artifact and quote-row SHA, while the database privilege and timestamp-remediation question remains owner-reviewed.
 
 **Safety:** SELECT-only; no Supabase writes or DDL; no grants, policies, triggers or rows changed; no odds values or protected outcomes read; no paid provider calls; no production .pkl, candidate, V2 features/weights/lambdas, schedule or main change.
+
+
+## 2026-12-20 role-bypass clarification — SELECT-only catalog recheck
+
+A follow-up catalog-only query distinguishes table SQL grants from effective row access under RLS:
+
+| Role | BYPASSRLS | UPDATE / DELETE / TRUNCATE table privileges |
+|---|---:|---|
+| `anon` | false | false / false / false |
+| `authenticated` | false | true / true / true |
+| `service_role` | true | true / true / true |
+| `postgres` (table owner) | true | true / true / true |
+
+The only policy on `public.odds_snapshots` is the `anon reads upcoming product odds` SELECT policy. No `authenticated` policy exists. Therefore, the `authenticated` SQL grants must **not** be described as proof that an ordinary authenticated PostgREST request can update/delete rows: RLS still has no applicable authenticated write policy. `TRUNCATE` is not constrained by row-level policies, so the table-level TRUNCATE grant remains a privilege over-grant, but this catalog query does not prove a PostgREST route can execute it.
+
+The `service_role` and table-owner `postgres` roles bypass RLS and have UPDATE/DELETE/TRUNCATE. A privileged service-role/table-owner path can therefore rewrite `created_at`; no non-internal timestamp trigger exists and `track_commit_timestamp=off`. The GitHub secret named `SUPABASE_KEY` is not inspectable here, so this audit does not claim which database role that secret represents.
+
+No row was changed, and there is no evidence that any historical quote row was altered. The correct conclusion is narrower: `created_at` is not database-enforced immutable against privileged roles; ordinary authenticated row-level write access was not demonstrated. Remediation remains owner-reviewed; no grants, policies, triggers, DDL or data were changed.

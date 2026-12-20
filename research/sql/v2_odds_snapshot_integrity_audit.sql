@@ -68,3 +68,22 @@ FROM information_schema.columns
 WHERE table_schema = 'public'
   AND table_name = 'odds_snapshots'
 ORDER BY ordinal_position;
+
+-- 6) Role-level RLS bypass and table privileges. This still reads catalog metadata only.
+SELECT
+    c.relname AS table_name,
+    owner.rolname AS table_owner,
+    owner.rolbypassrls AS owner_bypasses_rls,
+    role.rolname AS role_name,
+    role.rolbypassrls AS role_bypasses_rls,
+    has_table_privilege(role.rolname, c.oid, 'UPDATE') AS has_update,
+    has_table_privilege(role.rolname, c.oid, 'DELETE') AS has_delete,
+    has_table_privilege(role.rolname, c.oid, 'TRUNCATE') AS has_truncate
+FROM pg_class AS c
+JOIN pg_namespace AS n ON n.oid = c.relnamespace
+JOIN pg_roles AS owner ON owner.oid = c.relowner
+CROSS JOIN pg_roles AS role
+WHERE n.nspname = 'public'
+  AND c.relname = 'odds_snapshots'
+  AND role.rolname IN ('anon', 'authenticated', 'service_role', 'postgres')
+ORDER BY role.rolname;

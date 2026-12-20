@@ -16,7 +16,7 @@ def _sql_statements():
 
 def test_audit_sql_contains_only_select_statements():
     statements = _sql_statements()
-    assert len(statements) == 5
+    assert len(statements) == 6
     for statement in statements:
         assert re.match(r"^SELECT\b", statement, flags=re.IGNORECASE)
         without_literals = re.sub(r"'(?:''|[^'])*'", "''", statement)
@@ -36,6 +36,8 @@ def test_audit_queries_catalog_metadata_not_odds_rows():
     assert "pg_trigger" in source
     assert "information_schema.role_table_grants" in source
     assert "information_schema.columns" in source
+    assert "pg_roles" in source
+    assert "rolbypassrls" in source
     assert "has_table_privilege" in source
     assert "from public.odds_snapshots" not in source
 
@@ -85,3 +87,18 @@ def test_december_20_followup_records_only_pre_match_metadata_and_current_privil
         "no odds values or protected outcomes read",
     ):
         assert phrase in report
+
+
+
+def test_role_bypass_audit_distinguishes_authenticated_grants_from_service_role():
+    source = SQL_PATH.read_text(encoding="utf-8").lower()
+    assert "role.rolname in ('anon', 'authenticated', 'service_role', 'postgres')" in source
+    assert "role.rolbypassrls as role_bypasses_rls" in source
+    report = REPORT_PATH.read_text(encoding="utf-8").lower()
+    assert "role-bypass clarification" in report
+    assert "no authenticated policy exists" in report
+    assert "ordinary authenticated postgrest request" in report
+    assert "service_role" in report
+    assert "supabase_key" in report
+    assert "does not claim which database role that secret represents" in report
+    assert "no row was changed" in report
