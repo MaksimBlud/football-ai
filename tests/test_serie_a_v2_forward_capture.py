@@ -1432,6 +1432,23 @@ def test_source_first_skips_quote_read_when_collector_started_before_source_job_
     assert calls == ["parent"]
 
 
+def test_source_first_skips_saved_quote_read_when_no_pinned_collector_run_exists():
+    raw, metadata = make_source_archive()
+    calls = []
+    report = capture_forward_with_source_preflight(
+        metadata,
+        as_of_utc=NOW,
+        quote_capture_runs=[],
+        fetch_quotes=lambda: calls.append("quotes") or [quote()],
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=_fully_verified_parent,
+    )
+    assert report["quote_read_skipped"] is True
+    assert report["quotes_read_from_supabase"] == 0
+    assert report["v2_diagnostic_previews_captured"] == 0
+    assert calls == []
+
+
 def test_source_first_blocks_quote_outside_authenticated_collector_job_window():
     raw, metadata = make_source_archive()
     report = capture_forward_with_source_preflight(
