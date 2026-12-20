@@ -1338,6 +1338,29 @@ def test_discover_quote_capture_runs_uses_exact_successful_snapshot_job_and_scri
     ]
 
 
+def test_discover_quote_capture_runs_skips_default_denied_manual_job_without_blob_reads():
+    responses = _quote_collector_api_responses()
+    responses[1]["jobs"][0]["conclusion"] = "skipped"
+    calls = []
+
+    class Response:
+        def __init__(self, data):
+            self.data = data
+
+        def json(self):
+            return self.data
+
+    def get(url, headers, timeout, **kwargs):
+        calls.append(url)
+        return _stream_json_response(Response(responses.pop(0)), url=url)
+
+    assert discover_quote_capture_runs(token="synthetic-token", get=get) == []
+    assert calls == [
+        f"{forward_capture.GITHUB_API}/actions/workflows/{QUOTE_CAPTURE_WORKFLOW_FILE}/runs?per_page=100",
+        f"{forward_capture.GITHUB_API}/actions/runs/789/jobs?per_page=100",
+    ]
+
+
 def test_discover_quote_capture_runs_rejects_truncated_run_catalog_before_job_lookup():
     responses = [{"total_count": 2, "workflow_runs": [{"id": 789}]}]
     calls = []
