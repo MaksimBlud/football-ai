@@ -70,3 +70,37 @@ The most direct privilege concern is `authenticated` having TRUNCATE despite RLS
 - No production model artifact or frozen V2 parameter was changed.
 
 Do not apply a blanket RLS migration: RLS is already enabled. Any future privilege remediation must be owner-reviewed against the actual API/workflow access contract and performed as a separately authorized migration. This research branch intentionally does not propose or execute a grant change.
+
+
+## 2026-12-20 fresh SELECT-only confirmation
+
+The same metadata-only audit was rerun against the live project on 2026-12-20. The quote-table query selected only event identity and chronology columns (event_id, snapshot_time_utc, created_at, commence_time_utc) and returned aggregates; no odds prices, probabilities, scores, results, settlement fields, or protected 2026/27 target outcomes were selected.
+
+For public.odds_snapshots, league=SERIE_A:
+
+| Metric | 2026-12-20 observation |
+|---|---:|
+| Stored rows | 625 |
+| Distinct events | 63 |
+| Strict snapshot_time_utc < created_at < commence_time_utc rows | 620 |
+| snapshot_time_utc >= commence_time_utc rows | 5 |
+| created_at >= commence_time_utc rows | 5 |
+| created_at <= snapshot_time_utc rows | 0 |
+| created_at > audit clock rows | 0 |
+| Future events with a strict pre-kickoff quote | 0 |
+| Latest strict quote created_at | 2026-10-13 14:48:53.157404 UTC |
+
+The five rejected rows overlap exactly with both snapshot-at/after-kickoff and persistence-at/after-kickoff predicates. They are excluded from the strict pre-match cohort. No new future quote is available for original V2 forward capture.
+
+### Current access-control recheck
+
+- RLS remains enabled and FORCE RLS remains disabled.
+- authenticated still has effective SELECT, INSERT, UPDATE, DELETE, TRUNCATE and TRIGGER privileges on odds_snapshots.
+- anon still has no effective SELECT table privilege on odds_snapshots. The discovered anon reads upcoming product odds row policy does not itself grant a table privilege.
+- No non-internal trigger exists on odds_snapshots.
+- created_at remains NOT NULL with a now() default; this default is not an immutability guarantee.
+- The full column inventory still has no per-row source_run_id, source_artifact_id or source_sha256 receipt.
+
+This is a fresh confirmation of the previously documented storage-integrity concern, not proof that a PostgREST path can execute TRUNCATE and not a claim that any row was altered. It reinforces that created_at must not be treated as an immutable timestamp. Source-before-quote evidence must continue to be established by the separately verified source workflow/artifact and quote-row SHA, while the database privilege and timestamp-remediation question remains owner-reviewed.
+
+**Safety:** SELECT-only; no Supabase writes or DDL; no grants, policies, triggers or rows changed; no odds values or protected outcomes read; no paid provider calls; no production .pkl, candidate, V2 features/weights/lambdas, schedule or main change.
