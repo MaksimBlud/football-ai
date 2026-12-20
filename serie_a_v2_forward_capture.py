@@ -773,9 +773,15 @@ def _prepare_forward_capture_unchecked(
         if not parent_completed < quote_time:
             raise ValueError("source workflow finished after another quote")
         record["source_parent_completed_at_utc"] = parent_completed.isoformat()
-        record["quote_row_timestamp_order"] = (
-            "source_parent_completed < snapshot_time_utc < created_at < commence_time_utc"
-        )
+        if record.get("quote_capture_run_provenance") is not None:
+            record["quote_row_timestamp_order"] = (
+                "source_parent_completed < quote_job_started < snapshot_time_utc "
+                "< created_at < quote_job_completed < commence_time_utc"
+            )
+        else:
+            record["quote_row_timestamp_order"] = (
+                "source_parent_completed < snapshot_time_utc < created_at < commence_time_utc"
+            )
         if artifact_id not in cache:
             raw = load_archive(artifact_id)
             if not isinstance(raw, bytes) or not raw or len(raw) > MAX_ZIP_BYTES:
