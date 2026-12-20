@@ -714,8 +714,9 @@ def test_current_form_source_rejects_redirected_response_before_body_or_archive(
 
     redirected_response = RedirectedResponse()
 
-    def fake_get(url, *, timeout, allow_redirects, stream):
-        calls.append((url, timeout, allow_redirects, stream))
+    def fake_get(url, *, timeout, allow_redirects, stream, headers):
+        calls.append((url, timeout, allow_redirects, stream, headers))
+        assert headers == {"Accept-Encoding": "identity"}
         assert allow_redirects is False
         assert stream is True
         return redirected_response
@@ -733,7 +734,7 @@ def test_current_form_source_rejects_redirected_response_before_body_or_archive(
             history_fetch=forbidden_history,
         )
 
-    assert calls == [(CURRENT_URL, 30, False, True)]
+    assert calls == [(CURRENT_URL, 30, False, True, {"Accept-Encoding": "identity"})]
     assert redirected_response.closed is True
     assert not output_dir.exists()
 
@@ -761,8 +762,9 @@ def test_current_source_rejects_oversized_content_length_before_reading_body(tmp
 
     response = Response()
 
-    def fake_get(url, *, timeout, allow_redirects, stream):
-        calls.append((url, timeout, allow_redirects, stream))
+    def fake_get(url, *, timeout, allow_redirects, stream, headers):
+        calls.append((url, timeout, allow_redirects, stream, headers))
+        assert headers == {"Accept-Encoding": "identity"}
         return response
 
     output_dir = tmp_path / "oversized-content-length"
@@ -775,9 +777,40 @@ def test_current_source_rejects_oversized_content_length_before_reading_body(tmp
             history_fetch=lambda **_kwargs: pytest.fail("history download must not start"),
         )
 
-    assert calls == [(CURRENT_URL, 30, False, True)]
+    assert calls == [(CURRENT_URL, 30, False, True, {"Accept-Encoding": "identity"})]
     assert response.closed is True
     assert not output_dir.exists()
+
+
+@pytest.mark.parametrize(
+    ("body", "declared_length"),
+    [(b"abc", 2), (b"ab", 3)],
+)
+def test_current_source_rejects_content_length_mismatch_before_csv_parsing(body, declared_length):
+    class Response:
+        headers = {"Content-Length": str(declared_length)}
+
+        def iter_content(self, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield body
+
+    with pytest.raises(ValueError, match="Content-Length does not match received bytes"):
+        source_capture._read_bounded_response_body(
+            Response(), max_bytes=1024, label="current-season source"
+        )
+
+
+def test_current_source_rejects_non_identity_content_encoding_before_body_read():
+    class Response:
+        headers = {"Content-Encoding": "gzip"}
+
+        def iter_content(self, chunk_size):
+            pytest.fail("encoded body must be rejected before streaming")
+
+    with pytest.raises(ValueError, match="unsupported Content-Encoding"):
+        source_capture._read_bounded_response_body(
+            Response(), max_bytes=1024, label="current-season source"
+        )
 
 
 def test_current_source_rejects_oversized_chunked_body_at_first_excess_chunk(tmp_path):
@@ -807,8 +840,10 @@ def test_current_source_rejects_oversized_chunked_body_at_first_excess_chunk(tmp
 
     response = Response()
 
-    def fake_get(url, *, timeout, allow_redirects, stream):
-        assert (url, timeout, allow_redirects, stream) == (CURRENT_URL, 30, False, True)
+    def fake_get(url, *, timeout, allow_redirects, stream, headers):
+        assert (url, timeout, allow_redirects, stream, headers) == (
+            CURRENT_URL, 30, False, True, {"Accept-Encoding": "identity"}
+        )
         return response
 
     output_dir = tmp_path / "oversized-chunked-body"
