@@ -1362,7 +1362,7 @@ def test_discover_quote_capture_runs_rejects_truncated_run_catalog_before_job_lo
     "wrong_path",
     [path for _label, path, _expected_sha in QUOTE_CAPTURE_COMPONENTS],
 )
-def test_discover_quote_capture_runs_rejects_unpinned_collector_code_blob(wrong_path):
+def test_discover_quote_capture_runs_skips_successful_run_with_unpinned_collector_revision(wrong_path):
     responses = _quote_collector_api_responses(wrong_blob_path=wrong_path)
 
     class Response:
@@ -1375,8 +1375,9 @@ def test_discover_quote_capture_runs_rejects_unpinned_collector_code_blob(wrong_
     def get(url, headers, timeout, **kwargs):
         return _stream_json_response(Response(responses.pop(0)), url=url)
 
-    with pytest.raises(ValueError, match="quote capture"):
-        discover_quote_capture_runs(token="synthetic-token", get=get)
+    # A successful historical main run using a different collector revision is
+    # not admissible. It is skipped so it cannot hide a later exact pinned run.
+    assert discover_quote_capture_runs(token="synthetic-token", get=get) == []
 
 
 def test_source_first_binds_quote_row_to_verified_collector_job_and_sha():
