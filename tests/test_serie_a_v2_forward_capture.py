@@ -27,6 +27,7 @@ from serie_a_v2_forward_capture import (
     EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1,
     QUOTE_CAPTURE_WRITER_SCRIPT_PATH,
     EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1,
+    QUOTE_CAPTURE_COMPONENTS,
     discover_quote_capture_runs,
 )
 
@@ -1280,21 +1281,8 @@ def _quote_collector_api_responses(*, wrong_blob_path=None):
         "completed_at": "2026-10-14T06:45:00Z",
     }
     blobs = [
-        {
-            "path": QUOTE_CAPTURE_WORKFLOW_PATH,
-            "type": "file",
-            "sha": EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
-        },
-        {
-            "path": QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH,
-            "type": "file",
-            "sha": EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1,
-        },
-        {
-            "path": QUOTE_CAPTURE_WRITER_SCRIPT_PATH,
-            "type": "file",
-            "sha": EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1,
-        },
+        {"path": path, "type": "file", "sha": expected_sha}
+        for _label, path, expected_sha in QUOTE_CAPTURE_COMPONENTS
     ]
     if wrong_blob_path is not None:
         for blob in blobs:
@@ -1333,12 +1321,16 @@ def test_discover_quote_capture_runs_uses_exact_successful_snapshot_job_and_scri
     assert row["workflow_blob_sha1"] == EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1
     assert row["wrapper_script_blob_sha1"] == EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1
     assert row["writer_script_blob_sha1"] == EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1
+    assert row["component_blob_sha1"] == {
+        label: expected_sha for label, _path, expected_sha in QUOTE_CAPTURE_COMPONENTS
+    }
     assert calls == [
         f"{forward_capture.GITHUB_API}/actions/workflows/{QUOTE_CAPTURE_WORKFLOW_FILE}/runs?per_page=100",
         f"{forward_capture.GITHUB_API}/actions/runs/789/jobs?per_page=100",
-        f"{forward_capture.GITHUB_API}/contents/{QUOTE_CAPTURE_WORKFLOW_PATH}?ref={'c' * 40}",
-        f"{forward_capture.GITHUB_API}/contents/{QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH}?ref={'c' * 40}",
-        f"{forward_capture.GITHUB_API}/contents/{QUOTE_CAPTURE_WRITER_SCRIPT_PATH}?ref={'c' * 40}",
+        *[
+            f"{forward_capture.GITHUB_API}/contents/{component_path}?ref={'c' * 40}"
+            for _label, component_path, _expected_sha in QUOTE_CAPTURE_COMPONENTS
+        ],
     ]
 
 
@@ -1364,7 +1356,7 @@ def test_discover_quote_capture_runs_rejects_truncated_run_catalog_before_job_lo
 
 @pytest.mark.parametrize(
     "wrong_path",
-    [QUOTE_CAPTURE_WORKFLOW_PATH, QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH, QUOTE_CAPTURE_WRITER_SCRIPT_PATH],
+    [path for _label, path, _expected_sha in QUOTE_CAPTURE_COMPONENTS],
 )
 def test_discover_quote_capture_runs_rejects_unpinned_collector_code_blob(wrong_path):
     responses = _quote_collector_api_responses(wrong_blob_path=wrong_path)
@@ -1669,12 +1661,7 @@ def test_quote_capture_workflow_and_writer_script_blob_pins_match_exact_reposito
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
-    components = (
-        (QUOTE_CAPTURE_WORKFLOW_PATH, EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1),
-        (QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH, EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1),
-        (QUOTE_CAPTURE_WRITER_SCRIPT_PATH, EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1),
-    )
-    for relative_path, expected_sha in components:
+    for _label, relative_path, expected_sha in QUOTE_CAPTURE_COMPONENTS:
         data = (root / relative_path).read_bytes()
         actual_sha = hashlib.sha1(
             b"blob " + str(len(data)).encode() + b"\0" + data
