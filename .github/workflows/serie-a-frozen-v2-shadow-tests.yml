@@ -28,6 +28,7 @@ on:
       - research/v2-original-forward-quote-job-attestation-on-1209-20261220-run11
       - research/v2-current-form-collector-attestation-on-1218-20261220-run11
       - research/v2-manual-collector-default-deny-runtime-on-1220-20261220-run11
+      - research/v2-current-form-source-length-restack-on-1221-20261220-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
@@ -86,6 +87,7 @@ on:
   pull_request:
     branches:
       - main
+      - research/v2-manual-collector-default-deny-runtime-on-1220-20261220-run11
       - research/v2-workflow-live-access-hold-20261110-run11
       - research/v2-root-hold-restack-main-20261206-run11
       - research/v2-provider-rights-preflight-restack-on-1119-20261206-run11
