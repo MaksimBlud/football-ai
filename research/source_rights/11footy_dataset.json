@@ -1,0 +1,94 @@
+{
+  "schema_version": "MARKET_ANCHOR_1X2_V2_SOURCE_CANDIDATE_AUDIT_V1",
+  "candidate_id": "11FOOTY_DATASET",
+  "reviewed_at_utc": "2026-12-20T19:50:00Z",
+  "decision": "HOLD_NO_INTEGRATION",
+  "provider": {
+    "name": "11footy dataset",
+    "repository": "https://github.com/fm-devlab/11footy-dataset",
+    "vdf_format": "VDF 1",
+    "competition_file": "italy.serie-a"
+  },
+  "release_snapshot": {
+    "latest_tag": "11footy-2026-11-10",
+    "published_at_utc": "2026-11-11T00:13:37Z",
+    "latest_main_commit": "37db9c77c4509b9dcf4915b60b058cdeb1a6a772",
+    "latest_main_commit_at_utc": "2026-11-10T22:08:24Z",
+    "public_release_count_at_review": 1,
+    "asset_count": 41,
+    "serie_a_csv_asset_sha256": "58f473c1eba5bd7c291a6380dadd3aba8ae67a47d17b92828e6f9b5a3b50b0c6",
+    "serie_a_sqlite_asset_sha256": "bf9179e4ecb44afeea7c434c938730cf5aa714d17286996bafb4ddbe2fcfb09a",
+    "sha256sums_signature_asset_present": true,
+    "signing_key_fingerprint_documented": false,
+    "asset_bytes_downloaded_or_verified": false
+  },
+  "license": {
+    "name": "Creative Commons Attribution-NonCommercial 4.0 International",
+    "identifier": "CC-BY-NC-4.0",
+    "commercial_use_allowed": false,
+    "attribution_required": true,
+    "upstream_rights_separately_documented": false
+  },
+  "schema_coverage": {
+    "potentially_represented_original_v2_feature_families": [
+      "points_5",
+      "points_10",
+      "points_venue5",
+      "goals_for_5",
+      "goals_for_10",
+      "goals_against_5",
+      "goals_against_10",
+      "corners_for_5",
+      "corners_for_10",
+      "corners_against_5",
+      "corners_against_10",
+      "yellow_cards_5",
+      "yellow_cards_10",
+      "red_cards_5",
+      "red_cards_10",
+      "goals_for_venue5",
+      "goals_against_venue5",
+      "corners_for_venue5",
+      "corners_against_venue5"
+    ],
+    "exact_19_feature_coverage_verified": false,
+    "per_fixture_feature_completeness_reported": false,
+    "mapping_note": "Goals are represented in matches; team corners/cards in match_team_statistics; points can be derived from match results. This is schema-level potential only, not verified per-fixture coverage or parity with the frozen V2 builder."
+  },
+  "point_in_time_provenance": {
+    "provider_names_exposed_in_vdf": false,
+    "row_level_first_seen_timestamp": false,
+    "per_field_source_observed_timestamp": false,
+    "release_level_built_at_available": true,
+    "release_level_sha256_available": true,
+    "release_level_snapshot_before_quote_possible": true,
+    "release_snapshot_clock_is_not_upstream_field_first_seen": true,
+    "field_level_upstream_provenance_sufficient": false
+  },
+  "authorization": {
+    "automated_capture_allowed": false,
+    "frozen_v2_inference_allowed": false,
+    "ai_training_allowed": false,
+    "commercial_or_public_product_use_cleared": false,
+    "provider_issued_authorization_evidence": null
+  },
+  "safety": {
+    "api_calls": 0,
+    "dataset_downloads": 0,
+    "supabase_writes": 0,
+    "protected_2026_27_target_outcomes_read": false,
+    "model_inference": false,
+    "model_refit": false,
+    "production_artifact_changes": false,
+    "supabase_reads_for_candidate_audit": 0
+  },
+  "reason_codes": [
+    "CC_BY_NC_4_0_NONCOMMERCIAL_ONLY",
+    "UPSTREAM_PROVIDER_AND_REUSE_RIGHTS_UNVERIFIED",
+    "VDF_DOES_NOT_EXPOSE_PROVIDER_NAMES",
+    "NO_ROW_LEVEL_FIRST_SEEN_OR_PER_FIELD_SOURCE_CLOCK",
+    "ONLY_ONE_PUBLIC_RELEASE_FOUND_AS_OF_2026_12_20",
+    "EXACT_FROZEN_19_FEATURE_COVERAGE_NOT_VERIFIED",
+    "NO_DATASET_BYTES_DOWNLOADED_OR_OPENED"
+  ]
+}
