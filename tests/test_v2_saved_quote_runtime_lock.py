@@ -73,3 +73,21 @@ def test_all_live_original_v2_workflows_use_the_same_locked_runtime() -> None:
         assert "python -m pip install pandas numpy scipy scikit-learn requests supabase python-dotenv pytest" not in workflow
         assert 'MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED: "false"' in workflow
         assert "tests/test_v2_saved_quote_runtime_lock.py" in workflow
+
+
+def test_manual_paid_quote_collector_uses_locked_runtime_and_node24_actions() -> None:
+    paid = (ROOT / ".github" / "workflows" / "serie-a-odds-snapshots.yml").read_text(encoding="utf-8")
+    assert 'python-version: "3.11.18"' in paid
+    assert "cache-dependency-path: requirements/v2-core-py311.lock" in paid
+    assert "python -m pip install -r requirements/v2-core-py311.lock" in paid
+    assert "python -m pip check" in paid
+    assert "python -m pip freeze --all | sort" in paid
+    assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" in paid
+    assert "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0" in paid
+    assert "persist-credentials: false" in paid
+    assert "pip install pandas requests supabase python-dotenv" not in paid
+    assert "enable_paid_collection:" in paid
+    assert "default: false" in paid
+    assert "if: ${{ inputs.enable_paid_collection == true }}" in paid
+    assert "schedule:" not in paid
+    assert '".github/workflows/serie-a-odds-snapshots.yml"' in WORKFLOW.read_text(encoding="utf-8")

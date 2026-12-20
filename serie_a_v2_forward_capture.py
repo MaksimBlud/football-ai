@@ -48,7 +48,7 @@ LIVE_ACCESS_FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
 QUOTE_CAPTURE_WORKFLOW_FILE = "serie-a-odds-snapshots.yml"
 QUOTE_CAPTURE_WORKFLOW_PATH = ".github/workflows/serie-a-odds-snapshots.yml"
 QUOTE_CAPTURE_WORKFLOW_NAME = "Serie A Odds Snapshots"
-EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1 = "1ae42b8b0eefd62e5b162797107d0278832c0b93"
+EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1 = "61d374de6f4ad2c70595900e9cc105e8579100ad"
 QUOTE_CAPTURE_JOB_NAME = "snapshot"
 QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH = "scheduled_serie_a_odds_snapshot.py"
 EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1 = "34f3e96150d379e5aa3ca2fa84c772dc979359a3"
@@ -327,8 +327,13 @@ def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
             or job.get("head_sha") != head_sha
         ):
             raise ValueError("quote capture snapshot job identity mismatch")
-        if job.get("status") != "completed" or job.get("conclusion") != "success":
-            raise ValueError("successful quote workflow lacks a successful snapshot job")
+        if job.get("status") != "completed":
+            raise ValueError("quote capture snapshot job did not complete")
+        if job.get("conclusion") != "success":
+            # A default-denied manual dispatch may complete with its paid job
+            # skipped. That is not a collector run; ignore it without reading
+            # component blobs or saved quote rows.
+            continue
         job_id = job.get("id")
         if type(job_id) is not int or job_id <= 0:
             raise ValueError("quote capture snapshot job has an invalid id")

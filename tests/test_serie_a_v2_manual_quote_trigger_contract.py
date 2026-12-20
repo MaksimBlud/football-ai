@@ -96,3 +96,25 @@ def test_current_form_source_capture_and_forward_preview_never_trigger_paid_odds
     assert 'workflow_dispatch:' in forward
     assert 'push:' in forward
     assert '"serie_a_v2_current_form_forward_capture.py"' in forward
+
+
+def test_paid_quote_collector_requires_explicit_single_run_opt_in_by_default():
+    paid = PAID.read_text(encoding="utf-8")
+    assert "workflow_dispatch:" in paid
+    assert "enable_paid_collection:" in paid
+    assert "default: false" in paid
+    assert "if: ${{ inputs.enable_paid_collection == true }}" in paid
+    assert "schedule:" not in paid
+    assert "workflow_run:" not in paid
+    assert "push:" not in paid
+    job_header = paid.split("jobs:", 1)[1].split("steps:", 1)[0]
+    assert "THE_ODDS_API_KEY" not in job_header
+    assert "SUPABASE_URL" not in job_header
+    assert "SUPABASE_KEY" not in job_header
+    for step in (
+        "Check required secrets",
+        "Protect provider hard reserve",
+        "Run adaptive Serie A snapshot check",
+    ):
+        assert f"- name: {step}" in paid
+    assert "PASS: Serie A remains MARKET_ONLY" in paid
