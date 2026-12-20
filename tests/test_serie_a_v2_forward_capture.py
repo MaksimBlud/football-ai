@@ -37,6 +37,7 @@ def _stream_json_response(response, *, url):
     response.status_code = 200
     response.url = url
     response.history = []
+    response.raise_for_status = lambda: None
     response.headers = {
         "Content-Length": str(len(body)),
         "Content-Type": "application/json",
