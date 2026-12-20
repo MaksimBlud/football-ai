@@ -20,6 +20,14 @@ from serie_a_v2_forward_capture import (
     ARTIFACT_NAME, ARCHIVE_REPORT, SOURCE_DIR,
     discover_archives, prepare_forward_capture, verify_source_run,
     capture_forward_with_source_preflight, SOURCE_WORKFLOW_PATH,
+    QUOTE_CAPTURE_WORKFLOW_FILE, QUOTE_CAPTURE_WORKFLOW_PATH,
+    QUOTE_CAPTURE_WORKFLOW_NAME, QUOTE_CAPTURE_JOB_NAME,
+    EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
+    QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH,
+    EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1,
+    QUOTE_CAPTURE_WRITER_SCRIPT_PATH,
+    EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1,
+    discover_quote_capture_runs,
 )
 
 
@@ -120,6 +128,48 @@ def fake_verified_parent_run(archive, quote_time):
     assert quote_time.tzinfo is not None
     return {"run_completed_at_utc": "2026-10-13T15:01:00Z",
             "workflow_path": SOURCE_WORKFLOW_PATH, "run_id": 456}
+
+
+def quote_capture_run(
+    *, started="2026-10-14T05:30:00Z",
+    completed="2026-10-14T06:45:00Z",
+):
+    return {
+        "run_id": 789,
+        "run_attempt": 1,
+        "head_sha": "c" * 40,
+        "workflow_path": QUOTE_CAPTURE_WORKFLOW_PATH,
+        "workflow_name": QUOTE_CAPTURE_WORKFLOW_NAME,
+        "workflow_blob_sha1": EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
+        "wrapper_script_path": QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH,
+        "wrapper_script_blob_sha1": EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1,
+        "writer_script_path": QUOTE_CAPTURE_WRITER_SCRIPT_PATH,
+        "writer_script_blob_sha1": EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1,
+        "head_branch": "main",
+        "event": "workflow_dispatch",
+        "status": "completed",
+        "conclusion": "success",
+        "run_created_at": parse_utc("2026-10-14T05:20:00Z"),
+        "run_started_at": parse_utc("2026-10-14T05:25:00Z"),
+        "job_id": 456,
+        "job_name": QUOTE_CAPTURE_JOB_NAME,
+        "job_run_attempt": 1,
+        "job_head_sha": "c" * 40,
+        "job_created_at": parse_utc("2026-10-14T05:29:00Z"),
+        "job_started_at": parse_utc(started),
+        "job_completed_at": parse_utc(completed),
+    }
+
+
+def _fully_verified_parent(
+    archive, quote_time, completed="2026-10-13T15:01:00Z"
+):
+    return {
+        "run_id": archive["run_id"],
+        "run_head_sha": archive["head_sha"],
+        "workflow_path": SOURCE_WORKFLOW_PATH,
+        "run_completed_at_utc": completed,
+    }
 
 
 
@@ -569,7 +619,9 @@ def test_source_first_preflight_verifies_parent_and_exact_zip_before_quote_read(
 
     def prepare(quotes, archives, **kwargs):
         events.append("prepare")
-        assert quotes == [quote()]
+        assert len(quotes) == 1
+        assert {k: v for k, v in quotes[0].items() if k != "_verified_quote_capture_run"} == quote()
+        assert quotes[0]["_verified_quote_capture_run"]["job_id"] == 456
         assert len(archives) == 1
         assert archives[0]["verified_parent_completed_at_utc"] == parse_utc(parent["run_completed_at_utc"]).isoformat()
         assert kwargs["load_archive"](123) == raw
@@ -594,6 +646,7 @@ def test_source_first_preflight_verifies_parent_and_exact_zip_before_quote_read(
     report = capture_forward_with_source_preflight(
         [metadata],
         as_of_utc=NOW,
+        quote_capture_runs=[quote_capture_run()],
         fetch_quotes=fetch_quotes,
         load_archive=load_archive,
         verify_parent_run=verify_parent,
@@ -690,6 +743,11 @@ def test_main_uses_source_first_helper_and_keeps_supabase_quote_reader_lazy(monk
     )
     monkeypatch.setattr(
         forward_capture,
+        "discover_quote_capture_runs",
+        lambda *, token: events.append("discover_quote_runs") or [quote_capture_run()],
+    )
+    monkeypatch.setattr(
+        forward_capture,
         "fetch_saved_upcoming_serie_a_quotes",
         lambda client, *, now, _authorization=None: (
             events.append("read_saved_quotes")
@@ -700,6 +758,7 @@ def test_main_uses_source_first_helper_and_keeps_supabase_quote_reader_lazy(monk
 
     def fake_source_first(archives, **kwargs):
         assert archives == []
+        assert kwargs["quote_capture_runs"] == [quote_capture_run()]
         events.append("source_first_helper")
         assert callable(kwargs["fetch_quotes"])
         quotes = kwargs["fetch_quotes"]()
@@ -710,6 +769,10 @@ def test_main_uses_source_first_helper_and_keeps_supabase_quote_reader_lazy(monk
             "future_quotes_checked": 0,
             "v2_diagnostic_previews_captured": 0,
             "blocked_no_prior_source": 0,
+            "quote_capture_run_provenance_required": True,
+            "quote_capture_runs_verified_after_source": 1,
+            "quotes_read_from_supabase": 0,
+            "quotes_blocked_without_verified_capture_run": 0,
             "eligible_for_frozen_prospective_cohort": False,
             "paid_provider_calls": 0,
             "supabase_writes": 0,
@@ -723,6 +786,7 @@ def test_main_uses_source_first_helper_and_keeps_supabase_quote_reader_lazy(monk
     assert events == [
         "rights_preflight",
         "discover_source_metadata",
+        "discover_quote_runs",
         "source_first_helper",
         "read_saved_quotes",
     ]
@@ -1183,3 +1247,435 @@ def test_original_forward_metadata_rejects_invalid_json_and_closes():
     with pytest.raises(ValueError, match="not valid UTF-8 JSON"):
         forward_capture._github_json(url, token="synthetic-token", get=lambda *_args, **_kwargs: response)
     assert response.closed is True
+
+
+def _quote_collector_api_responses(*, wrong_blob_path=None):
+    run = {
+        "id": 789,
+        "run_attempt": 1,
+        "name": QUOTE_CAPTURE_WORKFLOW_NAME,
+        "path": QUOTE_CAPTURE_WORKFLOW_PATH,
+        "head_branch": "main",
+        "head_sha": "c" * 40,
+        "event": "workflow_dispatch",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-10-14T05:20:00Z",
+        "run_started_at": "2026-10-14T05:25:00Z",
+        "updated_at": "2026-10-14T07:30:00Z",
+    }
+    job = {
+        "id": 456,
+        "run_id": 789,
+        "run_attempt": 1,
+        "workflow_name": QUOTE_CAPTURE_WORKFLOW_NAME,
+        "name": QUOTE_CAPTURE_JOB_NAME,
+        "head_branch": "main",
+        "head_sha": "c" * 40,
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-10-14T05:29:00Z",
+        "started_at": "2026-10-14T05:30:00Z",
+        "completed_at": "2026-10-14T06:45:00Z",
+    }
+    blobs = [
+        {
+            "path": QUOTE_CAPTURE_WORKFLOW_PATH,
+            "type": "file",
+            "sha": EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
+        },
+        {
+            "path": QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH,
+            "type": "file",
+            "sha": EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1,
+        },
+        {
+            "path": QUOTE_CAPTURE_WRITER_SCRIPT_PATH,
+            "type": "file",
+            "sha": EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1,
+        },
+    ]
+    if wrong_blob_path is not None:
+        for blob in blobs:
+            if blob["path"] == wrong_blob_path:
+                blob["sha"] = "0" * 40
+    return [
+        {"total_count": 1, "workflow_runs": [run]},
+        {"total_count": 1, "jobs": [job]},
+        *blobs,
+    ]
+
+
+def test_discover_quote_capture_runs_uses_exact_successful_snapshot_job_and_script_blobs():
+    responses = _quote_collector_api_responses()
+    calls = []
+
+    class Response:
+        def __init__(self, data):
+            self.data = data
+
+        def json(self):
+            return self.data
+
+    def get(url, headers, timeout, **kwargs):
+        calls.append(url)
+        return _stream_json_response(Response(responses.pop(0)), url=url)
+
+    rows = discover_quote_capture_runs(token="synthetic-token", get=get)
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["run_id"] == 789
+    assert row["job_id"] == 456
+    assert row["job_name"] == "snapshot"
+    assert row["job_started_at"] == parse_utc("2026-10-14T05:30:00Z")
+    assert row["job_completed_at"] == parse_utc("2026-10-14T06:45:00Z")
+    assert row["workflow_blob_sha1"] == EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1
+    assert row["wrapper_script_blob_sha1"] == EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1
+    assert row["writer_script_blob_sha1"] == EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1
+    assert calls == [
+        f"{forward_capture.GITHUB_API}/actions/workflows/{QUOTE_CAPTURE_WORKFLOW_FILE}/runs?per_page=100",
+        f"{forward_capture.GITHUB_API}/actions/runs/789/jobs?per_page=100",
+        f"{forward_capture.GITHUB_API}/contents/{QUOTE_CAPTURE_WORKFLOW_PATH}?ref={'c' * 40}",
+        f"{forward_capture.GITHUB_API}/contents/{QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH}?ref={'c' * 40}",
+        f"{forward_capture.GITHUB_API}/contents/{QUOTE_CAPTURE_WRITER_SCRIPT_PATH}?ref={'c' * 40}",
+    ]
+
+
+def test_discover_quote_capture_runs_rejects_truncated_run_catalog_before_job_lookup():
+    responses = [{"total_count": 2, "workflow_runs": [{"id": 789}]}]
+    calls = []
+
+    class Response:
+        def __init__(self, data):
+            self.data = data
+
+        def json(self):
+            return self.data
+
+    def get(url, headers, timeout, **kwargs):
+        calls.append(url)
+        return _stream_json_response(Response(responses.pop(0)), url=url)
+
+    with pytest.raises(ValueError, match="run list is malformed or truncated"):
+        discover_quote_capture_runs(token="synthetic-token", get=get)
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "wrong_path",
+    [QUOTE_CAPTURE_WORKFLOW_PATH, QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH, QUOTE_CAPTURE_WRITER_SCRIPT_PATH],
+)
+def test_discover_quote_capture_runs_rejects_unpinned_collector_code_blob(wrong_path):
+    responses = _quote_collector_api_responses(wrong_blob_path=wrong_path)
+
+    class Response:
+        def __init__(self, data):
+            self.data = data
+
+        def json(self):
+            return self.data
+
+    def get(url, headers, timeout, **kwargs):
+        return _stream_json_response(Response(responses.pop(0)), url=url)
+
+    with pytest.raises(ValueError, match="quote capture"):
+        discover_quote_capture_runs(token="synthetic-token", get=get)
+
+
+def test_source_first_binds_quote_row_to_verified_collector_job_and_sha():
+    raw, metadata = make_source_archive()
+    quote_row = quote()
+    report = capture_forward_with_source_preflight(
+        metadata,
+        as_of_utc=NOW,
+        quote_capture_runs=[quote_capture_run()],
+        fetch_quotes=lambda: [quote_row],
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=lambda archive, quote_time: _fully_verified_parent(archive, quote_time),
+    )
+    row = report["rows"][0]
+    expected_sha = forward_capture._quote_row_sha256(quote_row)
+    assert report["quote_capture_run_provenance_required"] is True
+    assert report["quote_capture_runs_verified_after_source"] == 1
+    assert report["quotes_read_from_supabase"] == 1
+    assert report["quotes_blocked_without_verified_capture_run"] == 0
+    assert report["quote_read_skipped"] is False
+    assert row["quote_row_sha256"] == expected_sha
+    assert row["quote_capture_run_provenance"]["quote_row_sha256"] == expected_sha
+    assert row["quote_capture_run_provenance"]["job_id"] == 456
+    assert row["quote_row_timestamp_order"] == (
+        "source_parent_completed < quote_job_started < snapshot_time_utc "
+        "< created_at < quote_job_completed < commence_time_utc"
+    )
+    assert report["paid_provider_calls"] == report["supabase_writes"] == 0
+
+
+def test_source_first_skips_quote_read_when_collector_started_before_source_job_completed():
+    raw, metadata = make_source_archive()
+    calls = []
+
+    def late_parent(archive, quote_time):
+        calls.append("parent")
+        return _fully_verified_parent(
+            archive, quote_time, completed="2026-10-14T05:31:00Z"
+        )
+
+    report = capture_forward_with_source_preflight(
+        metadata,
+        as_of_utc=NOW,
+        quote_capture_runs=[quote_capture_run(started="2026-10-14T05:30:00Z")],
+        fetch_quotes=lambda: calls.append("quotes") or [quote()],
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=late_parent,
+    )
+    assert report["quote_read_skipped"] is True
+    assert report["quotes_read_from_supabase"] == 0
+    assert report["quote_capture_runs_verified_after_source"] == 0
+    assert calls == ["parent"]
+
+
+def test_source_first_blocks_quote_outside_authenticated_collector_job_window():
+    raw, metadata = make_source_archive()
+    report = capture_forward_with_source_preflight(
+        metadata,
+        as_of_utc=NOW,
+        quote_capture_runs=[quote_capture_run(started="2026-10-14T06:01:00Z")],
+        fetch_quotes=lambda: [quote()],
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=_fully_verified_parent,
+    )
+    assert report["quotes_read_from_supabase"] == 1
+    assert report["quotes_blocked_without_verified_capture_run"] == 1
+    assert report["v2_diagnostic_previews_captured"] == 0
+    assert report["blocked_quote_rows"][0]["status"] == "NO_VERIFIED_QUOTE_CAPTURE_RUN"
+    assert report["rows"] == []
+
+
+def test_source_first_uses_snapshot_job_completed_at_not_workflow_updated_at():
+    raw, metadata = make_source_archive()
+    late_quote = quote("2026-10-14T06:45:30Z")
+    report = capture_forward_with_source_preflight(
+        metadata,
+        as_of_utc=NOW,
+        quote_capture_runs=[quote_capture_run(completed="2026-10-14T06:45:00Z")],
+        fetch_quotes=lambda: [late_quote],
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=_fully_verified_parent,
+    )
+    assert report["quotes_read_from_supabase"] == 1
+    assert report["quotes_blocked_without_verified_capture_run"] == 1
+    assert report["v2_diagnostic_previews_captured"] == 0
+    assert report["blocked_quote_rows"][0]["status"] == "NO_VERIFIED_QUOTE_CAPTURE_RUN"
+
+
+def test_source_first_rejects_unpinned_quote_workflow_before_archive_download_or_quote_read():
+    raw, metadata = make_source_archive()
+    run = quote_capture_run()
+    run["workflow_blob_sha1"] = "0" * 40
+    calls = []
+
+    with pytest.raises(ValueError, match="quote capture workflow YAML blob"):
+        capture_forward_with_source_preflight(
+            metadata,
+            as_of_utc=NOW,
+            quote_capture_runs=[run],
+            fetch_quotes=lambda: calls.append("quotes") or [quote()],
+            load_archive=lambda _artifact_id: calls.append("archive") or raw,
+            verify_parent_run=lambda archive, quote_time: (
+                calls.append("parent") or _fully_verified_parent(archive, quote_time)
+            ),
+        )
+    assert calls == ["parent"]
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("away_team", "Roma"),
+        ("commence_time_utc", "2026-10-21T18:00:00Z"),
+    ],
+)
+def test_original_forward_rejects_conflicting_event_id_before_archive_io_or_output(
+    field, value, tmp_path
+):
+    raw, metadata = make_source_archive()
+    first = quote()
+    conflicting = quote("2026-10-14T06:30:00Z")
+    conflicting[field] = value
+    calls = []
+    output_dir = tmp_path / "must-not-be-created"
+
+    with pytest.raises(ValueError, match="conflicting forward fixture identity for event_id"):
+        prepare_forward_capture(
+            [first, conflicting],
+            metadata,
+            as_of_utc=NOW,
+            load_archive=lambda _artifact_id: calls.append("download") or raw,
+            verify_parent_run=lambda archive, quote_time: (
+                calls.append("parent") or fake_verified_parent_run(archive, quote_time)
+            ),
+            write_archives_to=output_dir,
+        )
+    assert calls == []
+    assert not output_dir.exists()
+
+
+def test_original_forward_rejects_identical_home_away_before_archive_io():
+    raw, metadata = make_source_archive()
+    item = quote()
+    item["away_team"] = item["home_team"]
+    calls = []
+    with pytest.raises(ValueError, match="identical home/away team identities"):
+        prepare_forward_capture(
+            [item],
+            metadata,
+            as_of_utc=NOW,
+            load_archive=lambda _artifact_id: calls.append("download") or raw,
+            verify_parent_run=lambda archive, quote_time: (
+                calls.append("parent") or fake_verified_parent_run(archive, quote_time)
+            ),
+        )
+    assert calls == []
+
+
+def test_original_forward_allows_multiple_snapshots_for_one_unchanged_fixture():
+    raw, metadata = make_source_archive()
+    first = quote()
+    second = quote("2026-10-14T06:30:00Z")
+    calls = []
+    report = prepare_forward_capture(
+        [first, second],
+        metadata,
+        as_of_utc=NOW,
+        load_archive=lambda _artifact_id: calls.append("archive") or raw,
+        verify_parent_run=lambda archive, quote_time: (
+            calls.append("parent") or fake_verified_parent_run(archive, quote_time)
+        ),
+    )
+    assert calls == ["parent", "archive"]
+    assert report["quotes_seen"] == 2
+    assert report["future_quotes_checked"] == 2
+    assert report["v2_diagnostic_previews_captured"] == 2
+
+
+@pytest.mark.parametrize("field", ["event_id", "home_team", "away_team"])
+def test_original_forward_rejects_missing_fixture_identity_before_archive_io_or_output(
+    field, tmp_path
+):
+    raw, metadata = make_source_archive()
+    item = quote()
+    item[field] = " "
+    calls = []
+    output_dir = tmp_path / "must-not-be-created"
+    with pytest.raises(ValueError, match="forward quote fixture identity is incomplete"):
+        prepare_forward_capture(
+            [item],
+            metadata,
+            as_of_utc=NOW,
+            load_archive=lambda _artifact_id: calls.append("download") or raw,
+            verify_parent_run=lambda archive, quote_time: (
+                calls.append("parent") or fake_verified_parent_run(archive, quote_time)
+            ),
+            write_archives_to=output_dir,
+        )
+    assert calls == []
+    assert not output_dir.exists()
+
+
+def test_original_forward_rejects_duplicate_exact_event_snapshot_before_archive_io_or_output(
+    tmp_path
+):
+    raw, metadata = make_source_archive()
+    item = quote()
+    duplicate = dict(item)
+    calls = []
+    output_dir = tmp_path / "must-not-be-created"
+    with pytest.raises(ValueError, match="duplicate saved quote observation"):
+        prepare_forward_capture(
+            [item, duplicate],
+            metadata,
+            as_of_utc=NOW,
+            load_archive=lambda _artifact_id: calls.append("download") or raw,
+            verify_parent_run=lambda archive, quote_time: (
+                calls.append("parent") or fake_verified_parent_run(archive, quote_time)
+            ),
+            write_archives_to=output_dir,
+        )
+    assert calls == []
+    assert not output_dir.exists()
+
+
+def test_source_first_rejects_conflicting_event_id_after_quote_read_before_feature_construction(
+    monkeypatch, tmp_path
+):
+    raw, metadata = make_source_archive()
+    first = quote()
+    conflicting = quote("2026-10-14T06:30:00Z")
+    conflicting["away_team"] = "Roma"
+    calls = []
+    output_dir = tmp_path / "must-not-be-created"
+
+    def verify_parent(archive, quote_time):
+        calls.append("parent")
+        return _fully_verified_parent(archive, quote_time)
+
+    def load_archive(artifact_id):
+        calls.append("archive")
+        assert artifact_id == metadata[0]["artifact_id"]
+        return raw
+
+    def fetch_quotes():
+        calls.append("quotes")
+        return [first, conflicting]
+
+    monkeypatch.setattr(
+        forward_capture,
+        "make_report",
+        lambda *_args, **_kwargs: pytest.fail(
+            "conflicting event identity must stop before feature construction"
+        ),
+    )
+    with pytest.raises(ValueError, match="conflicting forward fixture identity for event_id"):
+        capture_forward_with_source_preflight(
+            metadata,
+            as_of_utc=NOW,
+            quote_capture_runs=[quote_capture_run()],
+            fetch_quotes=fetch_quotes,
+            load_archive=load_archive,
+            verify_parent_run=verify_parent,
+            write_archives_to=output_dir,
+        )
+    assert calls == ["parent", "archive", "quotes"]
+    assert not output_dir.exists()
+
+
+def test_original_forward_cli_discovers_quote_capture_runs_before_source_preflight():
+    from pathlib import Path
+
+    source = (
+        Path(__file__).resolve().parents[1] / "serie_a_v2_forward_capture.py"
+    ).read_text(encoding="utf-8")
+    main = source.split("def main()", 1)[1]
+    assert main.index("discover_archives(token=token)") < main.index(
+        "discover_quote_capture_runs(token=token)"
+    )
+    assert main.index("discover_quote_capture_runs(token=token)") < main.index(
+        "capture_forward_with_source_preflight("
+    )
+
+
+def test_quote_capture_workflow_and_writer_script_blob_pins_match_exact_repository_bytes():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    components = (
+        (QUOTE_CAPTURE_WORKFLOW_PATH, EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1),
+        (QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH, EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1),
+        (QUOTE_CAPTURE_WRITER_SCRIPT_PATH, EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1),
+    )
+    for relative_path, expected_sha in components:
+        data = (root / relative_path).read_bytes()
+        actual_sha = hashlib.sha1(
+            b"blob " + str(len(data)).encode() + b"\0" + data
+        ).hexdigest()
+        assert actual_sha == expected_sha, relative_path
