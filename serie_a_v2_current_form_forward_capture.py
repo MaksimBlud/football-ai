@@ -1267,7 +1267,11 @@ def prepare_forward_capture(
             })
             continue
         preview = preview_report["previews"][0]
-        preview["shadow_evidence_status"] = "SOURCE_ARCHIVE_AND_PARENT_RUN_VERIFIED_BEFORE_QUOTE"
+        preview["shadow_evidence_status"] = (
+            "SOURCE_AND_QUOTE_COLLECTOR_JOBS_VERIFIED_BEFORE_QUOTE"
+            if quote_run is not None
+            else "SOURCE_ARCHIVE_AND_PARENT_RUN_VERIFIED_BEFORE_QUOTE"
+        )
         preview["eligible_for_frozen_prospective_cohort"] = False
         preview["eligible_for_current_form_forward_shadow"] = True
         preview["eligible_for_product_publication"] = False
@@ -1294,7 +1298,15 @@ def prepare_forward_capture(
             "quote_capture_job_id": quote_run["job_id"] if quote_run else None,
             "quote_capture_job_started_at_utc": quote_run["job_started_at"].isoformat() if quote_run else None,
             "quote_capture_job_completed_at_utc": quote_run["job_completed_at"].isoformat() if quote_run else None,
-            "quote_row_timestamp_order": "source_parent_completed < snapshot_time_utc <= created_at < commence_time_utc",
+            "quote_capture_component_blob_sha1": (
+                dict(quote_run["component_blob_sha1"]) if quote_run else None
+            ),
+            "quote_row_timestamp_order": (
+                "source_parent_completed < quote_job_started < snapshot_time_utc "
+                "< created_at < quote_job_completed < commence_time_utc"
+                if quote_run is not None
+                else "source_parent_completed < snapshot_time_utc <= created_at < commence_time_utc"
+            ),
             "quote_row_sha256": _quote_row_sha256(quote),
             "historical_match_rows": source_meta["historical_match_rows"],
             "current_season_history_rows": source_meta["current_season_history_rows"],
@@ -1393,6 +1405,7 @@ def main() -> None:
     # Authenticate the latest source artifact and parent before quote-run discovery
     # or saved-quote access. Only this preverified source artifact can be used below.
     quote_capture_runs = []
+    discovered_quote_runs = []
     quotes = []
     current_gate_identities = None
     quote_read_skipped = True
@@ -1417,9 +1430,11 @@ def main() -> None:
             source_parent_completed = parse_utc(preverified_parent["run_completed_at_utc"])
             # GitHub run/job metadata is free and read-only. The shared helper
             # never dispatches the paid quote collector or calls The Odds API.
-            discovered_runs = discover_quote_capture_runs(token=token)
+            discovered_quote_runs = _validated_quote_capture_runs(
+                discover_quote_capture_runs(token=token)
+            )
             quote_capture_runs = [
-                run for run in discovered_runs
+                run for run in discovered_quote_runs
                 if source_parent_completed < run["job_started_at"] <= now
                 and run["job_completed_at"] <= now
             ]
@@ -1460,6 +1475,7 @@ def main() -> None:
     report["quote_read_skipped"] = quote_read_skipped
     report["quote_read_skip_reason"] = quote_read_skip_reason
     report["quotes_read_from_supabase"] = len(quotes)
+    report["quote_capture_runs_discovered"] = len(discovered_quote_runs)
     report["quote_capture_runs_verified_after_source"] = len(quote_capture_runs)
     report["quote_capture_run_ids"] = [run["run_id"] for run in quote_capture_runs]
     report["quote_read_mode"] = "SAVED_SUPABASE_QUOTES_WITH_AUTHENTICATED_COLLECTOR_JOB"
