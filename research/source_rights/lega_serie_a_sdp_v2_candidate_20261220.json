@@ -24,7 +24,13 @@
     "commercial_use_permission": false,
     "written_provider_permission_obtained": false,
     "upstream_opta_rights_chain_verified": false,
-    "legal_conclusion_claimed": false
+    "legal_conclusion_claimed": false,
+    "current_2025_26_2026_27_license_document_reviewed": true,
+    "current_2025_26_2026_27_license_document_url": "https://img.legaseriea.it/vimages/68873873/Contratto%20di%20Licenza%20Pacchetto%20non%20esclusivo%20stagioni%202025-26%20e%202026-27.pdf",
+    "current_season_reserved_data_commercialization_clause": true,
+    "current_season_scouting_data_package_listed": true,
+    "current_season_scouting_data_package_scope": "licensed B2B database with player, club and event statistics plus tactical-camera tracking; access restricted to professional clients in the football industry",
+    "current_season_package_is_public_api_permission": false
   },
   "repository_documentation": {
     "repository_url": "https://github.com/DanielTomaro13/football-invincibles",
@@ -114,6 +120,7 @@
   ],
   "official_sources": [
     "https://img.legaseriea.it/vimages/64ca8e48/INTERNATIONAL%20MEDIA%20RIGHTS_GENERAL%20TERMS%20AND%20CONDITIONS%20OF%20THE%20LICENSE%20AGREEMENT.pdf",
-    "https://img.legaseriea.it/vimages/64cd3abd/SPORTS%20BETTING%20AND%20DATA%20RIGHTS_GENERAL%20TERMS%20AND%20CONDITIONS%20OF%20THE%20LICENSE%20AGREEMENT.pdf"
+    "https://img.legaseriea.it/vimages/64cd3abd/SPORTS%20BETTING%20AND%20DATA%20RIGHTS_GENERAL%20TERMS%20AND%20CONDITIONS%20OF%20THE%20LICENSE%20AGREEMENT.pdf",
+    "https://img.legaseriea.it/vimages/68873873/Contratto%20di%20Licenza%20Pacchetto%20non%20esclusivo%20stagioni%202025-26%20e%202026-27.pdf"
   ]
 }

@@ -12,6 +12,12 @@ The official Lega Serie A Media Rights General Terms and Conditions (released 20
 
 A separate official Sports Betting and Data Rights agreement identifies “Data, Tracking Data and editorial products” among rights expressly reserved by Lega Serie A. These documents are license agreements, not a standalone public API policy; this audit does not make a legal determination that every response from the public endpoint is covered by them. However, the reviewed public API documentation contains no data licence or provider-issued permission for automated capture, private retention, internal model inference, AI training, or commercial use. The conservative decision is therefore HOLD pending written permission and an identified upstream rights chain.
 
+## Current 2025/26–2026/27 official package evidence
+
+A second official Lega Serie A document, a non-exclusive licence agreement for the 2025/26 and 2026/27 seasons, is directly relevant to the current season. Its reserved-rights section says Lega may create and commercialise any type of data relating to matches, competitions, clubs and players, including metadata, data feeds and statistics, and offers those data to the market separately. The same document describes a “SCOUTING DATA” package as a licensed B2B database containing player, club and event statistics and tactical-camera tracking, restricted to professional clients in the football industry.
+
+This is a specific licence agreement for a licensee, not a public API policy and not proof that every response from the SDP endpoint is covered by that agreement. It nevertheless confirms that current-season Serie A event statistics are treated by Lega as a separately commercialised/licensed data product. No equivalent public licence or permission for the reverse-engineered endpoint was found. The source therefore remains on HOLD.
+
 ## What the third-party documentation establishes
 
 The independent repository [football-invincibles](https://github.com/DanielTomaro13/football-invincibles) describes the source as a reverse-engineered, unauthenticated Lega Serie A “SDP” API and says the underlying statistics are Opta.

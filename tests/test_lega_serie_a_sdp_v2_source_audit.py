@@ -117,5 +117,19 @@ class LegaSerieASdpV2SourceAuditTests(unittest.TestCase):
         self.assertIn("HOLD", self.report)
 
 
+    def test_current_2025_26_2026_27_official_package_is_not_public_api_permission(self):
+        rights = self.audit["rights"]
+        self.assertTrue(rights["current_2025_26_2026_27_license_document_reviewed"])
+        self.assertTrue(rights["current_season_reserved_data_commercialization_clause"])
+        self.assertTrue(rights["current_season_scouting_data_package_listed"])
+        self.assertFalse(rights["current_season_package_is_public_api_permission"])
+        self.assertIn("licensed B2B database", rights["current_season_scouting_data_package_scope"])
+        self.assertIn(
+            "https://img.legaseriea.it/vimages/68873873/Contratto%20di%20Licenza%20Pacchetto%20non%20esclusivo%20stagioni%202025-26%20e%202026-27.pdf",
+            self.audit["official_sources"],
+        )
+        self.assertIn("Current 2025/26–2026/27 official package evidence", self.report)
+
+
 if __name__ == "__main__":
     unittest.main()
