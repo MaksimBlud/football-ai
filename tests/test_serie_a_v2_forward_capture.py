@@ -148,6 +148,9 @@ def quote_capture_run(
         "wrapper_script_blob_sha1": EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1,
         "writer_script_path": QUOTE_CAPTURE_WRITER_SCRIPT_PATH,
         "writer_script_blob_sha1": EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1,
+        "component_blob_sha1": {
+            label: expected_sha for label, _path, expected_sha in QUOTE_CAPTURE_COMPONENTS
+        },
         "head_branch": "main",
         "event": "workflow_dispatch",
         "status": "completed",
