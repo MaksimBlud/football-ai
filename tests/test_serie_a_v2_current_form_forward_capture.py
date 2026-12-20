@@ -810,6 +810,51 @@ def test_current_form_rejects_identical_home_away_before_source_io():
 
 
 
+def test_current_form_collector_discovery_delegates_to_shared_metadata_only_attestation(monkeypatch):
+    calls = []
+    sentinel_get = object()
+    monkeypatch.setattr(
+        forward_module,
+        "_discover_pinned_quote_capture_runs",
+        lambda **kwargs: calls.append(kwargs) or [],
+    )
+    assert forward_module.discover_quote_capture_runs(
+        token="synthetic-read-only-token", get=sentinel_get
+    ) == []
+    assert calls == [{"token": "synthetic-read-only-token", "get": sentinel_get}]
+
+
+def test_current_form_rejects_collector_component_sha_closure_mismatch_before_archive_io():
+    raw, archives = make_archive()
+    run = valid_quote_capture_runs(quote())[0]
+    run["component_blob_sha1"] = dict(run["component_blob_sha1"])
+    run["component_blob_sha1"]["writer"] = "0" * 40
+    calls = []
+    with pytest.raises(ValueError, match="local component SHA closure is invalid"):
+        prepare_forward_capture(
+            [quote()], archives,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda _artifact_id: calls.append("archive") or raw,
+            verify_parent_run=lambda *_args, **_kwargs: calls.append("parent") or valid_parent(*_args, **_kwargs),
+            quote_capture_runs=[run],
+        )
+    assert calls == []
+
+
+def test_current_form_rejects_collector_job_not_completed_by_forward_clock():
+    raw, archives = make_archive()
+    run = valid_quote_capture_runs(quote())[0]
+    run["job_completed_at"] = datetime(2026, 10, 20, 5, 40, tzinfo=timezone.utc)
+    with pytest.raises(ValueError, match="quote capture job completed after current-form forward clock"):
+        prepare_forward_capture(
+            [quote()], archives,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda _artifact_id: raw,
+            verify_parent_run=valid_parent,
+            quote_capture_runs=[run],
+        )
+
+
 def test_current_form_quote_requires_a_successful_pinned_collector_run_after_source_parent():
     raw, archives = make_archive()
     calls = []
