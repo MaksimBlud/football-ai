@@ -118,3 +118,21 @@ def test_paid_quote_collector_requires_explicit_single_run_opt_in_by_default():
     ):
         assert f"- name: {step}" in paid
     assert "PASS: Serie A remains MARKET_ONLY" in paid
+
+
+def test_original_forward_pins_exact_paid_collector_workflow_git_blob_sha():
+    import hashlib
+    import re
+
+    workflow_bytes = PAID.read_bytes()
+    git_blob_sha = hashlib.sha1(
+        f"blob {len(workflow_bytes)}\\0".encode("ascii") + workflow_bytes
+    ).hexdigest()
+    runner = Path("serie_a_v2_forward_capture.py").read_text(encoding="utf-8")
+    match = re.search(
+        r'^EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1 = "([0-9a-f]{40})"$',
+        runner,
+        re.MULTILINE,
+    )
+    assert match is not None
+    assert match.group(1) == git_blob_sha
