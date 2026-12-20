@@ -875,7 +875,7 @@ def _capture_forward_with_source_preflight_unchecked(
     fetch_quotes,
     load_archive,
     verify_parent_run,
-    quote_capture_runs: list[dict],
+    quote_capture_runs: list[dict] | None = None,
     write_archives_to: Path | None = None,
     _authorization: object | None = None,
 ) -> dict:
@@ -886,6 +886,8 @@ def _capture_forward_with_source_preflight_unchecked(
     after the verified source job completed. No quote workflow is dispatched.
     """
     _require_original_forward_internal_authority(_authorization)
+    if quote_capture_runs is None:
+        quote_capture_runs = []
     if (
         not isinstance(as_of_utc, datetime)
         or as_of_utc.tzinfo is None
