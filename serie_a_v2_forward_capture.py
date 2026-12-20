@@ -327,8 +327,13 @@ def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
             or job.get("head_sha") != head_sha
         ):
             raise ValueError("quote capture snapshot job identity mismatch")
-        if job.get("status") != "completed" or job.get("conclusion") != "success":
-            raise ValueError("successful quote workflow lacks a successful snapshot job")
+        if job.get("status") != "completed":
+            raise ValueError("quote capture snapshot job did not complete")
+        if job.get("conclusion") != "success":
+            # A default-denied manual dispatch may complete with its paid job
+            # skipped. That is not a collector run; ignore it without reading
+            # component blobs or saved quote rows.
+            continue
         job_id = job.get("id")
         if type(job_id) is not int or job_id <= 0:
             raise ValueError("quote capture snapshot job has an invalid id")
