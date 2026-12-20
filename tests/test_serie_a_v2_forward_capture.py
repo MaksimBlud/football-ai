@@ -1,4 +1,5 @@
 """Original frozen V2 forward-only capture, using only synthetic pre-2026/27 scores."""
+import ast
 import hashlib
 from io import BytesIO
 import json
@@ -1667,6 +1668,44 @@ def test_quote_capture_workflow_and_writer_script_blob_pins_match_exact_reposito
             b"blob " + str(len(data)).encode() + b"\0" + data
         ).hexdigest()
         assert actual_sha == expected_sha, relative_path
+
+
+def test_quote_capture_dependency_manifest_covers_all_local_imports():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    pinned = {relative_path for _label, relative_path, _sha in QUOTE_CAPTURE_COMPONENTS}
+    workflow_path = root / QUOTE_CAPTURE_WORKFLOW_PATH
+    workflow_text = workflow_path.read_text(encoding="utf-8")
+    for invoked_script in ("odds_api_budget_guard.py", QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH):
+        assert invoked_script in pinned
+        assert f"python {invoked_script}" in workflow_text
+
+    pending = [
+        QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH,
+        QUOTE_CAPTURE_WRITER_SCRIPT_PATH,
+        "odds_api_budget_guard.py",
+    ]
+    visited = set()
+    while pending:
+        relative_path = pending.pop()
+        if relative_path in visited:
+            continue
+        visited.add(relative_path)
+        tree = ast.parse((root / relative_path).read_text(encoding="utf-8"))
+        imported_modules = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported_modules.extend(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                imported_modules.append(node.module)
+        for module in imported_modules:
+            candidate = root / (module.replace(".", "/") + ".py")
+            if not candidate.is_file():
+                continue
+            dependency = candidate.relative_to(root).as_posix()
+            assert dependency in pinned, f"unattested local quote-collector dependency: {dependency}"
+            pending.append(dependency)
 
 
 def test_quote_collector_snapshot_clock_is_recorded_after_provider_response():
