@@ -96,7 +96,7 @@ def test_role_bypass_audit_distinguishes_authenticated_grants_from_service_role(
     assert "role.rolbypassrls as role_bypasses_rls" in source
     report = REPORT_PATH.read_text(encoding="utf-8").lower()
     assert "role-bypass clarification" in report
-    assert "no authenticated policy exists" in report
+    assert "no `authenticated` policy exists" in report
     assert "ordinary authenticated postgrest request" in report
     assert "service_role" in report
     assert "supabase_key" in report
