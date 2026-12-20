@@ -1268,7 +1268,7 @@ def prepare_forward_capture(
             continue
         preview = preview_report["previews"][0]
         preview["shadow_evidence_status"] = (
-            "SOURCE_AND_QUOTE_COLLECTOR_JOBS_VERIFIED_BEFORE_QUOTE"
+            "SOURCE_JOB_COMPLETED_BEFORE_COLLECTOR_START; QUOTE_ROW_PERSISTED_PREKICKOFF"
             if quote_run is not None
             else "SOURCE_ARCHIVE_AND_PARENT_RUN_VERIFIED_BEFORE_QUOTE"
         )
