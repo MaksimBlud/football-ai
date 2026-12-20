@@ -128,17 +128,29 @@ def synthetic_current_gate_identities():
 
 
 
-def valid_quote_capture_runs(item=None):
+def valid_quote_capture_runs(item=None, *, job_started_override=None):
     item = item or quote()
     snapshot = datetime.fromisoformat(item["snapshot_time_utc"].replace("Z", "+00:00"))
     persisted = datetime.fromisoformat(item["created_at"].replace("Z", "+00:00"))
-    job_started = snapshot - timedelta(seconds=10)
+    job_started = job_started_override or snapshot - timedelta(seconds=10)
     job_completed = persisted + timedelta(seconds=10)
+    component_paths = {
+        label: path for label, path, _expected_sha in forward_module.QUOTE_CAPTURE_COMPONENTS
+    }
+    component_blobs = {
+        label: expected_sha
+        for label, _path, expected_sha in forward_module.QUOTE_CAPTURE_COMPONENTS
+    }
     return [{
         "run_id": 456, "run_attempt": 1, "head_sha": "b" * 40,
         "workflow_path": QUOTE_CAPTURE_WORKFLOW_PATH,
         "workflow_name": QUOTE_CAPTURE_WORKFLOW_NAME,
         "workflow_blob_sha1": EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1,
+        "wrapper_script_path": component_paths["wrapper"],
+        "wrapper_script_blob_sha1": component_blobs["wrapper"],
+        "writer_script_path": component_paths["writer"],
+        "writer_script_blob_sha1": component_blobs["writer"],
+        "component_blob_sha1": component_blobs,
         "head_branch": "main", "event": "workflow_dispatch",
         "status": "completed", "conclusion": "success",
         "run_created_at": job_started - timedelta(seconds=20),
@@ -798,6 +810,51 @@ def test_current_form_rejects_identical_home_away_before_source_io():
 
 
 
+def test_current_form_collector_discovery_delegates_to_shared_metadata_only_attestation(monkeypatch):
+    calls = []
+    sentinel_get = object()
+    monkeypatch.setattr(
+        forward_module,
+        "_discover_pinned_quote_capture_runs",
+        lambda **kwargs: calls.append(kwargs) or [],
+    )
+    assert forward_module.discover_quote_capture_runs(
+        token="synthetic-read-only-token", get=sentinel_get
+    ) == []
+    assert calls == [{"token": "synthetic-read-only-token", "get": sentinel_get}]
+
+
+def test_current_form_rejects_collector_component_sha_closure_mismatch_before_archive_io():
+    raw, archives = make_archive()
+    run = valid_quote_capture_runs(quote())[0]
+    run["component_blob_sha1"] = dict(run["component_blob_sha1"])
+    run["component_blob_sha1"]["writer"] = "0" * 40
+    calls = []
+    with pytest.raises(ValueError, match="local component SHA closure is invalid"):
+        prepare_forward_capture(
+            [quote()], archives,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda _artifact_id: calls.append("archive") or raw,
+            verify_parent_run=lambda *_args, **_kwargs: calls.append("parent") or valid_parent(*_args, **_kwargs),
+            quote_capture_runs=[run],
+        )
+    assert calls == []
+
+
+def test_current_form_rejects_collector_job_not_completed_by_forward_clock():
+    raw, archives = make_archive()
+    run = valid_quote_capture_runs(quote())[0]
+    run["job_completed_at"] = datetime(2026, 10, 20, 5, 40, tzinfo=timezone.utc)
+    with pytest.raises(ValueError, match="quote capture job completed after current-form forward clock"):
+        prepare_forward_capture(
+            [quote()], archives,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda _artifact_id: raw,
+            verify_parent_run=valid_parent,
+            quote_capture_runs=[run],
+        )
+
+
 def test_current_form_quote_requires_a_successful_pinned_collector_run_after_source_parent():
     raw, archives = make_archive()
     calls = []
@@ -1023,23 +1080,100 @@ def test_current_form_forward_cli_reads_saved_supabase_quotes_only_after_source_
     monkeypatch.setattr(forward_module, "fetch_saved_upcoming_serie_a_quotes", read_saved_quotes)
     monkeypatch.setattr(
         forward_module, "discover_quote_capture_runs",
-        lambda **_kwargs: pytest.fail("paid odds-snapshot workflow discovery must not run"),
+        lambda **_kwargs: calls.append("quote_collector_metadata") or valid_quote_capture_runs(saved_quote),
     )
 
     forward_module.main()
     report = json.loads(output.read_text(encoding="utf-8"))
-    assert calls == ["source_verified", "identity_gate", "saved_quotes"]
+    assert calls == ["source_verified", "quote_collector_metadata", "identity_gate", "saved_quotes"]
     assert report["quote_read_skipped"] is False
     assert report["quote_read_skip_reason"] is None
     assert report["quotes_read_from_supabase"] == 1
-    assert report["quote_capture_runs_verified_after_source"] == 0
-    assert report["quote_read_mode"] == "SAVED_SUPABASE_QUOTES_AFTER_SOURCE_PREFLIGHT"
+    assert report["quote_capture_runs_discovered"] == 1
+    assert report["quote_capture_runs_verified_after_source"] == 1
+    assert report["quote_capture_run_ids"] == [456]
+    assert report["quote_read_mode"] == "SAVED_SUPABASE_QUOTES_WITH_AUTHENTICATED_COLLECTOR_JOB"
     assert report["quotes_seen"] == 1
     assert report["v2_current_form_shadow_captured"] == 1
-    assert report["rows"][0]["quote_provenance_mode"] == "SAVED_SUPABASE_ROW_TIMESTAMPS"
+    assert report["rows"][0]["quote_provenance_mode"] == "VERIFIED_MANUAL_COLLECTOR_RUN"
+    assert report["rows"][0]["quote_capture_run_id"] == 456
+    assert report["rows"][0]["quote_row_timestamp_order"] == (
+        "source_parent_completed < quote_job_started < snapshot_time_utc "
+        "< created_at < quote_job_completed < commence_time_utc"
+    )
+    assert report["rows"][0]["quote_capture_component_blob_sha1"] == {
+        label: expected_sha
+        for label, _path, expected_sha in forward_module.QUOTE_CAPTURE_COMPONENTS
+    }
     assert report["target_outcomes_read"] is False
     assert report["target_outcomes_scored"] is False
 
+
+
+def test_current_form_forward_cli_skips_supabase_when_no_collector_job_started_after_source(
+    monkeypatch, tmp_path
+):
+    import builtins
+    import sys
+    import serie_a_v2_current_form_forward_capture as forward_module
+
+    output = tmp_path / "forward.json"
+    sources = tmp_path / "sources"
+    raw, archives = make_archive()
+    archive = archives[0]
+    parent = valid_parent(archive, quote_time=datetime.now(timezone.utc))
+    calls = []
+    monkeypatch.setenv("GITHUB_REPOSITORY", forward_module.REPOSITORY)
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-read-only-token")
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "synthetic")
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.setattr(
+        sys, "argv",
+        ["serie_a_v2_current_form_forward_capture.py", "--output", str(output),
+         "--sources-output-dir", str(sources)],
+    )
+    monkeypatch.setattr(forward_module, "discover_archives", lambda **_kwargs: archives)
+    monkeypatch.setattr(
+        forward_module, "verify_latest_source_archive",
+        lambda *_args, **_kwargs: calls.append("source_verified") or {
+            "status": "VERIFIED", "verified": True, "fresh_for_new_quote": True,
+            "artifact_id": archive["artifact_id"], "parent_run": parent,
+        },
+    )
+    monkeypatch.setattr(
+        forward_module, "discover_quote_capture_runs",
+        lambda **_kwargs: calls.append("quote_collector_metadata") or [],
+    )
+    monkeypatch.setattr(
+        forward_module, "read_current_gate_identities",
+        lambda *_args, **_kwargs: pytest.fail("identity metadata must not be read without a post-source collector job"),
+    )
+    monkeypatch.setattr(
+        forward_module, "fetch_saved_upcoming_serie_a_quotes",
+        lambda *_args, **_kwargs: pytest.fail("saved quotes must not be read without a post-source collector job"),
+    )
+    original_import = builtins.__import__
+
+    def guarded_import(name, *args, **kwargs):
+        if name == "supabase":
+            raise AssertionError("Supabase must not be imported without a post-source collector job")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    forward_module.main()
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert calls == ["source_verified", "quote_collector_metadata"]
+    assert report["quote_read_skipped"] is True
+    assert report["quote_read_skip_reason"] == "NO_VERIFIED_POST_SOURCE_QUOTE_COLLECTOR_RUN"
+    assert report["quotes_read_from_supabase"] == 0
+    assert report["quote_capture_runs_discovered"] == 0
+    assert report["quote_capture_runs_verified_after_source"] == 0
+    assert report["quotes_seen"] == 0
+    assert report["v2_current_form_shadow_captured"] == 0
+    assert report["target_outcomes_read"] is False
+    assert report["target_outcomes_scored"] is False
 
 
 def test_current_form_forward_cli_skips_collector_discovery_and_supabase_when_source_is_stale(
