@@ -1679,3 +1679,14 @@ def test_quote_capture_workflow_and_writer_script_blob_pins_match_exact_reposito
             b"blob " + str(len(data)).encode() + b"\0" + data
         ).hexdigest()
         assert actual_sha == expected_sha, relative_path
+
+
+def test_quote_collector_snapshot_clock_is_recorded_after_provider_response():
+    from pathlib import Path
+
+    source = (
+        Path(__file__).resolve().parents[1] / QUOTE_CAPTURE_WRITER_SCRIPT_PATH
+    ).read_text(encoding="utf-8")
+    main = source.split("def main()", 1)[1]
+    assert main.index("get_h2h_odds(") < main.index("snapshot_time = datetime.now")
+    assert main.index("snapshot_time = datetime.now") < main.index("save_supabase(")
