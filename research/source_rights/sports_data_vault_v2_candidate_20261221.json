@@ -1,0 +1,78 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_AUDIT_V1",
+  "experiment_id": "MARKET_ANCHOR_1X2_V2",
+  "candidate_id": "SPORTS_DATA_VAULT_FOOTBALL_FREE_SAMPLE",
+  "reviewed_at_utc": "2026-12-21T07:49:45Z",
+  "decision": "HOLD_FREE_SAMPLE_WINDOW_AND_UPSTREAM_RIGHTS_UNVERIFIED",
+  "integration_allowed": false,
+  "automated_capture_authorized": false,
+  "frozen_inference_authorized": false,
+  "ai_training_authorized": false,
+  "source": {
+    "name": "Sports Data Vault",
+    "dataset_page": "https://www.sportsdatavault.com/en/data/",
+    "terms_page": "https://www.sportsdatavault.com/en/terms",
+    "dataset_page_updated_utc_date": "2026-12-21",
+    "terms_page_updated_utc_date": "2026-12-21",
+    "advertised_free_sample_window_days": 7,
+    "full_archive_price_usd_one_off": 99,
+    "monthly_plan_price_usd": 10,
+    "single_season_price_usd": 19,
+    "daily_rebuild_time_hkt": "09:00",
+    "daily_rebuild_uses_previous_day_data": true,
+    "advertised_match_stat_families": [
+      "possession",
+      "corners",
+      "shots",
+      "cards",
+      "crosses",
+      "throw_ins",
+      "fouls",
+      "offsides"
+    ],
+    "advertised_major_league_team_statistics_per_half": 42,
+    "free_sample_downloaded": false,
+    "full_archive_downloaded": false
+  },
+  "rights": {
+    "page_summary_says_single_user_research_use": true,
+    "page_summary_prohibits_redistribution_resale_and_public_rehosting": true,
+    "terms_describe_purchased_files_as_research_and_internal_analysis": true,
+    "free_sample_specific_terms_separately_documented": false,
+    "compiler_says_not_affiliated_with_or_licensed_by_upstream_sources": true,
+    "upstream_provider_rights_verified": false,
+    "written_authorization_for_project_automated_capture": false,
+    "written_authorization_for_project_frozen_inference": false
+  },
+  "provenance": {
+    "daily_build_time_documented": true,
+    "per_match_first_seen_timestamp_documented": false,
+    "per_field_first_seen_timestamp_documented": false,
+    "immutable_source_receipt_documented": false,
+    "correction_history_documented": false,
+    "source_before_quote_provable_from_public_docs_alone": false,
+    "local_raw_response_sha_receipt_possible_after_authorization": true,
+    "strict_source_quote_kickoff_receipt_required": true
+  },
+  "coverage": {
+    "serie_a_is_listed_as_a_relevant_competition": true,
+    "match_statistics_families_advertised": true,
+    "exact_original_v2_19_feature_mapping_verified": false,
+    "serie_a_per_fixture_feature_completeness_verified": false,
+    "ten_match_and_venue_five_rolling_history_guaranteed_by_free_sample": false,
+    "free_sample_is_only_last_seven_days": true,
+    "full_current_season_archive_is_paid": true
+  },
+  "safety": {
+    "provider_api_requests": 0,
+    "dataset_downloads": 0,
+    "supabase_source_reads": 0,
+    "supabase_writes": 0,
+    "supabase_ddl": 0,
+    "model_inference": false,
+    "model_refit": false,
+    "protected_2026_27_target_outcomes_read": false,
+    "production_artifact_changes": 0,
+    "frozen_candidate_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6"
+  }
+}
