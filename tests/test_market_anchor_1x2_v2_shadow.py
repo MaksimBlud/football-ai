@@ -223,3 +223,15 @@ def test_persisted_frozen_candidate_matches_original_v2_contract_without_outcome
     assert not {
         "result", "outcome", "home_goals", "away_goals", "score", "final_score"
     }.intersection(candidate)
+
+
+def test_persisted_candidate_changes_trigger_frozen_v2_integrity_validation():
+    workflow = ROOT / ".github/workflows/market-anchor-1x2-v2-shadow-validation.yml"
+    workflow_text = workflow.read_text(encoding="utf-8")
+    pull_request_trigger = workflow_text.split("  pull_request:\n", 1)[1].split(
+        "\npermissions:", 1
+    )[0]
+
+    candidate_path = "research/models/market_anchor_v2_serie_a_frozen_candidate.json"
+    assert f'      - "{candidate_path}"' in pull_request_trigger
+    assert "pytest -q tests/test_market_anchor_1x2_v2_shadow.py" in workflow_text

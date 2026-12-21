@@ -5,6 +5,7 @@ on:
     paths:
       - "market_anchor_1x2_v2_shadow.py"
       - "experiments/market_anchor_1x2_v2_protocol.json"
+      - "research/models/market_anchor_v2_serie_a_frozen_candidate.json"
       - "tests/test_market_anchor_1x2_v2_shadow.py"
       - ".github/workflows/market-anchor-1x2-v2-shadow-validation.yml"
       - "market_anchor_1x2_v1.py"
