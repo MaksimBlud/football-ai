@@ -48,6 +48,12 @@ class PitchApiSourceAuditTests(unittest.TestCase):
         self.assertFalse(candidate["automatic_promotion"])
         self.assertTrue(candidate["research_only"])
 
+    def test_terms_and_product_page_scope_are_not_misrepresented(self) -> None:
+        text = AUDIT.read_text(encoding="utf-8")
+        self.assertIn("no field-of-use restriction", text)
+        self.assertIn("not a licensed feed for broadcast or betting integration", text)
+        self.assertIn("upstream competition-data permissions", text)
+
     def test_no_paid_odds_or_scheduled_collection_is_authorized(self) -> None:
         text = AUDIT.read_text(encoding="utf-8")
         self.assertIn("No paid request, The Odds API request, cron", text)
