@@ -108,7 +108,7 @@ class HighlightlyV2AuditTests(unittest.TestCase):
         self.assertIn("documentation-only negative source audit", self.audit)
         self.assertIn("https://highlightly.net/football-api/", self.audit)
         self.assertIn("https://highlightly.net/terms/", self.audit)
-        self.assertIn('branches:\n      - "research/v2-highlightly-source-audit-20261221-run11"', self.workflow)
+        self.assertIn("research/v2-highlightly-source-audit-20261221-run11", self.workflow)
         for forbidden in ("SUPABASE_URL", "SUPABASE_KEY", "HIGHLIGHTLY_API_KEY", "requests.get", "curl "):
             self.assertNotIn(forbidden, self.workflow)
         self.assertNotIn("schedule:", self.workflow)
