@@ -46,12 +46,13 @@ No API call or source archive was created in this audit.
 
 ## Rights and usage boundary
 
-The current PitchAPI Terms (last updated 2026-12-11) grant a limited licence to access, use, store and display Stat/Data returned by the API, including in commercial products, and permit redistribution of returned data. They also say the provider compiles data from third-party competition sources, claims no ownership over those underlying data, and grants no exclusive rights. The public product page says PitchAPI is not a licensed feed for broadcast or betting integration.
+The current PitchAPI Terms (last updated 2026-12-11) permit research, internal tools, commercial products, publishing and redistribution of returned data, with no field-of-use restriction or attribution requirement. The Terms also say the provider compiles data from third-party competition sources, claims no ownership over those underlying data, and grants no exclusive rights. Separately, the public product page says PitchAPI is **not a licensed feed for broadcast or betting integration**. These statements leave a scope/rights ambiguity for any broadcast- or betting-integrated use; do not treat the broad Terms language as proof of upstream competition-data authorization.
 
 For this project:
 - no betting, wagering or odds integration is authorized;
 - the intended use here is isolated research on the original frozen V2;
-- the provider's own terms do not establish the upstream competition-data permissions or the provider's authority to grant all requested downstream uses.
+- the Terms expressly mention research and internal tools, but the upstream competition-data permissions and the provider's authority to grant all requested downstream uses remain unverified;
+- the public product page's betting/broadcast-feed caveat must not be silently overridden by the general Terms language.
 
 Accordingly the repository source-rights state must remain `authorization=null`. Do not create a key, call the API, capture data, train, infer or publish from this candidate until upstream rights and the exact permitted internal research use are confirmed.
 
@@ -67,10 +68,6 @@ Reconsider only after all of the following are satisfied:
 5. regression parity against the unchanged 19-feature builder, without modifying candidate weights or feature order.
 
 The provider's lack of a licensed betting feed is a hard exclusion for any betting-integrated use. This audit does not authorize such use.
-
-## Other candidate screened
-
-Statpad's free REST plan includes Serie A and versioned correction journals, but its own Serie A page says collection began in November 2026 and it does not backfill earlier matches. That leaves no 2025/26 Serie A match-level history in its archive, so it cannot independently provide the prior-season rolling inputs needed for the current V2 cohort. It is not a replacement source under the current requirements.
 
 ## Frozen-model and safety invariants
 
@@ -91,7 +88,5 @@ Statpad's free REST plan includes Serie A and versioned correction journals, but
 - https://pitchapi.dev/docs/metrics
 - https://pitchapi.dev/docs/mcp
 - https://pitchapi.dev/openapi.json
+- https://pitchapi.dev/football-data-api
 - https://pitchapi.dev/terms
-- https://statpad.dev/serie-a-api/
-- https://statpad.dev/docs/coverage
-- https://statpad.dev/terms/
