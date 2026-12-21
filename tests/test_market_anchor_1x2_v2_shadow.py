@@ -240,11 +240,11 @@ def test_persisted_candidate_changes_trigger_frozen_v2_integrity_validation():
 def test_persisted_candidate_changes_trigger_frozen_v2_integrity_validation_on_main_push():
     workflow = ROOT / ".github/workflows/market-anchor-1x2-v2-shadow-validation.yml"
     workflow_text = workflow.read_text(encoding="utf-8")
-    push_trigger = workflow_text.split("  push:\\n", 1)[1].split(
-        "\\npermissions:", 1
+    push_trigger = workflow_text.split("  push:\n", 1)[1].split(
+        "\npermissions:", 1
     )[0]
 
     candidate_path = "research/models/market_anchor_v2_serie_a_frozen_candidate.json"
-    assert "    branches:\\n      - main" in push_trigger
+    assert "    branches:\n      - main" in push_trigger
     assert f'      - "{candidate_path}"' in push_trigger
     assert "pytest -q tests/test_market_anchor_1x2_v2_shadow.py" in workflow_text
