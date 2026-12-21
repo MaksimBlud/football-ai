@@ -1,0 +1,103 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_AUDIT_V1",
+  "experiment_id": "MARKET_ANCHOR_1X2_V2",
+  "candidate_id": "SPORTAPI_AI_FOOTBALL_FREE_PLAN",
+  "reviewed_at_utc": "2026-12-21T14:48:18Z",
+  "decision": "HOLD_MISSING_CORNERS_AND_POINT_IN_TIME_RIGHTS_EVIDENCE",
+  "integration_allowed": false,
+  "automated_capture_authorized": false,
+  "frozen_inference_authorized": false,
+  "model_training_authorized": false,
+  "source": {
+    "name": "SportAPI.ai Football API",
+    "football_api_url": "https://sportapi.ai/football-api",
+    "pricing_url": "https://sportapi.ai/pricing",
+    "terms_url": "https://sportapi.ai/terms",
+    "terms_last_updated_utc_date": "2026-11-27",
+    "advertised_leagues_and_cups": 147,
+    "serie_a_listed": true,
+    "free_plan_price_usd_per_month": 0,
+    "free_requests_per_day": 1000,
+    "free_requests_per_month": 7000,
+    "free_api_keys": 1,
+    "all_endpoints_advertised_on_free_plan": true,
+    "paid_plan_used": false,
+    "trial_requested": false,
+    "account_created": false,
+    "api_key_created": false,
+    "api_requests_made": false,
+    "odds_endpoint_available": false,
+    "documented_team_match_stats": [
+      "shots",
+      "shots_on_target",
+      "fouls",
+      "passes",
+      "pass_accuracy",
+      "tackles",
+      "saves",
+      "yellow_cards"
+    ],
+    "documented_match_events": [
+      "goals",
+      "assists",
+      "yellow_cards",
+      "red_cards",
+      "substitutions"
+    ],
+    "documented_corner_statistics": false,
+    "documented_possession_statistics": false,
+    "detailed_competition_coverage_varies": true,
+    "serie_a_per_season_field_completeness_matrix_published": false
+  },
+  "rights": {
+    "terms_allow_use_in_own_websites_apps_analysis_and_products": true,
+    "raw_data_competing_feed_redistribution_prohibited": true,
+    "explicit_ai_model_training_permission_in_terms": false,
+    "vendor_says_data_collected_from_public_sources": true,
+    "vendor_affiliated_with_or_endorsed_by_leagues": false,
+    "upstream_provider_rights_verified": false,
+    "long_term_archive_and_model_training_rights_verified": false
+  },
+  "provenance": {
+    "live_score_refresh_interval_minutes": 1,
+    "post_match_lineups_cards_player_stats_delay_minutes_approx": 60,
+    "immutable_match_stat_first_seen_receipt_documented": false,
+    "per_field_first_seen_timestamp_documented": false,
+    "match_stat_correction_history_documented": false,
+    "source_before_quote_proof_available_from_docs_alone": false,
+    "local_capture_timestamp_and_sha_would_be_required": true
+  },
+  "v2_feature_coverage": {
+    "frozen_feature_count": 19,
+    "corner_features_required": 6,
+    "corner_features_documented": 0,
+    "corner_features_missing": 6,
+    "goals_from_fixture_results_documented": true,
+    "points_from_fixture_results_documented": true,
+    "yellow_cards_documented": true,
+    "red_cards_documented_in_events": true,
+    "original_19_feature_contract_satisfied": false,
+    "zero_imputation_or_feature_substitution_allowed": false
+  },
+  "authorization_and_safety": {
+    "supabase_reads": 0,
+    "supabase_writes": 0,
+    "supabase_ddl": 0,
+    "paid_provider_calls": 0,
+    "protected_2026_27_outcomes_read": false,
+    "model_inference_performed": false,
+    "model_training_or_refit_performed": false,
+    "candidate_or_protocol_changed": false,
+    "production_pkl_changed": false
+  },
+  "frozen_candidate": {
+    "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "weight_rows": 20,
+    "weight_columns": 2,
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1,
+    "stability_gate_passed": false,
+    "automatic_promotion": false
+  }
+}
