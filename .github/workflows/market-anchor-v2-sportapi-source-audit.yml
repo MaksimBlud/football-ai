@@ -1,0 +1,52 @@
+name: Original V2 SportAPI Source Audit
+
+on:
+  push:
+    branches:
+      - research/v2-sportapi-source-audit-20261221-run11
+    paths:
+      - "research/source_audits/MARKET_ANCHOR_1X2_V2_SPORTAPI_AUDIT_20261221.md"
+      - "research/source_rights/sportapi_v2_candidate_20261221.json"
+      - "tests/test_market_anchor_v2_sportapi_audit.py"
+      - ".github/workflows/market-anchor-v2-sportapi-source-audit.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "research/source_audits/MARKET_ANCHOR_1X2_V2_SPORTAPI_AUDIT_20261221.md"
+      - "research/source_rights/sportapi_v2_candidate_20261221.json"
+      - "tests/test_market_anchor_v2_sportapi_audit.py"
+      - ".github/workflows/market-anchor-v2-sportapi-source-audit.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: original-v2-sportapi-source-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  offline-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.11.18"
+      - name: Run offline source-rights and frozen-contract audit
+        run: python -m unittest discover -s tests -p "test_market_anchor_v2_sportapi_audit.py" -v
+      - name: Prove frozen candidate, protocol and production artifacts are unchanged
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main --quiet
+          git diff --exit-code origin/main...HEAD -- research/models/market_anchor_v2_serie_a_frozen_candidate.json experiments/market_anchor_1x2_v2_protocol.json
+          changed="$(git diff --name-only origin/main...HEAD -- '*.pkl')"
+          if [ -n "$changed" ]; then
+            printf 'Unexpected production model artifact changes:\n%s\n' "$changed" >&2
+            exit 1
+          fi
