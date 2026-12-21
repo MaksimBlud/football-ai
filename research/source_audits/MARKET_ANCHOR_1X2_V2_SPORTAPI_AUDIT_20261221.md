@@ -68,4 +68,6 @@ The advertised free quota is a potentially useful operational limit, but does no
 - Historical stability gate remains failed.
 - Automatic promotion and betting remain disabled.
 
+This is a documentation-only negative source audit, not a model experiment or evidence about V2 predictive quality.
+
 No candidate, protocol, production `.pkl`, feature definition, weight, lambda, threshold, schedule, main branch, other agent, Supabase object or protected 2026/27 outcome was changed or accessed.
