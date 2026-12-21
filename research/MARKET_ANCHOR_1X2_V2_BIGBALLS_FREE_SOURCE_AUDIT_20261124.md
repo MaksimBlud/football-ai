@@ -406,3 +406,16 @@ A public provider page was opened inadvertently while reviewing documentation an
 ### Decision
 
 **HOLD — upstream field-level rights and current-season per-fixture completeness are unresolved.** No account or API key was created, no provider API request or source download was made, no authenticated response was examined, and no feature calculation or inference was performed. No Supabase operation, model change, production artifact change, paid request or schedule change occurred.
+
+
+## Synthetic source-row to frozen V2 feature mapping regression — 2026-12-21
+
+A new pure adapter and offline regression test now exercise the documented Big Balls response shape against the unchanged original V2 feature builder.
+
+- The adapter maps a finished Serie A match score to the original FTHG/FTAG/FTR fields and each side's corner_kicks, yellow_cards and red_cards to HC/AC/HY/AY/HR/AR.
+- It validates match/team identity, finished status, nonnegative integer statistics, per-team stats_as_of, and strict local receipt order (match receipt after kickoff; statistics receipt after match receipt; stats_as_of no later than the statistics receipt).
+- It requires an explicit ISO source_match_date. The public Match schema documents kickoff_utc but not the date-only field used by the frozen V2 history builder, so the adapter deliberately refuses to infer a UTC or local date from kickoff_utc.
+- The synthetic-only regression feeds 20 constructed source rows into the existing historical_football_signal_lab builder and checks the exact ordered 19-feature vector and known values, including overall 5/10-match and venue-5 features. It also checks that missing statistics are rejected, never converted to zero.
+- The test does not call the provider, read real match data, write Supabase, run V2 inference, or inspect target outcomes. The synthetic target row is only a placeholder used to ask the original builder for its pre-match feature snapshot.
+
+**Interpretation:** the documented field families can be structurally mapped to the frozen V2 source columns when an explicit, independently verified date is supplied. This is not evidence of authenticated Free-plan entitlement, upstream field rights, real per-fixture completeness, date-semantics alignment, or prospective feature availability. The source remains **HOLD_NO_INTEGRATION**; the live archive gate remains fail-closed.
