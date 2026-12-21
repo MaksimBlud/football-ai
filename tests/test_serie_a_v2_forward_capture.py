@@ -16,6 +16,11 @@ from serie_a_v2_artifact_catalog import validate_artifact_catalog_page
 
 from serie_a_v2_live_diagnostic_report import _source_codes, PUBLIC_BASE
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
+from serie_a_v2_quote_receipt import (
+    ARTIFACT_NAME as QUOTE_RECEIPT_ARTIFACT_NAME,
+    FILENAME as QUOTE_RECEIPT_FILENAME,
+    build_quote_receipt,
+)
 import serie_a_v2_live_diagnostic_report as diagnostic
 from serie_a_v2_forward_capture import (
     ARTIFACT_NAME, ARCHIVE_REPORT, SOURCE_DIR,
@@ -133,10 +138,26 @@ def fake_verified_parent_run(archive, quote_time):
             "workflow_path": SOURCE_WORKFLOW_PATH, "run_id": 456}
 
 
+def _quote_receipt_archive(rows=None, *, artifact_created_at="2026-10-14T06:40:00Z"):
+    receipt = build_quote_receipt(
+        [quote()] if rows is None else rows,
+        run_id=789,
+        run_attempt=1,
+        head_sha="c" * 40,
+    )
+    bio = BytesIO()
+    with zipfile.ZipFile(bio, "w") as archive:
+        archive.writestr(QUOTE_RECEIPT_FILENAME, json.dumps(receipt, sort_keys=True))
+    raw = bio.getvalue()
+    return raw, "sha256:" + hashlib.sha256(raw).hexdigest(), parse_utc(artifact_created_at)
+
+
 def quote_capture_run(
     *, started="2026-10-14T05:30:00Z",
     completed="2026-10-14T06:45:00Z",
+    receipt_rows=None,
 ):
+    receipt_bytes, receipt_digest, receipt_created = _quote_receipt_archive(receipt_rows)
     return {
         "run_id": 789,
         "run_attempt": 1,
@@ -151,6 +172,11 @@ def quote_capture_run(
         "component_blob_sha1": {
             label: expected_sha for label, _path, expected_sha in QUOTE_CAPTURE_COMPONENTS
         },
+        "receipt_artifact_id": 987,
+        "receipt_artifact_digest": receipt_digest,
+        "receipt_artifact_size": len(receipt_bytes),
+        "receipt_artifact_created_at": receipt_created,
+        "_receipt_archive_bytes": receipt_bytes,
         "head_branch": "main",
         "event": "workflow_dispatch",
         "status": "completed",
@@ -656,9 +682,13 @@ def test_source_first_preflight_verifies_parent_and_exact_zip_before_quote_read(
         fetch_quotes=fetch_quotes,
         load_archive=load_archive,
         verify_parent_run=verify_parent,
+        load_quote_receipt=lambda run: events.append("read_quote_receipt") or run["_receipt_archive_bytes"],
     )
 
-    assert events == ["verify_parent", "load_archive", "verify_zip", "read_quotes", "prepare"]
+    assert events == [
+        "verify_parent", "load_archive", "verify_zip",
+        "read_quote_receipt", "read_quotes", "prepare",
+    ]
     assert report["source_preflight"]["verified"] is True
     assert report["source_preflight"]["quotes_read_after_source_preflight"] is True
     assert report["source_preflight"]["original_candidate_sha256"] == FROZEN_SHA
@@ -1292,10 +1322,19 @@ def _quote_collector_api_responses(*, wrong_blob_path=None):
         for blob in blobs:
             if blob["path"] == wrong_blob_path:
                 blob["sha"] = "0" * 40
+    receipt_artifact = {
+        "id": 987,
+        "name": QUOTE_RECEIPT_ARTIFACT_NAME,
+        "size_in_bytes": 512,
+        "digest": "sha256:" + "d" * 64,
+        "expired": False,
+        "created_at": "2026-10-14T06:40:00Z",
+    }
     return [
         {"total_count": 1, "workflow_runs": [run]},
         {"total_count": 1, "jobs": [job]},
         *blobs,
+        {"total_count": 1, "artifacts": [receipt_artifact]},
     ]
 
 
@@ -1328,6 +1367,9 @@ def test_discover_quote_capture_runs_uses_exact_successful_snapshot_job_and_scri
     assert row["component_blob_sha1"] == {
         label: expected_sha for label, _path, expected_sha in QUOTE_CAPTURE_COMPONENTS
     }
+    assert row["receipt_artifact_id"] == 987
+    assert row["receipt_artifact_digest"] == "sha256:" + "d" * 64
+    assert row["receipt_artifact_created_at"] == parse_utc("2026-10-14T06:40:00Z")
     assert calls == [
         f"{forward_capture.GITHUB_API}/actions/workflows/{QUOTE_CAPTURE_WORKFLOW_FILE}/runs?per_page=100",
         f"{forward_capture.GITHUB_API}/actions/runs/789/jobs?per_page=100",
@@ -1335,7 +1377,45 @@ def test_discover_quote_capture_runs_uses_exact_successful_snapshot_job_and_scri
             f"{forward_capture.GITHUB_API}/contents/{component_path}?ref={'c' * 40}"
             for _label, component_path, _expected_sha in QUOTE_CAPTURE_COMPONENTS
         ],
+        f"{forward_capture.GITHUB_API}/actions/runs/789/artifacts?per_page=100",
     ]
+
+
+
+def test_discover_quote_capture_runs_skips_successful_legacy_run_without_receipt_artifact():
+    responses = _quote_collector_api_responses()
+    responses[-1] = {"total_count": 0, "artifacts": []}
+
+    class Response:
+        def __init__(self, data):
+            self.data = data
+
+        def json(self):
+            return self.data
+
+    def get(url, headers, timeout, **kwargs):
+        return _stream_json_response(Response(responses.pop(0)), url=url)
+
+    assert discover_quote_capture_runs(token="synthetic-token", get=get) == []
+
+
+def test_discover_quote_capture_runs_rejects_duplicate_or_bad_receipt_artifact_metadata():
+    responses = _quote_collector_api_responses()
+    responses[-1]["artifacts"].append(dict(responses[-1]["artifacts"][0]))
+    responses[-1]["total_count"] = 2
+
+    class Response:
+        def __init__(self, data):
+            self.data = data
+
+        def json(self):
+            return self.data
+
+    def get(url, headers, timeout, **kwargs):
+        return _stream_json_response(Response(responses.pop(0)), url=url)
+
+    with pytest.raises(ValueError, match="exactly one immutable receipt artifact"):
+        discover_quote_capture_runs(token="synthetic-token", get=get)
 
 
 def test_discover_quote_capture_runs_skips_default_denied_manual_job_without_blob_reads():
@@ -1426,9 +1506,32 @@ def test_source_first_binds_quote_row_to_verified_collector_job_and_sha():
     assert row["quote_capture_run_provenance"]["job_id"] == 456
     assert row["quote_row_timestamp_order"] == (
         "source_parent_completed < quote_job_started < snapshot_time_utc "
-        "< created_at < quote_job_completed < commence_time_utc"
+        "< created_at < receipt_artifact_created_at <= quote_job_completed; "
+        "created_at < commence_time_utc"
     )
+    assert row["quote_capture_run_provenance"]["receipt_artifact_id"] == 987
+    assert row["quote_capture_run_provenance"]["receipt_row_sha256"] == expected_sha
     assert report["paid_provider_calls"] == report["supabase_writes"] == 0
+
+
+
+def test_source_first_blocks_saved_quote_mutated_after_collector_receipt():
+    raw, metadata = make_source_archive()
+    changed = quote()
+    changed["home_odds"] = 1.91
+    report = capture_forward_with_source_preflight(
+        metadata,
+        as_of_utc=NOW,
+        quote_capture_runs=[quote_capture_run()],
+        fetch_quotes=lambda: [changed],
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=_fully_verified_parent,
+    )
+    assert report["quotes_read_from_supabase"] == 1
+    assert report["quotes_blocked_without_verified_capture_run"] == 1
+    assert report["blocked_quote_rows"][0]["status"] == "QUOTE_ROW_NOT_MATCHED_TO_IMMUTABLE_RECEIPT"
+    assert report["rows"] == []
+    assert report["v2_diagnostic_previews_captured"] == 0
 
 
 def test_source_first_skips_quote_read_when_collector_started_before_source_job_completed():
@@ -1477,7 +1580,9 @@ def test_source_first_blocks_quote_outside_authenticated_collector_job_window():
     report = capture_forward_with_source_preflight(
         metadata,
         as_of_utc=NOW,
-        quote_capture_runs=[quote_capture_run(started="2026-10-14T06:01:00Z")],
+        quote_capture_runs=[quote_capture_run(
+            started="2026-10-14T06:01:00Z", receipt_rows=[quote("2026-10-14T06:30:00Z")]
+        )],
         fetch_quotes=lambda: [quote()],
         load_archive=lambda _artifact_id: raw,
         verify_parent_run=_fully_verified_parent,

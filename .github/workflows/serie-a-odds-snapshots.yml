@@ -69,3 +69,11 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
         run: python scheduled_serie_a_odds_snapshot.py
+      - name: Archive metadata-only immutable quote receipt
+        if: success() && hashFiles('artifacts/serie_a_v2_quote_receipt.json') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: serie-a-v2-quote-capture-receipt
+          path: artifacts/serie_a_v2_quote_receipt.json
+          if-no-files-found: error
+          retention-days: 90
