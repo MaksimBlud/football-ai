@@ -1,0 +1,96 @@
+{
+  "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_AUDIT_V1",
+  "experiment_id": "MARKET_ANCHOR_1X2_V2",
+  "candidate_id": "BALLDONTLIE_SERIE_A_FREE_API",
+  "reviewed_at_utc": "2026-12-21T14:48:18Z",
+  "decision": "HOLD_FREE_TIER_HAS_NO_MATCH_OR_TEAM_MATCH_STATS",
+  "integration_allowed": false,
+  "automated_capture_authorized": false,
+  "frozen_inference_authorized": false,
+  "ai_training_authorized_for_this_free_tier_data": false,
+  "source": {
+    "name": "BALLDONTLIE Serie A API",
+    "api_docs_url": "https://seriea.balldontlie.io/",
+    "terms_url": "https://www.balldontlie.io/terms",
+    "api_docs_reviewed_utc_date": "2026-12-21",
+    "terms_last_updated_utc_date": "2026-12-20",
+    "advertised_data_history_from_year": 2010,
+    "api_key_required": true,
+    "free_account_available": true,
+    "free_requests_per_minute": 5,
+    "free_endpoints": [
+      "teams",
+      "rosters",
+      "players",
+      "standings"
+    ],
+    "free_endpoints_excluded": [
+      "matches",
+      "match_events",
+      "match_lineups",
+      "player_match_stats",
+      "team_match_stats",
+      "betting_odds",
+      "player_props"
+    ],
+    "all_star_monthly_price_usd_per_league": 9.99,
+    "goat_monthly_price_usd_per_league": 39.99,
+    "goat_trial_days": 7,
+    "goat_trial_requires_payment_method": true,
+    "paid_plan_used": false,
+    "trial_started": false,
+    "account_created": false,
+    "api_key_created": false,
+    "api_requests_made": false
+  },
+  "rights": {
+    "vendor_terms_section_6_permits_ai_use_of_lawfully_obtained_data": true,
+    "vendor_terms_permissions_apply_only_to_plan_accessible_data": true,
+    "vendor_says_data_is_aggregated_from_third_party_sources": true,
+    "vendor_claims_official_league_authorization": false,
+    "vendor_can_grant_league_or_team_rights": false,
+    "upstream_provider_rights_verified": false,
+    "league_match_stat_rights_cleared": false
+  },
+  "provenance": {
+    "match_data_updates_in_progress_documented": true,
+    "injury_snapshot_captured_at_field_documented": true,
+    "odds_and_injury_updated_at_examples_documented": true,
+    "immutable_match_stat_first_seen_receipt_documented": false,
+    "per_field_first_seen_timestamp_documented": false,
+    "match_stat_correction_history_documented": false,
+    "source_before_quote_proof_available_from_docs_alone": false
+  },
+  "v2_feature_coverage": {
+    "frozen_feature_count": 19,
+    "rolling_match_history_available_on_free_tier": false,
+    "match_level_results_available_on_free_tier": false,
+    "team_match_stats_available_on_free_tier": false,
+    "points_history_available_on_free_tier": false,
+    "goals_history_available_on_free_tier": false,
+    "corners_history_available_on_free_tier": false,
+    "cards_history_available_on_free_tier": false,
+    "original_19_feature_contract_satisfied": false
+  },
+  "authorization_and_safety": {
+    "supabase_reads": 0,
+    "supabase_writes": 0,
+    "supabase_ddl": 0,
+    "paid_provider_calls": 0,
+    "protected_2026_27_outcomes_read": false,
+    "model_inference_performed": false,
+    "model_training_or_refit_performed": false,
+    "candidate_or_protocol_changed": false,
+    "production_pkl_changed": false
+  },
+  "frozen_candidate": {
+    "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
+    "feature_count": 19,
+    "weight_rows": 20,
+    "weight_columns": 2,
+    "active_lambda": 0,
+    "shadow_residual_lambda": 1,
+    "stability_gate_passed": false,
+    "automatic_promotion": false
+  }
+}
