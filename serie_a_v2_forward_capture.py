@@ -32,6 +32,13 @@ from serie_a_v2_prequote_source_archive_gate import (
     ARCHIVE_REPORT, SOURCE_DIR, MAX_ZIP_BYTES, MAX_CSV_BYTES,
     MAX_ARCHIVE_REPORT_BYTES, _read_bounded_zip_member, verify_archive,
 )
+from serie_a_v2_quote_receipt import (
+    ARTIFACT_NAME as QUOTE_RECEIPT_ARTIFACT_NAME,
+    MAX_ARCHIVE_BYTES as MAX_QUOTE_RECEIPT_ARCHIVE_BYTES,
+    quote_row_sha256 as _immutable_quote_row_sha256,
+    verify_quote_receipt_archive,
+    verify_saved_quote_row,
+)
 
 REPOSITORY = "MaksimBlud/football-ai"
 ARTIFACT_NAME = "serie-a-v2-free-real-quote-diagnostic"
@@ -48,18 +55,21 @@ LIVE_ACCESS_FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
 QUOTE_CAPTURE_WORKFLOW_FILE = "serie-a-odds-snapshots.yml"
 QUOTE_CAPTURE_WORKFLOW_PATH = ".github/workflows/serie-a-odds-snapshots.yml"
 QUOTE_CAPTURE_WORKFLOW_NAME = "Serie A Odds Snapshots"
-EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1 = "61d374de6f4ad2c70595900e9cc105e8579100ad"
+EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1 = "641ee450b274f8ac32351e1b6ff5233a09532f5b"
 QUOTE_CAPTURE_JOB_NAME = "snapshot"
 QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH = "scheduled_serie_a_odds_snapshot.py"
 EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1 = "34f3e96150d379e5aa3ca2fa84c772dc979359a3"
 QUOTE_CAPTURE_WRITER_SCRIPT_PATH = "save_serie_a_odds_snapshot.py"
-EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1 = "2e4dfc5dc2ff4b6be393c2d874f840495436de18"
+EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1 = "63b2d5c51d59b32df9a9c729088b4f2c089e876a"
+QUOTE_CAPTURE_RECEIPT_MODULE_PATH = "serie_a_v2_quote_receipt.py"
+EXPECTED_QUOTE_CAPTURE_RECEIPT_MODULE_BLOB_SHA1 = "40238f2bbec56a596179da68e370763f2c0c1d61"
 # Full local code dependency closure for the manual quote collector. Package versions
 # installed by that workflow remain floating; these pins attest repository code only.
 QUOTE_CAPTURE_COMPONENTS = (
     ("workflow", QUOTE_CAPTURE_WORKFLOW_PATH, EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1),
     ("wrapper", QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH, EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1),
     ("writer", QUOTE_CAPTURE_WRITER_SCRIPT_PATH, EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1),
+    ("receipt", QUOTE_CAPTURE_RECEIPT_MODULE_PATH, EXPECTED_QUOTE_CAPTURE_RECEIPT_MODULE_BLOB_SHA1),
     ("odds_service", "the_odds_service.py", "c94c02819ecf7e7154d249431f12c0c7072911f5"),
     ("bookmaker_snapshot", "h2h_bookmaker_snapshot.py", "e65b0ad480f4b632b3dc33991691b3f99802f5ed"),
     ("db_writer_constants", "save_odds_snapshot.py", "db8b678e397260d177dfdaadb9b845eefe81da33"),
@@ -78,10 +88,7 @@ _ORIGINAL_FORWARD_INTERNAL_AUTHORITY = object()
 def _quote_row_sha256(row: dict) -> str:
     if not isinstance(row, dict):
         raise ValueError("saved quote row must be an object before hashing")
-    canonical = json.dumps(
-        row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
-    )
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return _immutable_quote_row_sha256(row)
 
 
 def _require_original_forward_internal_authority(authorization: object | None) -> None:
@@ -378,6 +385,43 @@ def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
             blobs = candidate_blobs
             component_cache[head_sha] = blobs
 
+        artifacts_url = f"{GITHUB_API}/actions/runs/{run_id}/artifacts?per_page=100"
+        artifacts_data = _github_json(artifacts_url, token=token, get=get)
+        artifacts = artifacts_data.get("artifacts")
+        artifact_count = artifacts_data.get("total_count")
+        if (
+            not isinstance(artifacts, list)
+            or type(artifact_count) is not int
+            or artifact_count != len(artifacts)
+            or any(not isinstance(artifact, dict) for artifact in artifacts)
+        ):
+            raise ValueError("quote receipt artifact catalog is malformed or truncated")
+        receipt_artifacts = [
+            artifact for artifact in artifacts
+            if isinstance(artifact, dict) and artifact.get("name") == QUOTE_RECEIPT_ARTIFACT_NAME
+        ]
+        # Historical collector runs predate the immutable receipt and are not
+        # eligible. They are ignored without reading any saved quote rows.
+        if not receipt_artifacts:
+            continue
+        if len(receipt_artifacts) != 1:
+            raise ValueError("quote collector run must contain exactly one immutable receipt artifact")
+        receipt_artifact = receipt_artifacts[0]
+        receipt_artifact_id = receipt_artifact.get("id")
+        receipt_size = receipt_artifact.get("size_in_bytes")
+        receipt_digest = receipt_artifact.get("digest")
+        receipt_created = parse_utc(receipt_artifact["created_at"])
+        if (
+            type(receipt_artifact_id) is not int or receipt_artifact_id <= 0
+            or type(receipt_size) is not int or not 0 < receipt_size <= MAX_QUOTE_RECEIPT_ARCHIVE_BYTES
+            or receipt_artifact.get("expired") is not False
+            or not isinstance(receipt_digest, str)
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", receipt_digest)
+        ):
+            raise ValueError("quote collector receipt artifact metadata is invalid")
+        if not job_started < receipt_created <= job_completed:
+            raise ValueError("quote receipt artifact was not created inside the collector job")
+
         out.append({
             "run_id": run_id,
             "run_attempt": run_attempt,
@@ -390,6 +434,10 @@ def discover_quote_capture_runs(*, token: str, get=requests.get) -> list[dict]:
             "writer_script_path": QUOTE_CAPTURE_WRITER_SCRIPT_PATH,
             "writer_script_blob_sha1": blobs["writer"],
             "component_blob_sha1": dict(blobs),
+            "receipt_artifact_id": receipt_artifact_id,
+            "receipt_artifact_digest": receipt_digest,
+            "receipt_artifact_size": receipt_size,
+            "receipt_artifact_created_at": receipt_created,
             "head_branch": "main",
             "event": "workflow_dispatch",
             "status": "completed",
@@ -778,7 +826,8 @@ def _prepare_forward_capture_unchecked(
             record["quote_capture_run_provenance"] = quote_capture_provenance
             record["quote_row_timestamp_order"] = (
                 "source_parent_completed < quote_job_started < snapshot_time_utc "
-                "< created_at < quote_job_completed < commence_time_utc"
+                "< created_at < receipt_artifact_created_at <= quote_job_completed; "
+                "created_at < commence_time_utc"
             )
         candidates = []
         for archive in archive_metadata:
@@ -807,7 +856,8 @@ def _prepare_forward_capture_unchecked(
         if record.get("quote_capture_run_provenance") is not None:
             record["quote_row_timestamp_order"] = (
                 "source_parent_completed < quote_job_started < snapshot_time_utc "
-                "< created_at < quote_job_completed < commence_time_utc"
+                "< created_at < receipt_artifact_created_at <= quote_job_completed; "
+                "created_at < commence_time_utc"
             )
         else:
             record["quote_row_timestamp_order"] = (
@@ -889,9 +939,10 @@ def capture_forward_with_source_preflight(
     load_archive,
     verify_parent_run,
     quote_capture_runs: list[dict] | None = None,
+    load_quote_receipt=None,
     write_archives_to: Path | None = None,
 ) -> dict:
-    """Guarded source-first entrypoint with authenticated quote-collector provenance."""
+    """Guarded source-first entrypoint with immutable collector-side quote receipts."""
     require_v2_forward_access()
     return _capture_forward_with_source_preflight_unchecked(
         archive_metadata,
@@ -900,6 +951,7 @@ def capture_forward_with_source_preflight(
         load_archive=load_archive,
         verify_parent_run=verify_parent_run,
         quote_capture_runs=[] if quote_capture_runs is None else quote_capture_runs,
+        load_quote_receipt=load_quote_receipt,
         write_archives_to=write_archives_to,
         _authorization=_ORIGINAL_FORWARD_INTERNAL_AUTHORITY,
     )
@@ -913,6 +965,7 @@ def _capture_forward_with_source_preflight_unchecked(
     load_archive,
     verify_parent_run,
     quote_capture_runs: list[dict] | None = None,
+    load_quote_receipt=None,
     write_archives_to: Path | None = None,
     _authorization: object | None = None,
 ) -> dict:
@@ -937,6 +990,8 @@ def _capture_forward_with_source_preflight_unchecked(
         raise ValueError("quote capture run metadata must be a list")
     if not callable(fetch_quotes) or not callable(load_archive) or not callable(verify_parent_run):
         raise ValueError("source preflight callbacks must be callable")
+    if load_quote_receipt is not None and not callable(load_quote_receipt):
+        raise ValueError("quote receipt loader must be callable")
 
     now = as_of_utc.astimezone(timezone.utc)
     candidates = []
@@ -1032,6 +1087,22 @@ def _capture_forward_with_source_preflight_unchecked(
             raise ValueError("quote capture workflow/job timestamps are not strictly ordered")
         if job_completed > now:
             raise ValueError("quote capture snapshot job completed after the forward capture clock")
+        receipt_artifact_id = run.get("receipt_artifact_id")
+        receipt_digest = run.get("receipt_artifact_digest")
+        receipt_size = run.get("receipt_artifact_size")
+        receipt_created = run.get("receipt_artifact_created_at")
+        if (
+            type(receipt_artifact_id) is not int or receipt_artifact_id <= 0
+            or not isinstance(receipt_digest, str)
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", receipt_digest)
+            or type(receipt_size) is not int
+            or not 0 < receipt_size <= MAX_QUOTE_RECEIPT_ARCHIVE_BYTES
+            or not isinstance(receipt_created, datetime)
+            or receipt_created.tzinfo is None or receipt_created.utcoffset() is None
+        ):
+            raise ValueError("quote collector run lacks authenticated immutable receipt metadata")
+        if not job_started < receipt_created <= job_completed:
+            raise ValueError("quote receipt artifact timestamps are outside the collector job")
         if parent_completed < job_started:
             verified_quote_runs.append(run)
 
@@ -1063,6 +1134,30 @@ def _capture_forward_with_source_preflight_unchecked(
         or proof.get("no_bet") is not True
     ):
         raise ValueError("original V2 source archive preflight is incomplete")
+
+    # Download and verify the collector-side receipt only after the independent
+    # source job and source ZIP digest have passed. Supabase quote rows remain unread.
+    receipt_rows_by_run = {}
+    receipt_sha_by_run = {}
+    for run in verified_quote_runs:
+        if load_quote_receipt is not None:
+            receipt_bytes = load_quote_receipt(run)
+        else:
+            receipt_bytes = run.get("_receipt_archive_bytes")
+        verified_receipt = verify_quote_receipt_archive(
+            receipt_bytes,
+            artifact_digest=run["receipt_artifact_digest"],
+            expected_run_id=run["run_id"],
+            expected_run_attempt=run["run_attempt"],
+            expected_head_sha=run["head_sha"],
+            artifact_created_at=run["receipt_artifact_created_at"],
+            job_started_at=run["job_started_at"],
+            job_completed_at=run["job_completed_at"],
+            source_parent_completed_at=parent_completed,
+        )
+        receipt_rows_by_run[run["run_id"]] = verified_receipt["rows_by_key"]
+        receipt_sha_by_run[run["run_id"]] = verified_receipt["receipt_sha256"]
+        run["_verified_receipt_row_count"] = verified_receipt["row_count"]
 
     verified_archive = {
         **chosen,
@@ -1098,6 +1193,19 @@ def _capture_forward_with_source_preflight_unchecked(
             })
             continue
         run = matches[0]
+        try:
+            receipt_entry = verify_saved_quote_row(
+                quote_row, receipt_rows_by_run[run["run_id"]]
+            )
+        except ValueError:
+            blocked_quote_rows.append({
+                "event_id": quote_row.get("event_id"),
+                "quote_time_utc": quote_time.isoformat(),
+                "quote_row_created_at_utc": persisted_at.isoformat(),
+                "kickoff_utc": kickoff.isoformat(),
+                "status": "QUOTE_ROW_NOT_MATCHED_TO_IMMUTABLE_RECEIPT",
+            })
+            continue
         row_sha256 = _quote_row_sha256(quote_row)
         provenance = {
             "run_id": run["run_id"],
@@ -1118,6 +1226,11 @@ def _capture_forward_with_source_preflight_unchecked(
             "job_started_at_utc": run["job_started_at"].isoformat(),
             "job_completed_at_utc": run["job_completed_at"].isoformat(),
             "quote_row_sha256": row_sha256,
+            "receipt_artifact_id": run["receipt_artifact_id"],
+            "receipt_artifact_digest": run["receipt_artifact_digest"],
+            "receipt_artifact_created_at_utc": run["receipt_artifact_created_at"].isoformat(),
+            "receipt_sha256": receipt_sha_by_run[run["run_id"]],
+            "receipt_row_sha256": receipt_entry["row_sha256"],
         }
         admitted_quotes.append({
             **quote_row,
@@ -1161,6 +1274,18 @@ def _capture_forward_with_source_preflight_unchecked(
         "quote_capture_component_blob_sha1_by_run": {
             str(run["run_id"]): run["component_blob_sha1"] for run in verified_quote_runs
         },
+        "quote_receipt_artifact_id_by_run": {
+            str(run["run_id"]): run["receipt_artifact_id"] for run in verified_quote_runs
+        },
+        "quote_receipt_artifact_digest_by_run": {
+            str(run["run_id"]): run["receipt_artifact_digest"] for run in verified_quote_runs
+        },
+        "quote_receipt_sha256_by_run": {
+            str(run["run_id"]): receipt_sha_by_run[run["run_id"]] for run in verified_quote_runs
+        },
+        "quote_receipt_rows_verified": sum(
+            run.get("_verified_receipt_row_count", 0) for run in verified_quote_runs
+        ),
         "quote_capture_runs_verified_after_source": len(verified_quote_runs),
         "quote_capture_run_ids": [run["run_id"] for run in verified_quote_runs],
         "quotes_read_after_source_preflight": not quote_read_skipped,
@@ -1168,6 +1293,9 @@ def _capture_forward_with_source_preflight_unchecked(
     report["quote_capture_run_provenance_required"] = True
     report["quote_capture_runs_verified_after_source"] = len(verified_quote_runs)
     report["quote_capture_run_ids"] = [run["run_id"] for run in verified_quote_runs]
+    report["quote_receipt_rows_verified"] = sum(
+        run.get("_verified_receipt_row_count", 0) for run in verified_quote_runs
+    )
     report["quotes_read_from_supabase"] = len(quotes)
     report["quotes_blocked_without_verified_capture_run"] = len(blocked_quote_rows)
     report["blocked_quote_rows"] = blocked_quote_rows
@@ -1227,6 +1355,7 @@ def main() -> None:
         archives,
         as_of_utc=now,
         quote_capture_runs=quote_capture_runs,
+        load_quote_receipt=lambda run: get_archive(run["receipt_artifact_id"], token=token),
         fetch_quotes=fetch_quotes,
         load_archive=load_cached_archive,
         verify_parent_run=verify_parent,
