@@ -16,8 +16,8 @@ from typing import Any, Mapping
 import zipfile
 
 SCHEMA_VERSION = "SERIE_A_V2_IMMUTABLE_QUOTE_RECEIPT_V1"
-ARTIFACT_NAME = "serie-a-v2-quote-capture-receipt"
-FILENAME = "serie_a_v2_quote_receipt.json"
+ARTIFACT_NAME = "serie-a-quote-capture-receipt"
+FILENAME = "serie_a_quote_receipt.json"
 MAX_ARCHIVE_BYTES = 1_000_000
 MAX_JSON_BYTES = 500_000
 MAX_ROWS = 5_000

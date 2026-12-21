@@ -84,7 +84,7 @@ def test_receipt_contains_only_metadata_and_hashes_not_prices_or_outcomes():
     assert "home_odds" not in receipt_text
     assert "1.92" not in receipt_text
     assert "home_goals" not in receipt_text
-    assert ARTIFACT_NAME == "serie-a-v2-quote-capture-receipt"
+    assert ARTIFACT_NAME == "serie-a-quote-capture-receipt"
 
 
 def test_receipt_sha_and_gitHub_artifact_digest_verify_and_bind_saved_row():
@@ -304,10 +304,10 @@ def test_manual_quote_workflow_uploads_only_metadata_receipt_and_remains_explici
     assert "default: false" in workflow
     assert "if: ${{ inputs.enable_paid_collection == true }}" in workflow
     assert "schedule:" not in workflow
-    assert "if: success() && hashFiles('artifacts/serie_a_v2_quote_receipt.json') != ''" in workflow
+    assert "if: success() && hashFiles('artifacts/serie_a_quote_receipt.json') != ''" in workflow
     assert "uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02" in workflow
-    assert "name: serie-a-v2-quote-capture-receipt" in workflow
-    assert "path: artifacts/serie_a_v2_quote_receipt.json" in workflow
+    assert "name: serie-a-quote-capture-receipt" in workflow
+    assert "path: artifacts/serie_a_quote_receipt.json" in workflow
     assert "retention-days: 90" in workflow
 
 
