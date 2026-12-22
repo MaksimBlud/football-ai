@@ -475,7 +475,7 @@ def plan_feature_window_calls(
         get_game_credits=get_game_credits,
     )
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "as_of_utc": as_of.isoformat(),
         "feature_builder_git_blob_sha": FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA,
         "asof_manifest_git_blob_sha": FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA,
