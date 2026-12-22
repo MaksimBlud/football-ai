@@ -5,6 +5,7 @@ import hashlib
 import json
 import unittest
 from datetime import datetime, timezone
+from pathlib import Path
 
 from serie_a_v2_strikerapi_prequote_validator import (
     PrequoteSnapshotError,
@@ -322,6 +323,20 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
                 expected_sha256=hashlib.sha256(b"{}").hexdigest(),
                 **self.args,
             )
+
+
+    def test_public_repo_validation_workflow_never_uploads_raw_provider_data(self):
+        workflow_path = (
+            Path(__file__).resolve().parents[1]
+            / ".github"
+            / "workflows"
+            / "serie-a-v2-strikerapi-prequote-validation.yml"
+        )
+        workflow = workflow_path.read_text(encoding="utf-8")
+        self.assertNotIn("upload-artifact", workflow)
+        self.assertNotIn("download-artifact", workflow)
+        self.assertNotIn("mcp.strikerapi.com/v1/", workflow)
+        self.assertNotIn("STRIKERAPI_API_KEY", workflow)
 
 
 if __name__ == "__main__":
