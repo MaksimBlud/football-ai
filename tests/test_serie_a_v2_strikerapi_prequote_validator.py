@@ -75,6 +75,7 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
             "expected_match_date": "2026-12-01",
             "expected_stage": "Regular Season",
             "expected_competition": "Italian Serie A",
+            "request_league": "seriea",
             "expected_home_team_id": "382",
             "expected_away_team_id": "359",
         }
@@ -94,6 +95,7 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
         self.assertTrue(result["source_receipt"]["source_before_quote"])
         self.assertTrue(result["source_receipt"]["target_quote_is_pre_match"])
         self.assertEqual(result["source_receipt"]["target_kickoff_utc"], "2026-12-02T12:00:00+00:00")
+        self.assertEqual(result["source_receipt"]["request_league"], "seriea")
         self.assertTrue(result["source_receipt"]["provider_updated_before_capture"])
         self.assertEqual(result["match"]["game_id"], "740916")
         self.assertEqual(result["team_stats"]["home"]["points"], 3)
@@ -164,6 +166,10 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
                 expected_sha256="not-a-sha",
                 **self.args,
             )
+
+    def test_get_game_request_must_explicitly_use_seriea(self):
+        with self.assertRaisesRegex(PrequoteSnapshotError, "request league must be explicitly set to seriea"):
+            self.call_validator(request_league="soccer")
 
     def test_target_quote_must_be_strictly_before_target_kickoff(self):
         with self.assertRaisesRegex(PrequoteSnapshotError, "strictly before target kickoff"):
