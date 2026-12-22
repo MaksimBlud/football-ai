@@ -4,9 +4,9 @@
 
 ## Why the exact 30-match window matters
 
-The original `historical_football_signal_lab.py` stores a `deque(maxlen=30)` per team. The 19 frozen features then compute 5-match and 10-match overall means and 5-match venue means **inside that 30-match deque**. The V2 as-of manifest adds a second strict rule: because the original Football-Data history is date-only, it excludes **every match on the quote snapshot's UTC calendar date**, even if that match's kickoff was earlier than the quote. Therefore the minimum faithful raw-history set is the latest **30 completed league matches per team with match date strictly before the quote snapshot UTC date**. A venue match older than the latest 30 is not part of the original feature builder's state and must not be added.
+The original `historical_football_signal_lab.py` stores a `deque(maxlen=30)` per team. The 19 frozen features then compute 5-match and 10-match overall means and 5-match venue means **inside that 30-match deque**. The V2 as-of manifest adds a second strict rule: because the original Football-Data history is date-only, it excludes **every match on the quote snapshot's UTC calendar date**, even if that match's kickoff was earlier than the quote. The planner therefore uses the provider's date-only `date` field (not `starts_at`'s UTC date) and selects the latest **30 completed league matches per team with match date strictly before the quote snapshot UTC date**. It groups and sorts by the same canonical home/away team keys as the V2 manifest. A venue match older than the latest 30 is not part of the original feature builder's state and must not be added.
 
-The planner pins both sources: `historical_football_signal_lab.py` Git blob SHA `401b3a0893371bfa4a488ec92a4a54af2678c8f7` and `serie_a_v2_asof_feature_manifest.py` Git blob SHA `06393c494e454149e679b2a0826c194de94ed3f5`. CI verifies both exact blobs.
+The planner pins both sources: `historical_football_signal_lab.py` Git blob SHA `401b3a0893371bfa4a488ec92a4a54af2678c8f7` and `serie_a_v2_asof_feature_manifest.py` Git blob SHA `06393c494e454149e679b2a0826c194de94ed3f5`. CI verifies both exact blobs. Provider team names are not treated as canonical automatically: the caller must apply the existing V2 team-alias mapping and supply `home_team_key` / `away_team_key`; no alias or model feature is changed here.
 
 ## Current provider documentation
 
@@ -27,9 +27,9 @@ For a complete 30-match history window for all 20 clubs, the balanced full-leagu
 
 For a smaller upcoming fixture cohort, the exact number can be substantially lower. One target fixture requires at most 60 historical match details (30 for each side, before deduplication), so it can fit within one free period with the metadata pages above. The planner uses `feature_as_of_utc` when supplied, otherwise the planning clock, and applies the same date-only cutoff as the original V2 manifest. The companion planner:
 
-1. projects only `game_id`, `starts_at`, `status`, `stage`, and home/away team IDs from fixture metadata;
+1. projects only `game_id`, `starts_at`, provider `date`, `status`, `stage`, and home/away team IDs/names from fixture metadata (never scores, results or odds);
 2. excludes non-final history and non-league stages;
-3. selects the latest 30 prior league matches for each side with match date strictly before the planned quote snapshot UTC date (not merely before kickoff);
+3. selects the latest 30 prior league matches for each side with provider `date` strictly before the planned quote snapshot UTC date (not merely before kickoff), using canonical V2 team keys for identity and sort order;
 4. deduplicates match IDs across both sides and all target fixtures;
 5. calculates the exact `get_game` call count and monthly batches without network access.
 
