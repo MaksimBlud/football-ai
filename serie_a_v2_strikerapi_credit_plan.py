@@ -19,6 +19,8 @@ FREE_MONTHLY_CREDITS = 500
 FROZEN_HISTORY_WINDOW = 30
 FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA = "401b3a0893371bfa4a488ec92a4a54af2678c8f7"
 FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA = "06393c494e454149e679b2a0826c194de94ed3f5"
+FROZEN_SERIE_A_RUNTIME_CONFIG_GIT_BLOB_SHA = "305472ca129459bda69a55a1c1c9501b3aea7b51"
+FROZEN_LEAGUE_RUNTIME_CONFIG_GIT_BLOB_SHA = "2bf99d6f80552021affff3a16c74019e3e78f633"
 
 
 def _git_blob_sha1(path: Path) -> str:
@@ -29,27 +31,24 @@ def _git_blob_sha1(path: Path) -> str:
 def verify_original_feature_window_source(
     feature_builder_path: Path | None = None,
     asof_manifest_path: Path | None = None,
+    runtime_config_path: Path | None = None,
+    league_config_path: Path | None = None,
 ) -> dict[str, str]:
-    """Verify both frozen sources defining the V2 30-match and date-only window."""
+    """Verify the frozen builder, as-of manifest and both canonical alias configs."""
     root = Path(__file__).resolve().parent
-    feature_builder = feature_builder_path or root / "historical_football_signal_lab.py"
-    asof_manifest = asof_manifest_path or root / "serie_a_v2_asof_feature_manifest.py"
-    builder_sha = _git_blob_sha1(feature_builder)
-    manifest_sha = _git_blob_sha1(asof_manifest)
-    if builder_sha != FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA:
-        raise ValueError(
-            "original V2 feature-builder source drift: "
-            f"{builder_sha} != {FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA}"
-        )
-    if manifest_sha != FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA:
-        raise ValueError(
-            "original V2 as-of manifest source drift: "
-            f"{manifest_sha} != {FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA}"
-        )
-    return {
-        "historical_football_signal_lab_git_blob_sha": builder_sha,
-        "serie_a_v2_asof_feature_manifest_git_blob_sha": manifest_sha,
-    }
+    sources = (
+        ("historical_football_signal_lab_git_blob_sha", feature_builder_path or root / "historical_football_signal_lab.py", FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA, "original V2 feature-builder"),
+        ("serie_a_v2_asof_feature_manifest_git_blob_sha", asof_manifest_path or root / "serie_a_v2_asof_feature_manifest.py", FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA, "original V2 as-of manifest"),
+        ("serie_a_runtime_config_git_blob_sha", runtime_config_path or root / "serie_a_runtime_config.py", FROZEN_SERIE_A_RUNTIME_CONFIG_GIT_BLOB_SHA, "Serie A runtime alias config"),
+        ("league_runtime_config_git_blob_sha", league_config_path or root / "league_runtime_config.py", FROZEN_LEAGUE_RUNTIME_CONFIG_GIT_BLOB_SHA, "shared league runtime config"),
+    )
+    verified = {}
+    for key, path, expected, label in sources:
+        actual = _git_blob_sha1(path)
+        if actual != expected:
+            raise ValueError(f"{label} source drift: {actual} != {expected}")
+        verified[key] = actual
+    return verified
 
 
 def _required_text(value: Any, field: str) -> str:
@@ -74,6 +73,19 @@ def _parse_utc(value: Any, field: str) -> datetime:
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise ValueError(f"{field} must include an explicit UTC offset")
     return parsed.astimezone(timezone.utc)
+
+
+def _parse_date(value: Any, field: str) -> date:
+    if isinstance(value, datetime):
+        raise ValueError(f"{field} must be a date-only value")
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str) and value.strip():
+        try:
+            return date.fromisoformat(value.strip())
+        except ValueError as exc:
+            raise ValueError(f"{field} must be YYYY-MM-DD") from exc
+    raise ValueError(f"{field} must be a date-only YYYY-MM-DD value")
 
 
 def _parse_date(value: Any, field: str) -> date:
@@ -348,6 +360,8 @@ def plan_feature_window_calls(
         "as_of_utc": as_of.isoformat(),
         "feature_builder_git_blob_sha": FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA,
         "asof_manifest_git_blob_sha": FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA,
+        "serie_a_runtime_config_git_blob_sha": FROZEN_SERIE_A_RUNTIME_CONFIG_GIT_BLOB_SHA,
+        "league_runtime_config_git_blob_sha": FROZEN_LEAGUE_RUNTIME_CONFIG_GIT_BLOB_SHA,
         "feature_window": {
             "frozen_team_history_max_matches": FROZEN_HISTORY_WINDOW,
             "overall_mean_windows": [5, 10],
