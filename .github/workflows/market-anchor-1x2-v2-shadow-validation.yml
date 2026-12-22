@@ -6,9 +6,18 @@ on:
       - "market_anchor_1x2_v2_shadow.py"
       - "experiments/market_anchor_1x2_v2_protocol.json"
       - "tests/test_market_anchor_1x2_v2_shadow.py"
+      - "tests/test_market_anchor_v2_runtime_lock_contract.py"
+      - "requirements/v2-core-py312.lock"
       - ".github/workflows/market-anchor-1x2-v2-shadow-validation.yml"
       - "market_anchor_1x2_v1.py"
       - "historical_football_signal_lab.py"
+  push:
+    branches:
+      - research/v2-shadow-validation-runtime-lock-on-1234-20261221-run11
+    paths:
+      - "tests/test_market_anchor_v2_runtime_lock_contract.py"
+      - "requirements/v2-core-py312.lock"
+      - ".github/workflows/market-anchor-1x2-v2-shadow-validation.yml"
 
 permissions:
   contents: read
@@ -18,19 +27,33 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PYTHONPATH: .
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - name: Install test dependencies
-        run: pip install numpy pandas scipy scikit-learn requests pytest
-      - name: Compile frozen V2 contract
-        run: python -m py_compile market_anchor_1x2_v2_shadow.py tests/test_market_anchor_1x2_v2_shadow.py
-      - name: Run V2 regression tests
-        run: pytest -q tests/test_market_anchor_1x2_v2_shadow.py
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements/v2-core-py312.lock
+      - name: Install exact frozen V2 validation dependency closure
+        run: python -m pip install --no-deps -r requirements/v2-core-py312.lock
+      - name: Verify installed dependency closure
+        run: python -m pip check
+      - name: Compile frozen V2 contract and runtime guard
+        run: |
+          python -m py_compile \
+            market_anchor_1x2_v2_shadow.py \
+            tests/test_market_anchor_1x2_v2_shadow.py \
+            tests/test_market_anchor_v2_runtime_lock_contract.py
+      - name: Run original V2 regression tests
+        run: |
+          python -m pytest -q \
+            tests/test_market_anchor_1x2_v2_shadow.py \
+            tests/test_market_anchor_v2_runtime_lock_contract.py
       - name: Assert no production model artifact changed
         shell: bash
         run: |
