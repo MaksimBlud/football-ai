@@ -69,6 +69,7 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
         self.args = {
             "captured_at_utc": self.captured,
             "quote_time_utc": self.quote,
+            "target_kickoff_utc": datetime(2026, 12, 2, 12, 0, tzinfo=UTC),
             "expected_game_id": "740916",
             "expected_season": 2026,
             "expected_match_date": "2026-12-01",
@@ -91,6 +92,8 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
     def test_valid_prequote_snapshot_returns_stats_only_projection(self):
         result = self.call_validator()
         self.assertTrue(result["source_receipt"]["source_before_quote"])
+        self.assertTrue(result["source_receipt"]["target_quote_is_pre_match"])
+        self.assertEqual(result["source_receipt"]["target_kickoff_utc"], "2026-12-02T12:00:00+00:00")
         self.assertTrue(result["source_receipt"]["provider_updated_before_capture"])
         self.assertEqual(result["match"]["game_id"], "740916")
         self.assertEqual(result["team_stats"]["home"]["points"], 3)
@@ -161,6 +164,18 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
                 expected_sha256="not-a-sha",
                 **self.args,
             )
+
+    def test_target_quote_must_be_strictly_before_target_kickoff(self):
+        with self.assertRaisesRegex(PrequoteSnapshotError, "strictly before target kickoff"):
+            self.call_validator(target_kickoff_utc=self.quote)
+
+    def test_target_quote_after_kickoff_is_rejected(self):
+        with self.assertRaisesRegex(PrequoteSnapshotError, "strictly before target kickoff"):
+            self.call_validator(target_kickoff_utc=self.captured)
+
+    def test_target_kickoff_requires_explicit_utc_offset(self):
+        with self.assertRaisesRegex(PrequoteSnapshotError, "explicit UTC offset"):
+            self.call_validator(target_kickoff_utc="2026-12-02T12:00:00")
 
     def test_capture_must_be_strictly_before_quote(self):
         with self.assertRaisesRegex(PrequoteSnapshotError, "strictly earlier"):
