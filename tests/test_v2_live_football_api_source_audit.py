@@ -85,6 +85,8 @@ def test_feature_parity_remains_unverified_for_cards_and_historical_serie_a():
     assert candidate["historical_serie_a_match_stats_coverage_confirmed"] is False
     cards = candidate["feature_mapping"]["yellow_and_red_cards"]
     assert cards["status"] == "POTENTIAL_SEMANTICS_UNVERIFIED"
+    assert cards["second_yellow_flag_documented"] is True
+    assert cards["second_yellow_counting_semantics_confirmed"] is False
     assert any("second-yellow" in item for item in cards["unresolved"])
 
 
@@ -132,3 +134,23 @@ def test_api_key_query_parameter_must_be_redacted_and_never_archived():
     assert auth["raw_request_url_must_never_be_logged_or_archived"] is True
     assert auth["credential_storage"] == "GitHub Actions secret or equivalent secret store only"
     assert auth["audit_state"] == "NO_ACCOUNT_OR_KEY_CREATED"
+
+
+def test_december_22_refresh_does_not_promote_historical_stats_or_rights():
+    candidate = load_candidate()
+    refresh = candidate["audit_refresh"]
+    assert refresh["reviewed_at"] == "2026-12-22"
+    assert refresh["historical_fixture_lookup_via_team_matches_documented"] is True
+    assert refresh["historical_live_match_details_stats_access_verified"] is False
+    assert refresh["second_yellow_flag_documented"] is True
+    assert refresh["second_yellow_counting_semantics_confirmed"] is False
+    assert refresh["provider_guarantees_completeness_accuracy_timeliness"] is False
+    assert candidate["free_new_account_credits"] == 500
+    assert candidate["free_new_account_credits_recurring"] is False
+    assert candidate["free_new_account_credits_expire"] == "never"
+    assert candidate["historical_fixture_endpoint"] == "GET /team_matches"
+    assert candidate["historical_live_match_details_stats_access_verified"] is False
+    assert candidate["license"]["terms_data_completeness_accuracy_timeliness_warranty"] is False
+    assert candidate["source_capture_allowed"] is False
+    assert candidate["frozen_inference_allowed"] is False
+    assert candidate["decision"] == "HOLD_UPSTREAM_RIGHTS_AND_FEATURE_PARITY_UNVERIFIED"
