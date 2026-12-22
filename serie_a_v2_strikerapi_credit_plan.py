@@ -1,0 +1,309 @@
+"""Offline minimum-call planner for the frozen MARKET_ANCHOR_1X2_V2 inputs.
+
+This module only projects fixture identity metadata and plans get_game calls.
+It performs no network, provider, odds, database, or model operation.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from math import ceil
+from collections.abc import Mapping, Sequence
+import hashlib
+from pathlib import Path
+from typing import Any
+
+GET_GAME_CREDITS = 5
+LIST_GAMES_CREDITS = 2
+LIST_GAMES_DEFAULT_PAGE_SIZE = 50
+FREE_MONTHLY_CREDITS = 500
+FROZEN_HISTORY_WINDOW = 30
+FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA = "401b3a0893371bfa4a488ec92a4a54af2678c8f7"
+
+
+def verify_original_feature_window_source(path: Path | None = None) -> str:
+    """Verify the exact source file whose 30-match deque defines the V2 window."""
+    source = path or Path(__file__).resolve().parent / "historical_football_signal_lab.py"
+    payload = source.read_bytes()
+    actual = hashlib.sha1(f"blob {len(payload)}\0".encode("ascii") + payload).hexdigest()
+    if actual != FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA:
+        raise ValueError(
+            "original V2 feature-builder source drift: "
+            f"{actual} != {FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA}"
+        )
+    return actual
+
+
+def _required_text(value: Any, field: str) -> str:
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        raise ValueError(f"{field} must be a non-empty string or integer id")
+    result = str(value).strip()
+    if not result:
+        raise ValueError(f"{field} must be a non-empty string or integer id")
+    return result
+
+
+def _parse_utc(value: Any, field: str) -> datetime:
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str) and value.strip():
+        try:
+            parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError(f"{field} must be a valid ISO-8601 timestamp") from exc
+    else:
+        raise ValueError(f"{field} must be a timezone-aware ISO-8601 timestamp")
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError(f"{field} must include an explicit UTC offset")
+    return parsed.astimezone(timezone.utc)
+
+
+def project_game_metadata(game: Mapping[str, Any]) -> dict[str, str]:
+    """Keep only fixture identity/time/status fields from a list_games row.
+
+    In particular, score, result, odds, attendance, and all other payload fields
+    are not read or copied into the planner's data model.
+    """
+    if not isinstance(game, Mapping):
+        raise ValueError("game metadata must be an object")
+    home = game.get("home")
+    away = game.get("away")
+    if not isinstance(home, Mapping) or not isinstance(away, Mapping):
+        raise ValueError("game metadata requires home and away team objects")
+    status = _required_text(game.get("status"), "status").casefold()
+    return {
+        "game_id": _required_text(game.get("game_id"), "game_id"),
+        "kickoff_utc": _parse_utc(game.get("starts_at"), "starts_at").isoformat(),
+        "status": status,
+        "stage": _required_text(game.get("stage"), "stage").casefold(),
+        "home_team_id": _required_text(home.get("team_id"), "home.team_id"),
+        "away_team_id": _required_text(away.get("team_id"), "away.team_id"),
+    }
+
+
+def _normalize_rows(
+    rows: Sequence[Mapping[str, Any]],
+    *,
+    as_of: datetime,
+    expected_status: str,
+    label: str,
+) -> list[dict[str, Any]]:
+    if not isinstance(rows, Sequence) or isinstance(rows, (str, bytes)):
+        raise ValueError(f"{label} must be a sequence")
+    by_id: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        if not isinstance(row, Mapping):
+            raise ValueError(f"{label} row must be an object")
+        status = _required_text(row.get("status"), f"{label}.status").casefold()
+        if status != expected_status:
+            continue
+        game_id = _required_text(row.get("game_id"), f"{label}.game_id")
+        kickoff = _parse_utc(row.get("kickoff_utc"), f"{label}.kickoff_utc")
+        stage = _required_text(row.get("stage"), f"{label}.stage").casefold()
+        if stage not in {"regular season", "league", "league phase"}:
+            raise ValueError(f"{label} contains a non-league stage: {stage}")
+        home = _required_text(row.get("home_team_id"), f"{label}.home_team_id")
+        away = _required_text(row.get("away_team_id"), f"{label}.away_team_id")
+        if home == away:
+            raise ValueError(f"{label} row has identical home and away team ids")
+        if expected_status == "final" and kickoff >= as_of:
+            raise ValueError("completed history game must be strictly before the planning clock")
+        if expected_status == "scheduled" and kickoff <= as_of:
+            raise ValueError("upcoming fixture must be strictly after the planning clock")
+        normalized = {
+            "game_id": game_id,
+            "kickoff": kickoff,
+            "home_team_id": home,
+            "away_team_id": away,
+            "status": status,
+            "stage": stage,
+        }
+        previous = by_id.get(game_id)
+        if previous is not None and previous != normalized:
+            raise ValueError(f"conflicting duplicate {label} game id: {game_id}")
+        by_id[game_id] = normalized
+    return sorted(by_id.values(), key=lambda row: (row["kickoff"], row["game_id"]))
+
+
+def _monthly_batches(
+    game_ids: list[str],
+    *,
+    metadata_credits: int,
+    monthly_credit_allowance: int,
+    get_game_credits: int,
+) -> list[dict[str, Any]]:
+    if metadata_credits > monthly_credit_allowance:
+        raise ValueError("fixture metadata discovery alone exceeds the monthly credit allowance")
+    first_month_capacity = (monthly_credit_allowance - metadata_credits) // get_game_credits
+    later_month_capacity = monthly_credit_allowance // get_game_credits
+    if not game_ids:
+        if metadata_credits == 0:
+            return []
+        return [{
+            "month_index": 1,
+            "game_ids": [],
+            "detail_calls": 0,
+            "metadata_credits": metadata_credits,
+            "credits": metadata_credits,
+        }]
+    batches: list[dict[str, Any]] = []
+    first = game_ids[:first_month_capacity]
+    batches.append({
+        "month_index": 1,
+        "game_ids": first,
+        "detail_calls": len(first),
+        "metadata_credits": metadata_credits,
+        "credits": metadata_credits + len(first) * get_game_credits,
+    })
+    offset = len(first)
+    month_index = 2
+    while offset < len(game_ids):
+        batch = game_ids[offset : offset + later_month_capacity]
+        batches.append({
+            "month_index": month_index,
+            "game_ids": batch,
+            "detail_calls": len(batch),
+            "metadata_credits": 0,
+            "credits": len(batch) * get_game_credits,
+        })
+        offset += len(batch)
+        month_index += 1
+    return batches
+
+
+def plan_feature_window_calls(
+    history_games: Sequence[Mapping[str, Any]],
+    upcoming_fixtures: Sequence[Mapping[str, Any]],
+    *,
+    as_of_utc: datetime | str,
+    catalog_match_count: int | None = None,
+    list_games_page_size: int = LIST_GAMES_DEFAULT_PAGE_SIZE,
+    monthly_credit_allowance: int = FREE_MONTHLY_CREDITS,
+    get_game_credits: int = GET_GAME_CREDITS,
+    list_games_credits: int = LIST_GAMES_CREDITS,
+) -> dict[str, Any]:
+    """Plan the unique historical get_game calls required by original V2.
+
+    The frozen builder stores a maximum of 30 prior matches per team. All 19
+    original features (5/10-match means and venue-5 means) are computed inside
+    that exact 30-match deque. Therefore the planner selects the latest 30
+    completed league matches per side, strictly before each target kickoff,
+    then deduplicates game IDs across both sides and all upcoming fixtures.
+    """
+    as_of = _parse_utc(as_of_utc, "as_of_utc")
+    for name, value in (
+        ("list_games_page_size", list_games_page_size),
+        ("monthly_credit_allowance", monthly_credit_allowance),
+        ("get_game_credits", get_game_credits),
+        ("list_games_credits", list_games_credits),
+    ):
+        if type(value) is not int or value <= 0:
+            raise ValueError(f"{name} must be a positive integer")
+    if catalog_match_count is not None and (type(catalog_match_count) is not int or catalog_match_count < 0):
+        raise ValueError("catalog_match_count must be a non-negative integer")
+    if monthly_credit_allowance < get_game_credits:
+        raise ValueError("monthly allowance must cover at least one get_game call")
+
+    history = _normalize_rows(
+        history_games, as_of=as_of, expected_status="final", label="history"
+    )
+    if catalog_match_count is not None and catalog_match_count < len(history):
+        raise ValueError("catalog_match_count cannot be smaller than the unique completed history")
+    upcoming = _normalize_rows(
+        upcoming_fixtures, as_of=as_of, expected_status="scheduled", label="upcoming"
+    )
+    history_by_id = {row["game_id"]: row for row in history}
+    for fixture in upcoming:
+        if fixture["game_id"] in history_by_id:
+            raise ValueError("one game id cannot be both completed history and an upcoming fixture")
+
+    required: dict[str, dict[str, Any]] = {}
+    fixture_plans = []
+    for fixture in upcoming:
+        target_time = fixture["kickoff"]
+        target_history = [row for row in history if row["kickoff"] < target_time]
+        side_plans = {}
+        fixture_ids: set[str] = set()
+        for role, team_id, target_home in (
+            ("home", fixture["home_team_id"], True),
+            ("away", fixture["away_team_id"], False),
+        ):
+            team_history = [
+                row for row in target_history
+                if team_id in (row["home_team_id"], row["away_team_id"])
+            ]
+            window = team_history[-FROZEN_HISTORY_WINDOW:]
+            window_ids = [row["game_id"] for row in window]
+            venue_count = sum(
+                row["home_team_id"] == team_id if target_home else row["away_team_id"] == team_id
+                for row in window
+            )
+            fixture_ids.update(window_ids)
+            for row in window:
+                required[row["game_id"]] = row
+            side_plans[role] = {
+                "team_id": team_id,
+                "history_matches_in_frozen_30_window": len(window),
+                "history_shortfall_to_30": max(0, FROZEN_HISTORY_WINDOW - len(window)),
+                "target_venue_matches_in_frozen_30_window": venue_count,
+                "target_venue_shortfall_to_5": max(0, 5 - venue_count),
+                "required_game_ids": window_ids,
+            }
+        fixture_plans.append({
+            "fixture_id": fixture["game_id"],
+            "kickoff_utc": target_time.isoformat(),
+            "home_team_id": fixture["home_team_id"],
+            "away_team_id": fixture["away_team_id"],
+            "history_game_ids": sorted(fixture_ids),
+            "home": side_plans["home"],
+            "away": side_plans["away"],
+            "both_sides_have_full_30_match_window": (
+                side_plans["home"]["history_shortfall_to_30"] == 0
+                and side_plans["away"]["history_shortfall_to_30"] == 0
+            ),
+        })
+
+    required_rows = sorted(required.values(), key=lambda row: (row["kickoff"], row["game_id"]))
+    required_ids = [row["game_id"] for row in required_rows]
+    if catalog_match_count is None:
+        metadata_pages = 0
+    else:
+        metadata_pages = ceil(catalog_match_count / list_games_page_size) if catalog_match_count else 0
+    metadata_cost = metadata_pages * list_games_credits
+    detail_cost = len(required_ids) * get_game_credits
+    batches = _monthly_batches(
+        required_ids,
+        metadata_credits=metadata_cost,
+        monthly_credit_allowance=monthly_credit_allowance,
+        get_game_credits=get_game_credits,
+    )
+    return {
+        "schema_version": 1,
+        "as_of_utc": as_of.isoformat(),
+        "feature_builder_git_blob_sha": FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA,
+        "feature_window": {
+            "frozen_team_history_max_matches": FROZEN_HISTORY_WINDOW,
+            "overall_mean_windows": [5, 10],
+            "target_venue_mean_window": 5,
+            "selection_rule": "latest 30 completed league matches per team strictly before each target kickoff",
+        },
+        "fixture_count": len(fixture_plans),
+        "fixture_plans": fixture_plans,
+        "unique_required_game_ids": required_ids,
+        "get_game_calls": len(required_ids),
+        "get_game_credits": detail_cost,
+        "list_games_pages": metadata_pages,
+        "list_games_metadata_credits": metadata_cost,
+        "total_credits": metadata_cost + detail_cost,
+        "monthly_credit_allowance": monthly_credit_allowance,
+        "monthly_batches": batches,
+        "months_needed_at_free_allowance": len(batches),
+        "status": (
+            "NO_CALLS_REQUIRED" if not batches
+            else "WITHIN_ONE_FREE_MONTH" if len(batches) == 1
+            else "REQUIRES_MULTIPLE_FREE_MONTHS"
+        ),
+        "get_events_calls": 0,
+        "provider_calls_performed": False,
+        "odds_fields_projected": False,
+        "model_contract_changed": False,
+    }
