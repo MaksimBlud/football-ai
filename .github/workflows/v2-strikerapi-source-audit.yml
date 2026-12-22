@@ -1,6 +1,21 @@
 name: V2 Source Candidate Audit
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "research/source_rights/strikerapi_v2_candidate.json"
+      - "research/STRIKERAPI_V2_SOURCE_AUDIT_20261209.md"
+      - "research/source_rights/live_football_api_v2_candidate.json"
+      - "research/LIVE_FOOTBALL_API_V2_SOURCE_AUDIT_20261209.md"
+      - "research/models/market_anchor_v2_serie_a_frozen_candidate.json"
+      - "tests/test_v2_strikerapi_source_audit.py"
+      - "tests/test_v2_live_football_api_source_audit.py"
+      - "market_anchor_v2_strikerapi_credit_planner.py"
+      - "tests/test_market_anchor_v2_strikerapi_credit_planner.py"
+      - "research/STRIKERAPI_V2_COHORT_CREDIT_PLANNER_20261210.md"
+      - "PROJECT_CONTINUITY.md"
+      - ".github/workflows/v2-strikerapi-source-audit.yml"
   push:
     branches:
       - research/v2-strikerapi-serie-a-source-audit-20261209-run11
