@@ -122,11 +122,16 @@
     "historical_serie_a_match_stats_completeness_verified": false,
     "second_yellow_flag_documented": true,
     "second_yellow_counting_semantics_confirmed": false,
-    "provider_guarantees_completeness_accuracy_timeliness": false
+    "provider_guarantees_completeness_accuracy_timeliness": false,
+    "live_match_details_match_id_source_documented": "GET /matches",
+    "historical_team_matches_ids_accepted_by_live_match_details_documented": false
   },
   "free_new_account_credits_recurring": false,
   "free_new_account_credits_expire": "never",
   "historical_fixture_endpoint": "GET /team_matches",
   "historical_fixture_endpoint_season_parameter_documented": true,
-  "historical_live_match_details_stats_access_verified": false
+  "historical_live_match_details_stats_access_verified": false,
+  "live_match_details_match_id_source_documented": "GET /matches",
+  "historical_team_matches_ids_accepted_by_live_match_details_documented": false,
+  "live_match_details_scope_documented": "real-time match data; match_id parameter is documented as coming from /matches"
 }
