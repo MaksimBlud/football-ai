@@ -1,0 +1,89 @@
+name: Serie A V2 Python 3.12 Runtime Lock
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "requirements/v2-core-py312.lock"
+      - "tests/test_serie_a_v2_python312_runtime_lock.py"
+      - ".github/workflows/serie-a-v2-forward-preview.yml"
+      - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
+      - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
+      - ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
+      - ".github/workflows/serie-a-v2-python312-runtime-lock.yml"
+      - "serie_a_v2_forward_capture.py"
+      - "serie_a_v2_attest_real_source.py"
+      - "serie_a_v2_current_form_source_capture.py"
+      - "serie_a_v2_current_form_forward_capture.py"
+      - "serie_a_v2_frozen_shadow_preview.py"
+      - "serie_a_v2_asof_feature_manifest.py"
+      - "serie_a_v2_prequote_source_archive_gate.py"
+      - "serie_a_v2_live_diagnostic_report.py"
+      - "tests/test_serie_a_v2_forward_capture.py"
+      - "tests/test_serie_a_v2_attest_real_source.py"
+      - "tests/test_serie_a_v2_manual_quote_trigger_contract.py"
+      - "tests/test_serie_a_v2_prequote_source_archive_gate.py"
+      - "tests/test_serie_a_v2_live_diagnostic_report.py"
+      - "tests/test_serie_a_v2_asof_feature_manifest.py"
+      - "tests/test_serie_a_v2_atalanta_alias.py"
+      - "tests/test_serie_a_v2_frozen_shadow_preview.py"
+      - "tests/test_serie_a_v2_current_form_source_capture.py"
+      - "tests/test_serie_a_v2_current_form_forward_capture.py"
+  push:
+    branches:
+      - research/v2-python312-runtime-lock-main-20261221-run11
+    paths:
+      - "requirements/v2-core-py312.lock"
+      - "tests/test_serie_a_v2_python312_runtime_lock.py"
+      - ".github/workflows/serie-a-v2-python312-runtime-lock.yml"
+      - ".github/workflows/serie-a-v2-forward-preview.yml"
+      - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
+      - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
+      - ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  pinned-runtime-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PYTHONPATH: .
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements/v2-core-py312.lock
+      - name: Install exact V2 Python 3.12 dependency closure
+        run: python -m pip install --no-deps -r requirements/v2-core-py312.lock
+      - name: Verify installed dependency closure
+        run: python -m pip check
+      - name: Verify lock contract and run original V2 regressions
+        run: |
+          python -m py_compile \
+            serie_a_v2_forward_capture.py \
+            serie_a_v2_attest_real_source.py \
+            serie_a_v2_current_form_source_capture.py \
+            serie_a_v2_current_form_forward_capture.py \
+            serie_a_v2_frozen_shadow_preview.py \
+            serie_a_v2_asof_feature_manifest.py
+          python -m pytest -q \
+            tests/test_serie_a_v2_python312_runtime_lock.py \
+            tests/test_serie_a_v2_forward_capture.py \
+            tests/test_serie_a_v2_attest_real_source.py \
+            tests/test_serie_a_v2_manual_quote_trigger_contract.py \
+            tests/test_serie_a_v2_prequote_source_archive_gate.py \
+            tests/test_serie_a_v2_live_diagnostic_report.py \
+            tests/test_serie_a_v2_asof_feature_manifest.py \
+            tests/test_serie_a_v2_atalanta_alias.py \
+            tests/test_serie_a_v2_frozen_shadow_preview.py \
+            tests/test_serie_a_v2_current_form_source_capture.py \
+            tests/test_serie_a_v2_current_form_forward_capture.py
+      - name: Verify production model artifacts are unchanged
+        run: git diff --exit-code -- '*.pkl'
