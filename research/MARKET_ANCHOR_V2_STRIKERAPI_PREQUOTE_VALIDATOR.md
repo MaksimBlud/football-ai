@@ -43,3 +43,19 @@ Official sources: https://strikerapi.com/docs/usage-rights, https://strikerapi.c
 This PR adds only an offline validator and synthetic tests. It does not add an API client, credentials, Supabase integration, scheduled workflow, cron, paid provider request, or capture job. A separate authorization and private capture design is required before any free-plan credits are used. The existing credit planner is tracked in PR #1241; its 581-credit two-period estimate is a synthetic feature-detail plan, not an observed provider fixture union.
 
 Original V2 features, weights, candidate, active_lambda=0 market baseline and shadow_lambda=1 research-only behavior are unchanged. No production `.pkl` is touched.
+
+## Public-repository artifact visibility — hard storage gate
+
+The source repository [MaksimBlud/football-ai](https://github.com/MaksimBlud/football-ai) is public. GitHub's official [Actions artifact REST documentation](https://docs.github.com/en/rest/actions/artifacts) states that anyone with read access to a repository can retrieve an artifact; its public-resource endpoints can be used without authentication. Because a public repository grants read access to the public, GitHub Actions artifacts here are **not a private storage destination**.
+
+Therefore:
+
+- Never upload raw StrikerAPI `get_game` response bytes, raw stats archives, or other provider payloads with `actions/upload-artifact` in this public repository.
+- Never commit raw provider responses, attach them to public PRs, or publish them in releases.
+- A SHA-256 digest proves byte identity, not access control or confidentiality.
+- The validator's required private immutable artifact is **not yet provisioned**. A separate, user-authorized private storage target and its access/retention controls are required before any capture. Supabase writes remain prohibited; this PR does not select or create another storage service.
+- The dedicated validation workflow remains offline-only and must not add provider credentials, provider HTTP calls, or artifact upload/download steps.
+
+The offline regression suite now asserts that this workflow contains no provider endpoint/key and no Actions artifact upload/download. This is a guard on the test workflow, not proof that a future private storage system exists.
+
+Official GitHub references: https://docs.github.com/en/rest/actions/artifacts and https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts.
