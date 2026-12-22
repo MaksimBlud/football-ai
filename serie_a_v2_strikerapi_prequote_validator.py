@@ -94,6 +94,7 @@ def validate_strikerapi_prequote_snapshot(
     expected_sha256: str,
     captured_at_utc: datetime | str,
     quote_time_utc: datetime | str,
+    target_kickoff_utc: datetime | str,
     expected_game_id: str | int,
     expected_season: str | int,
     expected_match_date: str,
@@ -105,7 +106,8 @@ def validate_strikerapi_prequote_snapshot(
     """Validate one prior completed match and return a stats-only projection.
 
     The raw response SHA is calculated before JSON parsing. Provider timestamps
-    and the local capture timestamp must precede the target market quote. The
+    and the local capture timestamp must precede the target market quote, and
+    the target market quote must be strictly before the target fixture kickoff.
     provider date-only cutoff is strict: a match on the quote's UTC date is
     rejected even if its kickoff was earlier that day.
     ``expected_competition`` must be bound by the caller to the fixed
@@ -125,8 +127,11 @@ def validate_strikerapi_prequote_snapshot(
 
     captured_at = _aware_utc(captured_at_utc, "captured_at_utc")
     quote_time = _aware_utc(quote_time_utc, "quote_time_utc")
+    target_kickoff = _aware_utc(target_kickoff_utc, "target_kickoff_utc")
     if captured_at >= quote_time:
         raise PrequoteSnapshotError("source capture must be strictly earlier than the quote snapshot")
+    if quote_time >= target_kickoff:
+        raise PrequoteSnapshotError("target market quote must be strictly before target kickoff")
 
     try:
         root = json.loads(raw_bytes.decode("utf-8"))
@@ -236,6 +241,8 @@ def validate_strikerapi_prequote_snapshot(
             "provider_updated_at_utc": provider_updated_at.isoformat(),
             "captured_at_utc": captured_at.isoformat(),
             "quote_time_utc": quote_time.isoformat(),
+            "target_kickoff_utc": target_kickoff.isoformat(),
+            "target_quote_is_pre_match": True,
             "source_before_quote": True,
             "provider_updated_before_capture": True,
             "excluded_provider_fields": list(_EXCLUDED_PROVIDER_FIELDS),
