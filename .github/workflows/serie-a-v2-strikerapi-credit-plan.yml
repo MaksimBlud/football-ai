@@ -1,0 +1,60 @@
+name: Serie A V2 StrikerAPI Credit Plan (Offline)
+
+on:
+  push:
+    branches:
+      - research/v2-strikerapi-feature-window-credit-plan-20261222-run11
+    paths:
+      - "serie_a_v2_strikerapi_credit_plan.py"
+      - "tests/test_serie_a_v2_strikerapi_credit_plan.py"
+      - "research/MARKET_ANCHOR_V2_STRIKERAPI_CREDIT_PLAN.md"
+      - ".github/workflows/serie-a-v2-strikerapi-credit-plan.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "serie_a_v2_strikerapi_credit_plan.py"
+      - "tests/test_serie_a_v2_strikerapi_credit_plan.py"
+      - "research/MARKET_ANCHOR_V2_STRIKERAPI_CREDIT_PLAN.md"
+      - ".github/workflows/serie-a-v2-strikerapi-credit-plan.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  offline-credit-plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: .
+      PYTHONHASHSEED: "0"
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548
+        with:
+          python-version: "3.11.18"
+      - name: Compile offline planner and tests
+        run: |
+          python -m py_compile serie_a_v2_strikerapi_credit_plan.py tests/test_serie_a_v2_strikerapi_credit_plan.py
+      - name: Verify original frozen feature-builder source and run offline tests
+        run: |
+          python -c "from serie_a_v2_strikerapi_credit_plan import verify_original_feature_window_source; print('PASS frozen feature-builder Git blob:', verify_original_feature_window_source())"
+          python -m unittest discover -s tests -p test_serie_a_v2_strikerapi_credit_plan.py -v
+      - name: Verify frozen candidate and production model files are unchanged
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f research/models/market_anchor_v2_serie_a_frozen_candidate.json
+          git rev-parse --verify 'origin/main^{commit}' >/dev/null
+          git diff --exit-code origin/main...HEAD -- research/models/market_anchor_v2_serie_a_frozen_candidate.json
+          changed="$(git diff --name-only origin/main...HEAD -- '*.pkl')"
+          if [[ -n "$changed" ]]; then
+            echo "FAIL: production .pkl changes are forbidden:"
+            printf '%s\n' "$changed"
+            exit 1
+          fi
+          echo "PASS: frozen candidate and production .pkl files are unchanged"
