@@ -1,4 +1,4 @@
-name: V2 Live Football API Source Audit
+name: V2 Source Candidate Audit
 
 on:
   pull_request:
@@ -9,6 +9,13 @@ on:
       - "research/LIVE_FOOTBALL_API_V2_SOURCE_AUDIT_20261209.md"
       - "research/models/market_anchor_v2_serie_a_frozen_candidate.json"
       - "tests/test_v2_live_football_api_source_audit.py"
+      - "research/source_rights/strikerapi_v2_candidate.json"
+      - "research/STRIKERAPI_V2_SOURCE_AUDIT_20261209.md"
+      - "market_anchor_v2_strikerapi_credit_planner.py"
+      - "tests/test_v2_strikerapi_source_audit.py"
+      - "tests/test_market_anchor_v2_strikerapi_credit_planner.py"
+      - "research/STRIKERAPI_V2_COHORT_CREDIT_PLANNER_20261210.md"
+      - ".github/workflows/v2-strikerapi-source-audit.yml"
       - ".github/workflows/v2-live-football-api-source-audit.yml"
       - "PROJECT_CONTINUITY.md"
   push:
@@ -36,7 +43,11 @@ jobs:
       - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548
         with:
           python-version: "3.12"
-      - name: Run offline source-rights and frozen-contract regressions
+      - name: Run Live Football API audit regressions
         run: |
           python -m pip install pytest==8.3.5
           python -m pytest -q tests/test_v2_live_football_api_source_audit.py
+      - name: Run StrikerAPI audit regressions on child PR
+        if: github.event_name == 'pull_request'
+        run: |
+          python -m pytest -q tests/test_v2_strikerapi_source_audit.py tests/test_market_anchor_v2_strikerapi_credit_planner.py
