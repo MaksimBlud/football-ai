@@ -97,3 +97,15 @@ The official documentation and terms were re-opened on 2026-12-22. This is a pub
 **HOLD remains unchanged.** The new second-yellow flag is not an exact HY/HR parity proof; historical fixture availability is not historical match-stat availability; no per-fixture completeness/null-rate evidence exists; upstream source identities/rights are not disclosed; and the terms do not warrant data completeness/accuracy/timeliness. No API account/key, request, download, feature calculation, inference, paid request, Supabase operation, or target-outcome read occurred. Do not use the premium endpoint or the API's match prices/odds. Preserve the frozen 19-feature order, weights, scaler/imputer, `active_lambda=0`, and research-only `shadow_lambda=1`.
 
 Official references reviewed: [API docs](https://www.live-football-api.com/docs), [Serie A page](https://www.live-football-api.com/serie-a-api), [historical archive guide](https://www.live-football-api.com/blog/access-historical-football-data-archive-api), [pricing](https://www.live-football-api.com/pricing), [Terms v2.2](https://www.live-football-api.com/terms).
+
+
+### Historical match-ID linkage clarification — 2026-12-22
+
+The current endpoint reference is more restrictive than the earlier high-level historical-coverage description:
+
+- `GET /live_match_details` explicitly documents its required `match_id` as **“Match ID from /matches”** and describes the endpoint as returning **real-time** event timeline and match statistics. `GET /matches` is a date-based current match list.
+- `GET /team_matches` documents historical season fixtures/results and returns match IDs, but the public docs do not state that those historical IDs are accepted by `/live_match_details`, nor do they document a historical-statistics endpoint for those IDs.
+- Therefore historical fixture/result coverage across seasons is **not** evidence of historical corners/cards/statistics coverage. The 19-feature V2 current-form pipeline needs historical per-match corners and card data; until the provider confirms the ID linkage and demonstrates complete historical match details, this source cannot supply the required lagged feature matrix.
+- This is a hard HOLD, not a reason to test by spending credits. No API key/account/request, no fixture ID, no match-detail call, no download and no data extraction were performed. The source remains `source_capture_allowed=false` and `frozen_inference_allowed=false`.
+
+Official docs: [GET /matches and GET /live_match_details](https://www.live-football-api.com/docs#live-match-details), [GET /team_matches](https://www.live-football-api.com/docs#team-matches), [GET /league_fixtures](https://www.live-football-api.com/docs#league-fixtures).
