@@ -225,24 +225,14 @@ def test_receipt_rejects_snapshot_before_quote_job_started():
 
 def test_receipt_rejects_duplicate_event_observation():
     with pytest.raises(ValueError, match="duplicate event observations"):
-        build_receipt(
-            [quote_row(), quote_row()],
-            run_id=789,
-            run_attempt=2,
-            head_sha="c" * 40,
-        )
+        build_receipt([quote_row(), quote_row()])
 
 
 def test_receipt_rejects_outcome_fields():
     row = quote_row()
     row["home_goals"] = 2
     with pytest.raises(ValueError, match="outcome fields"):
-        build_receipt(
-            [row],
-            run_id=789,
-            run_attempt=2,
-            head_sha="c" * 40,
-        )
+        build_receipt([row])
 
 
 def test_receipt_archive_requires_one_exact_file():
@@ -413,12 +403,7 @@ def test_receipt_rejects_noncausal_database_persistence_time(created_at):
     row = quote_row()
     row["created_at"] = created_at
     with pytest.raises(ValueError, match="snapshot < created_at < kickoff"):
-        build_receipt(
-            [row],
-            run_id=789,
-            run_attempt=2,
-            head_sha="c" * 40,
-        )
+        build_receipt([row])
 
 def test_provider_update_manifest_is_market_level_timestamp_only_and_deterministic():
     metadata = provider_metadata_for_rows([quote_row()])
