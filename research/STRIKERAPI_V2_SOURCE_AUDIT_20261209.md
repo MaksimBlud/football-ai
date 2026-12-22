@@ -87,7 +87,7 @@ This is an offline planning estimate only. Supabase has no provider match-ID col
 
 ## 3. Source-before-quote and SHA
 
-The provider says game/event data refresh daily at about 10:00 UTC, matches are refetched for about a day and a half after the final whistle, and corrections overwrite the current record. There is no per-record revision history or provider first-observed timestamp. get_data_status reports dataset-level freshness, not per-fixture publication history.
+The provider says game/event data refresh daily at about 10:00 UTC, matches are refetched for about a day and a half after the final whistle, and stat/event corrections overwrite the current record. A newly documented `get_game_revisions` endpoint provides a **partial** revision log for a finished game's final score or status only. The log began in December 2026; `revised_at` is when the provider saw the change, not when the league made it, and an empty response cannot prove that no earlier correction occurred. There is still no revision history for corners, cards, team stats or event payloads, and no provider first-observed timestamp. `get_data_status` reports dataset-level freshness, not per-fixture publication history.
 
 A future project capture could prove what the project possessed before a target quote only if it preserves:
 1. the exact raw response privately;
@@ -104,6 +104,10 @@ provider dataset last-updated <= local received-at < source artifact created-at 
 A provider timestamp alone is insufficient. A current response fetched after a quote cannot be backfilled into that quote's feature history. A changed response must create a new SHA/version, never overwrite the earlier project archive.
 
 The raw response must remain private. The parser must use an explicit allowlist of the match identity, result, venue and team statistics; the odds object is excluded from feature extraction and publication. API credentials must be stored only as secrets and never appear in request URLs, logs or artifacts.
+
+### Partial score/status revision endpoint — checked 22 December 2026
+
+The official [`get_game_revisions`](https://strikerapi.com/docs/get-game-revisions) endpoint costs 2 credits per call, is included in the free plan, and refunds calls that return no revisions. For a supplied game ID it returns changed final-score or status fields with old/new values and `revised_at`. Its log began in December 2026, so earlier corrections are absent. It does **not** version corners, yellow/red cards, team box scores or event arrays. It is therefore an optional score/points audit for eligible prior-history matches, not a substitute for private raw-response SHA-256 capture and not a full stats immutability proof. It must not be called for protected 2026/27 target outcomes before the preregistered gate. No such call was made in this audit.
 
 ## 4. Rights and unresolved upstream restrictions
 
