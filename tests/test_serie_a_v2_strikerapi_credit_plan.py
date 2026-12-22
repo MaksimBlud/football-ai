@@ -49,6 +49,31 @@ def upcoming(game_id, day, home, away, *, hour=15):
     return game(game_id, day, home, away, status="scheduled", hour=hour)
 
 
+def complete_catalog(history, counts_by_season):
+    """Pad synthetic fixtures to exact provider summary.games counts."""
+    rows = list(history)
+    observed = {}
+    for row in rows:
+        season = str(row["season"])
+        observed[season] = observed.get(season, 0) + 1
+    for season, expected in counts_by_season.items():
+        missing = expected - observed.get(str(season), 0)
+        if missing < 0:
+            raise ValueError("synthetic history exceeds its catalog count")
+        base = date(2025, 8, 1) if str(season) == "2025" else date(2026, 7, 1)
+        for index in range(missing):
+            match_day = (base + timedelta(days=index // 10)).isoformat()
+            rows.append(game(
+                f"catalog-{season}-{index:03d}",
+                1,
+                f"CAT-{season}-HOME-{index:03d}",
+                f"CAT-{season}-AWAY-{index:03d}",
+                season=str(season),
+                match_date=match_day,
+            ))
+    return rows
+
+
 class FrozenFeatureWindowIdentityTests(unittest.TestCase):
     def test_documented_credit_constants(self):
         self.assertEqual(GET_GAME_CREDITS, 5)
@@ -326,8 +351,25 @@ class FeatureWindowPlannerTests(unittest.TestCase):
                 catalog_match_counts_by_season={"2026": 1},
             )
 
+    def test_incomplete_catalog_pagination_is_rejected(self):
+        history = [game("one-current-row", 1, "A", "X", season="2026")]
+        target = upcoming("target", 33, "A", "B")
+        with self.assertRaisesRegex(
+            ValueError,
+            "history season count does not match catalog count for season 2025: 0 != 1",
+        ):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_match_counts_by_season={"2025": 1, "2026": 1},
+            )
+
     def test_list_games_page_size_defaults_to_maximum(self):
-        history = [game("past", 1, "A", "X")]
+        history = complete_catalog(
+            [game("past", 1, "A", "X")],
+            {"2025": 380, "2026": 160},
+        )
         target = upcoming("target", 33, "A", "B")
         plan = plan_feature_window_calls(
             history,
@@ -368,6 +410,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
             history, [target], as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC)
         )
         self.assertFalse(plan["metadata_discovery_included"])
+        self.assertFalse(plan["history_catalog_complete"])
         self.assertEqual(plan["list_games_pages"], 0)
         self.assertEqual(plan["status"], "METADATA_COST_NOT_INCLUDED")
 
@@ -406,6 +449,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
                     season=season,
                     match_date=match_date,
                 ))
+        history = complete_catalog(history, {"2025": 380, "2026": 160})
         fixtures = [
             upcoming(f"target-{i:02d}", 33, teams[i], teams[i + 10])
             for i in range(10)
@@ -423,6 +467,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
         self.assertEqual(plan["list_games_pages_by_season"], {"2025": 2, "2026": 1})
         self.assertEqual(plan["list_games_pages"], 3)
         self.assertEqual(plan["list_games_metadata_credits"], 6)
+        self.assertTrue(plan["history_catalog_complete"])
         self.assertEqual(plan["total_credits"], 581)
         self.assertEqual(plan["months_needed_at_free_allowance"], 2)
         self.assertEqual([batch["detail_calls"] for batch in plan["monthly_batches"]], [98, 17])
@@ -450,6 +495,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
                 history = history[:-missing_calls]
             if extra_call:
                 history.append(game("history-extra", 8, "T00", "X-extra"))
+            history = complete_catalog(history, {"2025": 380, "2026": 160})
             fixtures = [
                 upcoming(f"target-{i:02d}", 33, teams[i], teams[i + 7])
                 for i in range(7)
