@@ -13,7 +13,7 @@ The caller must preserve the exact response bytes in a private immutable artifac
 - `game.starts_at < quote_time_utc`.
 - `game.status == final`.
 - The game ID, season, date, stage, home team ID and away team ID must exactly match the identity-only `list_games` metadata supplied by the planner.
-- The documented `list_games` response does **not** expose a `competition` field. The validator checks `game.competition` against `expected_competition`, which the caller must bind to the fixed `league=seriea` query scope; this is not a direct field-to-field match against `list_games`.
+- The documented `list_games` response does **not** expose a `competition` field. The validator checks `game.competition` against `expected_competition`, which the caller must bind to the fixed `league=seriea` query scope; this is not a direct field-to-field match against `list_games`. The validator also requires the actual `get_game` request league argument to be passed explicitly as `request_league="seriea"`; the API otherwise defaults to `soccer`.
 - `team_stats` must contain exactly one row for each expected team, with a matching `home` flag and keys for goals, corners, yellow cards and red cards. Null values remain null; they are never coerced to zero.
 
 Points are derived from the two historical team-stat goal counts. The provider result string and game-level score fields are not used.
@@ -28,7 +28,7 @@ Points are derived from the two historical team-stat goal counts. The provider r
 
 The projection does not return the provider `odds` array, player rows, key events, game result, home/away score, attendance, venue or city. StrikerAPI odds are not the MARKET_ANCHOR market baseline; the baseline remains the saved market snapshot already used by the frozen model.
 
-The receipt also records the target fixture kickoff and asserts the market quote was strictly pre-kickoff. The raw response hash covers the complete private provider response, including fields excluded from the projection. Do not publish or attach raw response artifacts to a public PR. The sanitized projection contains only match identity, timestamps and the four required team-stat counts plus derived points.
+The receipt also records the explicit `request_league="seriea"`, target fixture kickoff and asserts the market quote was strictly pre-kickoff. The raw response hash covers the complete private provider response, including fields excluded from the projection. Do not publish or attach raw response artifacts to a public PR. The sanitized projection contains only match identity, timestamps and the four required team-stat counts plus derived points.
 
 ## Provider rights and timing limits
 
