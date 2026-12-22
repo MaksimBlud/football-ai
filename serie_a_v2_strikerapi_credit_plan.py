@@ -292,6 +292,19 @@ def plan_feature_window_calls(
     history = _normalize_rows(
         history_games, as_of=as_of, expected_status="final", label="history"
     )
+    upcoming = _normalize_rows(
+        upcoming_fixtures, as_of=as_of, expected_status="scheduled", label="upcoming"
+    )
+    required_free_plan_seasons: set[str] = set()
+    for fixture in upcoming:
+        try:
+            target_season_year = int(fixture["season"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Serie A free-plan season identifiers must be numeric start years") from exc
+        required_free_plan_seasons.update({
+            str(target_season_year - 1),
+            str(target_season_year),
+        })
     history_catalog_complete = False
     if normalized_catalog_counts is not None:
         if sum(normalized_catalog_counts.values()) < len(history):
@@ -304,8 +317,23 @@ def plan_feature_window_calls(
             observed_by_season[season] = observed_by_season.get(season, 0) + 1
         # The planner uses the complete league-wide list_games catalog to choose
         # each team's exact latest-30 state window. A short page, omitted season,
-        # or truncated pagination would silently change the selected 19 inputs,
-        # so every season must match the provider's summary.games count exactly.
+        # or truncated pagination would silently change the selected 19 inputs.
+        # The free plan exposes only the target season and the prior season; both
+        # must be present even when one season has zero returned history rows.
+        if required_free_plan_seasons:
+            missing_seasons = sorted(required_free_plan_seasons - set(normalized_catalog_counts))
+            extra_seasons = sorted(set(normalized_catalog_counts) - required_free_plan_seasons)
+            if missing_seasons:
+                raise ValueError(
+                    "catalog counts missing required latest-two free-plan seasons: "
+                    + ", ".join(missing_seasons)
+                )
+            if extra_seasons:
+                raise ValueError(
+                    "catalog counts include seasons outside latest-two free-plan window: "
+                    + ", ".join(extra_seasons)
+                )
+        # Every required season must match the provider's summary.games count exactly.
         for season, catalog_count in normalized_catalog_counts.items():
             observed_count = observed_by_season.get(season, 0)
             if observed_count > catalog_count:
@@ -319,9 +347,6 @@ def plan_feature_window_calls(
                     f"{observed_count} != {catalog_count}; metadata pagination may be incomplete"
                 )
         history_catalog_complete = True
-    upcoming = _normalize_rows(
-        upcoming_fixtures, as_of=as_of, expected_status="scheduled", label="upcoming"
-    )
     history_by_id = {row["game_id"]: row for row in history}
     for fixture in upcoming:
         if fixture["game_id"] in history_by_id:
@@ -439,6 +464,7 @@ def plan_feature_window_calls(
         "get_game_calls": len(required_ids),
         "get_game_credits": detail_cost,
         "catalog_match_counts_by_season": normalized_catalog_counts,
+        "required_free_plan_seasons": sorted(required_free_plan_seasons),
         "metadata_discovery_included": metadata_discovery_included,
         "history_catalog_complete": history_catalog_complete,
         "list_games_default_page_size": LIST_GAMES_DEFAULT_PAGE_SIZE,
