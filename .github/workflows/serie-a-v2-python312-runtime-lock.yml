@@ -2,15 +2,19 @@ name: Serie A V2 Python 3.12 Runtime Lock
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, research/v2-shadow-validation-runtime-lock-on-1234-20261221-run11]
     paths:
       - "requirements/v2-core-py312.lock"
       - "tests/test_serie_a_v2_python312_runtime_lock.py"
+      - "tests/test_market_anchor_v2_action_pins.py"
+      - "tests/test_market_anchor_v2_action_pins.py"
       - ".github/workflows/serie-a-v2-forward-preview.yml"
       - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
       - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
       - ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
       - ".github/workflows/serie-a-v2-python312-runtime-lock.yml"
+      - ".github/workflows/market-anchor-1x2-v2-shadow-validation.yml"
+      - ".github/workflows/market-anchor-1x2-v2-shadow-validation.yml"
       - "serie_a_v2_forward_capture.py"
       - "serie_a_v2_attest_real_source.py"
       - "serie_a_v2_current_form_source_capture.py"
@@ -32,6 +36,7 @@ on:
   push:
     branches:
       - research/v2-python312-runtime-lock-main-20261221-run11
+      - research/v2-action-sha-pins-on-1235-20261222-run11
     paths:
       - "requirements/v2-core-py312.lock"
       - "tests/test_serie_a_v2_python312_runtime_lock.py"
@@ -54,8 +59,8 @@ jobs:
       OMP_NUM_THREADS: "1"
       MKL_NUM_THREADS: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
           cache: pip
@@ -75,6 +80,7 @@ jobs:
             serie_a_v2_asof_feature_manifest.py
           python -m pytest -q \
             tests/test_serie_a_v2_python312_runtime_lock.py \
+            tests/test_market_anchor_v2_action_pins.py \
             tests/test_serie_a_v2_forward_capture.py \
             tests/test_serie_a_v2_attest_real_source.py \
             tests/test_serie_a_v2_manual_quote_trigger_contract.py \
