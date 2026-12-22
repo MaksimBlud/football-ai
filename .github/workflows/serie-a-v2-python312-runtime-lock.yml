@@ -9,6 +9,7 @@ on:
       - ".github/workflows/serie-a-v2-forward-preview.yml"
       - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
       - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
+      - ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
       - ".github/workflows/serie-a-v2-python312-runtime-lock.yml"
       - "serie_a_v2_forward_capture.py"
       - "serie_a_v2_attest_real_source.py"
@@ -38,6 +39,7 @@ on:
       - ".github/workflows/serie-a-v2-forward-preview.yml"
       - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
       - ".github/workflows/serie-a-v2-current-form-forward-preview.yml"
+      - ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml"
 
 permissions:
   contents: read
