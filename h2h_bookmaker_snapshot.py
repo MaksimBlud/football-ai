@@ -69,6 +69,92 @@ def _normalized_bookmakers(aggregated: dict) -> list[dict]:
     )
 
 
+def _provider_update_utc(value) -> datetime | None:
+    """Parse only an explicit-offset market last_update timestamp."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return None
+    return parsed.astimezone(timezone.utc)
+
+
+def build_h2h_provider_update_metadata(
+    events, *, snapshot_time_utc: str
+) -> dict[str, dict]:
+    """Commit market-level provider update clocks without copying any odds.
+
+    The Odds API market-level last_update is the relevant clock. Every
+    bookmaker contributing to the unchanged aggregate must have a valid,
+    explicit-offset update no later than the local response-capture clock.
+    Live/past events are excluded before any quote persistence.
+    """
+    snapshot = _utc(snapshot_time_utc)
+    if snapshot is None:
+        raise ValueError("provider update manifest requires a valid snapshot clock")
+    if not isinstance(events, list):
+        raise ValueError("provider update manifest requires an event list")
+
+    metadata = {}
+    for event in events:
+        aggregated = aggregate_event_h2h(event)
+        if aggregated is None:
+            continue
+        event_id = str(aggregated.get("event_id") or "").strip()
+        kickoff = _utc(aggregated.get("commence_time"))
+        if not event_id or kickoff is None or snapshot >= kickoff:
+            continue
+        if event_id in metadata:
+            raise ValueError("provider update manifest contains duplicate event ids")
+
+        bookmakers = aggregated.get("bookmakers")
+        expected_count = aggregated.get("bookmakers_count")
+        if (
+            not isinstance(bookmakers, list)
+            or not bookmakers
+            or type(expected_count) is not int
+            or expected_count != len(bookmakers)
+        ):
+            raise ValueError("provider update manifest bookmaker count is incomplete")
+
+        updates = []
+        seen_bookmakers = set()
+        for bookmaker in bookmakers:
+            if not isinstance(bookmaker, dict):
+                raise ValueError("provider update manifest bookmaker row is malformed")
+            key = str(bookmaker.get("bookmaker_key") or "").strip()
+            if not key or key in seen_bookmakers:
+                raise ValueError("provider update manifest bookmaker identity is missing or duplicated")
+            seen_bookmakers.add(key)
+            updated_at = _provider_update_utc(bookmaker.get("last_update"))
+            if updated_at is None:
+                raise ValueError("accepted h2h market lacks an explicit-offset provider last_update")
+            if updated_at > snapshot or updated_at >= kickoff:
+                raise ValueError("provider last_update is after the local snapshot or kickoff")
+            updates.append({
+                "bookmaker_key": key,
+                "last_update_utc": updated_at.isoformat(),
+            })
+
+        updates.sort(key=lambda item: (item["bookmaker_key"], item["last_update_utc"]))
+        manifest = {
+            "provider": PROVIDER,
+            "market_key": "h2h",
+            "event_id": event_id,
+            "updates": updates,
+        }
+        metadata[event_id] = {
+            "provider_updates": updates,
+            "provider_update_manifest_sha256": hashlib.sha256(
+                _canonical_json(manifest).encode("utf-8")
+            ).hexdigest(),
+        }
+    return metadata
+
+
 def build_h2h_bookmaker_rows(
     events,
     *,
