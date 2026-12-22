@@ -619,5 +619,17 @@ class FeatureWindowPlannerTests(unittest.TestCase):
         self.assertEqual(higher["get_game_calls"], 11)
 
 
+    def test_monthly_allowance_below_one_detail_match_fails_closed(self):
+        history = [game("past", 1, "A", "X")]
+        target = upcoming("target", 2, "A", "B")
+        with self.assertRaisesRegex(ValueError, "cannot cover one get_game detail match"):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 11, 2, 9, tzinfo=UTC),
+                monthly_credit_allowance=4,
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
