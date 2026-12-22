@@ -77,3 +77,6 @@ The current official [get_game documentation](https://strikerapi.com/docs/get-ga
 For the synthetic 115-detail fixture, the credit plan remains 581 total credits across two free periods (98 details / 496 credits, then 17 / 85). The request plan improves from 115 single-match requests to 10 + 2 = **12 grouped requests**. No credits are saved by grouping.
 
 This request plan is an offline projection only. The companion #1242 validator currently validates a single-match response shape; the grouped response envelope must be validated separately before any live capture uses `game_ids`. Until then, a future separately authorized collector must either use the single-match request path or hold capture. No API request, key use, download or credit spend occurred.
+
+
+The offline planner also rejects a custom monthly credit allowance smaller than one `get_game` match price. This prevents a zero-capacity pagination loop and fails closed before any request could be made.
