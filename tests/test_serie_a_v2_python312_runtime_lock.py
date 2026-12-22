@@ -10,6 +10,7 @@ WORKFLOWS = (
     ".github/workflows/serie-a-v2-forward-preview.yml",
     ".github/workflows/serie-a-v2-current-form-source-capture.yml",
     ".github/workflows/serie-a-v2-current-form-forward-preview.yml",
+    ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml",
 )
 REQUIRED_DISTRIBUTIONS = {
     "numpy", "pandas", "scipy", "scikit-learn", "requests", "supabase",
