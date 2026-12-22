@@ -80,3 +80,6 @@ This request plan is an offline projection only. The companion #1242 validator c
 
 
 The offline planner also rejects a custom monthly credit allowance smaller than one `get_game` match price. This prevents a zero-capacity pagination loop and fails closed before any request could be made.
+
+
+The output contract is now `schema_version=2`: `get_game_calls` means actual HTTP requests, while `get_game_match_count` means per-match billable detail rows. Consumers of the earlier unmerged schema version 1 must not interpret the new field semantics as backward-compatible.
