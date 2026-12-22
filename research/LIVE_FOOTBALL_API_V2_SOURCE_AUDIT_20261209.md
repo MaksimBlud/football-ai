@@ -78,3 +78,22 @@ The published price is 1 credit for a fixture-list request and 1 credit for a ba
 - Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features; 20×2 weights; 3,799 training rows through 2026-06-30; `active_lambda=0`; `shadow_lambda=1`; historical stability gate FAILED; prospective completed-primary-event outcome gate CLOSED at 0/30.
 
 **Next permitted step:** obtain written clarification of upstream data rights, AI-inference scope, long-term archive retention and second-yellow/card definitions. Only after that, use a small, free-tier, predeclared coverage check that records exact response bytes, receipt timestamps and SHA. Do not query protected 2026/27 target outcomes.
+
+
+## 22 December 2026 — official documentation refresh
+
+The official documentation and terms were re-opened on 2026-12-22. This is a public-documentation review only; no account, key, API request, webhook, match page, data download, or fixture/result row was accessed.
+
+### New evidence
+
+- The official API docs still state **500 free credits for a new account**, one credit each for `GET /league_fixtures`, `GET /team_matches`, and `GET /live_match_details`; credits do not expire. This is a one-time new-account grant, not a monthly allowance. The premium `GET /match_stats_pro` remains 5 credits and is excluded from this candidate.
+- The historical-data guide was updated **2026-12-22**. It documents historical fixture/result lookup through `/team_matches` with a `season` parameter and an `available_seasons` list. The Serie A page lists the current 2026/27 season plus 96 past seasons. This establishes historical fixture lookup only; it does **not** establish that `/live_match_details` returns complete historical match statistics for those fixture IDs.
+- The `/live_match_details` event schema now explicitly documents optional `detail.is_second_yellow` / `detail.is_penalty` flags. This narrows the prior card-field uncertainty, but the documentation still does not specify whether a second-yellow dismissal is represented as a separate `yellow_card` event, a `red_card` event, or both, nor how the resulting counts correspond to the frozen Football-Data `HY/HR` fields. The exact four card features therefore remain **unverified**.
+- The Terms of Service are version 2.2, effective **2026-12-05**. They license use/storage/redistribution of API data in the customer's applications while the account remains active, but the licence ends after 12 consecutive months without an active subscription, payment, or successful API request; stored API data must then be deleted or irreversibly anonymised within 30 days. The terms also state that the provider does not warrant completeness, accuracy or timeliness, and they refer to third-party upstream data providers without identifying them.
+- The provider's public Serie A page advertises 2026/27 coverage. The 500-credit grant would be arithmetically sufficient for a small predeclared coverage sample; a purely illustrative 160 match-detail calls plus one fixture list and 20 team-history calls would total 181 credits. This is not a measured cohort or a completeness claim, and it does not authorize an API call.
+
+### Updated decision
+
+**HOLD remains unchanged.** The new second-yellow flag is not an exact HY/HR parity proof; historical fixture availability is not historical match-stat availability; no per-fixture completeness/null-rate evidence exists; upstream source identities/rights are not disclosed; and the terms do not warrant data completeness/accuracy/timeliness. No API account/key, request, download, feature calculation, inference, paid request, Supabase operation, or target-outcome read occurred. Do not use the premium endpoint or the API's match prices/odds. Preserve the frozen 19-feature order, weights, scaler/imputer, `active_lambda=0`, and research-only `shadow_lambda=1`.
+
+Official references reviewed: [API docs](https://www.live-football-api.com/docs), [Serie A page](https://www.live-football-api.com/serie-a-api), [historical archive guide](https://www.live-football-api.com/blog/access-historical-football-data-archive-api), [pricing](https://www.live-football-api.com/pricing), [Terms v2.2](https://www.live-football-api.com/terms).
