@@ -33,6 +33,8 @@ from serie_a_v2_forward_capture import (
     EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1,
     QUOTE_CAPTURE_WRITER_SCRIPT_PATH,
     EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1,
+    QUOTE_CAPTURE_RUNTIME_LOCK_PATH,
+    EXPECTED_QUOTE_CAPTURE_RUNTIME_LOCK_BLOB_SHA1,
     QUOTE_CAPTURE_COMPONENTS,
     discover_quote_capture_runs,
 )
@@ -1819,6 +1821,14 @@ def test_quote_capture_workflow_and_writer_script_blob_pins_match_exact_reposito
         assert actual_sha == expected_sha, relative_path
 
 
+def test_quote_capture_runtime_lock_is_part_of_collector_provenance_closure():
+    assert (
+        "runtime_lock",
+        QUOTE_CAPTURE_RUNTIME_LOCK_PATH,
+        EXPECTED_QUOTE_CAPTURE_RUNTIME_LOCK_BLOB_SHA1,
+    ) in QUOTE_CAPTURE_COMPONENTS
+
+
 def test_quote_capture_dependency_manifest_covers_all_local_imports():
     from pathlib import Path
 
@@ -1826,6 +1836,9 @@ def test_quote_capture_dependency_manifest_covers_all_local_imports():
     pinned = {relative_path for _label, relative_path, _sha in QUOTE_CAPTURE_COMPONENTS}
     workflow_path = root / QUOTE_CAPTURE_WORKFLOW_PATH
     workflow_text = workflow_path.read_text(encoding="utf-8")
+    assert QUOTE_CAPTURE_RUNTIME_LOCK_PATH in pinned
+    assert f"cache-dependency-path: {QUOTE_CAPTURE_RUNTIME_LOCK_PATH}" in workflow_text
+    assert f"python -m pip install -r {QUOTE_CAPTURE_RUNTIME_LOCK_PATH}" in workflow_text
     for invoked_script in ("odds_api_budget_guard.py", QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH):
         assert invoked_script in pinned
         assert f"python {invoked_script}" in workflow_text
