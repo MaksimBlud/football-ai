@@ -27,10 +27,10 @@ jobs:
       OMP_NUM_THREADS: "1"
       NUMEXPR_NUM_THREADS: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548
         with:
           python-version: "3.11"
       - name: Install pinned, free offline replay dependencies
@@ -93,7 +93,7 @@ jobs:
         run: |
           sha256sum ./*.pkl 2>/dev/null | sort > /tmp/recovery-pkl-after || true
           diff -u /tmp/recovery-pkl-before /tmp/recovery-pkl-after
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: frozen-market-anchor-v2-serie-a-candidate
           path: |
