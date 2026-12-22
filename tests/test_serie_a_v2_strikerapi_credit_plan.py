@@ -536,6 +536,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
         )
         self.assertEqual(plan["unique_history_window_match_count"], 300)
         self.assertEqual(plan["full_window_detail_matches_if_requested"], 300)
+        self.assertEqual(plan["schema_version"], 2)
         self.assertEqual(plan["get_game_match_count"], 115)
         self.assertEqual(plan["get_game_calls"], 12)
         self.assertEqual(plan["get_game_max_ids_per_request"], 10)
