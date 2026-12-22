@@ -664,7 +664,7 @@ def test_live_v2_workflow_inventory_cannot_grow_around_the_hold():
 def test_offline_only_frozen_shadow_workflow_has_no_provider_access_or_public_upload():
     path = ".github/workflows/serie-a-frozen-v2-shadow-tests.yml"
     text = _workflow(path)
-    assert "permissions:\\n  contents: read" in text
+    assert "permissions:\n  contents: read" in text
     assert "schedule:" not in text
     assert "THE_ODDS_API_KEY" not in text
     assert "SUPABASE_URL" not in text
