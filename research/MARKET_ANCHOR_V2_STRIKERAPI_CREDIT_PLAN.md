@@ -4,36 +4,36 @@
 
 ## Why the exact 30-match window matters
 
-The original \`historical_football_signal_lab.py\` stores a \`deque(maxlen=30)\` per team. The 19 frozen features then compute 5-match and 10-match overall means and 5-match venue means **inside that 30-match deque**. Therefore the minimum faithful raw-history set is not merely \`last 10 + last 5 at venue\`: it is the latest **30 completed league matches per team**, strictly before each target kickoff. A venue match older than the latest 30 is not part of the original feature builder's state and must not be added.
+The original `historical_football_signal_lab.py` stores a `deque(maxlen=30)` per team. The 19 frozen features then compute 5-match and 10-match overall means and 5-match venue means **inside that 30-match deque**. The V2 as-of manifest adds a second strict rule: because the original Football-Data history is date-only, it excludes **every match on the quote snapshot's UTC calendar date**, even if that match's kickoff was earlier than the quote. Therefore the minimum faithful raw-history set is the latest **30 completed league matches per team with match date strictly before the quote snapshot UTC date**. A venue match older than the latest 30 is not part of the original feature builder's state and must not be added.
 
-The planner pins this rule to Git blob SHA \`401b3a0893371bfa4a488ec92a4a54af2678c8f7\` and refuses a different feature-builder source in CI.
+The planner pins both sources: `historical_football_signal_lab.py` Git blob SHA `401b3a0893371bfa4a488ec92a4a54af2678c8f7` and `serie_a_v2_asof_feature_manifest.py` Git blob SHA `06393c494e454149e679b2a0826c194de94ed3f5`. CI verifies both exact blobs.
 
 ## Current provider documentation
 
 Official pages checked on 2026-12-22:
 
 - [StrikerAPI Serie A coverage](https://strikerapi.com/serie-a): page says data updated Dec 22, 2026; 2026-27 has 160 matches / 14,775 events, 2025-26 has 380 matches, box scores are held from 2007-08, and the free plan covers the latest two seasons.
-- [get_game](https://strikerapi.com/docs/get-game): 5 credits per match; one response includes both team box scores, goals, shots, corners, yellow/red cards, key events and odds. The original V2 input needs team goals, corners, yellow/red cards and points derived from the completed score. \`get_events\` is not needed for those 19 features and costs 10 credits per call.
-- [list_games](https://strikerapi.com/docs/list-games): 2 credits per call, default page size 50, supports \`stage=league\`, \`status=final\`, and pagination.
+- [get_game](https://strikerapi.com/docs/get-game): 5 credits per match; one response includes both team box scores, goals, shots, corners, yellow/red cards, key events and odds. The original V2 input needs team goals, corners, yellow/red cards and points derived from the completed score. `get_events` is not needed for those 19 features and costs 10 credits per call.
+- [list_games](https://strikerapi.com/docs/list-games): 2 credits per call, default page size 50, supports `stage=league`, `status=final`, and pagination.
 - [Data timing and rights](https://strikerapi.com/docs/timing-and-rights): box scores/events refresh hourly and daily; records may be overwritten and the provider does not keep per-record revision history. The page says storing, deriving and model training are allowed on every plan, subject to the provider's ability to grant those rights.
 
-The API's \`get_game\` response also contains an \`odds\` object. The V2 source adapter must discard that object entirely; it is not the market anchor and must never be substituted for the project's saved market snapshots.
+The API's `get_game` response also contains an `odds` object. The V2 source adapter must discard that object entirely; it is not the market anchor and must never be substituted for the project's saved market snapshots.
 
 ## Credit arithmetic
 
-The current official Serie A page lists 160 completed 2026-27 matches and 380 completed 2025-26 matches. At the documented default \`list_games\` page size of 50, listing both seasons requires 11 metadata pages: \`ceil(540 / 50) = 11\`, or 22 credits. Each required \`get_game\` detail call costs 5 credits.
+The current official Serie A page lists 160 completed 2026-27 matches and 380 completed 2025-26 matches. At the documented default `list_games` page size of 50, listing both seasons requires 11 metadata pages: `ceil(540 / 50) = 11`, or 22 credits. Each required `get_game` detail call costs 5 credits.
 
-For a complete 30-match history window for all 20 clubs, the balanced full-league requirement is 600 team-match appearances / 2 teams per match = 300 unique match details. This is a planning upper bound, not a measured fixture-ID union; postponed/rescheduled matches can change the exact count. It costs 1,500 \`get_game\` credits plus 22 metadata credits = **1,522 credits**, or four 500-credit free monthly periods. With the metadata pages charged in month one, the deterministic batches are 95, 100, 100 and 5 detail calls (497, 500, 500 and 25 credits respectively).
+For a complete 30-match history window for all 20 clubs, the balanced full-league requirement is 600 team-match appearances / 2 teams per match = 300 unique match details. This is a planning upper bound, not a measured fixture-ID union; postponed/rescheduled matches can change the exact count. It costs 1,500 `get_game` credits plus 22 metadata credits = **1,522 credits**, or four 500-credit free monthly periods. With the metadata pages charged in month one, the deterministic batches are 95, 100, 100 and 5 detail calls (497, 500, 500 and 25 credits respectively).
 
-For a smaller upcoming fixture cohort, the exact number can be substantially lower. One target fixture requires at most 60 historical match details (30 for each side, before deduplication), so it can fit within one free period with the metadata pages above. The companion planner:
+For a smaller upcoming fixture cohort, the exact number can be substantially lower. One target fixture requires at most 60 historical match details (30 for each side, before deduplication), so it can fit within one free period with the metadata pages above. The planner uses `feature_as_of_utc` when supplied, otherwise the planning clock, and applies the same date-only cutoff as the original V2 manifest. The companion planner:
 
-1. projects only \`game_id\`, \`starts_at\`, \`status\`, \`stage\`, and home/away team IDs from fixture metadata;
+1. projects only `game_id`, `starts_at`, `status`, `stage`, and home/away team IDs from fixture metadata;
 2. excludes non-final history and non-league stages;
-3. selects the latest 30 prior league matches for each side of each target fixture;
+3. selects the latest 30 prior league matches for each side with match date strictly before the planned quote snapshot UTC date (not merely before kickoff);
 4. deduplicates match IDs across both sides and all target fixtures;
-5. calculates the exact \`get_game\` call count and monthly batches without network access.
+5. calculates the exact `get_game` call count and monthly batches without network access.
 
-With 160 catalog matches and the documented 50-row page default, four \`list_games\` pages cost 8 credits. That leaves room for 98 \`get_game\` calls in one 500-credit period (498 total); 99 detail calls cost 503 credits and require a second period. The planner computes this boundary rather than assuming a full-season backfill is needed.
+With 160 catalog matches and the documented 50-row page default, four `list_games` pages cost 8 credits. That leaves room for 98 `get_game` calls in one 500-credit period (498 total); 99 detail calls cost 503 credits and require a second period. The planner computes this boundary rather than assuming a full-season backfill is needed.
 
 The credit estimate excludes any separate call used to discover upcoming fixtures. If upcoming fixtures are not already available from an allowed source, add those documented metadata-call costs separately before any capture.
 
@@ -41,11 +41,11 @@ The credit estimate excludes any separate call used to discover upcoming fixture
 
 This planner does not authorize or perform capture. Before any later use, the project still needs a private, immutable, source-first capture implementation:
 
-- request only \`league=seriea\`, \`stage=league\` match metadata and the selected \`get_game\` IDs;
-- retain only the raw fields needed for the original V2 feature inputs; never persist or inspect the \`odds\` object;
+- request only `league=seriea`, `stage=league` match metadata and the selected `get_game` IDs;
+- retain only the raw fields needed for the original V2 feature inputs; never persist or inspect the `odds` object;
 - fail closed if either team's required goals/corners/yellow/red values are missing or inconsistent;
-- record provider \`game.updated_at\`, local \`received_at_utc\`, exact raw-response SHA-256, source artifact SHA-256, source workflow HEAD and completed-run timestamp;
-- enforce \`provider_updated_at <= received_at_utc < artifact_created_at <= source_run_completed_at < quote_snapshot_time < kickoff\` for each future market observation;
+- record provider `game.updated_at`, local `received_at_utc`, exact raw-response SHA-256, source artifact SHA-256, source workflow HEAD and completed-run timestamp;
+- enforce `provider_updated_at <= received_at_utc < artifact_created_at <= source_run_completed_at < quote_snapshot_time < kickoff` for each future market observation;
 - keep raw source artifacts private; do not write Supabase or alter schedules, production artifacts, weights, feature definitions or model state.
 
 Provider-level coverage and rights are not yet sufficient proof of every individual fixture's completeness or of upstream licensing for this specific project. The existing source audit therefore remains **HOLD**. No API key, account, provider call, credit spend, download, Supabase write, model inference or protected 2026/27 target-outcome read was performed for this work.
