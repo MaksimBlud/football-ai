@@ -52,3 +52,16 @@ This planner does not authorize or perform capture. Before any later use, the pr
 - keep raw source artifacts private; do not write Supabase or alter schedules, production artifacts, weights, feature definitions or model state.
 
 Provider-level coverage and rights are not yet sufficient proof of every individual fixture's completeness or of upstream licensing for this specific project. The existing source audit therefore remains **HOLD**. No API key, account, provider call, credit spend, download, Supabase write, model inference or protected 2026/27 target-outcome read was performed for this work.
+
+
+## 2026-12-22 — provider usage-rights and point-in-time timing re-check
+
+The current StrikerAPI Usage Rights page states that storing pulled data, deriving values, research, backtesting and training your own models are allowed on every plan, including the free plan. It also permits commercial apps to show derived statistics, forecasts and model outputs. The restrictions still matter: do not redistribute the underlying data as a dataset/feed/file/API, do not export raw or bulk odds, do not build a competing service, and do not present the data as official league data. Stored data may be retained for internal research after cancellation, but an account must remain open while a product continues serving users. The provider does not grant league rights.
+
+Official sources: https://strikerapi.com/docs/usage-rights and https://strikerapi.com/docs/timing-and-rights.
+
+Point-in-time limitation: match details are refreshed hourly and daily; a finished match is refetched for about a day and a half, and its current record is overwritten. The provider does not retain per-record revisions for team statistics. The new `get_game_revisions` endpoint logs only final-score/status changes, began in December 2026, and does not cover player/team-stat corrections. Therefore retrospective pulls cannot prove what corners/cards/goals data was available at an earlier quote time.
+
+For any separately authorized capture, preserve the exact private `get_game` response bytes and SHA-256 before the target quote, record the provider `game.updated_at` and local capture time, and require `updated_at <= capture_time < quote_time`. Revalidate the source run and artifact receipt before reading any quote. `get_game` costs 5 credits and exposes match-level `team_stats` including goals, corners, yellow cards and red cards, but also returns an `odds` array: the feature adapter must ignore/drop that array and never use StrikerAPI odds as the MARKET_ANCHOR market baseline. `get_team_stats` is not a substitute: it returns season-level averages over league and cup matches, not exact match rows.
+
+Conclusion: provider permission for private V2 research/model training is now explicitly documented on the free plan; rights are no longer the main blocker. Capture remains HOLD until the user separately authorizes an account/key and we verify per-fixture completeness and the source-before-quote/SHA contract. No StrikerAPI request, download, API-key use or credit spend occurred in this run.
