@@ -242,6 +242,7 @@ def plan_feature_window_calls(
     *,
     as_of_utc: datetime | str,
     catalog_match_counts_by_season: Mapping[str, int] | None = None,
+    catalog_query_scope: Mapping[str, str] | None = None,
     list_games_page_size: int = LIST_GAMES_MAX_PAGE_SIZE,
     monthly_credit_allowance: int = FREE_MONTHLY_CREDITS,
     get_game_credits: int = GET_GAME_CREDITS,
@@ -286,6 +287,20 @@ def plan_feature_window_calls(
             normalized_catalog_counts[season_key] = count
         if not normalized_catalog_counts:
             raise ValueError("catalog_match_counts_by_season must not be empty")
+    normalized_catalog_scope: dict[str, str] | None = None
+    if normalized_catalog_counts is not None:
+        if not isinstance(catalog_query_scope, Mapping):
+            raise ValueError("catalog_query_scope must be provided with catalog counts")
+        if set(catalog_query_scope) != {"league", "stage", "status"}:
+            raise ValueError("catalog_query_scope must contain only league, stage and status")
+        normalized_catalog_scope = {
+            key: _required_text(catalog_query_scope.get(key), f"catalog_query_scope.{key}").casefold()
+            for key in ("league", "stage", "status")
+        }
+        if normalized_catalog_scope != {"league": "seriea", "stage": "league", "status": "final"}:
+            raise ValueError("catalog_query_scope must be exactly league=seriea, stage=league, status=final")
+    elif catalog_query_scope is not None:
+        raise ValueError("catalog_query_scope cannot be supplied without catalog_match_counts_by_season")
     if monthly_credit_allowance < get_game_credits:
         raise ValueError("monthly allowance must cover at least one get_game call")
 
@@ -464,6 +479,7 @@ def plan_feature_window_calls(
         "get_game_calls": len(required_ids),
         "get_game_credits": detail_cost,
         "catalog_match_counts_by_season": normalized_catalog_counts,
+        "catalog_query_scope": normalized_catalog_scope,
         "required_free_plan_seasons": sorted(required_free_plan_seasons),
         "metadata_discovery_included": metadata_discovery_included,
         "history_catalog_complete": history_catalog_complete,
