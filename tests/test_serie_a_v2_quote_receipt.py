@@ -305,7 +305,11 @@ def test_manual_quote_workflow_uploads_only_metadata_receipt_and_remains_explici
     assert "if: ${{ inputs.enable_paid_collection == true }}" in workflow
     assert "schedule:" not in workflow
     assert "if: success() && hashFiles('artifacts/serie_a_quote_receipt.json') != ''" in workflow
-    assert "uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02" in workflow
+    # Verified upstream action.yml at these exact commits uses Node 24.
+    assert "uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" in workflow
+    assert "uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0" in workflow
+    assert "uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f" in workflow
+    assert "uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02" not in workflow
     assert "name: serie-a-quote-capture-receipt" in workflow
     assert "path: artifacts/serie_a_quote_receipt.json" in workflow
     assert "retention-days: 90" in workflow
