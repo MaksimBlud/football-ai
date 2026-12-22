@@ -105,6 +105,18 @@ def _price(row: Mapping[str, Any], key: str) -> float:
     return number
 
 
+def _parse_provider_update_utc(value: Any) -> datetime:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("provider last_update must be an explicit-offset timestamp")
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("provider last_update must be an explicit-offset timestamp") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("provider last_update must be an explicit-offset timestamp")
+    return parsed.astimezone(timezone.utc)
+
+
 def _provider_update_projection(
     metadata: Mapping[str, Any],
     *,
@@ -132,7 +144,7 @@ def _provider_update_projection(
         if key in seen:
             raise ValueError("quote receipt provider update contains duplicate bookmakers")
         seen.add(key)
-        updated_at = _parse_utc(item.get("last_update_utc"))
+        updated_at = _parse_provider_update_utc(item.get("last_update_utc"))
         if updated_at > snapshot or updated_at >= kickoff:
             raise ValueError("provider last_update is after the local snapshot or kickoff")
         normalized.append({
