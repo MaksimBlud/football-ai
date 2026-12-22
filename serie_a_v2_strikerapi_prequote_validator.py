@@ -108,6 +108,9 @@ def validate_strikerapi_prequote_snapshot(
     and the local capture timestamp must precede the target market quote. The
     provider date-only cutoff is strict: a match on the quote's UTC date is
     rejected even if its kickoff was earlier that day.
+    ``expected_competition`` must be bound by the caller to the fixed
+    ``league=seriea`` query scope: documented ``list_games`` rows do not expose
+    a competition field.
     """
     if not isinstance(raw_response, (bytes, bytearray)) or not raw_response:
         raise PrequoteSnapshotError("raw_response must be non-empty bytes")
@@ -161,6 +164,8 @@ def validate_strikerapi_prequote_snapshot(
     if stage.casefold() != _text(expected_stage, "expected_stage").casefold():
         raise PrequoteSnapshotError("stage does not match the expected league stage")
 
+    # list_games does not expose competition; expected_competition must come
+    # from the caller's fixed league=seriea query scope, not a list_games row.
     competition = _text(game.get("competition"), "game.competition")
     if competition.casefold() != _text(expected_competition, "expected_competition").casefold():
         raise PrequoteSnapshotError("competition does not match the expected Serie A competition")
