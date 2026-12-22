@@ -120,6 +120,20 @@ def test_free_credit_budget_is_explicit_and_never_uses_paid_topups():
 
 
 
+def test_free_plan_history_is_limited_to_latest_two_seasons():
+    data = candidate()
+    free = data["free_plan"]
+    coverage = data["coverage"]
+    assert free["history_scope"] == "latest_two_seasons"
+    assert free["history_season_count"] == 2
+    assert free["older_seasons_require_paid_plan_or_credit_top_up"] is True
+    assert free["history_scope_source_date"] == "2026-12-22"
+    assert free["serie_a_2026_27_free_entitlement_verified"] is False
+    assert free["serie_a_2025_26_free_entitlement_verified"] is False
+    assert coverage["history_range_is_provider_wide_not_free_tier_entitlement"] is True
+    assert data["supplemental_review_date_utc"] == "2026-12-22"
+
+
 def test_matchday_16_identity_only_cohort_budget_is_not_admissible_or_within_500():
     cohort = candidate()["credit_budget"]["current_matchday_16_cohort"]
     assert cohort["canonical_completed_fixture_identity_count"] == 150

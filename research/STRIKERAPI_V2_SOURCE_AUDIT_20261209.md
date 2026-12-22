@@ -155,3 +155,18 @@ This is an upper-bound full-season archive estimate, not a calculation of the ex
 The HOLD decision is unchanged: no provider match IDs, per-fixture field completeness, per-field null rates, second-yellow/red-card semantics, or project-specific upstream rights have been verified. The provider's general model-training permission does not establish that it can grant every underlying league/data right. No capture, feature calculation, inference, paid top-up, odds use, Supabase write or target-outcome read is authorized by this page refresh.
 
 Official current references: [Serie A coverage](https://strikerapi.com/serie-a), [get_game (5 credits)](https://strikerapi.com/docs/get-game), [list_games (2 credits; max limit 200)](https://strikerapi.com/docs/list-games), [get_data_status](https://strikerapi.com/docs/get-data-status), [usage rights](https://strikerapi.com/docs/usage-rights), [data timing and rights](https://strikerapi.com/docs/timing-and-rights).
+
+
+## 22 December 2026 — free-tier history entitlement clarified (public documentation only)
+
+A further review of the current official StrikerAPI documentation distinguishes the provider-wide Serie A history range from the free-plan entitlement. The Free plan is documented as covering only the **latest two seasons**; older seasons require a paid plan or credit top-up. The public Serie A page's provider-wide range of 2001/02–2026/27 must not be interpreted as free-tier access to that entire history.
+
+For this project:
+- the exact free-tier entitlement for Serie A 2026/27 and 2025/26 is **not independently verified** by a public per-league free-plan matrix;
+- the latest-two-season rule may be sufficient in principle for a current-season-only rolling feature window, but it does not establish that every required Serie A fixture/field is available under the Free plan;
+- the free plan cannot be relied on to reconstruct the full 2016/17–2025/26 historical research dataset;
+- the already documented 160-match full-detail upper bound remains 803 credits, 303 above the 500-credit monthly allowance; the seven-fixture 468-credit estimate is a historical offline planning example only, not a current authorization or a prospective cohort.
+
+The public timing documentation also describes hourly event/box-score refreshes and a full daily refresh around 10:00 UTC. These frequencies are indicative, not a guaranteed provider first-seen receipt or immutable correction history. A project-side UTC receipt plus response SHA can prove local possession time, but not the provider's original publication time.
+
+Decision remains HOLD for upstream rights, exact free-season entitlement, per-fixture completeness, null rates and HY/HR card semantics. No account, key, API call, quota use, download, feature calculation, inference, training, odds use, Supabase write or target-outcome read occurred.

@@ -42,7 +42,13 @@
     "monthly_credits": 500,
     "no_credit_card": true,
     "monthly_credits_roll_over": false,
-    "free_plan_terms_same_as_paid": true
+    "free_plan_terms_same_as_paid": true,
+    "history_scope": "latest_two_seasons",
+    "history_season_count": 2,
+    "older_seasons_require_paid_plan_or_credit_top_up": true,
+    "history_scope_source_date": "2026-12-22",
+    "serie_a_2026_27_free_entitlement_verified": false,
+    "serie_a_2025_26_free_entitlement_verified": false
   },
   "credit_costs": {
     "POST /v1/list_games": 2,
@@ -230,7 +236,8 @@
     "red_card_count_semantics_confirmed": false,
     "documented_2026_27_match_count_as_of_2026_12_22": 160,
     "documented_2026_27_event_count_as_of_2026_12_22": 14775,
-    "latest_public_page_updated_date": "2026-12-22"
+    "latest_public_page_updated_date": "2026-12-22",
+    "history_range_is_provider_wide_not_free_tier_entitlement": true
   },
   "feature_mapping": {
     "points": {
@@ -343,7 +350,9 @@
     "quote_snapshot_time_utc_required": true,
     "strict_source_before_quote_required": true,
     "required_order": "provider_dataset_last_updated_utc <= local_received_at_utc < source_artifact_created_at_utc <= source_workflow_completed_at_utc < quote_snapshot_time_utc < kickoff_utc",
-    "raw_response_visibility": "Private archive only; never publish raw responses or odds. Feature parser must use an explicit allowlist and ignore the response odds object."
+    "raw_response_visibility": "Private archive only; never publish raw responses or odds. Feature parser must use an explicit allowlist and ignore the response odds object.",
+    "events_and_box_scores_refresh_hourly": true,
+    "full_daily_refresh_utc": "10:00"
   },
   "license": {
     "terms_explicitly_allow_research": true,
@@ -380,7 +389,8 @@
     "The public Serie A page documents 140 matches and 12,899 events for 2026/27 as of the audit date and box scores from 2007-08, but does not publish per-fixture completeness for every frozen field.",
     "The exact 19 feature definitions are arithmetic means over the last 5/10 matches and last 5 matches at venue; these remain unchanged.",
     "get_game includes historical odds in its response. The odds object is explicitly excluded from all V2 feature extraction and public artifacts.",
-    "The provider does not publish per-record first-observed timestamps or revision history. Project-side received_at plus exact response SHA and a completed source artifact before the target quote can prove what the project possessed, but cannot prove the provider's original first-publication time."
+    "The provider does not publish per-record first-observed timestamps or revision history. Project-side received_at plus exact response SHA and a completed source artifact before the target quote can prove what the project possessed, but cannot prove the provider's original first-publication time.",
+    "Supplemental 2026-12-22 public-doc review: the free plan history window is limited to the latest two seasons; older seasons require paid access or a credit top-up. The provider-wide Serie A history range is not proof of free-tier entitlement. Exact 2026/27 and 2025/26 Serie A free-plan access is not independently verified without an account or API request."
   ],
   "operator": "OWSH Unlimited LLC (New York LLC), operator of StrikerAPI",
   "terms": {
@@ -388,5 +398,6 @@
     "last_updated": "2026-12-07",
     "current_terms_apply_to_accounts_created_before_2026_10_17_from": "2026-12-16",
     "note": "No account was created in this audit; a future new account must accept the terms displayed at signup."
-  }
+  },
+  "supplemental_review_date_utc": "2026-12-22"
 }
