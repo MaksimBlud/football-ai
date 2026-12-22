@@ -117,8 +117,9 @@ def build_h2h_provider_update_metadata(
             or not bookmakers
             or type(expected_count) is not int
             or expected_count != len(bookmakers)
+            or len(bookmakers) > 100
         ):
-            raise ValueError("provider update manifest bookmaker count is incomplete")
+            raise ValueError("provider update manifest bookmaker count is incomplete or oversized")
 
         updates = []
         seen_bookmakers = set()
