@@ -47,7 +47,7 @@ def verify_frozen_v2_source_blobs(root: Path | None = None) -> dict[str, str]:
     verified = {}
     for filename, expected in sources:
         payload = (base / filename).read_bytes()
-        actual = hashlib.sha1(f"blob {len(payload)}\\0".encode("ascii") + payload).hexdigest()
+        actual = hashlib.sha1(f"blob {len(payload)}\0".encode("ascii") + payload).hexdigest()
         if actual != expected:
             raise ValueError(f"frozen V2 source drift for {filename}: {actual} != {expected}")
         verified[filename] = actual
