@@ -16,7 +16,9 @@ GET_GAME_CREDITS = 5
 LIST_GAMES_CREDITS = 2
 LIST_GAMES_DEFAULT_PAGE_SIZE = 50
 LIST_GAMES_MAX_PAGE_SIZE = 200
-GET_GAME_MAX_IDS_PER_REQUEST = 10
+# The prose docs claim game_ids<=10, but OpenAPI still requires game_id and rejects extra fields.
+GET_GAME_MAX_IDS_PER_REQUEST = 1
+GET_GAME_DOCUMENTED_GAME_IDS_MAX = 10
 FREE_MONTHLY_CREDITS = 500
 FROZEN_HISTORY_WINDOW = 30
 FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA = "401b3a0893371bfa4a488ec92a4a54af2678c8f7"
@@ -498,6 +500,8 @@ def plan_feature_window_calls(
         "get_game_match_count": len(required_ids),
         "get_game_calls": sum(batch["get_game_calls"] for batch in batches),
         "get_game_max_ids_per_request": GET_GAME_MAX_IDS_PER_REQUEST,
+        "get_game_documented_game_ids_max": GET_GAME_DOCUMENTED_GAME_IDS_MAX,
+        "get_game_batching_status": "HOLD_DOCS_OPENAPI_CONFLICT",
         "get_game_credits": detail_cost,
         "catalog_match_counts_by_season": normalized_catalog_counts,
         "catalog_query_scope": normalized_catalog_scope,
