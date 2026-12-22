@@ -11,7 +11,10 @@ import pandas as pd
 from serie_a_v2_quote_receipt import ROW_FIELDS, build_quote_receipt, write_quote_receipt
 
 from fixture_identity import require_league
-from h2h_bookmaker_snapshot import capture_h2h_bookmaker_snapshots
+from h2h_bookmaker_snapshot import (
+    build_h2h_provider_update_metadata,
+    capture_h2h_bookmaker_snapshots,
+)
 from save_odds_snapshot import DB_COLUMNS, DB_CONFLICT_TARGET, SUPABASE_TABLE
 from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
 from the_odds_service import aggregate_event_h2h, get_h2h_odds
@@ -22,11 +25,29 @@ SPORT_KEY = SERIE_A_RUNTIME_CONFIG.identity.odds_sport_key
 OUTPUT = Path("data/odds_snapshots/serie_a_h2h_snapshots.csv")
 
 
+def _parse_utc(value: str) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return None
+    return parsed.astimezone(timezone.utc)
+
+
 def build_snapshot_rows(events, snapshot_time_utc: str) -> pd.DataFrame:
+    snapshot = _parse_utc(snapshot_time_utc)
+    if snapshot is None:
+        raise ValueError("snapshot_time_utc must be an explicit-offset timestamp")
     rows = []
     for event in events:
         aggregated = aggregate_event_h2h(event)
         if aggregated is None:
+            continue
+        kickoff = _parse_utc(aggregated.get("commence_time"))
+        if kickoff is None or snapshot >= kickoff:
             continue
         rows.append({
             "league": LEAGUE,
@@ -127,7 +148,13 @@ def main() -> None:
     snapshot_time = datetime.now(timezone.utc).isoformat()
     new_df = build_snapshot_rows(result["events"], snapshot_time)
     if new_df.empty:
-        raise RuntimeError("The Odds API returned no usable Serie A h2h odds")
+        raise RuntimeError("The Odds API returned no usable pre-match Serie A h2h odds")
+    provider_update_metadata = build_h2h_provider_update_metadata(
+        result["events"], snapshot_time_utc=snapshot_time
+    )
+    row_event_ids = {str(value) for value in new_df["event_id"].tolist()}
+    if row_event_ids != set(provider_update_metadata):
+        raise RuntimeError("provider market last_update metadata does not exactly cover pre-match quote rows")
     combined = save_local_history(new_df)
     persisted_rows = save_supabase(new_df, return_rows=True)
     if len(persisted_rows) != len(new_df):
@@ -137,6 +164,7 @@ def main() -> None:
         run_id=collector_run_id,
         run_attempt=collector_run_attempt,
         head_sha=collector_head_sha,
+        provider_update_metadata_by_event=provider_update_metadata,
     )
     receipt_path = write_quote_receipt(receipt)
     persisted = len(persisted_rows)
