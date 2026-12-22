@@ -12,10 +12,17 @@ The caller must preserve the exact response bytes in a private immutable artifac
 - `game.date < quote_time_utc.date()` using the V2 date-only UTC cutoff; same-day matches are rejected even if kickoff preceded the quote.
 - `game.starts_at < quote_time_utc`.
 - `game.status == final`.
-- The game ID, season, date, stage, competition, home team ID and away team ID must exactly match the identity-only `list_games` metadata supplied by the planner.
+- The game ID, season, date, stage, home team ID and away team ID must exactly match the identity-only `list_games` metadata supplied by the planner.
+- The documented `list_games` response does **not** expose a `competition` field. The validator checks `game.competition` against `expected_competition`, which the caller must bind to the fixed `league=seriea` query scope; this is not a direct field-to-field match against `list_games`.
 - `team_stats` must contain exactly one row for each expected team, with a matching `home` flag and keys for goals, corners, yellow cards and red cards. Null values remain null; they are never coerced to zero.
 
 Points are derived from the two historical team-stat goal counts. The provider result string and game-level score fields are not used.
+
+## Provider-schema caveats that remain fail-closed
+
+- The current `get_game` example shows `team_stats[].red_cards`, but the documented response-field list does not enumerate that property explicitly. The validator still requires it and rejects a missing value; it must never silently replace a missing red-card count with zero. A real, separately authorized response or written provider confirmation is still required before claiming per-fixture completeness.
+- The `get_game` OpenAPI response schema types `team_stats` rows generically rather than declaring every property. The example is evidence of the current shape, not a strict guarantee that every Serie A fixture contains every required field.
+- `game.updated_at` is a provider record timestamp, not a per-field revision history. The provider says match stats can be overwritten and does not retain prior team-stat revisions. Retrospective pulls therefore cannot prove what a statistic contained at an earlier quote time; only a raw response captured and hashed before the quote can satisfy this validator's source-before-quote requirement.
 
 ## Excluded fields
 
