@@ -195,7 +195,9 @@ class FeatureWindowPlannerTests(unittest.TestCase):
         self.assertEqual(len(fixture["history_window_game_ids"]), 59)
         self.assertEqual(len(fixture["history_game_ids"]), 19)
         self.assertEqual(plan["unique_history_window_match_count"], 59)
-        self.assertEqual(plan["get_game_calls"], 19)
+        self.assertEqual(plan["get_game_match_count"], 19)
+        self.assertEqual(plan["get_game_calls"], 2)
+        self.assertEqual(plan["get_game_max_ids_per_request"], 10)
         self.assertEqual(plan["get_events_calls"], 0)
 
     def test_same_or_later_scheduled_matches_are_not_used_as_history(self):
@@ -533,8 +535,10 @@ class FeatureWindowPlannerTests(unittest.TestCase):
             catalog_match_counts_by_season={"2026": 160, "2025": 380},
         )
         self.assertEqual(plan["unique_history_window_match_count"], 300)
-        self.assertEqual(plan["full_window_detail_calls_if_requested"], 300)
-        self.assertEqual(plan["get_game_calls"], 115)
+        self.assertEqual(plan["full_window_detail_matches_if_requested"], 300)
+        self.assertEqual(plan["get_game_match_count"], 115)
+        self.assertEqual(plan["get_game_calls"], 12)
+        self.assertEqual(plan["get_game_max_ids_per_request"], 10)
         self.assertEqual(plan["get_game_credits"], 575)
         self.assertEqual(plan["list_games_pages_by_season"], {"2025": 2, "2026": 1})
         self.assertEqual(plan["list_games_pages"], 3)
@@ -543,8 +547,21 @@ class FeatureWindowPlannerTests(unittest.TestCase):
         self.assertEqual(plan["required_free_plan_seasons"], ["2025", "2026"])
         self.assertEqual(plan["total_credits"], 581)
         self.assertEqual(plan["months_needed_at_free_allowance"], 2)
-        self.assertEqual([batch["detail_calls"] for batch in plan["monthly_batches"]], [98, 17])
+        self.assertEqual([batch["detail_matches"] for batch in plan["monthly_batches"]], [98, 17])
+        self.assertEqual([batch["get_game_calls"] for batch in plan["monthly_batches"]], [10, 2])
         self.assertEqual([batch["credits"] for batch in plan["monthly_batches"]], [496, 85])
+        request_ids = [
+            game_id
+            for batch in plan["monthly_batches"]
+            for request_batch in batch["get_game_request_batches"]
+            for game_id in request_batch
+        ]
+        self.assertEqual(request_ids, plan["unique_required_game_ids"])
+        self.assertTrue(all(
+            1 <= len(request_batch) <= 10
+            for batch in plan["monthly_batches"]
+            for request_batch in batch["get_game_request_batches"]
+        ))
 
     def test_two_season_metadata_cost_is_included_in_credit_boundary(self):
         def make_plan(missing_calls=0, extra_call=False):
@@ -582,22 +599,24 @@ class FeatureWindowPlannerTests(unittest.TestCase):
             )
 
         fit = make_plan(missing_calls=3)
-        self.assertEqual(fit["get_game_calls"], 95)
+        self.assertEqual(fit["get_game_match_count"], 95)
         self.assertEqual(fit["total_credits"], 481)
         self.assertEqual(fit["status"], "WITHIN_ONE_FREE_MONTH")
         next_fit = make_plan(missing_calls=2)
-        self.assertEqual(next_fit["get_game_calls"], 96)
+        self.assertEqual(next_fit["get_game_match_count"], 96)
         self.assertEqual(next_fit["total_credits"], 486)
         self.assertEqual(next_fit["status"], "WITHIN_ONE_FREE_MONTH")
         near = make_plan()
-        self.assertEqual(near["get_game_calls"], 98)
+        self.assertEqual(near["get_game_match_count"], 98)
         self.assertEqual(near["total_credits"], 496)
         self.assertEqual(near["status"], "WITHIN_ONE_FREE_MONTH")
         higher = make_plan(extra_call=True)
-        self.assertEqual(higher["get_game_calls"], 99)
+        self.assertEqual(higher["get_game_match_count"], 99)
         self.assertEqual(higher["total_credits"], 501)
         self.assertEqual(higher["status"], "REQUIRES_MULTIPLE_FREE_MONTHS")
-        self.assertEqual([batch["detail_calls"] for batch in higher["monthly_batches"]], [98, 1])
+        self.assertEqual([batch["detail_matches"] for batch in higher["monthly_batches"]], [98, 1])
+        self.assertEqual([batch["get_game_calls"] for batch in higher["monthly_batches"]], [10, 1])
+        self.assertEqual(higher["get_game_calls"], 11)
 
 
 if __name__ == "__main__":
