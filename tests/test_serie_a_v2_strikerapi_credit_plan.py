@@ -148,6 +148,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
         as_of = datetime(2026, 12, 2, 9, tzinfo=UTC)
         target = {
             "game_id": "target-1",
+            "season": "2026",
             "kickoff_utc": "2026-12-02T15:00:00Z",
             "match_date": "2026-12-02",
             "status": "scheduled",
@@ -428,26 +429,30 @@ class FeatureWindowPlannerTests(unittest.TestCase):
         self.assertEqual([batch["credits"] for batch in plan["monthly_batches"]], [496, 85])
 
     def test_two_season_metadata_cost_is_included_in_credit_boundary(self):
-        def make_plan(shared_count):
+        def make_plan(missing_calls=0, extra_call=False):
+            teams = [f"T{i:02d}" for i in range(14)]
             history = []
-            # Four target teams have 25 history appearances each. Shared A/B
-            # games reduce the unique get_game count by exactly shared_count.
-            for i in range(25):
-                history.append(game(f"a-{i}", i + 1, "A", f"AX{i}"))
-                history.append(game(f"b-{i}", i + 1, f"BX{i}", "B"))
-                history.append(game(f"c-{i}", i + 1, "C", f"CX{i}"))
-                history.append(game(f"d-{i}", i + 1, f"DX{i}", "D"))
-            for i in range(shared_count):
-                history.append(game(f"ab-shared-{i}", i + 1, "A", "B"))
-            if shared_count:
-                remove_ids = (
-                    {f"a-{i}" for i in range(shared_count)}
-                    | {f"b-{i}" for i in range(shared_count)}
-                )
-                history = [row for row in history if row["game_id"] not in remove_ids]
+            # Seven target fixtures; each target team has seven unique matches
+            # at its target venue. This yields 98 detail IDs before boundary edits.
+            for team_index, team in enumerate(teams):
+                for match_index in range(7):
+                    if team_index < 7:
+                        home, away = team, f"X{team_index}-{match_index}"
+                    else:
+                        home, away = f"Y{team_index}-{match_index}", team
+                    history.append(game(
+                        f"history-{team_index:02d}-{match_index:02d}",
+                        match_index + 1,
+                        home,
+                        away,
+                    ))
+            if missing_calls:
+                history = history[:-missing_calls]
+            if extra_call:
+                history.append(game("history-extra", 8, "T00", "X-extra"))
             fixtures = [
-                upcoming("target-ab", 34, "A", "B"),
-                upcoming("target-cd", 34, "C", "D"),
+                upcoming(f"target-{i:02d}", 33, teams[i], teams[i + 7])
+                for i in range(7)
             ]
             return plan_feature_window_calls(
                 history,
@@ -456,19 +461,19 @@ class FeatureWindowPlannerTests(unittest.TestCase):
                 catalog_match_counts_by_season={"2026": 160, "2025": 380},
             )
 
-        fit = make_plan(5)
+        fit = make_plan(missing_calls=3)
         self.assertEqual(fit["get_game_calls"], 95)
         self.assertEqual(fit["total_credits"], 481)
         self.assertEqual(fit["status"], "WITHIN_ONE_FREE_MONTH")
-        next_fit = make_plan(4)
+        next_fit = make_plan(missing_calls=2)
         self.assertEqual(next_fit["get_game_calls"], 96)
         self.assertEqual(next_fit["total_credits"], 486)
         self.assertEqual(next_fit["status"], "WITHIN_ONE_FREE_MONTH")
-        near = make_plan(2)
+        near = make_plan()
         self.assertEqual(near["get_game_calls"], 98)
         self.assertEqual(near["total_credits"], 496)
         self.assertEqual(near["status"], "WITHIN_ONE_FREE_MONTH")
-        higher = make_plan(1)
+        higher = make_plan(extra_call=True)
         self.assertEqual(higher["get_game_calls"], 99)
         self.assertEqual(higher["total_credits"], 501)
         self.assertEqual(higher["status"], "REQUIRES_MULTIPLE_FREE_MONTHS")

@@ -293,6 +293,8 @@ def plan_feature_window_calls(
         history_games, as_of=as_of, expected_status="final", label="history"
     )
     if normalized_catalog_counts is not None:
+        if sum(normalized_catalog_counts.values()) < len(history):
+            raise ValueError("season catalog counts cannot be smaller than the unique completed history")
         observed_by_season: dict[str, int] = {}
         for row in history:
             season = row["season"]
@@ -306,8 +308,6 @@ def plan_feature_window_calls(
                     f"history season count exceeds catalog count for season {season}: "
                     f"{observed_count} > {catalog_count}"
                 )
-        if sum(normalized_catalog_counts.values()) < len(history):
-            raise ValueError("season catalog counts cannot be smaller than the unique completed history")
     upcoming = _normalize_rows(
         upcoming_fixtures, as_of=as_of, expected_status="scheduled", label="upcoming"
     )
