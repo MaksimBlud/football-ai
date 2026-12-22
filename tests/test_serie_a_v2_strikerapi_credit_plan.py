@@ -6,6 +6,8 @@ from serie_a_v2_strikerapi_credit_plan import (
     FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA,
     FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA,
     FROZEN_HISTORY_WINDOW,
+    FROZEN_SERIE_A_RUNTIME_CONFIG_GIT_BLOB_SHA,
+    FROZEN_LEAGUE_RUNTIME_CONFIG_GIT_BLOB_SHA,
     GET_GAME_CREDITS,
     LIST_GAMES_CREDITS,
     plan_feature_window_calls,
@@ -56,6 +58,14 @@ class FrozenFeatureWindowIdentityTests(unittest.TestCase):
             FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA,
             "06393c494e454149e679b2a0826c194de94ed3f5",
         )
+        self.assertEqual(
+            FROZEN_SERIE_A_RUNTIME_CONFIG_GIT_BLOB_SHA,
+            "305472ca129459bda69a55a1c1c9501b3aea7b51",
+        )
+        self.assertEqual(
+            FROZEN_LEAGUE_RUNTIME_CONFIG_GIT_BLOB_SHA,
+            "2bf99d6f80552021affff3a16c74019e3e78f633",
+        )
 
     def test_changed_feature_builder_is_rejected(self):
         from pathlib import Path
@@ -64,10 +74,14 @@ class FrozenFeatureWindowIdentityTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "historical_football_signal_lab.py"
             manifest = Path(directory) / "serie_a_v2_asof_feature_manifest.py"
+            runtime = Path(directory) / "serie_a_runtime_config.py"
+            league = Path(directory) / "league_runtime_config.py"
             path.write_text("# changed source\n", encoding="utf-8")
             manifest.write_text("# unchanged test placeholder\n", encoding="utf-8")
+            runtime.write_text("# unchanged test placeholder\n", encoding="utf-8")
+            league.write_text("# unchanged test placeholder\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "source drift"):
-                verify_original_feature_window_source(path, manifest)
+                verify_original_feature_window_source(path, manifest, runtime, league)
 
 
 class ProjectGameMetadataTests(unittest.TestCase):
