@@ -292,6 +292,7 @@ def plan_feature_window_calls(
     history = _normalize_rows(
         history_games, as_of=as_of, expected_status="final", label="history"
     )
+    history_catalog_complete = False
     if normalized_catalog_counts is not None:
         if sum(normalized_catalog_counts.values()) < len(history):
             raise ValueError("season catalog counts cannot be smaller than the unique completed history")
@@ -301,13 +302,23 @@ def plan_feature_window_calls(
             if season not in normalized_catalog_counts:
                 raise ValueError(f"history season {season} is missing from catalog counts")
             observed_by_season[season] = observed_by_season.get(season, 0) + 1
-        for season, observed_count in observed_by_season.items():
-            catalog_count = normalized_catalog_counts[season]
+        # The planner uses the complete league-wide list_games catalog to choose
+        # each team's exact latest-30 state window. A short page, omitted season,
+        # or truncated pagination would silently change the selected 19 inputs,
+        # so every season must match the provider's summary.games count exactly.
+        for season, catalog_count in normalized_catalog_counts.items():
+            observed_count = observed_by_season.get(season, 0)
             if observed_count > catalog_count:
                 raise ValueError(
                     f"history season count exceeds catalog count for season {season}: "
                     f"{observed_count} > {catalog_count}"
                 )
+            if observed_count < catalog_count:
+                raise ValueError(
+                    f"history season count does not match catalog count for season {season}: "
+                    f"{observed_count} != {catalog_count}; metadata pagination may be incomplete"
+                )
+        history_catalog_complete = True
     upcoming = _normalize_rows(
         upcoming_fixtures, as_of=as_of, expected_status="scheduled", label="upcoming"
     )
@@ -429,6 +440,7 @@ def plan_feature_window_calls(
         "get_game_credits": detail_cost,
         "catalog_match_counts_by_season": normalized_catalog_counts,
         "metadata_discovery_included": metadata_discovery_included,
+        "history_catalog_complete": history_catalog_complete,
         "list_games_default_page_size": LIST_GAMES_DEFAULT_PAGE_SIZE,
         "list_games_max_page_size": LIST_GAMES_MAX_PAGE_SIZE,
         "list_games_requested_page_size": list_games_page_size,
