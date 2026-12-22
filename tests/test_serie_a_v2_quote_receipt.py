@@ -455,6 +455,21 @@ def test_quote_receipt_rejects_missing_provider_update_metadata():
         )
 
 
+def test_quote_receipt_verifier_rejects_naive_provider_market_timestamp():
+    metadata = {
+        "event-123": {
+            "provider_updates": [{
+                "bookmaker_key": "book-a",
+                "last_update_utc": "2026-10-14T05:59:30",
+            }],
+            "provider_update_manifest_sha256": "0" * 64,
+        }
+    }
+    with pytest.raises(ValueError, match="explicit-offset provider last_update"):
+        build_receipt([quote_row()], provider_update_metadata_by_event=metadata)
+
+
+
 def test_quote_receipt_rejects_provider_update_manifest_tampering():
     metadata = provider_metadata_for_rows([quote_row()])
     metadata["event-123"]["provider_update_manifest_sha256"] = "0" * 64
