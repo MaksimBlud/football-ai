@@ -317,3 +317,24 @@ def test_write_quote_receipt_is_atomic_and_round_trips(tmp_path):
     assert path.is_file()
     assert json.loads(path.read_text(encoding="utf-8")) == receipt
     assert not (tmp_path / "receipt.json.tmp").exists()
+
+
+@pytest.mark.parametrize(
+    "created_at",
+    [
+        "2026-10-14T05:59:59Z",  # an upsert conflict returning an older row
+        "2026-10-14T06:00:00Z",  # persistence equal to the quote snapshot
+        "2026-10-14T08:00:00Z",  # persistence equal to kickoff
+        "2026-10-14T08:00:01Z",  # persistence after kickoff
+    ],
+)
+def test_receipt_rejects_noncausal_database_persistence_time(created_at):
+    row = quote_row()
+    row["created_at"] = created_at
+    with pytest.raises(ValueError, match="snapshot < created_at < kickoff"):
+        build_quote_receipt(
+            [row],
+            run_id=789,
+            run_attempt=2,
+            head_sha="c" * 40,
+        )
