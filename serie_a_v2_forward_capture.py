@@ -74,7 +74,7 @@ QUOTE_CAPTURE_COMPONENTS = (
     ("receipt", QUOTE_CAPTURE_RECEIPT_MODULE_PATH, EXPECTED_QUOTE_CAPTURE_RECEIPT_MODULE_BLOB_SHA1),
     ("runtime_lock", QUOTE_CAPTURE_RUNTIME_LOCK_PATH, EXPECTED_QUOTE_CAPTURE_RUNTIME_LOCK_BLOB_SHA1),
     ("odds_service", "the_odds_service.py", "c94c02819ecf7e7154d249431f12c0c7072911f5"),
-    ("bookmaker_snapshot", "h2h_bookmaker_snapshot.py", "042f23215705293cc63f73ed3c1c06fc43c9e338"),
+    ("bookmaker_snapshot", "h2h_bookmaker_snapshot.py", "2d3479793244412090b763e05046fdf56fb21505"),
     ("db_writer_constants", "save_odds_snapshot.py", "db8b678e397260d177dfdaadb9b845eefe81da33"),
     ("fixture_identity", "fixture_identity.py", "004ed0c208a89d271e5559f4a80c144ff99f156e"),
     ("serie_a_runtime_config", "serie_a_runtime_config.py", "305472ca129459bda69a55a1c1c9501b3aea7b51"),
