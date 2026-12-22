@@ -993,7 +993,7 @@ def test_external_io_inventory_recognizes_compiled_runtimes_shells_and_container
 PINNED_LIVE_ACTIONS = {
     "actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8",
     "actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548",
-    "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+    "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
 }
 
 
