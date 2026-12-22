@@ -88,19 +88,6 @@ def _parse_date(value: Any, field: str) -> date:
     raise ValueError(f"{field} must be a date-only YYYY-MM-DD value")
 
 
-def _parse_date(value: Any, field: str) -> date:
-    if isinstance(value, datetime):
-        raise ValueError(f"{field} must be a date-only value")
-    if isinstance(value, date):
-        return value
-    if isinstance(value, str) and value.strip():
-        try:
-            return date.fromisoformat(value.strip())
-        except ValueError as exc:
-            raise ValueError(f"{field} must be YYYY-MM-DD") from exc
-    raise ValueError(f"{field} must be a date-only YYYY-MM-DD value")
-
-
 def project_game_metadata(game: Mapping[str, Any]) -> dict[str, str]:
     """Keep only fixture identity/time/status fields from a list_games row.
 
@@ -241,7 +228,7 @@ def plan_feature_window_calls(
     upcoming_fixtures: Sequence[Mapping[str, Any]],
     *,
     as_of_utc: datetime | str,
-    catalog_match_count: int | None = None,
+    catalog_match_counts_by_season: Mapping[str, int] | None = None,
     list_games_page_size: int = LIST_GAMES_DEFAULT_PAGE_SIZE,
     monthly_credit_allowance: int = FREE_MONTHLY_CREDITS,
     get_game_credits: int = GET_GAME_CREDITS,
@@ -270,16 +257,28 @@ def plan_feature_window_calls(
     ):
         if type(value) is not int or value <= 0:
             raise ValueError(f"{name} must be a positive integer")
-    if catalog_match_count is not None and (type(catalog_match_count) is not int or catalog_match_count < 0):
-        raise ValueError("catalog_match_count must be a non-negative integer")
+    normalized_catalog_counts: dict[str, int] | None = None
+    if catalog_match_counts_by_season is not None:
+        if not isinstance(catalog_match_counts_by_season, Mapping):
+            raise ValueError("catalog_match_counts_by_season must be a season-to-count mapping")
+        normalized_catalog_counts = {}
+        for season, count in sorted(catalog_match_counts_by_season.items(), key=lambda item: str(item[0])):
+            season_key = _required_text(season, "catalog season")
+            if type(count) is not int or count < 0:
+                raise ValueError("catalog match counts must be non-negative integers")
+            if season_key in normalized_catalog_counts:
+                raise ValueError("catalog season keys must be unique after normalization")
+            normalized_catalog_counts[season_key] = count
+        if not normalized_catalog_counts:
+            raise ValueError("catalog_match_counts_by_season must not be empty")
     if monthly_credit_allowance < get_game_credits:
         raise ValueError("monthly allowance must cover at least one get_game call")
 
     history = _normalize_rows(
         history_games, as_of=as_of, expected_status="final", label="history"
     )
-    if catalog_match_count is not None and catalog_match_count < len(history):
-        raise ValueError("catalog_match_count cannot be smaller than the unique completed history")
+    if normalized_catalog_counts is not None and sum(normalized_catalog_counts.values()) < len(history):
+        raise ValueError("season catalog counts cannot be smaller than the unique completed history")
     upcoming = _normalize_rows(
         upcoming_fixtures, as_of=as_of, expected_status="scheduled", label="upcoming"
     )
@@ -343,10 +342,12 @@ def plan_feature_window_calls(
 
     required_rows = sorted(required.values(), key=lambda row: (row["kickoff"], row["game_id"]))
     required_ids = [row["game_id"] for row in required_rows]
-    if catalog_match_count is None:
-        metadata_pages = 0
-    else:
-        metadata_pages = ceil(catalog_match_count / list_games_page_size) if catalog_match_count else 0
+    metadata_discovery_included = normalized_catalog_counts is not None
+    metadata_pages_by_season = {
+        season: ceil(count / list_games_page_size) if count else 0
+        for season, count in (normalized_catalog_counts or {}).items()
+    }
+    metadata_pages = sum(metadata_pages_by_season.values())
     metadata_cost = metadata_pages * list_games_credits
     detail_cost = len(required_ids) * get_game_credits
     batches = _monthly_batches(
@@ -373,6 +374,9 @@ def plan_feature_window_calls(
         "unique_required_game_ids": required_ids,
         "get_game_calls": len(required_ids),
         "get_game_credits": detail_cost,
+        "catalog_match_counts_by_season": normalized_catalog_counts,
+        "metadata_discovery_included": metadata_discovery_included,
+        "list_games_pages_by_season": metadata_pages_by_season,
         "list_games_pages": metadata_pages,
         "list_games_metadata_credits": metadata_cost,
         "total_credits": metadata_cost + detail_cost,
@@ -380,7 +384,8 @@ def plan_feature_window_calls(
         "monthly_batches": batches,
         "months_needed_at_free_allowance": len(batches),
         "status": (
-            "NO_CALLS_REQUIRED" if not batches
+            "METADATA_COST_NOT_INCLUDED" if not metadata_discovery_included
+            else "NO_CALLS_REQUIRED" if not batches
             else "WITHIN_ONE_FREE_MONTH" if len(batches) == 1
             else "REQUIRES_MULTIPLE_FREE_MONTHS"
         ),
