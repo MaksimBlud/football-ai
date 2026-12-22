@@ -21,6 +21,7 @@ from serie_a_v2_quote_receipt import (
     FILENAME as QUOTE_RECEIPT_FILENAME,
     build_quote_receipt,
 )
+from h2h_bookmaker_snapshot import build_h2h_provider_update_metadata
 import serie_a_v2_live_diagnostic_report as diagnostic
 from serie_a_v2_forward_capture import (
     ARTIFACT_NAME, ARCHIVE_REPORT, SOURCE_DIR,
@@ -33,6 +34,8 @@ from serie_a_v2_forward_capture import (
     EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1,
     QUOTE_CAPTURE_WRITER_SCRIPT_PATH,
     EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1,
+    QUOTE_CAPTURE_RUNTIME_LOCK_PATH,
+    EXPECTED_QUOTE_CAPTURE_RUNTIME_LOCK_BLOB_SHA1,
     QUOTE_CAPTURE_COMPONENTS,
     discover_quote_capture_runs,
 )
@@ -139,11 +142,45 @@ def fake_verified_parent_run(archive, quote_time):
 
 
 def _quote_receipt_archive(rows=None, *, artifact_created_at="2026-10-14T06:40:00Z"):
+    selected_rows = [quote()] if rows is None else rows
+    unique_rows = {}
+    for row in selected_rows:
+        unique_rows.setdefault(row["event_id"], row)
+    events = []
+    for row in unique_rows.values():
+        snapshot = datetime.fromisoformat(row["snapshot_time_utc"].replace("Z", "+00:00"))
+        outcomes = [
+            {"name": row["home_team"], "price": row["home_odds"]},
+            {"name": "Draw", "price": row["draw_odds"]},
+            {"name": row["away_team"], "price": row["away_odds"]},
+        ]
+        bookmakers = []
+        for index, seconds_before in enumerate((30, 20), start=1):
+            bookmakers.append({
+                "key": f"book-{index}",
+                "title": f"Book {index}",
+                "markets": [{
+                    "key": "h2h",
+                    "last_update": (snapshot - timedelta(seconds=seconds_before)).isoformat(),
+                    "outcomes": outcomes,
+                }],
+            })
+        events.append({
+            "id": row["event_id"],
+            "home_team": row["home_team"],
+            "away_team": row["away_team"],
+            "commence_time": row["commence_time_utc"],
+            "bookmakers": bookmakers,
+        })
+    provider_metadata = build_h2h_provider_update_metadata(
+        events, snapshot_time_utc=selected_rows[0]["snapshot_time_utc"]
+    )
     receipt = build_quote_receipt(
-        [quote()] if rows is None else rows,
+        selected_rows,
         run_id=789,
         run_attempt=1,
         head_sha="c" * 40,
+        provider_update_metadata_by_event=provider_metadata,
     )
     bio = BytesIO()
     with zipfile.ZipFile(bio, "w") as archive:
@@ -1819,6 +1856,14 @@ def test_quote_capture_workflow_and_writer_script_blob_pins_match_exact_reposito
         assert actual_sha == expected_sha, relative_path
 
 
+def test_quote_capture_runtime_lock_is_part_of_collector_provenance_closure():
+    assert (
+        "runtime_lock",
+        QUOTE_CAPTURE_RUNTIME_LOCK_PATH,
+        EXPECTED_QUOTE_CAPTURE_RUNTIME_LOCK_BLOB_SHA1,
+    ) in QUOTE_CAPTURE_COMPONENTS
+
+
 def test_quote_capture_dependency_manifest_covers_all_local_imports():
     from pathlib import Path
 
@@ -1826,6 +1871,9 @@ def test_quote_capture_dependency_manifest_covers_all_local_imports():
     pinned = {relative_path for _label, relative_path, _sha in QUOTE_CAPTURE_COMPONENTS}
     workflow_path = root / QUOTE_CAPTURE_WORKFLOW_PATH
     workflow_text = workflow_path.read_text(encoding="utf-8")
+    assert QUOTE_CAPTURE_RUNTIME_LOCK_PATH in pinned
+    assert f"cache-dependency-path: {QUOTE_CAPTURE_RUNTIME_LOCK_PATH}" in workflow_text
+    assert f"python -m pip install -r {QUOTE_CAPTURE_RUNTIME_LOCK_PATH}" in workflow_text
     for invoked_script in ("odds_api_budget_guard.py", QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH):
         assert invoked_script in pinned
         assert f"python {invoked_script}" in workflow_text
