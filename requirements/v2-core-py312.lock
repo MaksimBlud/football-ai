@@ -28,8 +28,8 @@ pluggy==1.7.0
 postgrest==2.34.3
 propcache==0.5.4
 pycparser==3.12
-pydantic==2.14.4
 pydantic-core==2.50.5
+pydantic==2.14.4
 pygments==2.21.0
 pyjwt==2.15.1
 pytest==9.2.0
@@ -41,9 +41,9 @@ scikit-learn==1.10.0
 scipy==1.18.1
 six==1.17.0
 storage3==2.34.3
-supabase==2.34.3
 supabase-auth==2.34.3
 supabase-functions==2.34.3
+supabase==2.34.3
 threadpoolctl==3.8.0
 typing-extensions==4.16.0
 typing-inspection==0.4.5
