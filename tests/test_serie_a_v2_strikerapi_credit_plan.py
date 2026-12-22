@@ -26,10 +26,13 @@ def game(game_id, day, home, away, *, status="final", hour=12):
     return {
         "game_id": str(game_id),
         "kickoff_utc": timestamp(day, hour).isoformat(),
+        "match_date": timestamp(day, hour).date().isoformat(),
         "status": status,
         "stage": "regular season",
         "home_team_id": str(home),
         "away_team_id": str(away),
+        "home_team_key": str(home),
+        "away_team_key": str(away),
     }
 
 
@@ -72,10 +75,11 @@ class ProjectGameMetadataTests(unittest.TestCase):
         raw = {
             "game_id": "g-1",
             "starts_at": "2026-11-20T15:00:00Z",
+            "date": "2026-11-20",
             "status": "final",
             "stage": "Regular Season",
-            "home": {"team_id": "1", "score": 2},
-            "away": {"team_id": "2", "score": 0},
+            "home": {"team_id": "1", "name": "Team A", "score": 2},
+            "away": {"team_id": "2", "name": "Team B", "score": 0},
             "result": "H",
             "odds": [{"provider": "book", "home_ml_close": -120}],
         }
@@ -83,10 +87,13 @@ class ProjectGameMetadataTests(unittest.TestCase):
         self.assertEqual(projected, {
             "game_id": "g-1",
             "kickoff_utc": "2026-11-20T15:00:00+00:00",
+            "match_date": "2026-11-20",
             "status": "final",
             "stage": "regular season",
             "home_team_id": "1",
             "away_team_id": "2",
+            "home_team_name": "Team A",
+            "away_team_name": "Team B",
         })
         self.assertNotIn("result", projected)
         self.assertNotIn("odds", projected)
@@ -96,10 +103,11 @@ class ProjectGameMetadataTests(unittest.TestCase):
         raw = {
             "game_id": "g-1",
             "starts_at": "2026-11-20T15:00:00",
+            "date": "2026-11-20",
             "status": "final",
             "stage": "Regular Season",
-            "home": {"team_id": "1"},
-            "away": {"team_id": "2"},
+            "home": {"team_id": "1", "name": "Team A"},
+            "away": {"team_id": "2", "name": "Team B"},
         }
         with self.assertRaisesRegex(ValueError, "explicit UTC offset"):
             project_game_metadata(raw)
@@ -117,10 +125,13 @@ class FeatureWindowPlannerTests(unittest.TestCase):
         target = {
             "game_id": "target-1",
             "kickoff_utc": "2026-12-02T15:00:00Z",
+            "match_date": "2026-12-02",
             "status": "scheduled",
             "stage": "regular season",
             "home_team_id": "A",
             "away_team_id": "B",
+            "home_team_key": "A",
+            "away_team_key": "B",
         }
         plan = plan_feature_window_calls(history, [target], as_of_utc=as_of)
         fixture = plan["fixture_plans"][0]
@@ -161,6 +172,31 @@ class FeatureWindowPlannerTests(unittest.TestCase):
             plan["fixture_plans"][0]["feature_history_cutoff_date_utc"],
             "2026-11-02",
         )
+
+    def test_canonical_v2_team_key_matches_history_across_provider_id_change(self):
+        history = [game("old-provider-id", 1, "A", "X")]
+        history[0]["home_team_id"] = "provider-team-id-old"
+        target = upcoming("target", 33, "A", "B")
+        target["home_team_id"] = "provider-team-id-new"
+        plan = plan_feature_window_calls(
+            history,
+            [target],
+            as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+        )
+        self.assertEqual(plan["unique_required_game_ids"], ["old-provider-id"])
+        self.assertEqual(plan["fixture_plans"][0]["home"]["team_key"], "A")
+
+    def test_uses_provider_date_field_not_utc_kickoff_date_for_history(self):
+        row = game("prior-local-date", 2, "A", "X", hour=1)
+        row["kickoff_utc"] = "2026-11-02T00:30:00Z"
+        row["match_date"] = "2026-11-01"
+        target = upcoming("target", 33, "A", "B")
+        plan = plan_feature_window_calls(
+            [row],
+            [target],
+            as_of_utc=datetime(2026, 11, 2, 18, tzinfo=UTC),
+        )
+        self.assertEqual(plan["unique_required_game_ids"], ["prior-local-date"])
 
     def test_planned_quote_snapshot_must_be_after_planning_clock_and_before_kickoff(self):
         history = [game("past", 1, "A", "X")]
