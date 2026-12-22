@@ -18,19 +18,38 @@ LIST_GAMES_DEFAULT_PAGE_SIZE = 50
 FREE_MONTHLY_CREDITS = 500
 FROZEN_HISTORY_WINDOW = 30
 FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA = "401b3a0893371bfa4a488ec92a4a54af2678c8f7"
+FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA = "06393c494e454149e679b2a0826c194de94ed3f5"
 
 
-def verify_original_feature_window_source(path: Path | None = None) -> str:
-    """Verify the exact source file whose 30-match deque defines the V2 window."""
-    source = path or Path(__file__).resolve().parent / "historical_football_signal_lab.py"
-    payload = source.read_bytes()
-    actual = hashlib.sha1(f"blob {len(payload)}\0".encode("ascii") + payload).hexdigest()
-    if actual != FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA:
+def _git_blob_sha1(path: Path) -> str:
+    payload = path.read_bytes()
+    return hashlib.sha1(f"blob {len(payload)}\0".encode("ascii") + payload).hexdigest()
+
+
+def verify_original_feature_window_source(
+    feature_builder_path: Path | None = None,
+    asof_manifest_path: Path | None = None,
+) -> dict[str, str]:
+    """Verify both frozen sources defining the V2 30-match and date-only window."""
+    root = Path(__file__).resolve().parent
+    feature_builder = feature_builder_path or root / "historical_football_signal_lab.py"
+    asof_manifest = asof_manifest_path or root / "serie_a_v2_asof_feature_manifest.py"
+    builder_sha = _git_blob_sha1(feature_builder)
+    manifest_sha = _git_blob_sha1(asof_manifest)
+    if builder_sha != FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA:
         raise ValueError(
             "original V2 feature-builder source drift: "
-            f"{actual} != {FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA}"
+            f"{builder_sha} != {FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA}"
         )
-    return actual
+    if manifest_sha != FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA:
+        raise ValueError(
+            "original V2 as-of manifest source drift: "
+            f"{manifest_sha} != {FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA}"
+        )
+    return {
+        "historical_football_signal_lab_git_blob_sha": builder_sha,
+        "serie_a_v2_asof_feature_manifest_git_blob_sha": manifest_sha,
+    }
 
 
 def _required_text(value: Any, field: str) -> str:
@@ -109,6 +128,15 @@ def _normalize_rows(
             raise ValueError("completed history game must be strictly before the planning clock")
         if expected_status == "scheduled" and kickoff <= as_of:
             raise ValueError("upcoming fixture must be strictly after the planning clock")
+        feature_as_of = None
+        if expected_status == "scheduled":
+            feature_as_of = _parse_utc(
+                row.get("feature_as_of_utc", as_of), f"{label}.feature_as_of_utc"
+            )
+            if feature_as_of < as_of:
+                raise ValueError("planned quote snapshot cannot precede the planning clock")
+            if feature_as_of >= kickoff:
+                raise ValueError("planned quote snapshot must be strictly before kickoff")
         normalized = {
             "game_id": game_id,
             "kickoff": kickoff,
@@ -116,6 +144,7 @@ def _normalize_rows(
             "away_team_id": away,
             "status": status,
             "stage": stage,
+            "feature_as_of": feature_as_of,
         }
         previous = by_id.get(game_id)
         if previous is not None and previous != normalized:
@@ -185,9 +214,11 @@ def plan_feature_window_calls(
 
     The frozen builder stores a maximum of 30 prior matches per team. All 19
     original features (5/10-match means and venue-5 means) are computed inside
-    that exact 30-match deque. Therefore the planner selects the latest 30
-    completed league matches per side, strictly before each target kickoff,
-    then deduplicates game IDs across both sides and all upcoming fixtures.
+    that exact 30-match deque. The V2 as-of manifest also excludes every match
+    on the quote snapshot's UTC calendar date because the original history is
+    date-only. Therefore the planner selects the latest 30 completed league
+    matches per side with match_date < quote_snapshot_date_utc, then deduplicates
+    game IDs across both sides and all upcoming fixtures.
     """
     as_of = _parse_utc(as_of_utc, "as_of_utc")
     for name, value in (
@@ -220,7 +251,9 @@ def plan_feature_window_calls(
     fixture_plans = []
     for fixture in upcoming:
         target_time = fixture["kickoff"]
-        target_history = [row for row in history if row["kickoff"] < target_time]
+        feature_as_of = fixture["feature_as_of"]
+        cutoff_date = feature_as_of.date()
+        target_history = [row for row in history if row["kickoff"].date() < cutoff_date]
         side_plans = {}
         fixture_ids: set[str] = set()
         for role, team_id, target_home in (
@@ -251,6 +284,8 @@ def plan_feature_window_calls(
         fixture_plans.append({
             "fixture_id": fixture["game_id"],
             "kickoff_utc": target_time.isoformat(),
+            "feature_as_of_utc": feature_as_of.isoformat(),
+            "feature_history_cutoff_date_utc": cutoff_date.isoformat(),
             "home_team_id": fixture["home_team_id"],
             "away_team_id": fixture["away_team_id"],
             "history_game_ids": sorted(fixture_ids),
@@ -280,11 +315,12 @@ def plan_feature_window_calls(
         "schema_version": 1,
         "as_of_utc": as_of.isoformat(),
         "feature_builder_git_blob_sha": FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA,
+        "asof_manifest_git_blob_sha": FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA,
         "feature_window": {
             "frozen_team_history_max_matches": FROZEN_HISTORY_WINDOW,
             "overall_mean_windows": [5, 10],
             "target_venue_mean_window": 5,
-            "selection_rule": "latest 30 completed league matches per team strictly before each target kickoff",
+            "selection_rule": "latest 30 completed league matches per team with UTC match date strictly before the quote snapshot UTC date",
         },
         "fixture_count": len(fixture_plans),
         "fixture_plans": fixture_plans,
