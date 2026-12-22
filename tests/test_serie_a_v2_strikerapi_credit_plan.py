@@ -351,6 +351,34 @@ class FeatureWindowPlannerTests(unittest.TestCase):
                 catalog_match_counts_by_season={"2026": 1},
             )
 
+    def test_catalog_must_include_both_latest_free_plan_seasons(self):
+        history = [game("current-season-only", 1, "A", "X", season="2026")]
+        target = upcoming("target", 33, "A", "B")
+        with self.assertRaisesRegex(
+            ValueError,
+            "catalog counts missing required latest-two free-plan seasons: 2025",
+        ):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_match_counts_by_season={"2026": 1},
+            )
+
+    def test_catalog_rejects_seasons_outside_latest_two_free_plan_window(self):
+        history = [game("older-season", 1, "A", "X", season="2024")]
+        target = upcoming("target", 33, "A", "B")
+        with self.assertRaisesRegex(
+            ValueError,
+            "catalog counts include seasons outside latest-two free-plan window: 2024",
+        ):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_match_counts_by_season={"2024": 1, "2025": 0, "2026": 0},
+            )
+
     def test_incomplete_catalog_pagination_is_rejected(self):
         history = [game("one-current-row", 1, "A", "X", season="2026")]
         target = upcoming("target", 33, "A", "B")
@@ -468,6 +496,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
         self.assertEqual(plan["list_games_pages"], 3)
         self.assertEqual(plan["list_games_metadata_credits"], 6)
         self.assertTrue(plan["history_catalog_complete"])
+        self.assertEqual(plan["required_free_plan_seasons"], ["2025", "2026"])
         self.assertEqual(plan["total_credits"], 581)
         self.assertEqual(plan["months_needed_at_free_allowance"], 2)
         self.assertEqual([batch["detail_calls"] for batch in plan["monthly_batches"]], [98, 17])
