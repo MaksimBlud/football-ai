@@ -10,11 +10,11 @@ WORKFLOWS = {
     ".github/workflows/market-anchor-1x2-v2-shadow-validation.yml": None,
     ".github/workflows/serie-a-v2-python312-runtime-lock.yml": None,
 }
-# Verified from upstream refs/tags/v4.2.2, v5.6.0 and v4.6.2 on 2026-12-22.
+# Verified upstream Node 24 releases on 2026-12-22: checkout v6.0.1, setup-python v6.1.0, upload-artifact v6.0.0.
 VERIFIED_RELEASE_COMMITS = {
-    "actions/checkout": "11bd71901bbe5b1630ceea73d27597364c9af683",
-    "actions/setup-python": "a26af69be951a213d495a4c3e4e4022e16d87065",
-    "actions/upload-artifact": "ea165f8d65b6e75b540449e92b4886f43607fa02",
+    "actions/checkout": "8e8c483db84b4bee98b60c0593521ed34d9990e8",
+    "actions/setup-python": "83679a892e2d95755f2dac6acb0bfd1e9ac5d548",
+    "actions/upload-artifact": "b7c566a772e6b6bfb58ed0dc250532a479d7789f",
 }
 
 
