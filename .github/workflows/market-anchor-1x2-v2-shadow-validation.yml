@@ -18,6 +18,7 @@ on:
       - research/v2-action-sha-pins-on-1235-20261222-run11
     paths:
       - "tests/test_market_anchor_v2_runtime_lock_contract.py"
+      - "tests/test_market_anchor_v2_action_pins.py"
       - "requirements/v2-core-py312.lock"
       - ".github/workflows/market-anchor-1x2-v2-shadow-validation.yml"
 
