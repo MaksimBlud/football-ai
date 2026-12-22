@@ -100,6 +100,7 @@ def validate_strikerapi_prequote_snapshot(
     expected_match_date: str,
     expected_stage: str,
     expected_competition: str,
+    request_league: str,
     expected_home_team_id: str | int,
     expected_away_team_id: str | int,
 ) -> dict[str, Any]:
@@ -171,6 +172,9 @@ def validate_strikerapi_prequote_snapshot(
 
     # list_games does not expose competition; expected_competition must come
     # from the caller's fixed league=seriea query scope, not a list_games row.
+    request_league_value = _text(request_league, "request_league").casefold()
+    if request_league_value != "seriea":
+        raise PrequoteSnapshotError("get_game request league must be explicitly set to seriea")
     competition = _text(game.get("competition"), "game.competition")
     if competition.casefold() != _text(expected_competition, "expected_competition").casefold():
         raise PrequoteSnapshotError("competition does not match the expected Serie A competition")
@@ -236,6 +240,7 @@ def validate_strikerapi_prequote_snapshot(
     return {
         "source_receipt": {
             "provider": "StrikerAPI",
+            "request_league": request_league_value,
             "game_id": game_id,
             "raw_response_sha256": actual_hash,
             "provider_updated_at_utc": provider_updated_at.isoformat(),
