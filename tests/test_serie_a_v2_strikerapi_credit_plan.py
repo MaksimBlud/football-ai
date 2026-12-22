@@ -251,6 +251,27 @@ class FeatureWindowPlannerTests(unittest.TestCase):
                 history, [target], as_of_utc=datetime(2026, 11, 2, 9, tzinfo=UTC)
             )
 
+    def test_missing_catalog_counts_are_not_reported_as_a_complete_credit_plan(self):
+        history = [game("past", 1, "A", "X")]
+        target = upcoming("target", 33, "A", "B")
+        plan = plan_feature_window_calls(
+            history, [target], as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC)
+        )
+        self.assertFalse(plan["metadata_discovery_included"])
+        self.assertEqual(plan["list_games_pages"], 0)
+        self.assertEqual(plan["status"], "METADATA_COST_NOT_INCLUDED")
+
+    def test_season_catalog_counts_must_cover_all_unique_history_rows(self):
+        history = [game("past-1", 1, "A", "X"), game("past-2", 2, "A", "Y")]
+        target = upcoming("target", 33, "A", "B")
+        with self.assertRaisesRegex(ValueError, "cannot be smaller"):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_match_counts_by_season={"2026": 1},
+            )
+
     def test_full_twenty_team_30_match_windows_cost_four_free_periods(self):
         teams = [f"T{i:02d}" for i in range(20)]
         history = []
@@ -275,18 +296,19 @@ class FeatureWindowPlannerTests(unittest.TestCase):
             history,
             fixtures,
             as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
-            catalog_match_count=540,
+            catalog_match_counts_by_season={"2026": 160, "2025": 380},
         )
         self.assertEqual(plan["get_game_calls"], 300)
         self.assertEqual(plan["get_game_credits"], 1500)
-        self.assertEqual(plan["list_games_pages"], 11)
-        self.assertEqual(plan["list_games_metadata_credits"], 22)
-        self.assertEqual(plan["total_credits"], 1522)
+        self.assertEqual(plan["list_games_pages_by_season"], {"2025": 8, "2026": 4})
+        self.assertEqual(plan["list_games_pages"], 12)
+        self.assertEqual(plan["list_games_metadata_credits"], 24)
+        self.assertEqual(plan["total_credits"], 1524)
         self.assertEqual(plan["months_needed_at_free_allowance"], 4)
         self.assertEqual([batch["detail_calls"] for batch in plan["monthly_batches"]], [95, 100, 100, 5])
-        self.assertEqual(plan["monthly_batches"][0]["credits"], 497)
+        self.assertEqual(plan["monthly_batches"][0]["credits"], 499)
 
-    def test_credit_boundary_for_98_and_99_unique_details(self):
+    def test_two_season_metadata_cost_is_included_in_credit_boundary(self):
         def make_plan(shared_count):
             history = []
             # Four target teams have 25 history appearances each. Shared A/B
@@ -312,17 +334,25 @@ class FeatureWindowPlannerTests(unittest.TestCase):
                 history,
                 fixtures,
                 as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
-                catalog_match_count=160,
+                catalog_match_counts_by_season={"2026": 160, "2025": 380},
             )
 
-        fit = make_plan(2)
-        self.assertEqual(fit["get_game_calls"], 98)
-        self.assertEqual(fit["total_credits"], 498)
+        fit = make_plan(5)
+        self.assertEqual(fit["get_game_calls"], 95)
+        self.assertEqual(fit["total_credits"], 499)
         self.assertEqual(fit["status"], "WITHIN_ONE_FREE_MONTH")
-        over = make_plan(1)
-        self.assertEqual(over["get_game_calls"], 99)
-        self.assertEqual(over["total_credits"], 503)
+        over = make_plan(4)
+        self.assertEqual(over["get_game_calls"], 96)
+        self.assertEqual(over["total_credits"], 504)
         self.assertEqual(over["status"], "REQUIRES_MULTIPLE_FREE_MONTHS")
+        near = make_plan(2)
+        self.assertEqual(near["get_game_calls"], 98)
+        self.assertEqual(near["total_credits"], 514)
+        self.assertEqual(near["status"], "REQUIRES_MULTIPLE_FREE_MONTHS")
+        higher = make_plan(1)
+        self.assertEqual(higher["get_game_calls"], 99)
+        self.assertEqual(higher["total_credits"], 519)
+        self.assertEqual(higher["status"], "REQUIRES_MULTIPLE_FREE_MONTHS")
 
 
 if __name__ == "__main__":
