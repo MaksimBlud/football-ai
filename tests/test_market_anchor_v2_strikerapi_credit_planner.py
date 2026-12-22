@@ -8,8 +8,13 @@ import pytest
 
 from market_anchor_v2_strikerapi_credit_planner import (
     FROZEN_CANDIDATE_SHA256,
+    FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA,
+    FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA,
+    FROZEN_SERIE_A_RUNTIME_CONFIG_GIT_BLOB_SHA,
+    FROZEN_LEAGUE_RUNTIME_CONFIG_GIT_BLOB_SHA,
     GET_DATA_STATUS_CREDITS,
     GET_GAME_CREDITS,
+    GET_GAME_REVISIONS_CREDITS,
     LIST_GAMES_CREDITS,
     LIST_GAMES_DEFAULT_PAGE_SIZE,
     LIST_GAMES_MAX_PAGE_SIZE,
@@ -17,6 +22,7 @@ from market_anchor_v2_strikerapi_credit_planner import (
     OVERALL_LAST_N,
     VENUE_LAST_N,
     plan_strikerapi_credit_budget,
+    verify_frozen_v2_source_blobs,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,13 +62,14 @@ def base_target():
 
 
 def plan(*, targets=None, history=None, source="2026-10-01T09:00:00Z",
-         list_count=140, budget=500):
+         list_count=140, budget=500, revision_audit_match_count=0):
     return plan_strikerapi_credit_budget(
         [base_target()] if targets is None else targets,
         base_history() if history is None else history,
         planned_source_received_at_utc=source,
         list_games_match_count=list_count,
         free_monthly_credits=budget,
+        revision_audit_match_count=revision_audit_match_count,
     )
 
 
@@ -81,6 +88,36 @@ def test_planner_is_bound_to_the_unchanged_original_v2_contract():
     assert candidate["stability_gate_passed"] is False
     assert OVERALL_LAST_N == 10
     assert VENUE_LAST_N == 5
+
+
+def test_planner_pins_original_feature_builder_and_alias_config_blobs():
+    verified = verify_frozen_v2_source_blobs(ROOT)
+    assert verified == {
+        "historical_football_signal_lab.py": FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA,
+        "serie_a_v2_asof_feature_manifest.py": FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA,
+        "serie_a_runtime_config.py": FROZEN_SERIE_A_RUNTIME_CONFIG_GIT_BLOB_SHA,
+        "league_runtime_config.py": FROZEN_LEAGUE_RUNTIME_CONFIG_GIT_BLOB_SHA,
+    }
+
+
+def test_optional_score_status_revision_audit_is_estimated_but_never_called():
+    report = plan(revision_audit_match_count=10)
+    costs = report["costs"]
+    assert GET_GAME_REVISIONS_CREDITS == 2
+    assert costs["get_game_revisions_calls"] == 10
+    assert costs["get_game_revisions_credits_per_call"] == 2
+    assert costs["get_game_revisions_credits_gross"] == 20
+    assert costs["get_game_revisions_scope"] == "final_score_and_status_only_since_2026-12"
+    assert costs["get_game_revisions_empty_response_refunded"] is True
+    assert costs["total_credits"] == 118
+    assert report["paid_provider_calls"] == 0
+    assert report["provider_odds_consumed"] is False
+    assert report["target_outcomes_read"] is False
+
+
+def test_negative_revision_audit_count_is_rejected():
+    with pytest.raises(ValueError, match="revision_audit_match_count"):
+        plan(revision_audit_match_count=-1)
 
 
 def test_unique_history_union_deduplicates_match_shared_by_both_teams():
