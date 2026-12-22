@@ -15,6 +15,7 @@ from typing import Any
 GET_GAME_CREDITS = 5
 LIST_GAMES_CREDITS = 2
 LIST_GAMES_DEFAULT_PAGE_SIZE = 50
+LIST_GAMES_MAX_PAGE_SIZE = 200
 FREE_MONTHLY_CREDITS = 500
 FROZEN_HISTORY_WINDOW = 30
 FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA = "401b3a0893371bfa4a488ec92a4a54af2678c8f7"
@@ -103,6 +104,7 @@ def project_game_metadata(game: Mapping[str, Any]) -> dict[str, str]:
     status = _required_text(game.get("status"), "status").casefold()
     return {
         "game_id": _required_text(game.get("game_id"), "game_id"),
+        "season": _required_text(game.get("season"), "season"),
         "kickoff_utc": _parse_utc(game.get("starts_at"), "starts_at").isoformat(),
         "match_date": _parse_date(game.get("date"), "date").isoformat(),
         "status": status,
@@ -124,6 +126,7 @@ def _normalize_rows(
     if not isinstance(rows, Sequence) or isinstance(rows, (str, bytes)):
         raise ValueError(f"{label} must be a sequence")
     by_id: dict[str, dict[str, Any]] = {}
+    by_fixture_identity: dict[tuple[date, str, str], str] = {}
     for row in rows:
         if not isinstance(row, Mapping):
             raise ValueError(f"{label} row must be an object")
@@ -131,6 +134,7 @@ def _normalize_rows(
         if status != expected_status:
             continue
         game_id = _required_text(row.get("game_id"), f"{label}.game_id")
+        season = _required_text(row.get("season"), f"{label}.season")
         kickoff = _parse_utc(row.get("kickoff_utc"), f"{label}.kickoff_utc")
         match_date = _parse_date(row.get("match_date"), f"{label}.match_date")
         stage = _required_text(row.get("stage"), f"{label}.stage").casefold()
@@ -157,6 +161,7 @@ def _normalize_rows(
                 raise ValueError("planned quote snapshot must be strictly before kickoff")
         normalized = {
             "game_id": game_id,
+            "season": season,
             "kickoff": kickoff,
             "match_date": match_date,
             "home_team_id": home,
@@ -167,6 +172,14 @@ def _normalize_rows(
             "stage": stage,
             "feature_as_of": feature_as_of,
         }
+        fixture_identity = (match_date, home_key, away_key)
+        previous_fixture_id = by_fixture_identity.get(fixture_identity)
+        if previous_fixture_id is not None:
+            raise ValueError(
+                f"{label} contains duplicate canonical fixture identity: "
+                f"{previous_fixture_id} and {game_id}"
+            )
+        by_fixture_identity[fixture_identity] = game_id
         previous = by_id.get(game_id)
         if previous is not None and previous != normalized:
             raise ValueError(f"conflicting duplicate {label} game id: {game_id}")
@@ -229,7 +242,7 @@ def plan_feature_window_calls(
     *,
     as_of_utc: datetime | str,
     catalog_match_counts_by_season: Mapping[str, int] | None = None,
-    list_games_page_size: int = LIST_GAMES_DEFAULT_PAGE_SIZE,
+    list_games_page_size: int = LIST_GAMES_MAX_PAGE_SIZE,
     monthly_credit_allowance: int = FREE_MONTHLY_CREDITS,
     get_game_credits: int = GET_GAME_CREDITS,
     list_games_credits: int = LIST_GAMES_CREDITS,
@@ -257,6 +270,8 @@ def plan_feature_window_calls(
     ):
         if type(value) is not int or value <= 0:
             raise ValueError(f"{name} must be a positive integer")
+    if list_games_page_size > LIST_GAMES_MAX_PAGE_SIZE:
+        raise ValueError(f"list_games_page_size cannot exceed {LIST_GAMES_MAX_PAGE_SIZE}")
     normalized_catalog_counts: dict[str, int] | None = None
     if catalog_match_counts_by_season is not None:
         if not isinstance(catalog_match_counts_by_season, Mapping):
@@ -277,8 +292,22 @@ def plan_feature_window_calls(
     history = _normalize_rows(
         history_games, as_of=as_of, expected_status="final", label="history"
     )
-    if normalized_catalog_counts is not None and sum(normalized_catalog_counts.values()) < len(history):
-        raise ValueError("season catalog counts cannot be smaller than the unique completed history")
+    if normalized_catalog_counts is not None:
+        observed_by_season: dict[str, int] = {}
+        for row in history:
+            season = row["season"]
+            if season not in normalized_catalog_counts:
+                raise ValueError(f"history season {season} is missing from catalog counts")
+            observed_by_season[season] = observed_by_season.get(season, 0) + 1
+        for season, observed_count in observed_by_season.items():
+            catalog_count = normalized_catalog_counts[season]
+            if observed_count > catalog_count:
+                raise ValueError(
+                    f"history season count exceeds catalog count for season {season}: "
+                    f"{observed_count} > {catalog_count}"
+                )
+        if sum(normalized_catalog_counts.values()) < len(history):
+            raise ValueError("season catalog counts cannot be smaller than the unique completed history")
     upcoming = _normalize_rows(
         upcoming_fixtures, as_of=as_of, expected_status="scheduled", label="upcoming"
     )
@@ -288,6 +317,7 @@ def plan_feature_window_calls(
             raise ValueError("one game id cannot be both completed history and an upcoming fixture")
 
     required: dict[str, dict[str, Any]] = {}
+    all_history_window_ids: set[str] = set()
     fixture_plans = []
     for fixture in upcoming:
         target_time = fixture["kickoff"]
@@ -295,7 +325,8 @@ def plan_feature_window_calls(
         cutoff_date = feature_as_of.date()
         target_history = [row for row in history if row["match_date"] < cutoff_date]
         side_plans = {}
-        fixture_ids: set[str] = set()
+        fixture_window_ids: set[str] = set()
+        fixture_required_ids: set[str] = set()
         for role, team_id, team_key, target_home in (
             ("home", fixture["home_team_id"], fixture["home_team_key"], True),
             ("away", fixture["away_team_id"], fixture["away_team_key"], False),
@@ -306,21 +337,37 @@ def plan_feature_window_calls(
             ]
             window = team_history[-FROZEN_HISTORY_WINDOW:]
             window_ids = [row["game_id"] for row in window]
-            venue_count = sum(
-                row["home_team_key"] == team_key if target_home else row["away_team_key"] == team_key
-                for row in window
-            )
-            fixture_ids.update(window_ids)
-            for row in window:
+            overall_rows = window[-10:]
+            venue_rows = [
+                row for row in window
+                if (
+                    row["home_team_key"] == team_key if target_home
+                    else row["away_team_key"] == team_key
+                )
+            ]
+            venue_last = venue_rows[-5:]
+            feature_rows_by_id = {
+                row["game_id"]: row for row in (*overall_rows, *venue_last)
+            }
+            feature_ids = sorted(feature_rows_by_id)
+            fixture_window_ids.update(window_ids)
+            fixture_required_ids.update(feature_ids)
+            all_history_window_ids.update(window_ids)
+            for row in feature_rows_by_id.values():
                 required[row["game_id"]] = row
             side_plans[role] = {
                 "team_id": team_id,
                 "team_key": team_key,
                 "history_matches_in_frozen_30_window": len(window),
                 "history_shortfall_to_30": max(0, FROZEN_HISTORY_WINDOW - len(window)),
-                "target_venue_matches_in_frozen_30_window": venue_count,
-                "target_venue_shortfall_to_5": max(0, 5 - venue_count),
-                "required_game_ids": window_ids,
+                "overall_matches_in_feature_window": len(overall_rows),
+                "target_venue_matches_in_frozen_30_window": len(venue_rows),
+                "target_venue_matches_in_feature_window": len(venue_last),
+                "target_venue_shortfall_to_5": max(0, 5 - len(venue_rows)),
+                "history_window_game_ids": window_ids,
+                "overall_feature_game_ids": [row["game_id"] for row in overall_rows],
+                "target_venue_feature_game_ids": [row["game_id"] for row in venue_last],
+                "required_game_ids": feature_ids,
             }
         fixture_plans.append({
             "fixture_id": fixture["game_id"],
@@ -331,7 +378,8 @@ def plan_feature_window_calls(
             "away_team_id": fixture["away_team_id"],
             "home_team_key": fixture["home_team_key"],
             "away_team_key": fixture["away_team_key"],
-            "history_game_ids": sorted(fixture_ids),
+            "history_window_game_ids": sorted(fixture_window_ids),
+            "history_game_ids": sorted(fixture_required_ids),
             "home": side_plans["home"],
             "away": side_plans["away"],
             "both_sides_have_full_30_match_window": (
@@ -368,14 +416,22 @@ def plan_feature_window_calls(
             "overall_mean_windows": [5, 10],
             "target_venue_mean_window": 5,
             "selection_rule": "latest 30 completed league matches per team with UTC match date strictly before the quote snapshot UTC date",
+            "detail_selection_rule": "union of the last 10 overall and last 5 target-venue matches, selected only from the frozen 30-match state window",
         },
         "fixture_count": len(fixture_plans),
         "fixture_plans": fixture_plans,
+        "unique_history_window_game_ids": sorted(all_history_window_ids),
+        "unique_history_window_match_count": len(all_history_window_ids),
+        "full_window_detail_calls_if_requested": len(all_history_window_ids),
+        "full_window_detail_credits_if_requested": len(all_history_window_ids) * get_game_credits,
         "unique_required_game_ids": required_ids,
         "get_game_calls": len(required_ids),
         "get_game_credits": detail_cost,
         "catalog_match_counts_by_season": normalized_catalog_counts,
         "metadata_discovery_included": metadata_discovery_included,
+        "list_games_default_page_size": LIST_GAMES_DEFAULT_PAGE_SIZE,
+        "list_games_max_page_size": LIST_GAMES_MAX_PAGE_SIZE,
+        "list_games_requested_page_size": list_games_page_size,
         "list_games_pages_by_season": metadata_pages_by_season,
         "list_games_pages": metadata_pages,
         "list_games_metadata_credits": metadata_cost,
