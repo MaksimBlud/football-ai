@@ -1,0 +1,39 @@
+name: MARKET_ANCHOR_1X2_V2 API-Football source audit
+
+on:
+  push:
+    branches:
+      - research/v2-api-football-source-audit-20261222-run11
+    paths:
+      - .github/workflows/market-anchor-v2-api-football-source-audit.yml
+      - research/source_audits/MARKET_ANCHOR_1X2_V2_API_FOOTBALL_AUDIT_20261222.md
+      - research/source_rights/api_football_v2_candidate_20261222.json
+      - tests/test_market_anchor_v2_api_football_audit.py
+  pull_request:
+    paths:
+      - .github/workflows/market-anchor-v2-api-football-source-audit.yml
+      - research/source_audits/MARKET_ANCHOR_1X2_V2_API_FOOTBALL_AUDIT_20261222.md
+      - research/source_rights/api_football_v2_candidate_20261222.json
+      - tests/test_market_anchor_v2_api_football_audit.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: market-anchor-v2-api-football-source-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  offline-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548
+        with:
+          python-version: "3.12"
+      - name: Run offline source-audit contract tests
+        run: python -m unittest tests.test_market_anchor_v2_api_football_audit -v
