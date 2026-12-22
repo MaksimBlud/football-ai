@@ -21,9 +21,9 @@ The API's `get_game` response also contains an `odds` object. The V2 source adap
 
 ## Credit arithmetic
 
-The current official Serie A page lists 160 completed 2026-27 matches and 380 completed 2025-26 matches. At the documented default `list_games` page size of 50, listing both seasons requires 11 metadata pages: `ceil(540 / 50) = 11`, or 22 credits. Each required `get_game` detail call costs 5 credits.
+The current official Serie A page lists 160 completed 2026-27 matches and 380 completed 2025-26 matches. At the documented default `list_games` page size of 50, the API's `season` filter requires separate pagination for the two season queries: `ceil(160 / 50) = 4` pages for season 2026 and `ceil(380 / 50) = 8` pages for season 2025. The conservative two-season plan is therefore **12 metadata pages / 24 credits**, not `ceil(540 / 50) = 11` (which would incorrectly assume one combined cross-season page sequence). Each required `get_game` detail call costs 5 credits.
 
-For a complete 30-match history window for all 20 clubs, the balanced full-league requirement is 600 team-match appearances / 2 teams per match = 300 unique match details. This is a planning upper bound, not a measured fixture-ID union; postponed/rescheduled matches can change the exact count. It costs 1,500 `get_game` credits plus 22 metadata credits = **1,522 credits**, or four 500-credit free monthly periods. With the metadata pages charged in month one, the deterministic batches are 95, 100, 100 and 5 detail calls (497, 500, 500 and 25 credits respectively).
+For a complete 30-match history window for all 20 clubs, the balanced full-league requirement is 600 team-match appearances / 2 teams per match = 300 unique match details. This is a planning upper bound, not a measured fixture-ID union; postponed/rescheduled matches can change the exact count. It costs 1,500 `get_game` credits plus 24 metadata credits = **1,524 credits**, or four 500-credit free monthly periods. With the metadata pages charged in month one, the deterministic batches are 95, 100, 100 and 5 detail calls (499, 500, 500 and 25 credits respectively).
 
 For a smaller upcoming fixture cohort, the exact number can be substantially lower. One target fixture requires at most 60 historical match details (30 for each side, before deduplication), so it can fit within one free period with the metadata pages above. The planner uses `feature_as_of_utc` when supplied, otherwise the planning clock, and applies the same date-only cutoff as the original V2 manifest. The companion planner:
 
@@ -33,7 +33,7 @@ For a smaller upcoming fixture cohort, the exact number can be substantially low
 4. deduplicates match IDs across both sides and all target fixtures;
 5. calculates the exact `get_game` call count and monthly batches without network access.
 
-With 160 catalog matches and the documented 50-row page default, four `list_games` pages cost 8 credits. That leaves room for 98 `get_game` calls in one 500-credit period (498 total); 99 detail calls cost 503 credits and require a second period. The planner computes this boundary rather than assuming a full-season backfill is needed.
+The latest two seasons must both be listed to supply the frozen 30-match history window: the current season alone has only 160 matches (about 16 per club), so it cannot supply 30 prior matches for each club. For the league-wide catalog, the conservative two-season metadata cost is 12 pages / 24 credits. Under that cost, 95 detail calls total 499 credits and fit one free period; 96 total 504 and require a second period. A cohort requiring 98 or 99 unique detail calls costs 514 or 519 credits respectively and therefore spans at least two free periods. The planner does not treat the 160 current-season rows as the complete 30-match history catalog. Team-filtered metadata queries could have different pagination costs; that optimization is not claimed or modeled here.
 
 The credit estimate excludes any separate call used to discover upcoming fixtures. If upcoming fixtures are not already available from an allowed source, add those documented metadata-call costs separately before any capture.
 
@@ -41,7 +41,7 @@ The credit estimate excludes any separate call used to discover upcoming fixture
 
 This planner does not authorize or perform capture. Before any later use, the project still needs a private, immutable, source-first capture implementation:
 
-- request only `league=seriea`, `stage=league` match metadata and the selected `get_game` IDs;
+- request `league=seriea`, `stage=league`, `status=final`, and explicit `season=2026` plus `season=2025` metadata pages (with `timezone=UTC`) before requesting the selected `get_game` IDs;
 - retain only the raw fields needed for the original V2 feature inputs; never persist or inspect the `odds` object;
 - fail closed if either team's required goals/corners/yellow/red values are missing or inconsistent;
 - record provider `game.updated_at`, local `received_at_utc`, exact raw-response SHA-256, source artifact SHA-256, source workflow HEAD and completed-run timestamp;
