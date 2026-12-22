@@ -3,6 +3,7 @@ import unittest
 
 from serie_a_v2_strikerapi_credit_plan import (
     FREE_MONTHLY_CREDITS,
+    FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA,
     FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA,
     FROZEN_HISTORY_WINDOW,
     GET_GAME_CREDITS,
@@ -48,6 +49,10 @@ class FrozenFeatureWindowIdentityTests(unittest.TestCase):
             FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA,
             "401b3a0893371bfa4a488ec92a4a54af2678c8f7",
         )
+        self.assertEqual(
+            FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA,
+            "06393c494e454149e679b2a0826c194de94ed3f5",
+        )
 
     def test_changed_feature_builder_is_rejected(self):
         from pathlib import Path
@@ -55,9 +60,11 @@ class FrozenFeatureWindowIdentityTests(unittest.TestCase):
 
         with TemporaryDirectory() as directory:
             path = Path(directory) / "historical_football_signal_lab.py"
+            manifest = Path(directory) / "serie_a_v2_asof_feature_manifest.py"
             path.write_text("# changed source\n", encoding="utf-8")
+            manifest.write_text("# unchanged test placeholder\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "source drift"):
-                verify_original_feature_window_source(path)
+                verify_original_feature_window_source(path, manifest)
 
 
 class ProjectGameMetadataTests(unittest.TestCase):
@@ -136,6 +143,35 @@ class FeatureWindowPlannerTests(unittest.TestCase):
             history, [target], as_of_utc=datetime(2026, 11, 2, 9, tzinfo=UTC)
         )
         self.assertEqual(plan["unique_required_game_ids"], ["past"])
+
+    def test_same_utc_calendar_day_is_excluded_even_if_match_started_before_quote(self):
+        history = [
+            game("previous-day", 1, "A", "X"),
+            game("same-day-earlier", 2, "A", "Y", hour=12),
+        ]
+        target = upcoming("target", 3, "A", "B")
+        target["feature_as_of_utc"] = "2026-11-02T19:00:00Z"
+        plan = plan_feature_window_calls(
+            history,
+            [target],
+            as_of_utc=datetime(2026, 11, 2, 18, tzinfo=UTC),
+        )
+        self.assertEqual(plan["unique_required_game_ids"], ["previous-day"])
+        self.assertEqual(
+            plan["fixture_plans"][0]["feature_history_cutoff_date_utc"],
+            "2026-11-02",
+        )
+
+    def test_planned_quote_snapshot_must_be_after_planning_clock_and_before_kickoff(self):
+        history = [game("past", 1, "A", "X")]
+        target = upcoming("target", 33, "A", "B")
+        target["feature_as_of_utc"] = "2026-12-04T15:00:00Z"
+        with self.assertRaisesRegex(ValueError, "strictly before kickoff"):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+            )
 
     def test_completed_history_at_or_after_planning_clock_is_rejected(self):
         history = [game("future-final", 3, "A", "X")]
