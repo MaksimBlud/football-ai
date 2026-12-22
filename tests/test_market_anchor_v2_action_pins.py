@@ -9,6 +9,7 @@ WORKFLOWS = {
     ".github/workflows/serie-a-v2-free-real-quote-diagnostic.yml": "13 6 * * *",
     ".github/workflows/market-anchor-1x2-v2-shadow-validation.yml": None,
     ".github/workflows/serie-a-v2-python312-runtime-lock.yml": None,
+    ".github/workflows/serie-a-frozen-v2-shadow-tests.yml": None,
 }
 # Verified upstream Node 24 releases on 2026-12-22: checkout v6.0.1, setup-python v6.1.0, upload-artifact v6.0.0.
 VERIFIED_RELEASE_COMMITS = {
