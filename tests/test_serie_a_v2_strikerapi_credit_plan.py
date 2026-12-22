@@ -18,6 +18,7 @@ from serie_a_v2_strikerapi_credit_plan import (
 )
 
 UTC = timezone.utc
+SERIE_A_CATALOG_SCOPE = {"league": "seriea", "stage": "league", "status": "final"}
 
 
 def timestamp(day, hour):
@@ -337,6 +338,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
                 history,
                 [target],
                 as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_query_scope=SERIE_A_CATALOG_SCOPE,
                 catalog_match_counts_by_season={"2025": 0, "2026": 2},
             )
 
@@ -348,7 +350,43 @@ class FeatureWindowPlannerTests(unittest.TestCase):
                 history,
                 [target],
                 as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_query_scope=SERIE_A_CATALOG_SCOPE,
                 catalog_match_counts_by_season={"2026": 1},
+            )
+
+    def test_catalog_counts_require_explicit_serie_a_query_scope(self):
+        history = [game("current", 1, "A", "X", season="2026")]
+        target = upcoming("target", 33, "A", "B")
+        with self.assertRaisesRegex(ValueError, "catalog_query_scope must be provided"):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_match_counts_by_season={"2025": 0, "2026": 1},
+            )
+
+    def test_catalog_query_scope_rejects_wrong_league(self):
+        history = [game("current", 1, "A", "X", season="2026")]
+        target = upcoming("target", 33, "A", "B")
+        with self.assertRaisesRegex(ValueError, "exactly league=seriea, stage=league, status=final"):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_match_counts_by_season={"2025": 0, "2026": 1},
+                catalog_query_scope={"league": "soccer", "stage": "league", "status": "final"},
+            )
+
+    def test_catalog_query_scope_rejects_team_filtered_catalog(self):
+        history = [game("current", 1, "A", "X", season="2026")]
+        target = upcoming("target", 33, "A", "B")
+        with self.assertRaisesRegex(ValueError, "only league, stage and status"):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_match_counts_by_season={"2025": 0, "2026": 1},
+                catalog_query_scope={"league": "seriea", "stage": "league", "status": "final", "team": "INT"},
             )
 
     def test_catalog_must_include_both_latest_free_plan_seasons(self):
@@ -362,6 +400,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
                 history,
                 [target],
                 as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_query_scope=SERIE_A_CATALOG_SCOPE,
                 catalog_match_counts_by_season={"2026": 1},
             )
 
@@ -376,6 +415,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
                 history,
                 [target],
                 as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_query_scope=SERIE_A_CATALOG_SCOPE,
                 catalog_match_counts_by_season={"2024": 1, "2025": 0, "2026": 0},
             )
 
@@ -390,6 +430,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
                 history,
                 [target],
                 as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_query_scope=SERIE_A_CATALOG_SCOPE,
                 catalog_match_counts_by_season={"2025": 1, "2026": 1},
             )
 
@@ -403,6 +444,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
             history,
             [target],
             as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+            catalog_query_scope=SERIE_A_CATALOG_SCOPE,
             catalog_match_counts_by_season={"2025": 380, "2026": 160},
         )
         self.assertEqual(LIST_GAMES_DEFAULT_PAGE_SIZE, 50)
@@ -450,6 +492,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
                 history,
                 [target],
                 as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_query_scope=SERIE_A_CATALOG_SCOPE,
                 catalog_match_counts_by_season={"2026": 1},
             )
 
@@ -486,6 +529,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
             history,
             fixtures,
             as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+            catalog_query_scope=SERIE_A_CATALOG_SCOPE,
             catalog_match_counts_by_season={"2026": 160, "2025": 380},
         )
         self.assertEqual(plan["unique_history_window_match_count"], 300)
@@ -533,6 +577,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
                 history,
                 fixtures,
                 as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_query_scope=SERIE_A_CATALOG_SCOPE,
                 catalog_match_counts_by_season={"2026": 160, "2025": 380},
             )
 
