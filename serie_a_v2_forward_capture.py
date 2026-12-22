@@ -63,6 +63,8 @@ QUOTE_CAPTURE_WRITER_SCRIPT_PATH = "save_serie_a_odds_snapshot.py"
 EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1 = "63b2d5c51d59b32df9a9c729088b4f2c089e876a"
 QUOTE_CAPTURE_RECEIPT_MODULE_PATH = "serie_a_v2_quote_receipt.py"
 EXPECTED_QUOTE_CAPTURE_RECEIPT_MODULE_BLOB_SHA1 = "40238f2bbec56a596179da68e370763f2c0c1d61"
+QUOTE_CAPTURE_RUNTIME_LOCK_PATH = "requirements/v2-core-py311.lock"
+EXPECTED_QUOTE_CAPTURE_RUNTIME_LOCK_BLOB_SHA1 = "dbfb9bdaa7056dff7625004e0b110aef835bbf6e"
 # Full local code dependency closure for the manual quote collector. Package versions
 # installed by that workflow remain floating; these pins attest repository code only.
 QUOTE_CAPTURE_COMPONENTS = (
@@ -70,6 +72,7 @@ QUOTE_CAPTURE_COMPONENTS = (
     ("wrapper", QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH, EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1),
     ("writer", QUOTE_CAPTURE_WRITER_SCRIPT_PATH, EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1),
     ("receipt", QUOTE_CAPTURE_RECEIPT_MODULE_PATH, EXPECTED_QUOTE_CAPTURE_RECEIPT_MODULE_BLOB_SHA1),
+    ("runtime_lock", QUOTE_CAPTURE_RUNTIME_LOCK_PATH, EXPECTED_QUOTE_CAPTURE_RUNTIME_LOCK_BLOB_SHA1),
     ("odds_service", "the_odds_service.py", "c94c02819ecf7e7154d249431f12c0c7072911f5"),
     ("bookmaker_snapshot", "h2h_bookmaker_snapshot.py", "e65b0ad480f4b632b3dc33991691b3f99802f5ed"),
     ("db_writer_constants", "save_odds_snapshot.py", "db8b678e397260d177dfdaadb9b845eefe81da33"),
