@@ -10,6 +10,7 @@ on:
       - "tests/test_market_anchor_v2_action_pins.py"
       - "requirements/v2-core-py312.lock"
       - ".github/workflows/market-anchor-1x2-v2-shadow-validation.yml"
+      - ".github/workflows/serie-a-v2-python312-runtime-lock.yml"
       - "market_anchor_1x2_v1.py"
       - "historical_football_signal_lab.py"
   push:
@@ -21,6 +22,7 @@ on:
       - "tests/test_market_anchor_v2_action_pins.py"
       - "requirements/v2-core-py312.lock"
       - ".github/workflows/market-anchor-1x2-v2-shadow-validation.yml"
+      - ".github/workflows/serie-a-v2-python312-runtime-lock.yml"
 
 permissions:
   contents: read
