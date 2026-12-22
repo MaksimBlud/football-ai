@@ -1,4 +1,4 @@
-# MARKET_ANCHOR_1X2_V2 — StrikerAPI minimum-call plan (research only)
+# MARKET_ANCHOR_1X2_V2 — StrikerAPI minimum-credit and batched-request plan (research only)
 
 **Checked:** 2026-12-22. **Decision remains HOLD for live capture.** This note and the companion planner do not create an account, call the provider, spend credits, read odds, read target outcomes, write Supabase, or change the frozen model.
 
@@ -13,7 +13,7 @@ The planner pins four sources: `historical_football_signal_lab.py` Git blob SHA 
 Official pages checked on 2026-12-22:
 
 - [StrikerAPI Serie A coverage](https://strikerapi.com/serie-a): page says data updated Dec 22, 2026; 2026-27 has 160 matches / 14,775 events, 2025-26 has 380 matches, box scores are held from 2007-08, and the free plan covers the latest two seasons.
-- [get_game](https://strikerapi.com/docs/get-game): 5 credits per match; one response includes both team box scores, goals, shots, corners, yellow/red cards, key events and odds. The original V2 input needs team goals, corners, yellow/red cards and points derived from the completed score. `get_events` is not needed for those 19 features and costs 10 credits per call.
+- [get_game](https://strikerapi.com/docs/get-game): 5 credits per held match. The current endpoint accepts `game_ids` with up to 10 matches in one HTTP request; each match is still charged at 5 credits. One response groups the per-match result objects and includes team box scores, goals, shots, corners, yellow/red cards, key events and odds. The original V2 input needs team goals, corners, yellow/red cards and points derived from the completed score. `get_events` is not needed for those 19 features and costs 10 credits per call.
 - [list_games](https://strikerapi.com/docs/list-games): 2 credits per call, default page size 50, supports `stage=league`, `status=final`, and pagination.
 - [Data timing and rights](https://strikerapi.com/docs/timing-and-rights): box scores/events refresh hourly and daily; records may be overwritten and the provider does not keep per-record revision history. The page says storing, deriving and model training are allowed on every plan, subject to the provider's ability to grant those rights.
 
@@ -25,7 +25,7 @@ The current official Serie A page lists 160 completed 2026-27 matches and 380 co
 
 The original builder keeps a 30-match deque per team, but the 19 frozen feature values use only the last 10 overall matches and last 5 matches at the target venue **within that 30-match deque**. The planner therefore preserves two distinct sets: the full 30-match state-window identities from cheap `list_games` metadata, and the smaller `get_game` detail set needed to calculate the 19 inputs. It never uses an older venue match that falls outside the frozen 30-match state window. A single target fixture needs at most 15 detail matches per team (10 overall + 5 venue), at most 30 unique details across both teams before overlap; this is not 60.
 
-For the synthetic balanced 20-team / 30-round test schedule, the union contains 300 unique 30-window match identities but only 115 unique detail matches for the last-10/venue-5 feature inputs. This is a deterministic regression fixture, **not** a measured provider match-ID union. At 5 credits per detail, it costs 575 detail credits plus 6 metadata credits = **581 credits**, or two 500-credit free monthly periods. The planner splits the detail work into 98 calls in month one (496 credits including metadata) and 17 in month two (85 credits). If a caller deliberately archives every match detail in the full 30-window state, the synthetic upper bound is 300 calls / 1,500 detail credits; that is not required merely to calculate the frozen 19 features.
+For the synthetic balanced 20-team / 30-round test schedule, the union contains 300 unique 30-window match identities but only 115 unique detail matches for the last-10/venue-5 feature inputs. This is a deterministic regression fixture, **not** a measured provider match-ID union. At 5 credits per detail, it costs 575 detail credits plus 6 metadata credits = **581 credits**, or two 500-credit free monthly periods. The planner splits the detail work into 98 billable match details in month one (496 credits including metadata) and 17 in month two (85 credits). With the documented 10-match `game_ids` request limit, these require 10 and 2 HTTP requests respectively: **12 HTTP requests total**, not 115. Batching reduces request count and latency, not credits. If a caller deliberately archives every match detail in the full 30-window state, the synthetic upper bound is 300 billable details / 1,500 detail credits; that is not required merely to calculate the frozen 19 features.
 
 The planner uses `feature_as_of_utc` when supplied, otherwise the planning clock, and applies the same date-only cutoff as the original V2 manifest. When catalog counts are supplied, callers must also supply an exact request-scope receipt of `{league: seriea, stage: league, status: final}` with no team/date filters; this is required because `summary.games` covers every final matching the request filters, not necessarily the whole league. It derives the required free-plan seasons from the upcoming fixture year (target season plus the prior season), requires both season catalogs even when one has zero rows, and rejects catalogs outside that latest-two free-plan window. The projected final league-row count must then equal the provider's `summary.games` count **for every required season**. A truncated page, omitted season or partial pagination fails closed rather than silently changing a team's selected last-30 state window. Without catalog counts, the output explicitly reports `history_catalog_complete=false` and `METADATA_COST_NOT_INCLUDED`; such a result is not an exact minimum plan. The scope receipt is a caller-supplied request contract, not independent proof of the actual HTTP request; the future capture wrapper must bind it to the request arguments and provider response. Duplicate canonical `(date, home, away)` identities fail closed even when provider game IDs differ. It then:
 
@@ -34,9 +34,9 @@ The planner uses `feature_as_of_utc` when supplied, otherwise the planning clock
 3. selects the latest 30 prior league matches for each side with provider `date` strictly before the planned quote snapshot UTC date, using canonical V2 team keys for identity and sort order;
 4. requests details only for the union of the last 10 overall and last 5 target-venue matches within that 30-match state window;
 5. deduplicates detail IDs across both sides and all upcoming fixtures;
-6. calculates the exact `get_game` call count and monthly batches without network access.
+6. calculates the exact billable match-detail count, batched HTTP request count and monthly credit batches without network access.
 
-With 6 metadata credits included, 98 detail calls cost 496 credits and fit one free period; 99 cost 501 and require a second period. Team-filtered metadata queries could have different pagination costs; that optimization is not claimed or modeled here.
+With 6 metadata credits included, 98 detail matches cost 496 credits and fit one free period; 99 cost 501 and require a second period. Team-filtered metadata queries could have different pagination costs; that optimization is not claimed or modeled here.
 
 The credit estimate excludes any separate call used to discover upcoming fixtures. If upcoming fixtures are not already available from an allowed source, add those documented metadata-call costs separately before any capture.
 
@@ -65,3 +65,15 @@ Point-in-time limitation: match details are refreshed hourly and daily; a finish
 For any separately authorized capture, preserve the exact private `get_game` response bytes and SHA-256 before the target quote, record the provider `game.updated_at` and local capture time, and require `updated_at <= capture_time < quote_time`. Revalidate the source run and artifact receipt before reading any quote. `get_game` costs 5 credits and exposes match-level `team_stats` including goals, corners, yellow cards and red cards, but also returns an `odds` array: the feature adapter must ignore/drop that array and never use StrikerAPI odds as the MARKET_ANCHOR market baseline. `get_team_stats` is not a substitute: it returns season-level averages over league and cup matches, not exact match rows.
 
 Conclusion: provider permission for private V2 research/model training is now explicitly documented on the free plan; rights are no longer the main blocker. Capture remains HOLD until the user separately authorizes an account/key and we verify per-fixture completeness and the source-before-quote/SHA contract. No StrikerAPI request, download, API-key use or credit spend occurred in this run.
+
+## 2026-12-22 — documented get_game multi-match batching
+
+The current official [get_game documentation](https://strikerapi.com/docs/get-game) now explicitly supports `game_ids` arrays of up to 10 matches per HTTP request. The price remains 5 credits **per match held**, not per HTTP request. The planner now separates:
+
+- `get_game_match_count`: billable match-detail rows;
+- `get_game_calls`: actual HTTP requests, grouped in batches of at most 10;
+- `get_game_request_batches`: the exact game-ID groups for each free-credit period.
+
+For the synthetic 115-detail fixture, the credit plan remains 581 total credits across two free periods (98 details / 496 credits, then 17 / 85). The request plan improves from 115 single-match requests to 10 + 2 = **12 grouped requests**. No credits are saved by grouping.
+
+This request plan is an offline projection only. The companion #1242 validator currently validates a single-match response shape; the grouped response envelope must be validated separately before any live capture uses `game_ids`. Until then, a future separately authorized collector must either use the single-match request path or hold capture. No API request, key use, download or credit spend occurred.
