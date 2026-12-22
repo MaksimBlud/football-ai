@@ -208,6 +208,8 @@ def _monthly_batches(
 ) -> list[dict[str, Any]]:
     if metadata_credits > monthly_credit_allowance:
         raise ValueError("fixture metadata discovery alone exceeds the monthly credit allowance")
+    if game_ids and monthly_credit_allowance < get_game_credits:
+        raise ValueError("monthly credit allowance cannot cover one get_game detail match")
     first_month_capacity = (monthly_credit_allowance - metadata_credits) // get_game_credits
     later_month_capacity = monthly_credit_allowance // get_game_credits
     if not game_ids:
