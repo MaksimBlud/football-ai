@@ -465,7 +465,7 @@ def test_quote_receipt_verifier_rejects_naive_provider_market_timestamp():
             "provider_update_manifest_sha256": "0" * 64,
         }
     }
-    with pytest.raises(ValueError, match="explicit-offset provider last_update"):
+    with pytest.raises(ValueError, match="provider last_update must be an explicit-offset timestamp"):
         build_receipt([quote_row()], provider_update_metadata_by_event=metadata)
 
 
