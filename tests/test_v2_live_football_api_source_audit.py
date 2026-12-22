@@ -141,6 +141,9 @@ def test_december_22_refresh_does_not_promote_historical_stats_or_rights():
     refresh = candidate["audit_refresh"]
     assert refresh["reviewed_at"] == "2026-12-22"
     assert refresh["historical_fixture_lookup_via_team_matches_documented"] is True
+    assert refresh["live_match_details_match_id_source_documented"] == "GET /matches"
+    assert refresh["historical_team_matches_ids_accepted_by_live_match_details_documented"] is False
+    assert refresh["historical_live_match_details_stats_access_verified"] is False
     assert refresh["historical_live_match_details_stats_access_verified"] is False
     assert refresh["second_yellow_flag_documented"] is True
     assert refresh["second_yellow_counting_semantics_confirmed"] is False
@@ -150,6 +153,8 @@ def test_december_22_refresh_does_not_promote_historical_stats_or_rights():
     assert candidate["free_new_account_credits_expire"] == "never"
     assert candidate["historical_fixture_endpoint"] == "GET /team_matches"
     assert candidate["historical_live_match_details_stats_access_verified"] is False
+    assert candidate["live_match_details_match_id_source_documented"] == "GET /matches"
+    assert candidate["historical_team_matches_ids_accepted_by_live_match_details_documented"] is False
     assert candidate["license"]["terms_data_completeness_accuracy_timeliness_warranty"] is False
     assert candidate["source_capture_allowed"] is False
     assert candidate["frozen_inference_allowed"] is False
