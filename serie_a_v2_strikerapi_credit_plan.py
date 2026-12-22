@@ -16,6 +16,7 @@ GET_GAME_CREDITS = 5
 LIST_GAMES_CREDITS = 2
 LIST_GAMES_DEFAULT_PAGE_SIZE = 50
 LIST_GAMES_MAX_PAGE_SIZE = 200
+GET_GAME_MAX_IDS_PER_REQUEST = 10
 FREE_MONTHLY_CREDITS = 500
 FROZEN_HISTORY_WINDOW = 30
 FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA = "401b3a0893371bfa4a488ec92a4a54af2678c8f7"
@@ -190,6 +191,14 @@ def _normalize_rows(
     )
 
 
+def _game_request_batches(game_ids: list[str]) -> list[list[str]]:
+    """Pack billable match IDs into documented get_game multi-match requests."""
+    return [
+        game_ids[offset : offset + GET_GAME_MAX_IDS_PER_REQUEST]
+        for offset in range(0, len(game_ids), GET_GAME_MAX_IDS_PER_REQUEST)
+    ]
+
+
 def _monthly_batches(
     game_ids: list[str],
     *,
@@ -207,16 +216,21 @@ def _monthly_batches(
         return [{
             "month_index": 1,
             "game_ids": [],
-            "detail_calls": 0,
+            "detail_matches": 0,
+            "get_game_calls": 0,
+            "get_game_request_batches": [],
             "metadata_credits": metadata_credits,
             "credits": metadata_credits,
         }]
     batches: list[dict[str, Any]] = []
     first = game_ids[:first_month_capacity]
+    first_requests = _game_request_batches(first)
     batches.append({
         "month_index": 1,
         "game_ids": first,
-        "detail_calls": len(first),
+        "detail_matches": len(first),
+        "get_game_calls": len(first_requests),
+        "get_game_request_batches": first_requests,
         "metadata_credits": metadata_credits,
         "credits": metadata_credits + len(first) * get_game_credits,
     })
@@ -224,10 +238,13 @@ def _monthly_batches(
     month_index = 2
     while offset < len(game_ids):
         batch = game_ids[offset : offset + later_month_capacity]
+        request_batches = _game_request_batches(batch)
         batches.append({
             "month_index": month_index,
             "game_ids": batch,
-            "detail_calls": len(batch),
+            "detail_matches": len(batch),
+            "get_game_calls": len(request_batches),
+            "get_game_request_batches": request_batches,
             "metadata_credits": 0,
             "credits": len(batch) * get_game_credits,
         })
@@ -473,10 +490,12 @@ def plan_feature_window_calls(
         "fixture_plans": fixture_plans,
         "unique_history_window_game_ids": sorted(all_history_window_ids),
         "unique_history_window_match_count": len(all_history_window_ids),
-        "full_window_detail_calls_if_requested": len(all_history_window_ids),
+        "full_window_detail_matches_if_requested": len(all_history_window_ids),
         "full_window_detail_credits_if_requested": len(all_history_window_ids) * get_game_credits,
         "unique_required_game_ids": required_ids,
-        "get_game_calls": len(required_ids),
+        "get_game_match_count": len(required_ids),
+        "get_game_calls": sum(batch["get_game_calls"] for batch in batches),
+        "get_game_max_ids_per_request": GET_GAME_MAX_IDS_PER_REQUEST,
         "get_game_credits": detail_cost,
         "catalog_match_counts_by_season": normalized_catalog_counts,
         "catalog_query_scope": normalized_catalog_scope,
