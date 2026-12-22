@@ -321,7 +321,7 @@ def plan_feature_window_calls(
     elif catalog_query_scope is not None:
         raise ValueError("catalog_query_scope cannot be supplied without catalog_match_counts_by_season")
     if monthly_credit_allowance < get_game_credits:
-        raise ValueError("monthly allowance must cover at least one get_game call")
+        raise ValueError("monthly credit allowance cannot cover one get_game detail match")
 
     history = _normalize_rows(
         history_games, as_of=as_of, expected_status="final", label="history"
