@@ -54,7 +54,7 @@ jobs:
           python -m py_compile tests/test_serie_a_v2_strikerapi_prequote_validator.py
 
       - name: Run source-before-quote and SHA regression tests
-        run: python -m unittest -v tests.test_serie_a_v2_strikerapi_prequote_validator
+        run: python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_prequote_validator.py" -v
 
       - name: Enforce no production model artifact changes
         run: |
