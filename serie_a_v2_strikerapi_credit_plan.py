@@ -5,7 +5,7 @@ It performs no network, provider, odds, database, or model operation.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from math import ceil
 from collections.abc import Mapping, Sequence
 import hashlib
@@ -76,6 +76,19 @@ def _parse_utc(value: Any, field: str) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
+def _parse_date(value: Any, field: str) -> date:
+    if isinstance(value, datetime):
+        raise ValueError(f"{field} must be a date-only value")
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str) and value.strip():
+        try:
+            return date.fromisoformat(value.strip())
+        except ValueError as exc:
+            raise ValueError(f"{field} must be YYYY-MM-DD") from exc
+    raise ValueError(f"{field} must be a date-only YYYY-MM-DD value")
+
+
 def project_game_metadata(game: Mapping[str, Any]) -> dict[str, str]:
     """Keep only fixture identity/time/status fields from a list_games row.
 
@@ -92,10 +105,13 @@ def project_game_metadata(game: Mapping[str, Any]) -> dict[str, str]:
     return {
         "game_id": _required_text(game.get("game_id"), "game_id"),
         "kickoff_utc": _parse_utc(game.get("starts_at"), "starts_at").isoformat(),
+        "match_date": _parse_date(game.get("date"), "date").isoformat(),
         "status": status,
         "stage": _required_text(game.get("stage"), "stage").casefold(),
         "home_team_id": _required_text(home.get("team_id"), "home.team_id"),
         "away_team_id": _required_text(away.get("team_id"), "away.team_id"),
+        "home_team_name": _required_text(home.get("name"), "home.name"),
+        "away_team_name": _required_text(away.get("name"), "away.name"),
     }
 
 
@@ -117,12 +133,15 @@ def _normalize_rows(
             continue
         game_id = _required_text(row.get("game_id"), f"{label}.game_id")
         kickoff = _parse_utc(row.get("kickoff_utc"), f"{label}.kickoff_utc")
+        match_date = _parse_date(row.get("match_date"), f"{label}.match_date")
         stage = _required_text(row.get("stage"), f"{label}.stage").casefold()
         if stage not in {"regular season", "league", "league phase"}:
             raise ValueError(f"{label} contains a non-league stage: {stage}")
         home = _required_text(row.get("home_team_id"), f"{label}.home_team_id")
         away = _required_text(row.get("away_team_id"), f"{label}.away_team_id")
-        if home == away:
+        home_key = _required_text(row.get("home_team_key"), f"{label}.home_team_key")
+        away_key = _required_text(row.get("away_team_key"), f"{label}.away_team_key")
+        if home == away or home_key == away_key:
             raise ValueError(f"{label} row has identical home and away team ids")
         if expected_status == "final" and kickoff >= as_of:
             raise ValueError("completed history game must be strictly before the planning clock")
@@ -140,8 +159,11 @@ def _normalize_rows(
         normalized = {
             "game_id": game_id,
             "kickoff": kickoff,
+            "match_date": match_date,
             "home_team_id": home,
             "away_team_id": away,
+            "home_team_key": home_key,
+            "away_team_key": away_key,
             "status": status,
             "stage": stage,
             "feature_as_of": feature_as_of,
@@ -150,7 +172,10 @@ def _normalize_rows(
         if previous is not None and previous != normalized:
             raise ValueError(f"conflicting duplicate {label} game id: {game_id}")
         by_id[game_id] = normalized
-    return sorted(by_id.values(), key=lambda row: (row["kickoff"], row["game_id"]))
+    return sorted(
+        by_id.values(),
+        key=lambda row: (row["match_date"], row["home_team_key"], row["away_team_key"]),
+    )
 
 
 def _monthly_batches(
@@ -217,8 +242,12 @@ def plan_feature_window_calls(
     that exact 30-match deque. The V2 as-of manifest also excludes every match
     on the quote snapshot's UTC calendar date because the original history is
     date-only. Therefore the planner selects the latest 30 completed league
-    matches per side with match_date < quote_snapshot_date_utc, then deduplicates
-    game IDs across both sides and all upcoming fixtures.
+    matches per side with the provider's date-only match_date <
+    quote_snapshot_date_utc, using the same canonical home/away team-key
+    ordering as the original manifest, then deduplicates game IDs across both
+    sides and all upcoming fixtures. Callers must populate home_team_key and
+    away_team_key with the existing V2 canonical team names; provider team IDs
+    are retained only for detail calls.
     """
     as_of = _parse_utc(as_of_utc, "as_of_utc")
     for name, value in (
@@ -253,21 +282,21 @@ def plan_feature_window_calls(
         target_time = fixture["kickoff"]
         feature_as_of = fixture["feature_as_of"]
         cutoff_date = feature_as_of.date()
-        target_history = [row for row in history if row["kickoff"].date() < cutoff_date]
+        target_history = [row for row in history if row["match_date"] < cutoff_date]
         side_plans = {}
         fixture_ids: set[str] = set()
-        for role, team_id, target_home in (
-            ("home", fixture["home_team_id"], True),
-            ("away", fixture["away_team_id"], False),
+        for role, team_id, team_key, target_home in (
+            ("home", fixture["home_team_id"], fixture["home_team_key"], True),
+            ("away", fixture["away_team_id"], fixture["away_team_key"], False),
         ):
             team_history = [
                 row for row in target_history
-                if team_id in (row["home_team_id"], row["away_team_id"])
+                if team_key in (row["home_team_key"], row["away_team_key"])
             ]
             window = team_history[-FROZEN_HISTORY_WINDOW:]
             window_ids = [row["game_id"] for row in window]
             venue_count = sum(
-                row["home_team_id"] == team_id if target_home else row["away_team_id"] == team_id
+                row["home_team_key"] == team_key if target_home else row["away_team_key"] == team_key
                 for row in window
             )
             fixture_ids.update(window_ids)
@@ -275,6 +304,7 @@ def plan_feature_window_calls(
                 required[row["game_id"]] = row
             side_plans[role] = {
                 "team_id": team_id,
+                "team_key": team_key,
                 "history_matches_in_frozen_30_window": len(window),
                 "history_shortfall_to_30": max(0, FROZEN_HISTORY_WINDOW - len(window)),
                 "target_venue_matches_in_frozen_30_window": venue_count,
@@ -288,6 +318,8 @@ def plan_feature_window_calls(
             "feature_history_cutoff_date_utc": cutoff_date.isoformat(),
             "home_team_id": fixture["home_team_id"],
             "away_team_id": fixture["away_team_id"],
+            "home_team_key": fixture["home_team_key"],
+            "away_team_key": fixture["away_team_key"],
             "history_game_ids": sorted(fixture_ids),
             "home": side_plans["home"],
             "away": side_plans["away"],
