@@ -8,7 +8,7 @@ The caller must preserve the exact response bytes in a private immutable artifac
 
 ## Required temporal contract
 
-- `game.updated_at <= captured_at_utc < quote_time_utc`.
+- `game.updated_at <= captured_at_utc < quote_time_utc < target_kickoff_utc`.
 - `game.date < quote_time_utc.date()` using the V2 date-only UTC cutoff; same-day matches are rejected even if kickoff preceded the quote.
 - `game.starts_at < quote_time_utc`.
 - `game.status == final`.
@@ -28,7 +28,7 @@ Points are derived from the two historical team-stat goal counts. The provider r
 
 The projection does not return the provider `odds` array, player rows, key events, game result, home/away score, attendance, venue or city. StrikerAPI odds are not the MARKET_ANCHOR market baseline; the baseline remains the saved market snapshot already used by the frozen model.
 
-The raw response hash covers the complete private provider response, including fields excluded from the projection. Do not publish or attach raw response artifacts to a public PR. The sanitized projection contains only match identity, timestamps and the four required team-stat counts plus derived points.
+The receipt also records the target fixture kickoff and asserts the market quote was strictly pre-kickoff. The raw response hash covers the complete private provider response, including fields excluded from the projection. Do not publish or attach raw response artifacts to a public PR. The sanitized projection contains only match identity, timestamps and the four required team-stat counts plus derived points.
 
 ## Provider rights and timing limits
 
