@@ -83,3 +83,14 @@ For the eight scheduled target fixtures, the union of each of the 16 teams' last
 The first seven fixtures in schedule order require 93 unique history matches and 468 credits including list_games and status. The eighth fixture, Atalanta–Napoli, raises the full cohort to 503. This does not authorize silently omitting a fixture; it shows that the whole eight-match round does not fit the free budget as currently specified.
 
 The estimate assumes no more than 200 provider list_games rows and does not verify provider match IDs, per-fixture completeness, upstream rights or card semantics. The identity table has no provider match-ID column. No StrikerAPI account/key/API call was made; no paid credits were used; no source archive, feature calculation, inference, Supabase write or target-outcome read occurred. The provider remains HOLD. This example is not the preregistered 30-primary-event cohort.
+
+
+## 22 December 2026 — current public coverage and full-backfill upper bound
+
+The official Serie A coverage page was rechecked on 2026-12-22 and reports 160 matches and 14,775 events for 2026/27. This is a public page snapshot, not an API response, match-ID reconciliation or completeness proof.
+
+At the documented endpoint rates, the full 160-match detail upper bound is 160 × 5 = 800 `get_game` credits, plus one `list_games(limit=200)` page (2 credits) and one `get_data_status` preflight (1 credit), for **803 total**. The published free allowance is 500 credits/month, so this is 303 over budget and needs at least two monthly allowance periods before retries or other usage. At most 99 match details fit after the list/status calls in one 500-credit period; the remaining 61 would be deferred.
+
+This estimate is not an exact target-window union and does not authorize silently truncating a cohort. The 18 December Matchday 16 eight-fixture / 100-history-match estimate remains historical and is stale after those kickoffs; no outcomes were read. The provider remains HOLD for upstream-rights, per-fixture completeness, null-rate, card semantics and source-timestamp reasons. No API key, account, request, download, paid top-up, feature calculation, inference, odds use, Supabase write or target-outcome read occurred.
+
+Official references: [Serie A coverage](https://strikerapi.com/serie-a), [get_game](https://strikerapi.com/docs/get-game), [list_games](https://strikerapi.com/docs/list-games), [get_data_status](https://strikerapi.com/docs/get-data-status), [usage rights](https://strikerapi.com/docs/usage-rights), [data timing and rights](https://strikerapi.com/docs/timing-and-rights).

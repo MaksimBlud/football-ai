@@ -137,3 +137,21 @@ Until then: no account/key, no API requests, no current-season result download, 
 - [Data timing and rights](https://strikerapi.com/docs/timing-and-rights)
 - [Usage rights](https://strikerapi.com/docs/usage-rights)
 - [Terms of service, sections 7–10](https://strikerapi.com/terms)
+
+
+## 22 December 2026 — public Serie A coverage refresh (offline only)
+
+The official StrikerAPI Serie A page now says **Data updated Dec 22, 2026** and lists **160 matches** and **14,775 match events** for 2026/27. This is a public page count only; no account, key, provider endpoint, download or API request was used. The prior 9 December snapshot (140 matches / 12,899 events) is retained above as a historical audit checkpoint.
+
+At the documented rates, a conservative full 160-match detail backfill upper bound is:
+
+- 160 `get_game` calls × 5 credits = 800;
+- one `list_games` page at the documented maximum limit 200 = 2 credits;
+- one `get_data_status` freshness preflight = 1 credit;
+- total **803 credits**, which is **303 above** the 500-credit free monthly allowance. Without the status preflight it is 802. After one list page and one status preflight, at most 99 match-detail calls fit in a 500-credit month; 61 remain for a second allowance period, before retries or any other usage.
+
+This is an upper-bound full-season archive estimate, not a calculation of the exact union for a particular future target cohort. The 18 December Matchday 16 eight-fixture estimate (503 credits) is now a stale historical planning example, not a current prospective cohort. Do not reuse those fixtures or read their outcomes.
+
+The HOLD decision is unchanged: no provider match IDs, per-fixture field completeness, per-field null rates, second-yellow/red-card semantics, or project-specific upstream rights have been verified. The provider's general model-training permission does not establish that it can grant every underlying league/data right. No capture, feature calculation, inference, paid top-up, odds use, Supabase write or target-outcome read is authorized by this page refresh.
+
+Official current references: [Serie A coverage](https://strikerapi.com/serie-a), [get_game (5 credits)](https://strikerapi.com/docs/get-game), [list_games (2 credits; max limit 200)](https://strikerapi.com/docs/list-games), [get_data_status](https://strikerapi.com/docs/get-data-status), [usage rights](https://strikerapi.com/docs/usage-rights), [data timing and rights](https://strikerapi.com/docs/timing-and-rights).

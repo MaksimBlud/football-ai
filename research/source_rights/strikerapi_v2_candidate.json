@@ -175,6 +175,47 @@
         "The eight target fixtures are from the official Serie A schedule for 19-20 December 2026; no target outcome was read.",
         "This is a current-round planning example, not the preregistered 30-primary-event cohort and not a source or model approval."
       ]
+    },
+    "current_full_backfill_2026_12_22": {
+      "as_of_date_utc": "2026-12-22",
+      "public_page_url": "https://strikerapi.com/serie-a",
+      "public_page_match_count": 160,
+      "public_page_match_event_count": 14775,
+      "list_games_match_count_estimate": 160,
+      "list_games_requested_limit": 200,
+      "list_games_max_limit": 200,
+      "list_games_pages": 1,
+      "list_games_credits": 2,
+      "get_game_calls": 160,
+      "get_game_credits_per_call": 5,
+      "get_game_credits": 800,
+      "get_data_status_calls": 1,
+      "get_data_status_credits": 1,
+      "total_credits_with_status_preflight": 803,
+      "total_credits_without_status_preflight": 802,
+      "free_monthly_credits": 500,
+      "over_budget_by": 303,
+      "maximum_get_game_calls_after_one_list_page_and_preflight": 99,
+      "minimum_monthly_allowance_periods_for_full_backfill": 2,
+      "provider_match_ids_verified": false,
+      "provider_list_games_match_count_verified": false,
+      "per_fixture_team_stats_completeness_verified": false,
+      "per_field_null_rate_verified": false,
+      "source_before_quote_proof_status": "PLAN_ONLY_NOT_ATTESTED",
+      "api_requests_performed": false,
+      "paid_provider_calls": 0,
+      "supabase_writes": 0,
+      "target_outcomes_read": false,
+      "feature_calculation_performed": false,
+      "model_inference_performed": false,
+      "decision": "OFFLINE_ESTIMATE_ONLY_PROVIDER_REMAINS_HOLD",
+      "notes": [
+        "This is a public-page count and gross full-season match-detail upper-bound estimate, not a provider API response or per-target cohort calculation.",
+        "160 get_game details at 5 credits each plus one list_games page at 2 credits and one get_data_status preflight at 1 credit total 803 credits, 303 above the 500-credit free monthly allowance.",
+        "The 500-credit allowance can cover at most 99 get_game calls after one list_games page and one data-status preflight, before retries or other usage; the remaining 61 match details would require another monthly allowance period.",
+        "No account, key, API request, download, paid top-up, target-outcome read, feature calculation, inference or Supabase write occurred.",
+        "Provider match IDs, per-fixture completeness, null rates, second-yellow accounting, red-card semantics and upstream rights remain unverified."
+      ]
     }
   },
   "coverage": {
@@ -186,7 +227,10 @@
     "per_fixture_team_stats_completeness_confirmed": false,
     "per_field_null_rate_for_2026_27_confirmed": false,
     "second_yellow_card_accounting_confirmed": false,
-    "red_card_count_semantics_confirmed": false
+    "red_card_count_semantics_confirmed": false,
+    "documented_2026_27_match_count_as_of_2026_12_22": 160,
+    "documented_2026_27_event_count_as_of_2026_12_22": 14775,
+    "latest_public_page_updated_date": "2026-12-22"
   },
   "feature_mapping": {
     "points": {

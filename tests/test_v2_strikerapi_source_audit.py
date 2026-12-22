@@ -190,3 +190,34 @@ def test_candidate_manifest_contains_no_account_secret_or_live_response():
     assert "credits_remaining" not in raw
     assert "your_key" not in raw
     assert '"raw_response":' not in raw
+
+
+def test_2026_12_22_public_coverage_refresh_keeps_strikerapi_on_hold():
+    data = candidate()
+    coverage = data["coverage"]
+    budget = data["credit_budget"]["current_full_backfill_2026_12_22"]
+    assert coverage["documented_2026_27_match_count_as_of_2026_12_22"] == 160
+    assert coverage["documented_2026_27_event_count_as_of_2026_12_22"] == 14775
+    assert coverage["latest_public_page_updated_date"] == "2026-12-22"
+    assert budget["public_page_match_count"] == 160
+    assert budget["public_page_match_event_count"] == 14775
+    assert budget["get_game_calls"] == 160
+    assert budget["get_game_credits"] == 800
+    assert budget["list_games_pages"] == 1
+    assert budget["list_games_credits"] == 2
+    assert budget["get_data_status_credits"] == 1
+    assert budget["total_credits_with_status_preflight"] == 803
+    assert budget["over_budget_by"] == 303
+    assert budget["maximum_get_game_calls_after_one_list_page_and_preflight"] == 99
+    assert budget["minimum_monthly_allowance_periods_for_full_backfill"] == 2
+    assert budget["source_before_quote_proof_status"] == "PLAN_ONLY_NOT_ATTESTED"
+    assert budget["api_requests_performed"] is False
+    assert budget["paid_provider_calls"] == 0
+    assert budget["supabase_writes"] == 0
+    assert budget["target_outcomes_read"] is False
+    assert budget["feature_calculation_performed"] is False
+    assert budget["model_inference_performed"] is False
+    assert data["decision"] == "HOLD_UPSTREAM_RIGHTS_PER_FIXTURE_COMPLETENESS_AND_CARD_SEMANTICS_UNVERIFIED"
+    assert data["source_capture_allowed"] is False
+    assert data["frozen_inference_allowed"] is False
+    assert data["project_model_training_allowed"] is False
