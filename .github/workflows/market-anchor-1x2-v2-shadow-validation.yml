@@ -17,6 +17,7 @@ on:
     branches:
       - research/v2-shadow-validation-runtime-lock-on-1234-20261221-run11
       - research/v2-action-sha-pins-on-1235-20261222-run11
+      - research/v2-node24-action-pins-on-1236-20261222-run11
     paths:
       - "tests/test_market_anchor_v2_runtime_lock_contract.py"
       - "tests/test_market_anchor_v2_action_pins.py"
@@ -36,10 +37,10 @@ jobs:
       OMP_NUM_THREADS: "1"
       MKL_NUM_THREADS: "1"
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548
         with:
           python-version: "3.12"
           cache: pip
