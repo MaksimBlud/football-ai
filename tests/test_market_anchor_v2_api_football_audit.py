@@ -54,6 +54,16 @@ class ApiFootballSourceAuditTests(unittest.TestCase):
         self.assertFalse(source["previous_2025_26_free_season_access_documented"])
         self.assertFalse(self.manifest["integration_allowed"])
 
+    def test_fixture_ids_batching_is_documented_but_free_entitlement_unverified(self):
+        source = self.manifest["source"]
+        self.assertTrue(source["fixture_ids_batching_documented"])
+        self.assertEqual(source["fixture_ids_batching_max_per_request"], 20)
+        self.assertFalse(source["free_plan_fixture_ids_batching_entitlement_verified"])
+        self.assertEqual(source["estimated_detail_requests_for_160_matches_if_batching_supported"], 8)
+        self.assertEqual(source["estimated_detail_requests_for_160_matches_if_batching_not_supported"], 160)
+        self.assertEqual(source["daily_request_limit"], 100)
+        self.assertEqual(source["api_requests_made"], False)
+
     def test_statistics_fields_are_post_match_and_not_complete_by_claim(self):
         source = self.manifest["source"]
         self.assertTrue(source["fixture_statistics_endpoint_available_on_free"])

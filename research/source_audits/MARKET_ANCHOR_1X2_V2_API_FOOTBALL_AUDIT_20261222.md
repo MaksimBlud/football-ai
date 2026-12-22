@@ -49,13 +49,14 @@ The provider's own guide says a season coverage flag set to true does **not** gu
 
 No zero-fill, median imputation to conceal missing source fields, feature substitution, feature deletion, threshold change or model modification is permitted.
 
-## Free request budget
+## Free request budget and fixture batching
 
 - Free allowance: 100 requests per day.
-- The match-statistics route is one fixture per request.
-- A 160-match full detail backfill would require at least 160 statistics calls, or at least two daily quota periods, before fixture-list pagination, retries or freshness checks.
+- The current documentation lists a `fixtures?ids=` parameter that can return details for up to 20 fixture IDs in one request, including events, lineups, statistics and player statistics.
+- The 2026-10-26 guide says to use that parameter **if the plan supports it**. The public pricing page says Free includes all endpoint families but does not explicitly confirm this parameter entitlement. Therefore Free-plan batching remains **unverified**.
+- Conditional planning for 160 fixtures: **8 detail calls** if 20-ID batching is available; **160 detail calls** if it is not, before the fixture-list request, pagination, retries or freshness checks.
 
-This is only a lower-bound planning calculation from the documented endpoint shape. It is not a measured call count and no request or quota was used. More importantly, the free season window documented on 2026-10-26 does not include the current 2026/27 season.
+These are documentation-based scenarios, not measured calls. No account, API key, request or quota was used. The free season window documented on 2026-10-26 still excludes the current 2026/27 season, so batching does not remove the primary current-form blocker.
 
 The API also exposes pre-match odds on the Free plan. **Those odds must not be used by this project**: the original V2 market anchor remains the independently saved/de-vigged project market with `active_lambda=0`; `shadow_lambda=1` is research-only. The provider odds object/endpoint must be excluded from any future V2 feature adapter and archive.
 

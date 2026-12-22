@@ -54,7 +54,13 @@
     "api_key_created": false,
     "free_quota_used": false,
     "paid_plan_used": false,
-    "trial_requested": false
+    "trial_requested": false,
+    "daily_request_limit": 100,
+    "fixture_ids_batching_documented": true,
+    "fixture_ids_batching_max_per_request": 20,
+    "free_plan_fixture_ids_batching_entitlement_verified": false,
+    "estimated_detail_requests_for_160_matches_if_batching_supported": 8,
+    "estimated_detail_requests_for_160_matches_if_batching_not_supported": 160
   },
   "rights": {
     "data_obtained_from_partners": true,
