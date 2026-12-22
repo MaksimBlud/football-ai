@@ -315,6 +315,18 @@ def test_manual_quote_workflow_uploads_only_metadata_receipt_and_remains_explici
     assert "retention-days: 90" in workflow
 
 
+def test_frozen_v2_shadow_test_workflow_uses_node24_pinned_actions():
+    workflow = (
+        Path(__file__).resolve().parents[1]
+        / ".github" / "workflows" / "serie-a-frozen-v2-shadow-tests.yml"
+    ).read_text(encoding="utf-8")
+    assert "uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8" in workflow
+    assert "uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548" in workflow
+    assert "uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683" not in workflow
+    assert "uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065" not in workflow
+    assert "schedule:" not in workflow
+
+
 def test_write_quote_receipt_is_atomic_and_round_trips(tmp_path):
     receipt, _raw, _digest = receipt_archive()
     path = write_quote_receipt(receipt, output_path=tmp_path / "receipt.json")
