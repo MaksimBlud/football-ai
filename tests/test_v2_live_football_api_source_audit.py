@@ -159,6 +159,8 @@ def test_december_22_refresh_does_not_promote_historical_stats_or_rights():
 def test_source_audit_workflow_is_node24_pinned_and_runs_this_candidate():
     workflow = (ROOT / ".github" / "workflows" / "v2-strikerapi-source-audit.yml").read_text(encoding="utf-8")
     assert "name: V2 Source Candidate Audit" in workflow
+    assert "pull_request:" in workflow
+    assert "branches: [main]" in workflow
     assert "actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8" in workflow
     assert "actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548" in workflow
     assert '"research/source_rights/live_football_api_v2_candidate.json"' in workflow
