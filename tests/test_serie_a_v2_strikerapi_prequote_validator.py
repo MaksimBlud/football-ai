@@ -121,34 +121,42 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
         self.assertEqual(result["team_stats"]["home"]["team_id"], "382")
         self.assertEqual(result["team_stats"]["away"]["team_id"], "359")
 
-    def test_points_are_derived_from_team_stats_goals_not_game_result(self):
+    def test_game_result_must_match_team_stats_goals(self):
         payload = valid_payload()
         payload["data"]["game"]["result"] = "A"
-        result = self.call_validator(payload)
-        self.assertEqual(result["team_stats"]["home"]["points"], 3)
-        self.assertEqual(result["team_stats"]["away"]["points"], 0)
+        with self.assertRaisesRegex(PrequoteSnapshotError, "game.result does not match"):
+            self.call_validator(payload)
+
+    def test_game_scores_must_match_team_stats_goals(self):
+        payload = valid_payload()
+        payload["data"]["game"]["home"]["score"] = 3
+        with self.assertRaisesRegex(PrequoteSnapshotError, "score does not match team_stats goals"):
+            self.call_validator(payload)
 
     def test_draw_derives_one_point_for_each_team(self):
         payload = valid_payload()
         payload["data"]["team_stats"][1]["goals"] = 2
+        payload["data"]["game"]["home"]["score"] = 2
+        payload["data"]["game"]["away"]["score"] = 2
+        payload["data"]["game"]["result"] = "D"
         result = self.call_validator(payload)
         self.assertEqual(result["team_stats"]["home"]["points"], 1)
         self.assertEqual(result["team_stats"]["away"]["points"], 1)
 
-    def test_null_stat_values_are_preserved_not_coerced_to_zero(self):
-        payload = valid_payload()
-        payload["data"]["team_stats"][0]["corners"] = None
-        payload["data"]["team_stats"][1]["red_cards"] = None
-        result = self.call_validator(payload)
-        self.assertIsNone(result["team_stats"]["home"]["corners"])
-        self.assertIsNone(result["team_stats"]["away"]["red_cards"])
+    def test_null_required_stats_are_rejected_not_imputed_or_zero_filled(self):
+        for team_index in (0, 1):
+            for field in ("goals", "corners", "yellow_cards", "red_cards"):
+                with self.subTest(team_index=team_index, field=field):
+                    payload = valid_payload()
+                    payload["data"]["team_stats"][team_index][field] = None
+                    with self.assertRaisesRegex(PrequoteSnapshotError, f"team_stats.{field} is null"):
+                        self.call_validator(payload)
 
-    def test_missing_goals_preserves_null_points(self):
+    def test_missing_goals_are_rejected(self):
         payload = valid_payload()
-        payload["data"]["team_stats"][0]["goals"] = None
-        result = self.call_validator(payload)
-        self.assertIsNone(result["team_stats"]["home"]["points"])
-        self.assertIsNone(result["team_stats"]["away"]["points"])
+        del payload["data"]["team_stats"][0]["goals"]
+        with self.assertRaisesRegex(PrequoteSnapshotError, "team_stats.goals is missing"):
+            self.call_validator(payload)
 
     def test_raw_sha_mismatch_is_rejected(self):
         payload = valid_payload()
