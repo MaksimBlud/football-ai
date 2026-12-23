@@ -601,7 +601,7 @@ class StrikerApiPrequoteBatchValidatorTests(unittest.TestCase):
                 match["source_receipt"]["captured_at_utc"],
                 self.captured.isoformat(),
             )
-def test_exact_request_and_response_envelope_is_bound_to_each_receipt(self):
+    def test_exact_request_and_response_envelope_is_bound_to_each_receipt(self):
         raw_request = self.encode_request()
         result = self.call_exchange()
         request_sha = hashlib.sha256(raw_request).hexdigest()
