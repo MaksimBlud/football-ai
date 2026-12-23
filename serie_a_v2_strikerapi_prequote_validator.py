@@ -17,7 +17,8 @@ class PrequoteSnapshotError(ValueError):
     """Raised when a source response cannot be proven safe for pre-quote use."""
 
 
-_REQUIRED_TEAM_STATS = ("goals", "corners", "yellow_cards", "red_cards")
+_REQUIRED_TEAM_STATS = ("goals", "corners")
+_UNVERIFIED_CARD_STATS = ("yellow_cards", "red_cards")
 _EXCLUDED_PROVIDER_FIELDS = (
     "odds",
     "players",
@@ -26,6 +27,8 @@ _EXCLUDED_PROVIDER_FIELDS = (
     "game.home.score",
     "game.away.score",
     "game.attendance",
+    "team_stats.yellow_cards",
+    "team_stats.red_cards",
 )
 
 
@@ -237,6 +240,16 @@ def validate_strikerapi_prequote_snapshot(
             values[field] = _count_or_none(row[field], f"team_stats.{field} for {role}")
             if values[field] is None:
                 raise PrequoteSnapshotError(f"team_stats.{field} is null/unverified for {role}")
+        # Card totals are deliberately not consumed until their provider
+        # semantics (especially second-yellow handling) are independently
+        # verified against the original HY/AY/HR/AR definitions. Validate a
+        # supplied numeric value, but expose None so the frozen V2 imputer—not
+        # a fabricated zero or an undocumented provider count—handles it.
+        for field in _UNVERIFIED_CARD_STATS:
+            raw_card = row.get(field)
+            if field in row and raw_card is not None:
+                _count_or_none(raw_card, f"team_stats.{field} for {role}")
+            values[field] = None
         normalized_stats[role] = {"team_id": team_id, **values}
 
     home_goals = normalized_stats["home"]["goals"]
@@ -268,6 +281,8 @@ def validate_strikerapi_prequote_snapshot(
             "source_before_quote": True,
             "provider_updated_before_capture": True,
             "excluded_provider_fields": list(_EXCLUDED_PROVIDER_FIELDS),
+            "unverified_card_fields_ignored": list(_UNVERIFIED_CARD_STATS),
+            "card_fields_used": False,
             "v2_feature_compatibility": {
                 "eligible_for_frozen_19_feature_builder": False,
                 "status": "BLOCKED_UNVERIFIED_CARD_SEMANTICS",
