@@ -670,6 +670,10 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["monthly_batches"][1]["remaining_credits"], 115)
         self.assertTrue(plan["source_capture_completes_before_quote_capture"])
         self.assertTrue(plan["source_before_quote_required"])
+        self.assertIs(plan["credit_plan_is_execution"], False)
+        self.assertIs(plan["target_fixture_ids_assumed_preknown_for_credit_math"], True)
+        self.assertIs(plan["target_fixture_schedule_independently_verified"], False)
+        self.assertIs(plan["target_fixture_discovery_credits_included"], False)
         self.assertEqual(plan["quote_capture_starts_after_source_month"], 2)
 
     def test_quote_calls_never_start_before_all_source_batches_complete(self):
