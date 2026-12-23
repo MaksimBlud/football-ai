@@ -281,3 +281,175 @@ def validate_strikerapi_prequote_snapshot(
         },
         "team_stats": normalized_stats,
     }
+_BATCH_EXPECTED_FIELDS = frozenset({
+    "expected_season",
+    "expected_match_date",
+    "expected_stage",
+    "expected_competition",
+    "expected_home_team_id",
+    "expected_away_team_id",
+    "quote_time_utc",
+    "target_kickoff_utc",
+})
+
+
+def validate_strikerapi_prequote_batch(
+    raw_response: bytes,
+    *,
+    expected_sha256: str,
+    captured_at_utc: datetime | str,
+    request_game_ids: list[str | int] | tuple[str | int, ...],
+    request_league: str,
+    expected_games: Mapping[str, Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Validate a grouped get_game response without losing batch-level provenance.
+
+    The exact transport bytes are hashed once. Each data.games[] object is
+    then canonicalized solely to bind its sanitized per-match projection to the
+    already-verified parent batch hash. The item digest is explicitly not
+    represented as a raw transport-response digest.
+    """
+    if not isinstance(raw_response, (bytes, bytearray)) or not raw_response:
+        raise PrequoteSnapshotError("raw_response must be non-empty bytes")
+    raw_bytes = bytes(raw_response)
+
+    expected_hash = _text(expected_sha256, "expected_sha256").lower()
+    if re.fullmatch(r"[0-9a-f]{64}", expected_hash) is None:
+        raise PrequoteSnapshotError("expected_sha256 must be a 64-character hexadecimal SHA-256")
+    actual_hash = hashlib.sha256(raw_bytes).hexdigest()
+    if actual_hash != expected_hash:
+        raise PrequoteSnapshotError("raw batch response SHA-256 does not match the recorded digest")
+
+    if isinstance(request_game_ids, (str, bytes)) or not isinstance(request_game_ids, (list, tuple)):
+        raise PrequoteSnapshotError("request_game_ids must be a list or tuple of 1 to 10 ids")
+    if not 1 <= len(request_game_ids) <= 10:
+        raise PrequoteSnapshotError("get_game batch must request between 1 and 10 game ids")
+
+    requested_ids = [_text(value, "request_game_ids item") for value in request_game_ids]
+    if len(set(requested_ids)) != len(requested_ids):
+        raise PrequoteSnapshotError("request_game_ids contains duplicate ids")
+
+    league = _text(request_league, "request_league").casefold()
+    if league != "seriea":
+        raise PrequoteSnapshotError("get_game batch request league must be explicitly set to seriea")
+
+    expected_input = _mapping(expected_games, "expected_games")
+    expected_by_id: dict[str, Mapping[str, Any]] = {}
+    for raw_id, raw_metadata in expected_input.items():
+        game_id = _text(raw_id, "expected_games key")
+        if game_id in expected_by_id:
+            raise PrequoteSnapshotError("expected_games contains duplicate normalized ids")
+        metadata = _mapping(raw_metadata, f"expected_games[{game_id}]")
+        if set(metadata) != _BATCH_EXPECTED_FIELDS:
+            raise PrequoteSnapshotError(
+                f"expected_games[{game_id}] must contain exactly the required identity and quote fields"
+            )
+        expected_by_id[game_id] = metadata
+    if set(expected_by_id) != set(requested_ids):
+        raise PrequoteSnapshotError("expected_games ids must exactly match request_game_ids")
+
+    captured_at = _aware_utc(captured_at_utc, "captured_at_utc")
+    try:
+        root = json.loads(raw_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise PrequoteSnapshotError("raw batch response must be valid UTF-8 JSON") from exc
+    root = _mapping(root, "response")
+    payload = _mapping(root.get("data", root), "response.data")
+
+    raw_games = payload.get("games")
+    if not isinstance(raw_games, list) or not raw_games:
+        raise PrequoteSnapshotError("batch response data.games must be a non-empty array")
+
+    if "not_found" in payload:
+        not_found = payload["not_found"]
+        if not isinstance(not_found, list):
+            raise PrequoteSnapshotError("batch response data.not_found must be an array")
+        if not_found:
+            raise PrequoteSnapshotError("batch response contains not_found game ids")
+
+    if "game_count" in payload:
+        reported_count = _count_or_none(payload["game_count"], "response.data.game_count")
+        if reported_count is None or reported_count != len(raw_games):
+            raise PrequoteSnapshotError("response game_count does not match data.games length")
+    else:
+        reported_count = None
+
+    requested_set = set(requested_ids)
+    returned_by_id: dict[str, Mapping[str, Any]] = {}
+    for index, raw_item in enumerate(raw_games):
+        item = _mapping(raw_item, f"response.data.games[{index}]")
+        item_game = _mapping(item.get("game"), f"response.data.games[{index}].game")
+        game_id = _text(item_game.get("game_id"), f"response.data.games[{index}].game.game_id")
+        if game_id not in requested_set:
+            raise PrequoteSnapshotError("batch response contains an unexpected game id")
+        if game_id in returned_by_id:
+            raise PrequoteSnapshotError("batch response contains a duplicate game id")
+        returned_by_id[game_id] = item
+
+    if set(returned_by_id) != requested_set:
+        raise PrequoteSnapshotError("batch response is missing one or more requested game ids")
+
+    matches: dict[str, dict[str, Any]] = {}
+    for game_id in requested_ids:
+        metadata = expected_by_id[game_id]
+        item = returned_by_id[game_id]
+        try:
+            item_bytes = json.dumps(
+                item,
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+                allow_nan=False,
+            ).encode("utf-8")
+        except (TypeError, ValueError) as exc:
+            raise PrequoteSnapshotError("batch game item is not canonicalizable JSON") from exc
+        item_hash = hashlib.sha256(item_bytes).hexdigest()
+
+        validated = validate_strikerapi_prequote_snapshot(
+            item_bytes,
+            expected_sha256=item_hash,
+            captured_at_utc=captured_at,
+            quote_time_utc=metadata["quote_time_utc"],
+            target_kickoff_utc=metadata["target_kickoff_utc"],
+            expected_game_id=game_id,
+            expected_season=metadata["expected_season"],
+            expected_match_date=metadata["expected_match_date"],
+            expected_stage=metadata["expected_stage"],
+            expected_competition=metadata["expected_competition"],
+            request_league=league,
+            expected_home_team_id=metadata["expected_home_team_id"],
+            expected_away_team_id=metadata["expected_away_team_id"],
+        )
+        receipt = validated["source_receipt"]
+        receipt["raw_response_sha256"] = actual_hash
+        receipt["source_batch_sha256"] = actual_hash
+        receipt["source_item_canonical_sha256"] = item_hash
+        receipt["source_item_sha256_scope"] = "canonical-json-of-response.data.games-item"
+        receipt["batch_request_game_ids"] = list(requested_ids)
+        matches[game_id] = validated
+
+    return {
+        "batch_receipt": {
+            "provider": "StrikerAPI",
+            "endpoint": "get_game",
+            "request_league": league,
+            "request_game_ids": list(requested_ids),
+            "returned_game_ids": list(requested_ids),
+            "response_game_count": len(returned_by_id),
+            "reported_game_count": reported_count,
+            "not_found_count": 0,
+            "raw_response_sha256": actual_hash,
+            "raw_response_sha256_scope": "complete-get_game-batch-transport-bytes",
+            "captured_at_utc": captured_at.isoformat(),
+            "source_before_all_quotes": all(
+                item["source_receipt"]["source_before_quote"] for item in matches.values()
+            ),
+            "all_target_quotes_pre_kickoff": all(
+                item["source_receipt"]["target_quote_is_pre_match"] for item in matches.values()
+            ),
+            "all_provider_updates_pre_capture": all(
+                item["source_receipt"]["provider_updated_before_capture"] for item in matches.values()
+            ),
+        },
+        "matches": matches,
+    }
