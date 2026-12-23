@@ -414,6 +414,15 @@ class StrikerApiPrequoteBatchValidatorTests(unittest.TestCase):
         self.assertEqual(result["batch_receipt"]["raw_response_sha256"], batch_sha)
         self.assertTrue(result["batch_receipt"]["source_before_all_quotes"])
         self.assertTrue(result["batch_receipt"]["all_target_quotes_pre_kickoff"])
+        self.assertFalse(result["batch_receipt"]["all_matches_v2_feature_eligible"])
+        for match in result["matches"].values():
+            compatibility = match["source_receipt"]["v2_feature_compatibility"]
+            self.assertFalse(compatibility["eligible_for_frozen_19_feature_builder"])
+            self.assertEqual(compatibility["status"], "BLOCKED_UNVERIFIED_CARD_SEMANTICS")
+            self.assertEqual(
+                compatibility["blocked_feature_names"],
+                ["diff_yellow_5", "diff_yellow_10", "diff_red_5", "diff_red_10"],
+            )
         self.assertEqual(result["batch_receipt"]["request_game_ids"], self.ids)
         self.assertEqual(list(result["matches"]), self.ids)
         for game_id in self.ids:
