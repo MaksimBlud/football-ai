@@ -66,3 +66,23 @@ tuple. Missing or malformed response metadata is rejected before the raw body
 is parsed or persisted. The target-quote validation workflow now runs both
 source-capture and target-quote transport regression suites on the exact PR
 head.
+
+
+## Scheduled response placeholders — 2026-12-23
+
+The public StrikerAPI `get_schedule` example represents a scheduled fixture with
+`home.score=null`, `away.score=null`, and `result=null`. The quote receipt
+validator now accepts only these explicit JSON-null placeholders for forbidden
+outcome keys. Any non-null value remains a hard rejection, including numeric zero,
+an empty string, or a nested object. No outcome field is copied into the market
+receipt or feature projection.
+
+This is a schema-compatibility allowance, not permission to read a result. The
+scheduled status, target identity, kickoff, source-before-quote chronology, and
+per-bookmaker pre-kickoff `captured_at` checks remain mandatory. Offline tests
+cover null placeholders, non-null result/score rejection, and no persistence of
+a rejected target response.
+
+Public schema reference: StrikerAPI `get_schedule` documents the null score and
+result placeholders for scheduled fixtures:
+https://strikerapi.com/docs/get-schedule
