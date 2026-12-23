@@ -11,6 +11,7 @@ from serie_a_v2_strikerapi_prequote_validator import (
     PrequoteSnapshotError,
     validate_strikerapi_prequote_snapshot,
     validate_strikerapi_prequote_batch,
+    validate_strikerapi_prequote_batch_exchange,
 )
 
 
@@ -391,6 +392,28 @@ class StrikerApiPrequoteBatchValidatorTests(unittest.TestCase):
     def encode(payload):
         return json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
+    def encode_request(self, game_ids=None, league="seriea", extra=None):
+        body = {"game_ids": list(self.ids if game_ids is None else game_ids), "league": league}
+        if extra:
+            body.update(extra)
+        return self.encode(body)
+
+    def call_exchange(self, payload=None, request_body=None, **overrides):
+        selected = copy.deepcopy(self.payload if payload is None else payload)
+        raw_response = self.encode(selected)
+        raw_request = self.encode_request() if request_body is None else request_body
+        args = {
+            "expected_request_sha256": hashlib.sha256(raw_request).hexdigest(),
+            "expected_response_sha256": hashlib.sha256(raw_response).hexdigest(),
+            "request_method": "POST",
+            "request_path": "/v1/get_game",
+            "request_started_at_utc": datetime(2026, 12, 2, 9, 59, tzinfo=UTC),
+            "response_received_at_utc": self.captured,
+            "expected_games": self.expected,
+            **overrides,
+        }
+        return validate_strikerapi_prequote_batch_exchange(raw_request, raw_response, **args)
+
     def call_validator(self, payload=None, **overrides):
         selected = copy.deepcopy(self.payload if payload is None else payload)
         raw = self.encode(selected)
@@ -578,5 +601,78 @@ class StrikerApiPrequoteBatchValidatorTests(unittest.TestCase):
                 match["source_receipt"]["captured_at_utc"],
                 self.captured.isoformat(),
             )
+def test_exact_request_and_response_envelope_is_bound_to_each_receipt(self):
+        raw_request = self.encode_request()
+        result = self.call_exchange()
+        request_sha = hashlib.sha256(raw_request).hexdigest()
+        receipt = result["batch_receipt"]
+        self.assertEqual(receipt["request_method"], "POST")
+        self.assertEqual(receipt["request_path"], "/v1/get_game")
+        self.assertEqual(receipt["request_body_sha256"], request_sha)
+        self.assertEqual(receipt["capture_time_source"], "response_received_at_utc")
+        self.assertEqual(receipt["captured_at_utc"], self.captured.isoformat())
+        for match in result["matches"].values():
+            self.assertEqual(match["source_receipt"]["request_body_sha256"], request_sha)
+            self.assertEqual(
+                match["source_receipt"]["response_received_at_utc"],
+                self.captured.isoformat(),
+            )
 
+    def test_request_body_sha_mismatch_is_rejected(self):
+        raw_request = self.encode_request()
+        raw_response = self.encode(self.payload)
+        with self.assertRaisesRegex(PrequoteSnapshotError, "request body SHA-256"):
+            validate_strikerapi_prequote_batch_exchange(
+                raw_request,
+                raw_response,
+                expected_request_sha256="0" * 64,
+                expected_response_sha256=hashlib.sha256(raw_response).hexdigest(),
+                request_method="POST",
+                request_path="/v1/get_game",
+                request_started_at_utc=datetime(2026, 12, 2, 9, 59, tzinfo=UTC),
+                response_received_at_utc=self.captured,
+                expected_games=self.expected,
+            )
+
+    def test_non_post_method_is_rejected(self):
+        with self.assertRaisesRegex(PrequoteSnapshotError, "method must be POST"):
+            self.call_exchange(request_method="GET")
+
+    def test_wrong_endpoint_path_is_rejected(self):
+        with self.assertRaisesRegex(PrequoteSnapshotError, "path must be exactly"):
+            self.call_exchange(request_path="/v1/get_schedule")
+
+    def test_request_body_must_explicitly_set_seriea(self):
+        with self.assertRaisesRegex(PrequoteSnapshotError, "league to seriea"):
+            self.call_exchange(request_body=self.encode_request(league="soccer"))
+
+    def test_request_body_must_use_game_ids_not_single_game_id(self):
+        body = self.encode({"game_id": self.ids[0], "league": "seriea"})
+        with self.assertRaisesRegex(PrequoteSnapshotError, "exactly game_ids and league"):
+            self.call_exchange(request_body=body)
+
+    def test_request_body_rejects_unknown_fields_and_secrets(self):
+        body = self.encode_request(extra={"api_key": "must-not-be-present"})
+        with self.assertRaisesRegex(PrequoteSnapshotError, "exactly game_ids and league"):
+            self.call_exchange(request_body=body)
+
+    def test_request_body_rejects_non_string_ids(self):
+        body = self.encode({"game_ids": [740916, 740917], "league": "seriea"})
+        with self.assertRaisesRegex(PrequoteSnapshotError, "non-empty strings"):
+            self.call_exchange(request_body=body)
+
+    def test_request_started_time_cannot_follow_response_received_time(self):
+        with self.assertRaisesRegex(PrequoteSnapshotError, "must not be after"):
+            self.call_exchange(
+                request_started_at_utc=datetime(2026, 12, 2, 10, 1, tzinfo=UTC),
+                response_received_at_utc=self.captured,
+            )
+
+    def test_request_body_rejects_duplicate_ids_and_more_than_ten(self):
+        duplicate = self.encode_request(game_ids=[self.ids[0], self.ids[0]])
+        with self.assertRaisesRegex(PrequoteSnapshotError, "duplicate ids"):
+            self.call_exchange(request_body=duplicate)
+        too_many = self.encode_request(game_ids=[f"g-{i}" for i in range(11)])
+        with self.assertRaisesRegex(PrequoteSnapshotError, "1 to 10"):
+            self.call_exchange(request_body=too_many)
 
