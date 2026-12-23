@@ -59,3 +59,19 @@ Therefore:
 The offline regression suite now asserts that this workflow contains no provider endpoint/key and no Actions artifact upload/download. This is a guard on the test workflow, not proof that a future private storage system exists.
 
 Official GitHub references: https://docs.github.com/en/rest/actions/artifacts and https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts.
+
+
+## Frozen 19-feature input parity — stricter source validation
+
+A direct source-code audit of the frozen builder `historical_football_signal_lab.py` (blob SHA `401b3a0893371bfa4a488ec92a4a54af2678c8f7`) and `serie_a_v2_asof_feature_manifest.py` (blob SHA `06393c494e454149e679b2a0826c194de94ed3f5`) found that the original `ALL_FOOTBALL` 19-feature contract uses only:
+
+- `FTHG`, `FTAG`, `FTR`;
+- `HC`, `AC`;
+- `HY`, `AY`;
+- `HR`, `AR`.
+
+The frozen as-of manifest requires all nine source columns to be present, numeric, non-null and non-negative, and checks that `FTR` agrees with `FTHG/FTAG`. It does not silently impute missing raw match statistics. The previous validator's permissive null handling and acceptance of a `game.result` that contradicted `team_stats.goals` were therefore not faithful to the original input contract.
+
+The validator now fails closed if any required team-stat field is null/missing, requires both game scores, checks those scores against the two `team_stats.goals` values, and checks `game.result` against the same H/D/A outcome before deriving points. These score/result fields are used only for consistency checks and remain excluded from the sanitized output. No feature definition, feature order, weight, scaler, imputer or candidate artifact was changed.
+
+The provider's field-level semantics for `yellow_cards` and `red_cards` are still not documented well enough to establish equivalence to Football-Data `HY/AY` and `HR/AR`. The validator proves structural completeness and score/result consistency, not cross-provider statistical equivalence. Capture and model inference remain HOLD.
