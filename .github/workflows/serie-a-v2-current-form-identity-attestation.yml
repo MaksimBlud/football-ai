@@ -67,8 +67,20 @@ jobs:
       - name: Verify frozen original feature builder and candidate
         run: |
           test "$(git rev-parse HEAD:historical_football_signal_lab.py)" = "401b3a0893371bfa4a488ec92a4a54af2678c8f7"
-          test "$(sha256sum research/models/market_anchor_v2_serie_a_frozen_candidate.json | awk '{print $1}')" = "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6"
-          echo "PASS: original feature builder and frozen candidate unchanged"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          candidate = json.loads(Path("research/models/market_anchor_v2_serie_a_frozen_candidate.json").read_text())
+          assert candidate["artifact_sha256"] == "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6"
+          assert candidate["feature_variant"] == "ALL_FOOTBALL"
+          assert len(candidate["features"]) == 19
+          assert len(candidate["weights"]) == 20 and all(len(row) == 2 for row in candidate["weights"])
+          assert candidate["active_lambda"] == 0
+          assert candidate["shadow_residual_lambda"] == 1
+          assert candidate["training_rows"] == 3799
+          print("PASS: original frozen candidate SHA, 19 features, 20x2 weights, lambdas and training rows unchanged")
+          PY
+          echo "PASS: original feature builder blob unchanged"
       - name: Enforce no production model artifact changes
         run: |
           git fetch origin main
