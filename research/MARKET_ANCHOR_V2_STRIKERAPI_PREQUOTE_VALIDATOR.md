@@ -34,9 +34,17 @@ The receipt also records the explicit `request_league="seriea"`, target fixture 
 
 Current StrikerAPI Usage Rights documentation allows private storage, deriving values, research, backtesting and training your own models on every plan, including free. Commercial apps may show derived outputs, but raw dataset/feed/API redistribution, raw or bulk odds exports, competing services and presenting data as official league data remain prohibited. The account must remain open while a product continues serving users; the provider grants no league rights.
 
-The Data Timing documentation says match stats refresh hourly/daily and a finished match is refetched for about 1.5 days. The current record is overwritten and there is no per-record revision history for team statistics. `get_game_revisions` covers final score/status changes only, not stat corrections. Therefore a retrospective pull cannot prove earlier stat values. This validator requires a pre-quote immutable capture; it does not reconstruct missing history.
+The current provider documentation has a material correction-log ambiguity that must remain fail-closed:
 
-Official sources: https://strikerapi.com/docs/usage-rights, https://strikerapi.com/docs/timing-and-rights, https://strikerapi.com/docs/get-game, https://strikerapi.com/docs/get-game-revisions.
+- The Data Timing and Rights page says the current record is overwritten without retaining prior full versions or a revision ID, but it also says that post-match changes to player and team counting statistics are recorded.
+- The public `get_game_revisions` endpoint currently documents only final-score/status revisions and exposes only those fields in its response schema.
+- `get_changes_since` lists a generic `correction` event type, but its public response schema does not define the field-level payload needed to map a correction to the exact home/away team-stat fields used by V2.
+
+These statements may describe separate correction feeds, but the public schema does not establish that a returned correction can be joined to the exact `yellow_cards`, `red_cards`, `corners` or `goals` values used by this validator. `game.updated_at` is therefore only an ordering sanity check; it is not proof of a per-field revision trail. Do not claim that StrikerAPI has no counting-stat correction log, and do not claim that its generic correction feed proves the original V2 fields. Written provider clarification or a documented, field-level response example is still required.
+
+A retrospective pull still cannot prove what the provider returned before an earlier quote. Only raw response bytes captured and SHA-256 hashed before that quote can prove the content received at capture time. The four card features remain blocked under `BLOCKED_UNVERIFIED_CARD_SEMANTICS`; this documentation correction does not change eligibility.
+
+Official sources: https://strikerapi.com/docs/usage-rights, https://strikerapi.com/docs/timing-and-rights, https://strikerapi.com/docs/get-game, https://strikerapi.com/docs/get-game-revisions, https://strikerapi.com/docs/get-changes-since.
 
 ## Operational boundary
 
