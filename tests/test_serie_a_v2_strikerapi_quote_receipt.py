@@ -294,15 +294,40 @@ class StrikerApiTargetQuoteReceiptTests(unittest.TestCase):
         with self.assertRaisesRegex(StrikerApiQuoteReceiptError, "no complete 1X2 quote snapshot"):
             validate(response=raw_response(payload))
 
-    def test_rejects_zero_or_non_finite_prices(self):
+    def test_rejects_zero_or_sub_100_american_moneyline_prices(self):
+        for invalid in (0, 99.5, -99.5):
+            payload = response_payload()
+            payload["data"]["movement"]["Book A"][1]["home_ml"] = invalid
+            with self.assertRaisesRegex(
+                StrikerApiQuoteReceiptError,
+                "absolute value at least 100",
+            ):
+                validate(response=raw_response(payload))
+
+    def test_rejects_non_standard_json_constants(self):
+        raw = raw_response().replace(b'"home_ml":105', b'"home_ml":NaN', 1)
+        with self.assertRaisesRegex(StrikerApiQuoteReceiptError, "non-standard JSON constant: NaN"):
+            validate(response=raw)
+
+    def test_rejects_duplicate_json_object_keys(self):
+        raw = raw_response().replace(
+            b'"status":"scheduled"',
+            b'"status":"scheduled","status":"scheduled"',
+            1,
+        )
+        with self.assertRaisesRegex(StrikerApiQuoteReceiptError, "duplicate JSON key: status"):
+            validate(response=raw)
+
+    def test_rejects_duplicate_bookmaker_capture_timestamps(self):
         payload = response_payload()
-        payload["data"]["movement"]["Book A"][1]["home_ml"] = 0
-        with self.assertRaisesRegex(StrikerApiQuoteReceiptError, "finite non-zero American price"):
+        duplicate = dict(payload["data"]["movement"]["Book A"][1])
+        duplicate["home_ml"] = 115
+        payload["data"]["movement"]["Book A"].append(duplicate)
+        with self.assertRaisesRegex(
+            StrikerApiQuoteReceiptError,
+            "duplicate bookmaker/captured_at snapshots",
+        ):
             validate(response=raw_response(payload))
-        payload = response_payload()
-        payload["data"]["movement"]["Book A"][1]["home_ml"] = float("nan")
-        with self.assertRaisesRegex(StrikerApiQuoteReceiptError, "finite non-zero American price"):
-            validate(response=raw_response(payload, allow_nan=True))
 
 
 if __name__ == "__main__":
