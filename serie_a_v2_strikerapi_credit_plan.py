@@ -17,6 +17,7 @@ LIST_GAMES_CREDITS = 2
 LIST_GAMES_DEFAULT_PAGE_SIZE = 50
 LIST_GAMES_MAX_PAGE_SIZE = 200
 GET_GAME_MAX_IDS_PER_REQUEST = 10
+GET_LINE_MOVEMENT_CREDITS = 10
 FREE_MONTHLY_CREDITS = 500
 FROZEN_HISTORY_WINDOW = 30
 FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA = "401b3a0893371bfa4a488ec92a4a54af2678c8f7"
@@ -525,4 +526,134 @@ def plan_feature_window_calls(
         "provider_calls_performed": False,
         "odds_fields_projected": False,
         "model_contract_changed": False,
+    }
+
+
+def plan_full_capture_budget(
+    source_plan: Mapping[str, Any],
+    target_quote_count: int,
+    *,
+    get_line_movement_credits: int = GET_LINE_MOVEMENT_CREDITS,
+) -> dict[str, Any]:
+    """Plan historical source details followed by one pre-kickoff quote call per target.
+
+    Quote calls are deliberately allocated only after every source month is
+    complete. StrikerAPI quote receipts are chronology evidence only; they
+    never replace the project's saved/de-vigged market anchor.
+    """
+    if not isinstance(source_plan, Mapping):
+        raise ValueError("source_plan must be a mapping")
+    if type(target_quote_count) is not int or target_quote_count < 0:
+        raise ValueError("target_quote_count must be a non-negative integer")
+    if type(get_line_movement_credits) is not int or get_line_movement_credits <= 0:
+        raise ValueError("get_line_movement_credits must be a positive integer")
+    if source_plan.get("metadata_discovery_included") is not True:
+        raise ValueError("combined budget requires complete list_games metadata discovery")
+    if source_plan.get("history_catalog_complete") is not True:
+        raise ValueError("combined budget requires a complete frozen history catalog")
+    if source_plan.get("provider_calls_performed") is not False:
+        raise ValueError("offline budget planner must not perform provider calls")
+
+    allowance = source_plan.get("monthly_credit_allowance")
+    source_total = source_plan.get("total_credits")
+    if type(allowance) is not int or allowance <= 0:
+        raise ValueError("source plan monthly_credit_allowance must be a positive integer")
+    if type(source_total) is not int or source_total < 0:
+        raise ValueError("source plan total_credits must be a non-negative integer")
+    if target_quote_count and allowance < get_line_movement_credits:
+        raise ValueError("monthly allowance cannot cover one get_line_movement quote call")
+
+    source_batches = source_plan.get("monthly_batches")
+    if not isinstance(source_batches, Sequence) or isinstance(source_batches, (str, bytes)):
+        raise ValueError("source plan monthly_batches must be a sequence")
+    monthly: list[dict[str, Any]] = []
+    source_credit_sum = 0
+    for expected_month, batch in enumerate(source_batches, start=1):
+        if not isinstance(batch, Mapping):
+            raise ValueError("source month batch must be an object")
+        if batch.get("month_index") != expected_month:
+            raise ValueError("source month indexes must be consecutive from one")
+        credits = batch.get("credits")
+        if type(credits) is not int or credits < 0 or credits > allowance:
+            raise ValueError("source month credits must fit the monthly allowance")
+        detail_matches = batch.get("detail_matches", 0)
+        metadata_credits = batch.get("metadata_credits", 0)
+        get_game_calls = batch.get("get_game_calls", 0)
+        if any(type(value) is not int or value < 0 for value in (detail_matches, metadata_credits, get_game_calls)):
+            raise ValueError("source month counters must be non-negative integers")
+        source_credit_sum += credits
+        monthly.append({
+            "month_index": expected_month,
+            "source_credits": credits,
+            "source_detail_matches": detail_matches,
+            "source_get_game_calls": get_game_calls,
+            "source_metadata_credits": metadata_credits,
+            "quote_calls": 0,
+            "quote_credits": 0,
+        })
+    if source_credit_sum != source_total:
+        raise ValueError("source month credits do not sum to source plan total_credits")
+    if not monthly and source_total:
+        raise ValueError("non-zero source credits require explicit monthly batches")
+
+    remaining_quotes = target_quote_count
+    month_index = len(monthly) if monthly else 1
+    while remaining_quotes:
+        if month_index > len(monthly):
+            monthly.append({
+                "month_index": month_index,
+                "source_credits": 0,
+                "source_detail_matches": 0,
+                "source_get_game_calls": 0,
+                "source_metadata_credits": 0,
+                "quote_calls": 0,
+                "quote_credits": 0,
+            })
+        batch = monthly[month_index - 1]
+        used = batch["source_credits"] + batch["quote_credits"]
+        capacity = allowance - used
+        calls_fit = capacity // get_line_movement_credits
+        calls = min(remaining_quotes, calls_fit)
+        if calls:
+            batch["quote_calls"] += calls
+            batch["quote_credits"] += calls * get_line_movement_credits
+            remaining_quotes -= calls
+        if remaining_quotes:
+            month_index += 1
+
+    combined_batches = []
+    for batch in monthly:
+        total = batch["source_credits"] + batch["quote_credits"]
+        combined_batches.append({
+            **batch,
+            "total_credits": total,
+            "remaining_credits": allowance - total,
+        })
+
+    quote_credits = target_quote_count * get_line_movement_credits
+    total_months = len(combined_batches)
+    return {
+        "schema_version": 1,
+        "source_total_credits": source_total,
+        "target_quote_count": target_quote_count,
+        "get_line_movement_calls": target_quote_count,
+        "get_line_movement_credits_per_call": get_line_movement_credits,
+        "get_line_movement_credits": quote_credits,
+        "total_credits": source_total + quote_credits,
+        "monthly_credit_allowance": allowance,
+        "monthly_batches": combined_batches,
+        "months_needed": total_months,
+        "quote_capture_starts_after_source_month": len(source_batches),
+        "source_capture_completes_before_quote_capture": True,
+        "source_before_quote_required": True,
+        "strikerapi_quote_receipts_are_market_anchor": False,
+        "market_anchor": "existing project-saved de-vigged market; active_lambda=0",
+        "shadow_lambda": 1.0,
+        "prospective_evaluation_gate_open": False,
+        "provider_calls_performed": False,
+        "status": (
+            "NO_QUOTES_REQUIRED" if target_quote_count == 0
+            else "WITHIN_ONE_FREE_MONTH" if total_months <= 1
+            else "REQUIRES_MULTIPLE_FREE_MONTHS"
+        ),
     }

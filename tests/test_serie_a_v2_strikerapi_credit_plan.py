@@ -9,6 +9,8 @@ from serie_a_v2_strikerapi_credit_plan import (
     FROZEN_SERIE_A_RUNTIME_CONFIG_GIT_BLOB_SHA,
     FROZEN_LEAGUE_RUNTIME_CONFIG_GIT_BLOB_SHA,
     GET_GAME_CREDITS,
+    GET_LINE_MOVEMENT_CREDITS,
+    plan_full_capture_budget,
     LIST_GAMES_CREDITS,
     LIST_GAMES_DEFAULT_PAGE_SIZE,
     LIST_GAMES_MAX_PAGE_SIZE,
@@ -636,3 +638,91 @@ class FeatureWindowPlannerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FullCaptureBudgetTests(unittest.TestCase):
+    def setUp(self):
+        self.source_plan = {
+            "monthly_credit_allowance": 500,
+            "metadata_discovery_included": True,
+            "history_catalog_complete": True,
+            "provider_calls_performed": False,
+            "total_credits": 581,
+            "monthly_batches": [
+                {"month_index": 1, "credits": 496, "detail_matches": 98, "get_game_calls": 10, "metadata_credits": 6},
+                {"month_index": 2, "credits": 85, "detail_matches": 17, "get_game_calls": 2, "metadata_credits": 0},
+            ],
+        }
+
+    def test_documented_line_movement_price_is_ten_credits_per_call(self):
+        self.assertEqual(GET_LINE_MOVEMENT_CREDITS, 10)
+
+    def test_thirty_quote_receipts_fit_two_free_periods_after_source_capture(self):
+        plan = plan_full_capture_budget(self.source_plan, 30)
+        self.assertEqual(plan["source_total_credits"], 581)
+        self.assertEqual(plan["get_line_movement_calls"], 30)
+        self.assertEqual(plan["get_line_movement_credits"], 300)
+        self.assertEqual(plan["total_credits"], 881)
+        self.assertEqual(plan["months_needed"], 2)
+        self.assertEqual([b["total_credits"] for b in plan["monthly_batches"]], [496, 385])
+        self.assertEqual([b["quote_calls"] for b in plan["monthly_batches"]], [0, 30])
+        self.assertEqual(plan["monthly_batches"][1]["remaining_credits"], 115)
+        self.assertTrue(plan["source_capture_completes_before_quote_capture"])
+        self.assertTrue(plan["source_before_quote_required"])
+        self.assertEqual(plan["quote_capture_starts_after_source_month"], 2)
+
+    def test_quote_calls_never_start_before_all_source_batches_complete(self):
+        plan = plan_full_capture_budget(self.source_plan, 42)
+        self.assertEqual([b["quote_calls"] for b in plan["monthly_batches"]], [0, 41, 1])
+        self.assertEqual([b["total_credits"] for b in plan["monthly_batches"]], [496, 495, 10])
+        self.assertEqual(plan["total_credits"], 1001)
+        self.assertEqual(plan["months_needed"], 3)
+
+    def test_strikerapi_quote_receipts_never_replace_original_market_anchor(self):
+        plan = plan_full_capture_budget(self.source_plan, 30)
+        self.assertIs(plan["strikerapi_quote_receipts_are_market_anchor"], False)
+        self.assertEqual(plan["market_anchor"], "existing project-saved de-vigged market; active_lambda=0")
+        self.assertEqual(plan["shadow_lambda"], 1.0)
+        self.assertIs(plan["prospective_evaluation_gate_open"], False)
+
+    def test_zero_quote_calls_do_not_add_a_month(self):
+        plan = plan_full_capture_budget(self.source_plan, 0)
+        self.assertEqual(plan["total_credits"], 581)
+        self.assertEqual(plan["months_needed"], 2)
+        self.assertEqual([b["quote_calls"] for b in plan["monthly_batches"]], [0, 0])
+        self.assertEqual(plan["status"], "NO_QUOTES_REQUIRED")
+
+    def test_incomplete_catalog_cannot_claim_a_combined_minimum_budget(self):
+        self.source_plan["history_catalog_complete"] = False
+        with self.assertRaisesRegex(ValueError, "complete frozen history catalog"):
+            plan_full_capture_budget(self.source_plan, 30)
+
+    def test_metadata_discovery_must_be_included(self):
+        self.source_plan["metadata_discovery_included"] = False
+        with self.assertRaisesRegex(ValueError, "metadata discovery"):
+            plan_full_capture_budget(self.source_plan, 30)
+
+    def test_source_month_credits_must_sum_to_source_total(self):
+        self.source_plan["monthly_batches"][1]["credits"] = 84
+        with self.assertRaisesRegex(ValueError, "do not sum"):
+            plan_full_capture_budget(self.source_plan, 30)
+
+    def test_invalid_target_quote_count_fails_closed(self):
+        for value in (True, -1, 1.5, "30"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "non-negative integer"):
+                    plan_full_capture_budget(self.source_plan, value)
+
+    def test_monthly_allowance_must_cover_one_quote_call(self):
+        self.source_plan["monthly_credit_allowance"] = 5
+        self.source_plan["monthly_batches"] = [
+            {"month_index": 1, "credits": 0, "detail_matches": 0, "get_game_calls": 0, "metadata_credits": 0}
+        ]
+        self.source_plan["total_credits"] = 0
+        with self.assertRaisesRegex(ValueError, "one get_line_movement quote call"):
+            plan_full_capture_budget(self.source_plan, 1)
+
+    def test_source_batches_must_be_consecutive(self):
+        self.source_plan["monthly_batches"][1]["month_index"] = 3
+        with self.assertRaisesRegex(ValueError, "consecutive"):
+            plan_full_capture_budget(self.source_plan, 30)
