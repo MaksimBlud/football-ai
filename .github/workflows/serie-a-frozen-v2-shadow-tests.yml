@@ -63,6 +63,7 @@ on:
       - "research/MARKET_ANCHOR_V2_PROVIDER_POLICY_EVIDENCE_20261219.md"
       - "research/MARKET_ANCHOR_V2_PROVIDER_POLICY_EVIDENCE_20261218.md"
       - "research/MARKET_ANCHOR_V2_PROVIDER_POLICY_EVIDENCE_20261219.md"
+      - "research/MARKET_ANCHOR_V2_PROVIDER_POLICY_EVIDENCE_20261223.md"
       - "research/MARKET_ANCHOR_V2_WORKFLOW_RIGHTS_PREFLIGHT_20261204.md"
       - "tests/test_market_anchor_v2_source_rights.py"
       - "tests/test_market_anchor_v2_source_capture_rights.py"
@@ -89,6 +90,7 @@ on:
       - research/v2-saved-quote-pagination-restack-on-1192-20261215-run11
       - research/v2-current-form-quote-capability-bridge-on-1193-20261215-run11
       - research/v2-live-forward-runtime-lock-on-1194-20261215-run11
+      - research/v2-football-data-policy-refresh-20261215-on-1195-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
@@ -131,6 +133,7 @@ on:
       - "research/source_rights/evidence/**"
       - "research/MARKET_ANCHOR_V2_PROVIDER_POLICY_EVIDENCE_20261214.md"
       - "research/MARKET_ANCHOR_V2_PROVIDER_POLICY_EVIDENCE_20261215.md"
+      - "research/MARKET_ANCHOR_V2_PROVIDER_POLICY_EVIDENCE_20261223.md"
       - "research/MARKET_ANCHOR_V2_WORKFLOW_RIGHTS_PREFLIGHT_20261204.md"
       - "tests/test_market_anchor_v2_source_rights.py"
       - "tests/test_market_anchor_v2_source_capture_rights.py"
