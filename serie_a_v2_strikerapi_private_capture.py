@@ -62,7 +62,7 @@ def _clock_now(clock: Callable[[], datetime]) -> datetime:
 
 def _safe_private_directory(path: str | Path) -> Path:
     raw = Path(path).expanduser()
-    if raw.exists() and raw.is_symlink():
+    if raw.is_symlink():
         raise PrivateCaptureError("private capture directory must not be a symlink")
     resolved = raw.resolve()
     repo_root = Path(__file__).resolve().parent
@@ -254,6 +254,8 @@ def verify_private_capture_bundle(bundle_path: str | Path) -> dict[str, str]:
         raise PrivateCaptureError("validated projection SHA-256 mismatch")
     manifest_without_hash = dict(manifest)
     recorded_manifest_sha = manifest_without_hash.pop("manifest_sha256", None)
+    if _canonical_json(manifest) != manifest_bytes:
+        raise PrivateCaptureError("private manifest SHA-256 mismatch")
     if _sha256(_canonical_json(manifest_without_hash)) != recorded_manifest_sha:
         raise PrivateCaptureError("private manifest SHA-256 mismatch")
 
@@ -294,7 +296,8 @@ def capture_strikerapi_prequote_batch(
     explicitly supply an API key, HTTP session, quote/kickoff metadata and a
     private directory outside the repository and GitHub workspace.
     """
-    if not isinstance(api_key, str) or not api_key.strip():
+    if (not isinstance(api_key, str) or not api_key.strip()
+            or "\r" in api_key or "\n" in api_key):
         raise PrivateCaptureError("an explicit non-empty StrikerAPI API key is required")
     if not callable(getattr(session, "post", None)):
         raise PrivateCaptureError("an explicit HTTP session with post() is required")
@@ -324,6 +327,7 @@ def capture_strikerapi_prequote_batch(
                 "x-api-key": api_key,
                 "content-type": "application/json",
                 "accept": "application/json",
+                "accept-encoding": "identity",
             },
             timeout=REQUEST_TIMEOUT,
             allow_redirects=False,
@@ -370,7 +374,7 @@ def capture_strikerapi_prequote_batch(
             },
         }
         manifest_without_hash = _canonical_json(manifest)
-        manifest["manifest_sha256"] = _sha256(manifest_without_hash)
+        manifest["manifest_payload_sha256"] = _sha256(manifest_without_hash)
         manifest_bytes = _canonical_json(manifest)
 
         _write_once(bundle / "request.json", request_body)
@@ -400,4 +404,7 @@ def capture_strikerapi_prequote_batch(
     finally:
         close = getattr(response, "close", None)
         if callable(close):
-            close()
+            try:
+                close()
+            except Exception:
+                pass
