@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 from datetime import date, datetime, timezone
 from typing import Any, Mapping
@@ -33,6 +34,44 @@ def _mapping(value: Any, label: str) -> Mapping[str, Any]:
     if not isinstance(value, Mapping):
         raise PrequoteSnapshotError(f"{label} must be an object")
     return value
+
+
+
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject duplicate keys at every nesting level before schema validation."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise PrequoteSnapshotError(f"JSON contains duplicate object key: {key}")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value: str) -> None:
+    raise PrequoteSnapshotError(f"JSON contains non-standard numeric constant: {value}")
+
+
+def _finite_json_float(value: str) -> float:
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise PrequoteSnapshotError("JSON contains a non-finite numeric value")
+    return parsed
+
+
+def _strict_json_loads(raw: bytes, label: str) -> Any:
+    try:
+        return json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_json_constant,
+            parse_float=_finite_json_float,
+        )
+    except PrequoteSnapshotError:
+        raise
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise PrequoteSnapshotError(
+            f"{label} must be valid UTF-8 JSON with unique keys and finite numbers"
+        ) from exc
 
 
 def _text(value: Any, label: str) -> str:
@@ -137,10 +176,7 @@ def validate_strikerapi_prequote_snapshot(
     if quote_time >= target_kickoff:
         raise PrequoteSnapshotError("target market quote must be strictly before target kickoff")
 
-    try:
-        root = json.loads(raw_bytes.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise PrequoteSnapshotError("raw response must be valid UTF-8 JSON") from exc
+    root = _strict_json_loads(raw_bytes, "raw response")
     root = _mapping(root, "response")
     payload = root.get("data", root)
     payload = _mapping(payload, "response.data")
@@ -378,10 +414,7 @@ def validate_strikerapi_prequote_batch(
         raise PrequoteSnapshotError("expected_games ids must exactly match request_game_ids")
 
     captured_at = _aware_utc(captured_at_utc, "captured_at_utc")
-    try:
-        root = json.loads(raw_bytes.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise PrequoteSnapshotError("raw batch response must be valid UTF-8 JSON") from exc
+    root = _strict_json_loads(raw_bytes, "raw batch response")
     root = _mapping(root, "response")
     payload = _mapping(root.get("data", root), "response.data")
 
@@ -526,10 +559,7 @@ def validate_strikerapi_prequote_batch_exchange(
     if path != "/v1/get_game":
         raise PrequoteSnapshotError("get_game request path must be exactly /v1/get_game")
 
-    try:
-        request_payload = json.loads(request_bytes.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise PrequoteSnapshotError("raw request body must be valid UTF-8 JSON") from exc
+    request_payload = _strict_json_loads(request_bytes, "raw request body")
     request_payload = _mapping(request_payload, "request_body")
     if set(request_payload) != {"game_ids", "league"}:
         raise PrequoteSnapshotError("get_game batch request body must contain exactly game_ids and league")

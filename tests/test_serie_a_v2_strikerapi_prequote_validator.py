@@ -697,3 +697,111 @@ class StrikerApiPrequoteBatchValidatorTests(unittest.TestCase):
         with self.assertRaisesRegex(PrequoteSnapshotError, "1 to 10"):
             self.call_exchange(request_body=too_many)
 
+
+
+class StrictJsonParsingTests(unittest.TestCase):
+    def setUp(self):
+        self.captured = datetime(2026, 12, 2, 10, 0, tzinfo=UTC)
+        self.quote = datetime(2026, 12, 2, 11, 0, tzinfo=UTC)
+        self.kickoff = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
+        self.expected = {
+            "740916": {
+                "expected_season": 2026,
+                "expected_match_date": "2026-12-01",
+                "expected_stage": "Regular Season",
+                "expected_competition": "Italian Serie A",
+                "expected_home_team_id": "382",
+                "expected_away_team_id": "359",
+                "expected_target_game_id": "target-001",
+                "expected_target_home_team_id": "TARGET_HOME",
+                "expected_target_away_team_id": "TARGET_AWAY",
+                "quote_time_utc": self.quote,
+                "target_kickoff_utc": self.kickoff,
+            }
+        }
+
+    def _single_args(self, raw):
+        return {
+            "expected_sha256": hashlib.sha256(raw).hexdigest(),
+            "captured_at_utc": self.captured,
+            "quote_time_utc": self.quote,
+            "target_kickoff_utc": self.kickoff,
+            "expected_game_id": "740916",
+            "expected_season": 2026,
+            "expected_match_date": "2026-12-01",
+            "expected_stage": "Regular Season",
+            "expected_competition": "Italian Serie A",
+            "request_league": "seriea",
+            "expected_home_team_id": "382",
+            "expected_away_team_id": "359",
+            "expected_target_game_id": "target-001",
+            "expected_target_home_team_id": "TARGET_HOME",
+            "expected_target_away_team_id": "TARGET_AWAY",
+        }
+
+    def _batch_args(self, raw):
+        return {
+            "expected_sha256": hashlib.sha256(raw).hexdigest(),
+            "captured_at_utc": self.captured,
+            "request_game_ids": ["740916"],
+            "request_league": "seriea",
+            "expected_games": self.expected,
+        }
+
+    def test_single_response_rejects_duplicate_nested_keys(self):
+        raw = b'{"data":{"game":{"game_id":"740916","game_id":"740916"}}}'
+        with self.assertRaisesRegex(PrequoteSnapshotError, "duplicate object key"):
+            validate_strikerapi_prequote_snapshot(raw, **self._single_args(raw))
+
+    def test_single_response_rejects_nonstandard_nan(self):
+        raw = b'{"data":{"unused":NaN}}'
+        with self.assertRaisesRegex(PrequoteSnapshotError, "non-standard numeric constant"):
+            validate_strikerapi_prequote_snapshot(raw, **self._single_args(raw))
+
+    def test_single_response_rejects_overflowing_json_float(self):
+        raw = b'{"data":{"unused":1e999}}'
+        with self.assertRaisesRegex(PrequoteSnapshotError, "non-finite numeric value"):
+            validate_strikerapi_prequote_snapshot(raw, **self._single_args(raw))
+
+    def test_batch_response_rejects_duplicate_nested_keys(self):
+        raw = b'{"data":{"games":[],"games":[]}}'
+        with self.assertRaisesRegex(PrequoteSnapshotError, "duplicate object key"):
+            validate_strikerapi_prequote_batch(raw, **self._batch_args(raw))
+
+    def test_batch_response_rejects_infinity(self):
+        raw = b'{"data":{"games":[],"game_count":Infinity}}'
+        with self.assertRaisesRegex(PrequoteSnapshotError, "non-standard numeric constant"):
+            validate_strikerapi_prequote_batch(raw, **self._batch_args(raw))
+
+    def test_batch_request_rejects_duplicate_keys(self):
+        request = b'{"game_ids":["740916"],"game_ids":["740916"],"league":"seriea"}'
+        response = b'{}'
+        with self.assertRaisesRegex(PrequoteSnapshotError, "duplicate object key"):
+            validate_strikerapi_prequote_batch_exchange(
+                request,
+                response,
+                expected_request_sha256=hashlib.sha256(request).hexdigest(),
+                expected_response_sha256=hashlib.sha256(response).hexdigest(),
+                request_method="POST",
+                request_path="/v1/get_game",
+                request_started_at_utc=datetime(2026, 12, 2, 9, 59, tzinfo=UTC),
+                response_received_at_utc=self.captured,
+                expected_games=self.expected,
+            )
+
+    def test_batch_request_rejects_nonstandard_numeric_constant(self):
+        request = b'{"game_ids":["740916"],"league":"seriea","unused":NaN}'
+        response = b'{}'
+        with self.assertRaisesRegex(PrequoteSnapshotError, "non-standard numeric constant"):
+            validate_strikerapi_prequote_batch_exchange(
+                request,
+                response,
+                expected_request_sha256=hashlib.sha256(request).hexdigest(),
+                expected_response_sha256=hashlib.sha256(response).hexdigest(),
+                request_method="POST",
+                request_path="/v1/get_game",
+                request_started_at_utc=datetime(2026, 12, 2, 9, 59, tzinfo=UTC),
+                response_received_at_utc=self.captured,
+                expected_games=self.expected,
+            )
+
