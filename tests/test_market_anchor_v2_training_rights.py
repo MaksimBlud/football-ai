@@ -10,7 +10,7 @@ from market_anchor_v2_source_rights import (
     require_ai_model_training_permission,
 )
 
-NOW = datetime(2026, 12, 19, 9, 52, 15, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 23, 15, 52, 34, tzinfo=timezone.utc)
 
 
 def _write_grant(
@@ -20,7 +20,7 @@ def _write_grant(
     valid_from="2026-12-01T00:00:00Z",
     valid_until="2027-01-01T00:00:00Z",
     scope=None,
-    policy_page_updated_date="2026-12-18",
+    policy_page_updated_date="2026-12-21",
     provider_issued=True,
 ):
     evidence = tmp_path / "provider-permission.txt"
@@ -41,7 +41,7 @@ def _write_grant(
             "license_name": "Synthetic training permission",
             "rights_holder": "Football-Data.co.uk",
             "reviewed_by": "synthetic-test-reviewer",
-            "reviewed_at_utc": "2026-12-18T12:00:00Z",
+            "reviewed_at_utc": "2026-12-23T15:52:34Z",
             "valid_from_utc": valid_from,
             "valid_until_utc": valid_until,
             "evidence_url": evidence_url,
@@ -121,6 +121,6 @@ def test_training_grant_requires_provider_issued_evidence(tmp_path):
 
 
 def test_policy_update_cannot_postdate_training_permission_review(tmp_path):
-    path, _ = _write_grant(tmp_path, policy_page_updated_date="2026-12-19")
+    path, _ = _write_grant(tmp_path, policy_page_updated_date="2026-12-24")
     with pytest.raises(PermissionError, match="updated later than policy review"):
         require_ai_model_training_permission(path, repo_root=tmp_path, now=NOW)
