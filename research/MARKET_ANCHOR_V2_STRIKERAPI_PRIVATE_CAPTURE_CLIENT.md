@@ -68,3 +68,13 @@ contract while card-count semantics remain unresolved.
 The original MARKET_ANCHOR_1X2_V2 candidate, 19 features, 20x2 weights,
 active_lambda=0, shadow_residual_lambda=1, stability gate, prospective
 outcome gate and production artifacts are unchanged.
+
+
+## Exact-head workflow validation
+
+The private source-capture workflow now checks out and verifies
+`github.event.pull_request.head.sha` for pull-request events, and
+`github.sha` for push events. It no longer tests only GitHub's synthetic
+pull-request merge ref. The child transport-hardening branch is included in
+the push filter so source-capture regressions run independently on its exact
+head as well.
