@@ -68,3 +68,26 @@ This remains an offline validator only. No HTTP request, API key, credit,
 Supabase operation, outcome read, model inference, training or promotion
 occurred. The receipt remains evaluation-ineligible until a private client
 binds the exchange and the full source archive is verified.
+
+
+## Exact JSON-number and PR source-head hardening — 2026-12-23
+
+The quote receipt validator now rejects JSON floating-point literals that overflow
+to non-finite Python values, including in fields that are intentionally not
+projected into the 1X2 receipt. The same strict finite-number parser is applied
+to both the exact request body and exact response bytes. Finite, unused
+handicap values remain ignored and do not enter the market receipt.
+
+The dedicated quote-receipt workflow now checks out
+`github.event.pull_request.head.sha` on PR events (falling back to
+`github.sha` on push) and compares the checked-out commit to that same
+expected source SHA. This avoids treating a synthetic pull-request merge ref
+as exact source-head evidence. The workflow's PR base filter includes the
+immediate #1254 parent branch, and the production-`.pkl` guard compares the
+child diff against that exact parent.
+
+Offline regression coverage includes overflow values in both request and
+response JSON, finite ignored quote fields, and a workflow contract test for
+exact PR-head checkout. This remains offline-only: no StrikerAPI request,
+credit, API key, Supabase operation, target-outcome read, model inference,
+production artifact change or evaluation eligibility.
