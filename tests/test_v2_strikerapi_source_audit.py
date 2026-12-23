@@ -41,7 +41,9 @@ def frozen():
 
 def test_candidate_fails_closed_without_live_access():
     data = candidate()
-    assert data["decision"] == "HOLD_UPSTREAM_RIGHTS_PER_FIXTURE_COMPLETENESS_AND_CARD_SEMANTICS_UNVERIFIED"
+    assert data["decision"] == "HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UNVERIFIED"
+    assert data["free_plan"]["serie_a_2026_27_free_entitlement_verified"] is True
+    assert data["free_plan"]["serie_a_2025_26_free_entitlement_verified"] is True
     assert data["source_capture_allowed"] is False
     assert data["frozen_inference_allowed"] is False
     assert data["project_model_training_allowed"] is False
@@ -127,11 +129,11 @@ def test_free_plan_history_is_limited_to_latest_two_seasons():
     assert free["history_scope"] == "latest_two_seasons"
     assert free["history_season_count"] == 2
     assert free["older_seasons_require_paid_plan_or_credit_top_up"] is True
-    assert free["history_scope_source_date"] == "2026-12-22"
-    assert free["serie_a_2026_27_free_entitlement_verified"] is False
-    assert free["serie_a_2025_26_free_entitlement_verified"] is False
+    assert free["history_scope_source_date"] == "2026-12-23"
+    assert free["serie_a_2026_27_free_entitlement_verified"] is True
+    assert free["serie_a_2025_26_free_entitlement_verified"] is True
     assert coverage["history_range_is_provider_wide_not_free_tier_entitlement"] is True
-    assert data["supplemental_review_date_utc"] == "2026-12-22"
+    assert data["supplemental_review_date_utc"] == "2026-12-23"
 
 
 def test_matchday_16_identity_only_cohort_budget_is_not_admissible_or_within_500():
@@ -171,7 +173,11 @@ def test_provider_terms_allow_model_training_but_upstream_rights_remain_unresolv
     assert license_info["raw_odds_bulk_redistribution"] == "PROHIBITED"
     assert license_info["underlying_sources_disclosed_per_dataset"] is False
     assert license_info["third_party_source_restrictions_may_apply"] is True
+    assert license_info["raw_data_dataset_feed_or_api_redistribution"] == "PROHIBITED"
+    assert license_info["raw_odds_bulk_redistribution"] == "PROHIBITED"
     assert license_info["project_specific_upstream_rights_clearance"] is False
+    assert license_info["provider_usage_rights_page_explicitly_allows_private_research_and_training"] is True
+    assert license_info["provider_usage_rights_page_explicitly_allows_storage_while_account_active"] is True
 
 
 def test_point_in_time_archive_requires_project_receipt_sha_and_completed_source_run():
@@ -206,13 +212,17 @@ def test_candidate_manifest_contains_no_account_secret_or_live_response():
     assert '"raw_response":' not in raw
 
 
-def test_2026_12_22_public_coverage_refresh_keeps_strikerapi_on_hold():
+def test_2026_12_23_free_entitlement_is_confirmed_but_data_quality_still_holds():
     data = candidate()
     coverage = data["coverage"]
     budget = data["credit_budget"]["current_full_backfill_2026_12_22"]
     assert coverage["documented_2026_27_match_count_as_of_2026_12_22"] == 160
     assert coverage["documented_2026_27_event_count_as_of_2026_12_22"] == 14775
-    assert coverage["latest_public_page_updated_date"] == "2026-12-22"
+    assert coverage["latest_public_page_updated_date"] == "2026-12-23"
+    assert coverage["documented_2026_27_match_count_as_of_2026_12_23"] == 160
+    assert coverage["documented_2026_27_event_count_as_of_2026_12_23"] == 14775
+    assert coverage["documented_2025_26_match_count_as_of_2026_12_23"] == 380
+    assert coverage["documented_2025_26_event_count_as_of_2026_12_23"] == 29262
     assert budget["public_page_match_count"] == 160
     assert budget["public_page_match_event_count"] == 14775
     assert budget["get_game_calls"] == 160
@@ -231,7 +241,7 @@ def test_2026_12_22_public_coverage_refresh_keeps_strikerapi_on_hold():
     assert budget["target_outcomes_read"] is False
     assert budget["feature_calculation_performed"] is False
     assert budget["model_inference_performed"] is False
-    assert data["decision"] == "HOLD_UPSTREAM_RIGHTS_PER_FIXTURE_COMPLETENESS_AND_CARD_SEMANTICS_UNVERIFIED"
+    assert data["decision"] == "HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UNVERIFIED"
     assert data["source_capture_allowed"] is False
     assert data["frozen_inference_allowed"] is False
     assert data["project_model_training_allowed"] is False
