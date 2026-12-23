@@ -268,6 +268,20 @@ def validate_strikerapi_prequote_snapshot(
             "source_before_quote": True,
             "provider_updated_before_capture": True,
             "excluded_provider_fields": list(_EXCLUDED_PROVIDER_FIELDS),
+            "v2_feature_compatibility": {
+                "eligible_for_frozen_19_feature_builder": False,
+                "status": "BLOCKED_UNVERIFIED_CARD_SEMANTICS",
+                "blocked_feature_names": [
+                    "diff_yellow_5",
+                    "diff_yellow_10",
+                    "diff_red_5",
+                    "diff_red_10",
+                ],
+                "reason": (
+                    "The provider contract does not define second-yellow counting semantics; "
+                    "cross-source HY/AY/HR/AR parity has not been demonstrated."
+                ),
+            },
         },
         "match": {
             "game_id": game_id,
@@ -451,6 +465,10 @@ def validate_strikerapi_prequote_batch(
             ),
             "all_provider_updates_pre_capture": all(
                 item["source_receipt"]["provider_updated_before_capture"] for item in matches.values()
+            ),
+            "all_matches_v2_feature_eligible": all(
+                item["source_receipt"]["v2_feature_compatibility"]["eligible_for_frozen_19_feature_builder"] is True
+                for item in matches.values()
             ),
         },
         "matches": matches,
