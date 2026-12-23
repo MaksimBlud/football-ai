@@ -196,10 +196,9 @@ class FeatureWindowPlannerTests(unittest.TestCase):
         self.assertEqual(len(fixture["history_game_ids"]), 19)
         self.assertEqual(plan["unique_history_window_match_count"], 59)
         self.assertEqual(plan["get_game_match_count"], 19)
-        self.assertEqual(plan["get_game_calls"], 19)
-        self.assertEqual(plan["get_game_max_ids_per_request"], 1)
-        self.assertEqual(plan["get_game_documented_game_ids_max"], 10)
-        self.assertEqual(plan["get_game_batching_status"], "HOLD_DOCS_OPENAPI_CONFLICT")
+        self.assertEqual(plan["get_game_calls"], 2)
+        self.assertEqual(plan["get_game_max_ids_per_request"], 10)
+        self.assertEqual(plan["get_game_batching_status"], "SUPPORTED_OPENAPI_BATCH")
         self.assertEqual(plan["get_events_calls"], 0)
 
     def test_same_or_later_scheduled_matches_are_not_used_as_history(self):
@@ -540,10 +539,9 @@ class FeatureWindowPlannerTests(unittest.TestCase):
         self.assertEqual(plan["full_window_detail_matches_if_requested"], 300)
         self.assertEqual(plan["schema_version"], 2)
         self.assertEqual(plan["get_game_match_count"], 115)
-        self.assertEqual(plan["get_game_calls"], 115)
-        self.assertEqual(plan["get_game_max_ids_per_request"], 1)
-        self.assertEqual(plan["get_game_documented_game_ids_max"], 10)
-        self.assertEqual(plan["get_game_batching_status"], "HOLD_DOCS_OPENAPI_CONFLICT")
+        self.assertEqual(plan["get_game_calls"], 12)
+        self.assertEqual(plan["get_game_max_ids_per_request"], 10)
+        self.assertEqual(plan["get_game_batching_status"], "SUPPORTED_OPENAPI_BATCH")
         self.assertEqual(plan["get_game_credits"], 575)
         self.assertEqual(plan["list_games_pages_by_season"], {"2025": 2, "2026": 1})
         self.assertEqual(plan["list_games_pages"], 3)
@@ -553,7 +551,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
         self.assertEqual(plan["total_credits"], 581)
         self.assertEqual(plan["months_needed_at_free_allowance"], 2)
         self.assertEqual([batch["detail_matches"] for batch in plan["monthly_batches"]], [98, 17])
-        self.assertEqual([batch["get_game_calls"] for batch in plan["monthly_batches"]], [98, 17])
+        self.assertEqual([batch["get_game_calls"] for batch in plan["monthly_batches"]], [10, 2])
         self.assertEqual([batch["credits"] for batch in plan["monthly_batches"]], [496, 85])
         request_ids = [
             game_id
@@ -563,7 +561,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
         ]
         self.assertEqual(request_ids, plan["unique_required_game_ids"])
         self.assertTrue(all(
-            len(request_batch) == 1
+            1 <= len(request_batch) <= 10
             for batch in plan["monthly_batches"]
             for request_batch in batch["get_game_request_batches"]
         ))
@@ -620,8 +618,8 @@ class FeatureWindowPlannerTests(unittest.TestCase):
         self.assertEqual(higher["total_credits"], 501)
         self.assertEqual(higher["status"], "REQUIRES_MULTIPLE_FREE_MONTHS")
         self.assertEqual([batch["detail_matches"] for batch in higher["monthly_batches"]], [98, 1])
-        self.assertEqual([batch["get_game_calls"] for batch in higher["monthly_batches"]], [98, 1])
-        self.assertEqual(higher["get_game_calls"], 99)
+        self.assertEqual([batch["get_game_calls"] for batch in higher["monthly_batches"]], [10, 1])
+        self.assertEqual(higher["get_game_calls"], 11)
 
 
     def test_monthly_allowance_below_one_detail_match_fails_closed(self):
