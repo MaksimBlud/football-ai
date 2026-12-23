@@ -16,7 +16,11 @@ from serie_a_v2_current_form_source_capture import (
     REQUIRED_COLUMNS,
     capture_source_archive,
     count_unique_completed_primary_events,
+    completed_primary_fixture_identity_hashes,
+    current_season_fixture_identity_hashes,
+    fixture_identity_set_sha256,
     read_completed_primary_event_count,
+    read_completed_primary_fixture_identity_hashes,
     validate_current_season_csv,
 )
 from serie_a_v2_live_diagnostic_report import _source_codes
@@ -129,6 +133,27 @@ def test_current_csv_rejects_completed_future_result_and_missing_stats():
         )
 
 
+def test_fixture_identity_hashes_are_alias_normalized_and_deterministic():
+    rows = [
+        {"match_date": "2026-10-01", "home_team": "Atalanta", "away_team": "Juventus"},
+        {"match_date": "2026-10-01", "home_team": "Atalanta BC", "away_team": "Juventus"},
+        {"match_date": "2026-10-02", "home_team": "Milan", "away_team": "Inter"},
+    ]
+    hashes = completed_primary_fixture_identity_hashes(rows, before_date=date(2026, 10, 18))
+    assert len(hashes) == 2
+    assert hashes == tuple(sorted(hashes))
+    assert fixture_identity_set_sha256(hashes) == fixture_identity_set_sha256(reversed(hashes))
+
+
+def test_identity_gate_reader_selects_only_fixture_metadata():
+    client = FakeQuery(event_rows(30))
+    hashes = read_completed_primary_fixture_identity_hashes(
+        client, now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+    )
+    assert len(hashes) == 30
+    assert client.selected == "match_date,home_team,away_team"
+
+
 def test_closed_feature_source_gate_stops_before_any_public_download(tmp_path):
     calls = []
     def forbidden_history(**_kwargs):
@@ -191,12 +216,21 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["feature_source_gate"]["passed"] is True
     assert report["feature_source_gate"]["observed_completed_primary_events"] == 30
     assert report["feature_source_gate"]["score_or_result_fields_selected_for_gate"] is False
+    assert report["feature_source_gate"]["completed_fixture_identity_count"] == 30
+    gate_hashes = report["feature_source_gate"]["completed_fixture_identity_hashes"]
+    assert len(gate_hashes) == 30
+    assert report["feature_source_gate"]["completed_fixture_identity_sha256"] == fixture_identity_set_sha256(gate_hashes)
+    assert report["current_season_source_contains_all_gate_identities"] is True
+    assert report["current_season_source_identity_count"] == 30
+    assert report["current_season_source_identity_sha256"] == fixture_identity_set_sha256(gate_hashes)
     assert report["historical_old_season_file_count"] == 10
     assert report["source_file_count"] == 11
     assert report["current_season_code"] == CURRENT_CODE == "2627"
     assert report["current_season"] == CURRENT_SEASON == "2026-2027"
     assert report["current_season_completed_prior_day_rows"] == 30
     assert report["current_season_source_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert report["current_season_source_identity_count"] == 30
+    assert report["current_season_source_contains_all_gate_identities"] is True
     assert (tmp_path / CURRENT_FILENAME).read_bytes() == raw
     assert (tmp_path / MANIFEST_FILENAME).exists()
     assert report["target_outcomes_read"] is False
