@@ -1,0 +1,66 @@
+name: Serie A V2 StrikerAPI Prequote Validation
+
+on:
+  push:
+    branches:
+      - research/v2-strikerapi-prequote-validator-20261222-run11
+    paths:
+      - "serie_a_v2_strikerapi_prequote_validator.py"
+      - "tests/test_serie_a_v2_strikerapi_prequote_validator.py"
+      - "research/MARKET_ANCHOR_V2_STRIKERAPI_PREQUOTE_VALIDATOR.md"
+      - ".github/workflows/serie-a-v2-strikerapi-prequote-validation.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "serie_a_v2_strikerapi_prequote_validator.py"
+      - "tests/test_serie_a_v2_strikerapi_prequote_validator.py"
+      - "research/MARKET_ANCHOR_V2_STRIKERAPI_PREQUOTE_VALIDATOR.md"
+      - ".github/workflows/serie-a-v2-strikerapi-prequote-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  offline-prequote-validator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact branch head
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548
+        with:
+          python-version: "3.12"
+
+      - name: Verify exact checked-out SHA
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          actual="$(git rev-parse HEAD)"
+          if [[ "$actual" != "$EXPECTED_HEAD" ]]; then
+            echo "FAIL_CLOSED: checked-out HEAD differs from expected PR/push HEAD"
+            exit 1
+          fi
+          echo "PASS: exact HEAD $actual"
+
+      - name: Compile offline validator
+        run: |
+          python -m py_compile serie_a_v2_strikerapi_prequote_validator.py
+          python -m py_compile tests/test_serie_a_v2_strikerapi_prequote_validator.py
+
+      - name: Run source-before-quote and SHA regression tests
+        run: python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_prequote_validator.py" -v
+
+      - name: Enforce no production model artifact changes
+        run: |
+          git fetch origin main
+          if git diff --name-only origin/main...HEAD | grep -E '\.pkl$'; then
+            echo "FAIL: production model artifact change detected"
+            exit 1
+          fi
+          echo "PASS: no production .pkl changes"
