@@ -135,6 +135,36 @@ def test_active_candidate_is_exact_market_even_when_shadow_residual_moves():
         v2.validate_candidate_artifact(broken)
 
 
+def test_original_frozen_imputer_uses_the_stored_median_for_a_missing_card_feature():
+    artifact = _artifact()
+    feature = "diff_red_10"
+    index = artifact["features"].index(feature)
+    frozen_median = 2.75
+    artifact["imputer_medians"][index] = frozen_median
+    artifact["weights"][index + 1] = [0.75, -0.25]
+    body = dict(artifact)
+    body.pop("artifact_sha256")
+    artifact["artifact_sha256"] = v2._sha256_json(body)
+    v2.validate_candidate_artifact(artifact)
+
+    values = np.zeros((1, len(artifact["features"])), dtype=float)
+    values[0, index] = np.nan
+    missing = pd.DataFrame(values, columns=artifact["features"])
+    explicitly_imputed = missing.copy()
+    explicitly_imputed.iloc[0, index] = frozen_median
+    zero_filled = missing.copy()
+    zero_filled.iloc[0, index] = 0.0
+
+    actual = v2._artifact_residual_logits(missing, artifact)
+    expected = v2._artifact_residual_logits(explicitly_imputed, artifact)
+    wrong_zero_fill = v2._artifact_residual_logits(zero_filled, artifact)
+
+    np.testing.assert_allclose(actual, expected, atol=1e-12)
+    assert not np.allclose(actual, wrong_zero_fill, atol=1e-12)
+    assert artifact["features"][index] == feature
+    assert artifact["imputer_medians"][index] == frozen_median
+
+
 def test_shadow_capture_accepts_only_pre_kickoff_outcome_free_serie_a_rows():
     assert v2.validate_shadow_capture_rows([_row()])[0]["event_id"] == "evt-1"
 
