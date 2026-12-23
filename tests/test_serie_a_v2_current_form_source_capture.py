@@ -154,6 +154,59 @@ def test_identity_gate_reader_selects_only_fixture_metadata():
     assert client.selected == "match_date,home_team,away_team"
 
 
+def test_current_source_identity_hashes_ignore_result_and_stat_columns():
+    frame = pd.DataFrame([
+        {"Date": "01/08/2026", "HomeTeam": "Atalanta BC", "AwayTeam": "Juventus",
+         "FTHG": 1, "FTAG": 0, "FTR": "H", "HC": 5, "AC": 3},
+    ])
+    original = current_season_fixture_identity_hashes(frame)
+    frame.loc[0, ["FTHG", "FTAG", "FTR", "HC", "AC"]] = [9, 8, "A", 99, 88]
+    assert current_season_fixture_identity_hashes(frame) == original
+
+
+def test_capture_fails_closed_when_current_csv_omits_gate_fixture_identity(tmp_path):
+    raw = current_csv(n=30)
+
+    def fake_history(*, get, capture_dir):
+        audits = []
+        for code in _source_codes():
+            filename = f"serie_a_{code}.csv"
+            body = (
+                "Date,HomeTeam,AwayTeam,FTHG,FTAG,FTR,HC,AC,HY,AY,HR,AR\n"
+                f"01/10/{2000 + int(code[:2])},Juventus,Napoli,1,0,H,5,3,2,1,0,0\n"
+            ).encode()
+            (capture_dir / filename).write_bytes(body)
+            audits.append({
+                "season_code": code,
+                "source_url": f"https://www.football-data.co.uk/mmz4281/{code}/I1.csv",
+                "archived_source_name": filename,
+                "csv_sha256": hashlib.sha256(body).hexdigest(),
+                "source_observed_at_utc": "2026-10-18T08:00:00+00:00",
+                "completed_source_rows": 1,
+            })
+        return pd.DataFrame([{"historical": 1}]), audits
+
+    class Response:
+        status_code = 200
+        url = CURRENT_URL
+        content = raw
+
+        def raise_for_status(self):
+            return None
+
+    with pytest.raises(RuntimeError, match="missing 1 completed fixture identities"):
+        capture_source_archive(
+            output_dir=tmp_path,
+            client=FakeQuery(event_rows(31)),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=lambda url, timeout: Response(),
+            history_fetch=fake_history,
+            clock=lambda: datetime(2026, 10, 18, 8, 1, tzinfo=timezone.utc),
+        )
+    assert not (tmp_path / CURRENT_FILENAME).exists()
+    assert not (tmp_path / MANIFEST_FILENAME).exists()
+
+
 def test_closed_feature_source_gate_stops_before_any_public_download(tmp_path):
     calls = []
     def forbidden_history(**_kwargs):
