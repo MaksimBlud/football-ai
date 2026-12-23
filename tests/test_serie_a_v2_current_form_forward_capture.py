@@ -15,6 +15,8 @@ from serie_a_v2_current_form_forward_capture import (
 )
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL, REQUIRED_COLUMNS,
+    current_season_fixture_identity_hashes, fixture_identity_set_sha256,
+    validate_current_season_csv,
 )
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes
@@ -76,6 +78,11 @@ def make_archive():
             "completed_source_rows": 1,
         })
     current = make_current_csv()
+    current_frame, _excluded = validate_current_season_csv(
+        current, captured_at=datetime.fromisoformat(SOURCE_OBSERVED)
+    )
+    identity_hashes = list(current_season_fixture_identity_hashes(current_frame))
+    identity_sha256 = fixture_identity_set_sha256(identity_hashes)
     files[CURRENT_FILENAME] = current
     source_files.append({
         "season_code": CURRENT_CODE,
@@ -85,6 +92,8 @@ def make_archive():
         "csv_sha256": hashlib.sha256(current).hexdigest(),
         "source_observed_at_utc": SOURCE_OBSERVED,
         "completed_source_rows": 30,
+        "fixture_identity_count": len(identity_hashes),
+        "fixture_identity_set_sha256": identity_sha256,
         "total_source_rows": 30,
         "excluded_incomplete_or_same_day_rows": 0,
     })
@@ -107,6 +116,9 @@ def make_archive():
         "current_season_source_sha256": hashlib.sha256(current).hexdigest(),
         "current_season_source_observed_at_utc": SOURCE_OBSERVED,
         "current_season_completed_prior_day_rows": 30,
+        "current_season_source_identity_count": len(identity_hashes),
+        "current_season_source_identity_sha256": identity_sha256,
+        "current_season_source_contains_all_gate_identities": True,
         "current_season_total_csv_rows": 30,
         "current_season_excluded_incomplete_or_same_day_rows": 0,
         "feature_source_gate": {
@@ -115,6 +127,10 @@ def make_archive():
             "season": CURRENT_SEASON,
             "minimum_completed_primary_events": 30,
             "observed_completed_primary_events": 30,
+            "completed_fixture_identity_count": len(identity_hashes),
+            "completed_fixture_identity_hashes": identity_hashes,
+            "completed_fixture_identity_sha256": identity_sha256,
+            "identity_hash_algorithm": "SHA256_JSON_DATE_HOME_AWAY_V1",
             "checked_at_utc": "2026-10-18T06:00:00+00:00",
             "metadata_fields_read": ["match_date", "home_team", "away_team"],
             "score_or_result_fields_selected_for_gate": False,
@@ -273,6 +289,45 @@ def test_source_archive_digest_tampering_fails_closed():
             [quote()], archives,
             as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
             load_archive=lambda _artifact_id: raw + b"tampered",
+            verify_parent_run=valid_parent,
+        )
+
+
+def test_forward_verifier_rejects_source_missing_a_gate_fixture_identity():
+    raw, archives = make_archive()
+    with zipfile.ZipFile(BytesIO(raw), "r") as archive_zip:
+        files = {name: archive_zip.read(name) for name in archive_zip.namelist()}
+    changed_current = files[CURRENT_FILENAME].replace(
+        b"Juventus,Napoli", b"Different,Napoli", 1
+    )
+    changed_frame, _excluded = validate_current_season_csv(
+        changed_current, captured_at=datetime.fromisoformat(SOURCE_OBSERVED)
+    )
+    changed_hashes = current_season_fixture_identity_hashes(changed_frame)
+    changed_identity_sha = fixture_identity_set_sha256(changed_hashes)
+    manifest = json.loads(files[MANIFEST_FILENAME])
+    manifest["current_season_source_sha256"] = hashlib.sha256(changed_current).hexdigest()
+    manifest["current_season_source_identity_count"] = len(changed_hashes)
+    manifest["current_season_source_identity_sha256"] = changed_identity_sha
+    current_item = next(
+        item for item in manifest["source_files"] if item["season_code"] == CURRENT_CODE
+    )
+    current_item["csv_sha256"] = hashlib.sha256(changed_current).hexdigest()
+    current_item["fixture_identity_count"] = len(changed_hashes)
+    current_item["fixture_identity_set_sha256"] = changed_identity_sha
+    files[CURRENT_FILENAME] = changed_current
+    files[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\\n").encode()
+    bio = BytesIO()
+    with zipfile.ZipFile(bio, "w", zipfile.ZIP_DEFLATED) as rebuilt:
+        for name, body in files.items():
+            rebuilt.writestr(name, body)
+    changed_archive = bio.getvalue()
+    changed_metadata = [{**archives[0], "sha256": hashlib.sha256(changed_archive).hexdigest()}]
+    with pytest.raises(ValueError, match="does not contain all gate fixture identities"):
+        verify_latest_source_archive(
+            changed_metadata,
+            as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            load_archive=lambda _artifact_id: changed_archive,
             verify_parent_run=valid_parent,
         )
 
