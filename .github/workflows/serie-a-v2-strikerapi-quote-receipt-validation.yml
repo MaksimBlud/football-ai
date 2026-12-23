@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/v2-strikerapi-target-quote-receipt-20261223-run11
+      - research/v2-prequote-strict-json-20261223-run11
     paths:
       - "serie_a_v2_strikerapi_quote_receipt.py"
       - "tests/test_serie_a_v2_strikerapi_quote_receipt.py"

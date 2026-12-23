@@ -103,3 +103,8 @@ The current Data Timing and Rights page says the provider records post-match cha
 
 Until the provider clarifies the request semantics and team-stat coverage, do not treat get_game_revisions as a complete substitute for a raw pre-quote capture. The existing source-before-quote and private immutable-storage requirements remain unchanged.
 
+
+
+## Strict JSON interpretation (2026-12-23)
+
+The source validator now rejects duplicate object keys at every nesting level, non-standard JSON constants (`NaN`, `Infinity`, `-Infinity`) and floating-point literals that overflow to non-finite values. This applies to single-match responses, grouped `data.games[]` responses and the exact POST request body. The raw transport SHA is still checked before parsing; strict parsing then prevents parser-dependent interpretation of the same hashed bytes. These checks are offline only and do not call StrikerAPI.

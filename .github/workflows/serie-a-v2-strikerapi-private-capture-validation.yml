@@ -6,6 +6,7 @@ on:
       - research/v2-strikerapi-private-capture-client-20261223-run11
       - research/v2-private-capture-bounded-verify-20261223-run11
       - research/v2-target-quote-transport-strictness-20261223-run11
+      - research/v2-prequote-strict-json-20261223-run11
     paths:
       - "serie_a_v2_strikerapi_private_capture.py"
       - "tests/test_serie_a_v2_strikerapi_private_capture.py"
