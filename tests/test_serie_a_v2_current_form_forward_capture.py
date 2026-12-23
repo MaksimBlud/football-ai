@@ -98,7 +98,7 @@ def make_archive():
         "excluded_incomplete_or_same_day_rows": 0,
     })
     manifest = {
-        "schema_version": "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V1",
+        "schema_version": "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V2",
         "experiment_id": "MARKET_ANCHOR_1X2_V2_CURRENT_FORM_FORWARD_ONLY",
         "mode": "RESEARCH_ONLY_CURRENT_FORM_SOURCE_ARCHIVE",
         "repository": "MaksimBlud/football-ai",
