@@ -134,6 +134,26 @@ def _header(headers: Mapping[str, Any], name: str) -> str:
     return ""
 
 
+def _verify_prepared_request(response: Any, request_body: bytes, api_key: str) -> None:
+    prepared = getattr(response, "request", None)
+    if prepared is None:
+        raise PrivateCaptureError("response lacks the actual prepared HTTP request")
+    method = getattr(prepared, "method", None)
+    url = getattr(prepared, "url", None)
+    body = getattr(prepared, "body", None)
+    headers = getattr(prepared, "headers", None)
+    if method != "POST" or url != API_URL or body != request_body:
+        raise PrivateCaptureError("prepared HTTP method, URL or body differs from the attested request")
+    if not isinstance(headers, Mapping):
+        raise PrivateCaptureError("prepared HTTP request headers are unavailable")
+    if _header(headers, "x-api-key") != api_key:
+        raise PrivateCaptureError("prepared HTTP request does not contain the explicit API key header")
+    if _header(headers, "content-type").split(";", 1)[0].casefold() != "application/json":
+        raise PrivateCaptureError("prepared HTTP request Content-Type is not application/json")
+    if _header(headers, "accept-encoding").casefold() != "identity":
+        raise PrivateCaptureError("prepared HTTP request must explicitly request identity encoding")
+
+
 def _read_exact_json_body(response: Any, *, max_bytes: int) -> bytes:
     status = getattr(response, "status_code", None)
     if status != 200 or 300 <= int(status or 0) < 400:
@@ -333,6 +353,7 @@ def capture_strikerapi_prequote_batch(
             allow_redirects=False,
             stream=True,
         )
+        _verify_prepared_request(response, request_body, api_key)
         response_body = _read_exact_json_body(response, max_bytes=MAX_RESPONSE_BYTES)
         response_received = _clock_now(clock)
         response_sha = _sha256(response_body)
