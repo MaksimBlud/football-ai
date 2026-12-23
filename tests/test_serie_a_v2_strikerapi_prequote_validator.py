@@ -449,6 +449,7 @@ class StrikerApiPrequoteBatchValidatorTests(unittest.TestCase):
         payload["data"]["games"].reverse()
         result = self.call_validator(payload)
         self.assertEqual(list(result["matches"]), self.ids)
+        self.assertEqual(result["batch_receipt"]["returned_game_ids"], list(reversed(self.ids)))
 
     def test_missing_not_found_field_is_allowed_when_id_sets_match_exactly(self):
         payload = copy.deepcopy(self.payload)
