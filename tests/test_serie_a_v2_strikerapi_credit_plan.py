@@ -1,0 +1,733 @@
+from datetime import date, datetime, timedelta, timezone
+import unittest
+
+from serie_a_v2_strikerapi_credit_plan import (
+    FREE_MONTHLY_CREDITS,
+    FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA,
+    FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA,
+    FROZEN_HISTORY_WINDOW,
+    FROZEN_SERIE_A_RUNTIME_CONFIG_GIT_BLOB_SHA,
+    FROZEN_LEAGUE_RUNTIME_CONFIG_GIT_BLOB_SHA,
+    GET_GAME_CREDITS,
+    GET_LINE_MOVEMENT_CREDITS,
+    plan_full_capture_budget,
+    LIST_GAMES_CREDITS,
+    LIST_GAMES_DEFAULT_PAGE_SIZE,
+    LIST_GAMES_MAX_PAGE_SIZE,
+    plan_feature_window_calls,
+    project_game_metadata,
+    verify_original_feature_window_source,
+)
+
+UTC = timezone.utc
+SERIE_A_CATALOG_SCOPE = {"league": "seriea", "stage": "league", "status": "final"}
+
+
+def timestamp(day, hour):
+    if day <= 30:
+        return datetime(2026, 11, day, hour, tzinfo=UTC)
+    return datetime(2026, 12, day - 30, hour, tzinfo=UTC)
+
+
+def game(game_id, day, home, away, *, status="final", hour=12, season="2026", match_date=None):
+    kickoff = (
+        datetime.fromisoformat(f"{match_date}T{hour:02d}:00:00+00:00")
+        if match_date is not None else timestamp(day, hour)
+    )
+    return {
+        "game_id": str(game_id),
+        "season": str(season),
+        "kickoff_utc": kickoff.isoformat(),
+        "match_date": kickoff.date().isoformat(),
+        "status": status,
+        "stage": "regular season",
+        "home_team_id": str(home),
+        "away_team_id": str(away),
+        "home_team_key": str(home),
+        "away_team_key": str(away),
+    }
+
+
+def upcoming(game_id, day, home, away, *, hour=15):
+    return game(game_id, day, home, away, status="scheduled", hour=hour)
+
+
+def complete_catalog(history, counts_by_season):
+    """Pad synthetic fixtures to exact provider summary.games counts."""
+    rows = list(history)
+    observed = {}
+    for row in rows:
+        season = str(row["season"])
+        observed[season] = observed.get(season, 0) + 1
+    for season, expected in counts_by_season.items():
+        missing = expected - observed.get(str(season), 0)
+        if missing < 0:
+            raise ValueError("synthetic history exceeds its catalog count")
+        base = date(2025, 8, 1) if str(season) == "2025" else date(2026, 7, 1)
+        for index in range(missing):
+            match_day = (base + timedelta(days=index // 10)).isoformat()
+            rows.append(game(
+                f"catalog-{season}-{index:03d}",
+                1,
+                f"CAT-{season}-HOME-{index:03d}",
+                f"CAT-{season}-AWAY-{index:03d}",
+                season=str(season),
+                match_date=match_day,
+            ))
+    return rows
+
+
+class FrozenFeatureWindowIdentityTests(unittest.TestCase):
+    def test_documented_credit_constants(self):
+        self.assertEqual(GET_GAME_CREDITS, 5)
+        self.assertEqual(LIST_GAMES_CREDITS, 2)
+        self.assertEqual(FREE_MONTHLY_CREDITS, 500)
+
+    def test_planner_is_pinned_to_original_feature_builder_and_30_match_window(self):
+        self.assertEqual(FROZEN_HISTORY_WINDOW, 30)
+        self.assertEqual(
+            FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA,
+            "401b3a0893371bfa4a488ec92a4a54af2678c8f7",
+        )
+        self.assertEqual(
+            FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA,
+            "06393c494e454149e679b2a0826c194de94ed3f5",
+        )
+        self.assertEqual(
+            FROZEN_SERIE_A_RUNTIME_CONFIG_GIT_BLOB_SHA,
+            "305472ca129459bda69a55a1c1c9501b3aea7b51",
+        )
+        self.assertEqual(
+            FROZEN_LEAGUE_RUNTIME_CONFIG_GIT_BLOB_SHA,
+            "2bf99d6f80552021affff3a16c74019e3e78f633",
+        )
+
+    def test_changed_feature_builder_is_rejected(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "historical_football_signal_lab.py"
+            manifest = Path(directory) / "serie_a_v2_asof_feature_manifest.py"
+            runtime = Path(directory) / "serie_a_runtime_config.py"
+            league = Path(directory) / "league_runtime_config.py"
+            path.write_text("# changed source\n", encoding="utf-8")
+            manifest.write_text("# unchanged test placeholder\n", encoding="utf-8")
+            runtime.write_text("# unchanged test placeholder\n", encoding="utf-8")
+            league.write_text("# unchanged test placeholder\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "source drift"):
+                verify_original_feature_window_source(path, manifest, runtime, league)
+
+
+class ProjectGameMetadataTests(unittest.TestCase):
+    def test_projection_drops_scores_results_and_odds_without_copying_them(self):
+        raw = {
+            "game_id": "g-1",
+            "season": 2026,
+            "starts_at": "2026-11-20T15:00:00Z",
+            "date": "2026-11-20",
+            "status": "final",
+            "stage": "Regular Season",
+            "home": {"team_id": "1", "name": "Team A", "score": 2},
+            "away": {"team_id": "2", "name": "Team B", "score": 0},
+            "result": "H",
+            "odds": [{"provider": "book", "home_ml_close": -120}],
+        }
+        projected = project_game_metadata(raw)
+        self.assertEqual(projected, {
+            "game_id": "g-1",
+            "season": "2026",
+            "kickoff_utc": "2026-11-20T15:00:00+00:00",
+            "match_date": "2026-11-20",
+            "status": "final",
+            "stage": "regular season",
+            "home_team_id": "1",
+            "away_team_id": "2",
+            "home_team_name": "Team A",
+            "away_team_name": "Team B",
+        })
+        self.assertNotIn("result", projected)
+        self.assertNotIn("odds", projected)
+        self.assertNotIn("score", str(projected))
+
+    def test_projection_rejects_naive_start_time(self):
+        raw = {
+            "game_id": "g-1",
+            "season": 2026,
+            "starts_at": "2026-11-20T15:00:00",
+            "date": "2026-11-20",
+            "status": "final",
+            "stage": "Regular Season",
+            "home": {"team_id": "1", "name": "Team A"},
+            "away": {"team_id": "2", "name": "Team B"},
+        }
+        with self.assertRaisesRegex(ValueError, "explicit UTC offset"):
+            project_game_metadata(raw)
+
+
+class FeatureWindowPlannerTests(unittest.TestCase):
+    def test_uses_exact_last_30_team_window_and_deduplicates_shared_match(self):
+        history = []
+        # Thirty-one matches for each side; the final A-v-B match is shared.
+        for day in range(1, 31):
+            history.append(game(f"a-{day}", day, "A", f"AX{day}"))
+            history.append(game(f"b-{day}", day, f"BX{day}", "B"))
+        history.append(game("shared-ab", 31, "A", "B"))
+        as_of = datetime(2026, 12, 2, 9, tzinfo=UTC)
+        target = {
+            "game_id": "target-1",
+            "season": "2026",
+            "kickoff_utc": "2026-12-02T15:00:00Z",
+            "match_date": "2026-12-02",
+            "status": "scheduled",
+            "stage": "regular season",
+            "home_team_id": "A",
+            "away_team_id": "B",
+            "home_team_key": "A",
+            "away_team_key": "B",
+        }
+        plan = plan_feature_window_calls(history, [target], as_of_utc=as_of)
+        fixture = plan["fixture_plans"][0]
+        self.assertEqual(fixture["home"]["history_matches_in_frozen_30_window"], 30)
+        self.assertEqual(fixture["away"]["history_matches_in_frozen_30_window"], 30)
+        self.assertNotIn("a-1", fixture["home"]["required_game_ids"])
+        self.assertNotIn("b-1", fixture["away"]["required_game_ids"])
+        self.assertIn("shared-ab", fixture["history_window_game_ids"])
+        self.assertIn("shared-ab", fixture["history_game_ids"])
+        self.assertEqual(len(fixture["history_window_game_ids"]), 59)
+        self.assertEqual(len(fixture["history_game_ids"]), 19)
+        self.assertEqual(plan["unique_history_window_match_count"], 59)
+        self.assertEqual(plan["get_game_match_count"], 19)
+        self.assertEqual(plan["get_game_calls"], 2)
+        self.assertEqual(plan["get_game_max_ids_per_request"], 10)
+        self.assertEqual(plan["get_game_batching_status"], "SUPPORTED_OPENAPI_BATCH")
+        self.assertEqual(plan["get_events_calls"], 0)
+
+    def test_same_or_later_scheduled_matches_are_not_used_as_history(self):
+        history = [
+            game("past", 1, "A", "X"),
+            game("same-kickoff", 2, "A", "Y", status="scheduled", hour=15),
+            game("later", 3, "A", "Z", status="scheduled"),
+        ]
+        target = upcoming("target", 2, "A", "B")
+        plan = plan_feature_window_calls(
+            history, [target], as_of_utc=datetime(2026, 11, 2, 9, tzinfo=UTC)
+        )
+        self.assertEqual(plan["unique_required_game_ids"], ["past"])
+
+    def test_same_utc_calendar_day_is_excluded_even_if_match_started_before_quote(self):
+        history = [
+            game("previous-day", 1, "A", "X"),
+            game("same-day-earlier", 2, "A", "Y", hour=12),
+        ]
+        target = upcoming("target", 3, "A", "B")
+        target["feature_as_of_utc"] = "2026-11-02T19:00:00Z"
+        plan = plan_feature_window_calls(
+            history,
+            [target],
+            as_of_utc=datetime(2026, 11, 2, 18, tzinfo=UTC),
+        )
+        self.assertEqual(plan["unique_required_game_ids"], ["previous-day"])
+        self.assertEqual(
+            plan["fixture_plans"][0]["feature_history_cutoff_date_utc"],
+            "2026-11-02",
+        )
+
+    def test_canonical_v2_team_key_matches_history_across_provider_id_change(self):
+        history = [game("old-provider-id", 1, "A", "X")]
+        history[0]["home_team_id"] = "provider-team-id-old"
+        target = upcoming("target", 33, "A", "B")
+        target["home_team_id"] = "provider-team-id-new"
+        plan = plan_feature_window_calls(
+            history,
+            [target],
+            as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+        )
+        self.assertEqual(plan["unique_required_game_ids"], ["old-provider-id"])
+        self.assertEqual(plan["fixture_plans"][0]["home"]["team_key"], "A")
+
+    def test_uses_provider_date_field_not_utc_kickoff_date_for_history(self):
+        row = game("prior-local-date", 2, "A", "X", hour=1)
+        row["kickoff_utc"] = "2026-11-02T00:30:00Z"
+        row["match_date"] = "2026-11-01"
+        target = upcoming("target", 33, "A", "B")
+        plan = plan_feature_window_calls(
+            [row],
+            [target],
+            as_of_utc=datetime(2026, 11, 2, 18, tzinfo=UTC),
+        )
+        self.assertEqual(plan["unique_required_game_ids"], ["prior-local-date"])
+
+    def test_planned_quote_snapshot_must_be_after_planning_clock_and_before_kickoff(self):
+        history = [game("past", 1, "A", "X")]
+        target = upcoming("target", 33, "A", "B")
+        target["feature_as_of_utc"] = "2026-12-04T15:00:00Z"
+        with self.assertRaisesRegex(ValueError, "strictly before kickoff"):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+            )
+
+    def test_completed_history_at_or_after_planning_clock_is_rejected(self):
+        history = [game("future-final", 3, "A", "X")]
+        target = upcoming("target", 4, "A", "B")
+        with self.assertRaisesRegex(ValueError, "strictly before the planning clock"):
+            plan_feature_window_calls(
+                history, [target], as_of_utc=datetime(2026, 11, 2, 9, tzinfo=UTC)
+            )
+
+    def test_conflicting_duplicate_game_id_is_rejected(self):
+        history = [
+            game("same", 1, "A", "X"),
+            game("same", 1, "A", "Y"),
+        ]
+        target = upcoming("target", 2, "A", "B")
+        with self.assertRaisesRegex(ValueError, "conflicting duplicate history game id"):
+            plan_feature_window_calls(
+                history, [target], as_of_utc=datetime(2026, 11, 2, 9, tzinfo=UTC)
+            )
+
+    def test_duplicate_canonical_fixture_identity_with_different_game_ids_is_rejected(self):
+        history = [
+            game("provider-id-a", 1, "A", "X"),
+            game("provider-id-b", 1, "A", "X"),
+        ]
+        target = upcoming("target", 2, "A", "B")
+        with self.assertRaisesRegex(ValueError, "duplicate canonical fixture identity"):
+            plan_feature_window_calls(
+                history, [target], as_of_utc=datetime(2026, 11, 2, 9, tzinfo=UTC)
+            )
+
+    def test_feature_detail_calls_stay_inside_frozen_30_window(self):
+        history = [game("old-home", 1, "A", "X")]
+        history.extend(game(f"away-{day}", day, f"Y{day}", "A") for day in range(2, 28))
+        history.extend(game(f"recent-home-{day}", day, "A", f"X{day}") for day in range(28, 32))
+        target = upcoming("target", 33, "A", "B")
+        plan = plan_feature_window_calls(
+            history, [target], as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC)
+        )
+        home = plan["fixture_plans"][0]["home"]
+        self.assertEqual(home["history_matches_in_frozen_30_window"], 30)
+        self.assertEqual(home["target_venue_matches_in_frozen_30_window"], 4)
+        self.assertEqual(home["target_venue_shortfall_to_5"], 1)
+        self.assertEqual(len(home["required_game_ids"]), 10)
+        self.assertNotIn("old-home", home["required_game_ids"])
+        self.assertNotIn("old-home", plan["unique_required_game_ids"])
+        self.assertEqual(len(home["history_window_game_ids"]), 30)
+
+    def test_last_five_target_venue_matches_outside_last_ten_are_still_required(self):
+        history = [game(f"away-old-{day}", day, f"Y{day}", "A") for day in range(1, 16)]
+        history.extend(game(f"home-mid-{day}", day, "A", f"X{day}") for day in range(16, 21))
+        history.extend(game(f"away-new-{day}", day, f"Y{day}", "A") for day in range(21, 31))
+        target = upcoming("target", 33, "A", "B")
+        plan = plan_feature_window_calls(
+            history, [target], as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC)
+        )
+        home = plan["fixture_plans"][0]["home"]
+        self.assertEqual(home["overall_matches_in_feature_window"], 10)
+        self.assertEqual(home["target_venue_matches_in_feature_window"], 5)
+        self.assertEqual(len(home["required_game_ids"]), 15)
+        self.assertTrue(set(home["overall_feature_game_ids"]).isdisjoint(
+            home["target_venue_feature_game_ids"]
+        ))
+
+    def test_catalog_counts_are_checked_per_season(self):
+        history = [
+            game("old-season", 1, "A", "X", season="2025"),
+            game("current-season", 2, "A", "Y", season="2026"),
+        ]
+        target = upcoming("target", 33, "A", "B")
+        with self.assertRaisesRegex(ValueError, "history season count exceeds catalog count for season 2025"):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_query_scope=SERIE_A_CATALOG_SCOPE,
+                catalog_match_counts_by_season={"2025": 0, "2026": 2},
+            )
+
+    def test_history_season_must_be_present_in_catalog_counts(self):
+        history = [game("old-season", 1, "A", "X", season="2025")]
+        target = upcoming("target", 33, "A", "B")
+        with self.assertRaisesRegex(ValueError, "history season 2025 is missing from catalog counts"):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_query_scope=SERIE_A_CATALOG_SCOPE,
+                catalog_match_counts_by_season={"2026": 1},
+            )
+
+    def test_catalog_counts_require_explicit_serie_a_query_scope(self):
+        history = [game("current", 1, "A", "X", season="2026")]
+        target = upcoming("target", 33, "A", "B")
+        with self.assertRaisesRegex(ValueError, "catalog_query_scope must be provided"):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_match_counts_by_season={"2025": 0, "2026": 1},
+            )
+
+    def test_catalog_query_scope_rejects_wrong_league(self):
+        history = [game("current", 1, "A", "X", season="2026")]
+        target = upcoming("target", 33, "A", "B")
+        with self.assertRaisesRegex(ValueError, "exactly league=seriea, stage=league, status=final"):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_match_counts_by_season={"2025": 0, "2026": 1},
+                catalog_query_scope={"league": "soccer", "stage": "league", "status": "final"},
+            )
+
+    def test_catalog_query_scope_rejects_team_filtered_catalog(self):
+        history = [game("current", 1, "A", "X", season="2026")]
+        target = upcoming("target", 33, "A", "B")
+        with self.assertRaisesRegex(ValueError, "only league, stage and status"):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_match_counts_by_season={"2025": 0, "2026": 1},
+                catalog_query_scope={"league": "seriea", "stage": "league", "status": "final", "team": "INT"},
+            )
+
+    def test_catalog_must_include_both_latest_free_plan_seasons(self):
+        history = [game("current-season-only", 1, "A", "X", season="2026")]
+        target = upcoming("target", 33, "A", "B")
+        with self.assertRaisesRegex(
+            ValueError,
+            "catalog counts missing required latest-two free-plan seasons: 2025",
+        ):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_query_scope=SERIE_A_CATALOG_SCOPE,
+                catalog_match_counts_by_season={"2026": 1},
+            )
+
+    def test_catalog_rejects_seasons_outside_latest_two_free_plan_window(self):
+        history = [game("older-season", 1, "A", "X", season="2024")]
+        target = upcoming("target", 33, "A", "B")
+        with self.assertRaisesRegex(
+            ValueError,
+            "catalog counts include seasons outside latest-two free-plan window: 2024",
+        ):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_query_scope=SERIE_A_CATALOG_SCOPE,
+                catalog_match_counts_by_season={"2024": 1, "2025": 0, "2026": 0},
+            )
+
+    def test_incomplete_catalog_pagination_is_rejected(self):
+        history = [game("one-current-row", 1, "A", "X", season="2026")]
+        target = upcoming("target", 33, "A", "B")
+        with self.assertRaisesRegex(
+            ValueError,
+            "history season count does not match catalog count for season 2025: 0 != 1",
+        ):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_query_scope=SERIE_A_CATALOG_SCOPE,
+                catalog_match_counts_by_season={"2025": 1, "2026": 1},
+            )
+
+    def test_list_games_page_size_defaults_to_maximum(self):
+        history = complete_catalog(
+            [game("past", 1, "A", "X")],
+            {"2025": 380, "2026": 160},
+        )
+        target = upcoming("target", 33, "A", "B")
+        plan = plan_feature_window_calls(
+            history,
+            [target],
+            as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+            catalog_query_scope=SERIE_A_CATALOG_SCOPE,
+            catalog_match_counts_by_season={"2025": 380, "2026": 160},
+        )
+        self.assertEqual(LIST_GAMES_DEFAULT_PAGE_SIZE, 50)
+        self.assertEqual(LIST_GAMES_MAX_PAGE_SIZE, 200)
+        self.assertEqual(plan["list_games_requested_page_size"], 200)
+        self.assertEqual(plan["list_games_pages_by_season"], {"2025": 2, "2026": 1})
+        self.assertEqual(plan["list_games_metadata_credits"], 6)
+
+    def test_list_games_page_size_above_documented_maximum_is_rejected(self):
+        history = [game("past", 1, "A", "X")]
+        target = upcoming("target", 33, "A", "B")
+        with self.assertRaisesRegex(ValueError, "cannot exceed 200"):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                list_games_page_size=201,
+            )
+
+    def test_non_league_stage_is_rejected(self):
+        history = [game("cup", 1, "A", "X")]
+        history[0]["stage"] = "knockout"
+        target = upcoming("target", 3, "A", "B")
+        with self.assertRaisesRegex(ValueError, "non-league stage"):
+            plan_feature_window_calls(
+                history, [target], as_of_utc=datetime(2026, 11, 2, 9, tzinfo=UTC)
+            )
+
+    def test_missing_catalog_counts_are_not_reported_as_a_complete_credit_plan(self):
+        history = [game("past", 1, "A", "X")]
+        target = upcoming("target", 33, "A", "B")
+        plan = plan_feature_window_calls(
+            history, [target], as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC)
+        )
+        self.assertFalse(plan["metadata_discovery_included"])
+        self.assertFalse(plan["history_catalog_complete"])
+        self.assertEqual(plan["list_games_pages"], 0)
+        self.assertEqual(plan["status"], "METADATA_COST_NOT_INCLUDED")
+
+    def test_season_catalog_counts_must_cover_all_unique_history_rows(self):
+        history = [game("past-1", 1, "A", "X"), game("past-2", 2, "A", "Y")]
+        target = upcoming("target", 33, "A", "B")
+        with self.assertRaisesRegex(ValueError, "cannot be smaller"):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_query_scope=SERIE_A_CATALOG_SCOPE,
+                catalog_match_counts_by_season={"2026": 1},
+            )
+
+    def test_full_twenty_team_30_match_windows_cost_four_free_periods(self):
+        teams = [f"T{i:02d}" for i in range(20)]
+        history = []
+        # Thirty completed rounds, ten matches per round: each of the 20 teams
+        # has exactly 30 prior league matches, giving 300 unique match IDs.
+        for round_index in range(30):
+            rotated = teams[round_index % 19 :] + teams[: round_index % 19]
+            if round_index < 14:
+                season = "2025"
+                match_date = (date(2025, 8, 1) + timedelta(days=round_index * 7)).isoformat()
+            else:
+                season = "2026"
+                match_date = (date(2026, 7, 1) + timedelta(days=(round_index - 14) * 7)).isoformat()
+            for pair_index in range(10):
+                home = rotated[pair_index]
+                away = rotated[pair_index + 10]
+                history.append(game(
+                    f"r{round_index:02d}-m{pair_index:02d}",
+                    round_index + 1,
+                    home,
+                    away,
+                    season=season,
+                    match_date=match_date,
+                ))
+        history = complete_catalog(history, {"2025": 380, "2026": 160})
+        fixtures = [
+            upcoming(f"target-{i:02d}", 33, teams[i], teams[i + 10])
+            for i in range(10)
+        ]
+        plan = plan_feature_window_calls(
+            history,
+            fixtures,
+            as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+            catalog_query_scope=SERIE_A_CATALOG_SCOPE,
+            catalog_match_counts_by_season={"2026": 160, "2025": 380},
+        )
+        self.assertEqual(plan["unique_history_window_match_count"], 300)
+        self.assertEqual(plan["full_window_detail_matches_if_requested"], 300)
+        self.assertEqual(plan["schema_version"], 2)
+        self.assertEqual(plan["get_game_match_count"], 115)
+        self.assertEqual(plan["get_game_calls"], 12)
+        self.assertEqual(plan["get_game_max_ids_per_request"], 10)
+        self.assertEqual(plan["get_game_batching_status"], "SUPPORTED_OPENAPI_BATCH")
+        self.assertEqual(plan["get_game_credits"], 575)
+        self.assertEqual(plan["list_games_pages_by_season"], {"2025": 2, "2026": 1})
+        self.assertEqual(plan["list_games_pages"], 3)
+        self.assertEqual(plan["list_games_metadata_credits"], 6)
+        self.assertTrue(plan["history_catalog_complete"])
+        self.assertEqual(plan["required_free_plan_seasons"], ["2025", "2026"])
+        self.assertEqual(plan["total_credits"], 581)
+        self.assertEqual(plan["months_needed_at_free_allowance"], 2)
+        self.assertEqual([batch["detail_matches"] for batch in plan["monthly_batches"]], [98, 17])
+        self.assertEqual([batch["get_game_calls"] for batch in plan["monthly_batches"]], [10, 2])
+        self.assertEqual([batch["credits"] for batch in plan["monthly_batches"]], [496, 85])
+        request_ids = [
+            game_id
+            for batch in plan["monthly_batches"]
+            for request_batch in batch["get_game_request_batches"]
+            for game_id in request_batch
+        ]
+        self.assertEqual(request_ids, plan["unique_required_game_ids"])
+        self.assertTrue(all(
+            1 <= len(request_batch) <= 10
+            for batch in plan["monthly_batches"]
+            for request_batch in batch["get_game_request_batches"]
+        ))
+
+    def test_two_season_metadata_cost_is_included_in_credit_boundary(self):
+        def make_plan(missing_calls=0, extra_call=False):
+            teams = [f"T{i:02d}" for i in range(14)]
+            history = []
+            # Seven target fixtures; each target team has seven unique matches
+            # at its target venue. This yields 98 detail IDs before boundary edits.
+            for team_index, team in enumerate(teams):
+                for match_index in range(7):
+                    if team_index < 7:
+                        home, away = team, f"X{team_index}-{match_index}"
+                    else:
+                        home, away = f"Y{team_index}-{match_index}", team
+                    history.append(game(
+                        f"history-{team_index:02d}-{match_index:02d}",
+                        match_index + 1,
+                        home,
+                        away,
+                    ))
+            if missing_calls:
+                history = history[:-missing_calls]
+            if extra_call:
+                history.append(game("history-extra", 8, "T00", "X-extra"))
+            history = complete_catalog(history, {"2025": 380, "2026": 160})
+            fixtures = [
+                upcoming(f"target-{i:02d}", 33, teams[i], teams[i + 7])
+                for i in range(7)
+            ]
+            return plan_feature_window_calls(
+                history,
+                fixtures,
+                as_of_utc=datetime(2026, 12, 2, 9, tzinfo=UTC),
+                catalog_query_scope=SERIE_A_CATALOG_SCOPE,
+                catalog_match_counts_by_season={"2026": 160, "2025": 380},
+            )
+
+        fit = make_plan(missing_calls=3)
+        self.assertEqual(fit["get_game_match_count"], 95)
+        self.assertEqual(fit["total_credits"], 481)
+        self.assertEqual(fit["status"], "WITHIN_ONE_FREE_MONTH")
+        next_fit = make_plan(missing_calls=2)
+        self.assertEqual(next_fit["get_game_match_count"], 96)
+        self.assertEqual(next_fit["total_credits"], 486)
+        self.assertEqual(next_fit["status"], "WITHIN_ONE_FREE_MONTH")
+        near = make_plan()
+        self.assertEqual(near["get_game_match_count"], 98)
+        self.assertEqual(near["total_credits"], 496)
+        self.assertEqual(near["status"], "WITHIN_ONE_FREE_MONTH")
+        higher = make_plan(extra_call=True)
+        self.assertEqual(higher["get_game_match_count"], 99)
+        self.assertEqual(higher["total_credits"], 501)
+        self.assertEqual(higher["status"], "REQUIRES_MULTIPLE_FREE_MONTHS")
+        self.assertEqual([batch["detail_matches"] for batch in higher["monthly_batches"]], [98, 1])
+        self.assertEqual([batch["get_game_calls"] for batch in higher["monthly_batches"]], [10, 1])
+        self.assertEqual(higher["get_game_calls"], 11)
+
+
+    def test_monthly_allowance_below_one_detail_match_fails_closed(self):
+        history = [game("past", 1, "A", "X")]
+        target = upcoming("target", 2, "A", "B")
+        with self.assertRaisesRegex(ValueError, "cannot cover one get_game detail match"):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 11, 2, 9, tzinfo=UTC),
+                monthly_credit_allowance=4,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class FullCaptureBudgetTests(unittest.TestCase):
+    def setUp(self):
+        self.source_plan = {
+            "monthly_credit_allowance": 500,
+            "metadata_discovery_included": True,
+            "history_catalog_complete": True,
+            "provider_calls_performed": False,
+            "total_credits": 581,
+            "monthly_batches": [
+                {"month_index": 1, "credits": 496, "match_count": 98, "get_game_calls": 10, "metadata_credits": 6},
+                {"month_index": 2, "credits": 85, "match_count": 17, "get_game_calls": 2, "metadata_credits": 0},
+            ],
+        }
+
+    def test_documented_line_movement_price_is_ten_credits_per_call(self):
+        self.assertEqual(GET_LINE_MOVEMENT_CREDITS, 10)
+
+    def test_thirty_quote_receipts_fit_two_free_periods_after_source_capture(self):
+        plan = plan_full_capture_budget(self.source_plan, 30)
+        self.assertEqual(plan["source_total_credits"], 581)
+        self.assertEqual(plan["get_line_movement_calls"], 30)
+        self.assertEqual(plan["get_line_movement_credits"], 300)
+        self.assertEqual(plan["total_credits"], 881)
+        self.assertEqual(plan["months_needed"], 2)
+        self.assertEqual([b["total_credits"] for b in plan["monthly_batches"]], [496, 385])
+        self.assertEqual([b["quote_calls"] for b in plan["monthly_batches"]], [0, 30])
+        self.assertEqual([b["source_detail_matches"] for b in plan["monthly_batches"]], [98, 17])
+        self.assertEqual(plan["monthly_batches"][1]["remaining_credits"], 115)
+        self.assertTrue(plan["source_capture_completes_before_quote_capture"])
+        self.assertTrue(plan["source_before_quote_required"])
+        self.assertIs(plan["credit_plan_is_execution"], False)
+        self.assertIs(plan["target_fixture_ids_assumed_preknown_for_credit_math"], True)
+        self.assertIs(plan["target_fixture_schedule_independently_verified"], False)
+        self.assertIs(plan["target_fixture_discovery_credits_included"], False)
+        self.assertEqual(plan["quote_capture_starts_after_source_month"], 2)
+
+    def test_quote_calls_never_start_before_all_source_batches_complete(self):
+        plan = plan_full_capture_budget(self.source_plan, 42)
+        self.assertEqual([b["quote_calls"] for b in plan["monthly_batches"]], [0, 41, 1])
+        self.assertEqual([b["total_credits"] for b in plan["monthly_batches"]], [496, 495, 10])
+        self.assertEqual(plan["total_credits"], 1001)
+        self.assertEqual(plan["months_needed"], 3)
+
+    def test_strikerapi_quote_receipts_never_replace_original_market_anchor(self):
+        plan = plan_full_capture_budget(self.source_plan, 30)
+        self.assertIs(plan["strikerapi_quote_receipts_are_market_anchor"], False)
+        self.assertEqual(plan["market_anchor"], "existing project-saved de-vigged market; active_lambda=0")
+        self.assertEqual(plan["shadow_lambda"], 1.0)
+        self.assertIs(plan["prospective_evaluation_gate_open"], False)
+
+    def test_zero_quote_calls_do_not_add_a_month(self):
+        plan = plan_full_capture_budget(self.source_plan, 0)
+        self.assertEqual(plan["total_credits"], 581)
+        self.assertEqual(plan["months_needed"], 2)
+        self.assertEqual([b["quote_calls"] for b in plan["monthly_batches"]], [0, 0])
+        self.assertEqual(plan["status"], "NO_QUOTES_REQUIRED")
+
+    def test_incomplete_catalog_cannot_claim_a_combined_minimum_budget(self):
+        self.source_plan["history_catalog_complete"] = False
+        with self.assertRaisesRegex(ValueError, "complete frozen history catalog"):
+            plan_full_capture_budget(self.source_plan, 30)
+
+    def test_metadata_discovery_must_be_included(self):
+        self.source_plan["metadata_discovery_included"] = False
+        with self.assertRaisesRegex(ValueError, "metadata discovery"):
+            plan_full_capture_budget(self.source_plan, 30)
+
+    def test_source_month_credits_must_sum_to_source_total(self):
+        self.source_plan["monthly_batches"][1]["credits"] = 84
+        with self.assertRaisesRegex(ValueError, "do not sum"):
+            plan_full_capture_budget(self.source_plan, 30)
+
+    def test_invalid_target_quote_count_fails_closed(self):
+        for value in (True, -1, 1.5, "30"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "non-negative integer"):
+                    plan_full_capture_budget(self.source_plan, value)
+
+    def test_monthly_allowance_must_cover_one_quote_call(self):
+        self.source_plan["monthly_credit_allowance"] = 5
+        self.source_plan["monthly_batches"] = [
+            {"month_index": 1, "credits": 0, "match_count": 0, "get_game_calls": 0, "metadata_credits": 0}
+        ]
+        self.source_plan["total_credits"] = 0
+        with self.assertRaisesRegex(ValueError, "one get_line_movement quote call"):
+            plan_full_capture_budget(self.source_plan, 1)
+
+    def test_source_batches_must_be_consecutive(self):
+        self.source_plan["monthly_batches"][1]["month_index"] = 3
+        with self.assertRaisesRegex(ValueError, "consecutive"):
+            plan_full_capture_budget(self.source_plan, 30)
