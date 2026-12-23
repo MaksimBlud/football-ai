@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/v2-private-target-quote-client-20261223-run11
+      - research/v2-target-quote-transport-strictness-20261223-run11
     paths:
       - "serie_a_v2_strikerapi_target_quote_capture.py"
       - "serie_a_v2_strikerapi_quote_receipt.py"
@@ -14,6 +15,7 @@ on:
   pull_request:
     branches:
       - research/v2-target-fixture-identity-binding-on-1250-20261223-run11
+      - research/v2-private-target-quote-client-20261223-run11
     paths:
       - "serie_a_v2_strikerapi_target_quote_capture.py"
       - "serie_a_v2_strikerapi_quote_receipt.py"
