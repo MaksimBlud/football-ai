@@ -284,6 +284,26 @@ class TargetQuoteCaptureTests(unittest.TestCase):
         with self.assertRaisesRegex(capture.TargetQuoteCaptureError, "Content-Type"):
             self.capture(session=session)
 
+    def test_private_quote_directory_inside_source_bundle_is_rejected_before_network(self):
+        session = self.session()
+        with self.assertRaisesRegex(capture.TargetQuoteCaptureError, "must not be inside"):
+            capture.capture_strikerapi_target_quote(
+                self.source_bundle, "source-previous-001", api_key=API_KEY,
+                private_dir=self.source_bundle / "nested-quotes",
+                session=session, clock=self.clock(), monotonic_ns=self.monotonic(),
+            )
+        self.assertEqual(session.calls, [])
+
+    def test_private_quote_directory_equal_to_source_bundle_is_rejected_before_network(self):
+        session = self.session()
+        with self.assertRaisesRegex(capture.TargetQuoteCaptureError, "must not be inside"):
+            capture.capture_strikerapi_target_quote(
+                self.source_bundle, "source-previous-001", api_key=API_KEY,
+                private_dir=self.source_bundle,
+                session=session, clock=self.clock(), monotonic_ns=self.monotonic(),
+            )
+        self.assertEqual(session.calls, [])
+
     def test_private_directory_inside_repository_is_rejected_before_network(self):
         session = self.session()
         with self.assertRaisesRegex(capture.TargetQuoteCaptureError, "outside the repository"):
