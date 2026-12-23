@@ -1,0 +1,63 @@
+name: Serie A V2 StrikerAPI Private Capture Client Validation
+
+on:
+  push:
+    branches:
+      - research/v2-strikerapi-private-capture-client-20261223-run11
+    paths:
+      - "serie_a_v2_strikerapi_private_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_private_capture.py"
+      - "research/MARKET_ANCHOR_V2_STRIKERAPI_PRIVATE_CAPTURE_CLIENT.md"
+      - ".github/workflows/serie-a-v2-strikerapi-private-capture-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  offline-private-capture-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact branch head
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548
+        with:
+          python-version: "3.12"
+
+      - name: Verify exact checked-out SHA
+        env:
+          EXPECTED_HEAD: ${{ github.sha }}
+        run: |
+          actual="$(git rev-parse HEAD)"
+          if [[ "$actual" != "$EXPECTED_HEAD" ]]; then
+            echo "FAIL_CLOSED: checked-out HEAD differs from push SHA"
+            exit 1
+          fi
+          echo "PASS: exact HEAD $actual"
+
+      - name: Compile private capture client and tests
+        run: |
+          python -m py_compile \
+            serie_a_v2_strikerapi_prequote_validator.py \
+            serie_a_v2_strikerapi_private_capture.py \
+            tests/test_serie_a_v2_strikerapi_private_capture.py
+
+      - name: Run offline fake-session and private-bundle regressions
+        run: |
+          python -m unittest discover \
+            -s tests \
+            -p "test_serie_a_v2_strikerapi_private_capture.py" \
+            -v
+
+      - name: Enforce no production model artifact changes
+        run: |
+          git fetch origin main
+          if git diff --name-only origin/main...HEAD | grep -E '\.pkl$'; then
+            echo "FAIL: production model artifact change detected"
+            exit 1
+          fi
+          echo "PASS: no production .pkl changes"
