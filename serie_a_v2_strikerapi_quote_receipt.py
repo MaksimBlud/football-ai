@@ -5,7 +5,7 @@ its private source-capture bundle. It validates the exact REST request/response
 bytes for get_line_movement and uses each bookmaker snapshot's own captured_at
 timestamp. It never uses the caller-supplied legacy quote_time as evidence.
 
-No HTTP, API key, filesystem, database, model, or inference. Any response carrying target-outcome fields is rejected before the market projection is built.
+No HTTP, API key, filesystem, database, model, or inference. Any non-null target-outcome value is rejected before the market projection is built; explicit JSON null placeholders on a scheduled fixture are not outcomes.
 """
 from __future__ import annotations
 
