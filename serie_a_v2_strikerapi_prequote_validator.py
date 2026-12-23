@@ -376,6 +376,7 @@ def validate_strikerapi_prequote_batch(
 
     requested_set = set(requested_ids)
     returned_by_id: dict[str, Mapping[str, Any]] = {}
+    returned_order: list[str] = []
     for index, raw_item in enumerate(raw_games):
         item = _mapping(raw_item, f"response.data.games[{index}]")
         item_game = _mapping(item.get("game"), f"response.data.games[{index}].game")
@@ -385,6 +386,7 @@ def validate_strikerapi_prequote_batch(
         if game_id in returned_by_id:
             raise PrequoteSnapshotError("batch response contains a duplicate game id")
         returned_by_id[game_id] = item
+        returned_order.append(game_id)
 
     if set(returned_by_id) != requested_set:
         raise PrequoteSnapshotError("batch response is missing one or more requested game ids")
@@ -434,7 +436,7 @@ def validate_strikerapi_prequote_batch(
             "endpoint": "get_game",
             "request_league": league,
             "request_game_ids": list(requested_ids),
-            "returned_game_ids": list(requested_ids),
+            "returned_game_ids": list(returned_order),
             "response_game_count": len(returned_by_id),
             "reported_game_count": reported_count,
             "not_found_count": 0,
