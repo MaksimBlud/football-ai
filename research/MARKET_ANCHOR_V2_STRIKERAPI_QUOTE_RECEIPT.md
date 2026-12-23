@@ -13,7 +13,7 @@ The new validator instead reads the quote time from each real movement[*][*].cap
 - the request is exactly POST /v1/get_line_movement with explicit league="seriea";
 - at least one complete home/draw/away 1X2 snapshot exists after source capture.
 
-It does not use the legacy caller-supplied quote_time_utc as evidence. It does not read target result, score, settlement or outcome fields. The response-time guard runs before JSON parsing, so a response received at/after kickoff is rejected without opening the response body.
+It does not use the legacy caller-supplied quote_time_utc as evidence. It does not read target result, score, settlement or outcome fields. The response-time guard runs before JSON parsing and uses caller-supplied response-receipt metadata. This module cannot authenticate network timestamps: a private HTTP client must bind request_started_at_utc and response_received_at_utc to the actual exchange. Accordingly, the receipt is explicitly marked CALLER_SUPPLIED_UNVERIFIED and is not evaluation-eligible.
 
 ## Official provider contract checked 2026-12-23
 
@@ -27,6 +27,7 @@ A 30-event quote cohort would cost 300 credits at the published 10-credit rate. 
 ## Limits
 
 - This module is a validator, not a live HTTP client. It makes no provider request and writes no files.
+- It does not authenticate the HTTP exchange. request_started_at_utc and response_received_at_utc are caller-supplied; a future private client must bind them to the actual request/response. The output remains quote_receipt_eligible_for_evaluation=false until that exists.
 - source_receipt must be the per-match receipt from verify_private_capture_bundle() and must already have been verified against its private bundle. This module re-hashes the canonical receipt object but does not independently re-hash the historical source bytes.
 - The target fixture identity must be supplied from a separately checked schedule record. The API response is matched against it.
 - It returns all complete 1X2 snapshots after source capture. It does not choose a bookmaker, aggregate a market consensus, compute fair probabilities, or make a forecast. That selection rule must be frozen separately before evaluation.
