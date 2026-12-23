@@ -35,3 +35,12 @@ A 30-event quote cohort would cost 300 credits at the published 10-credit rate. 
 - Synthetic offline tests only. No StrikerAPI request, API key, credit spend, The Odds API call, Supabase access/write/DDL, target outcome read, model inference, training, production .pkl change, original feature/weight/lambda/gate change, schedule change or merge.
 
 HUMAN-MERGE only. This branch is stacked on PR #1245 and must not be merged before its parent chain.
+
+
+## Additional timing and data-quality constraints checked 2026-12-23
+
+- get_line_movement updates hourly for games in the next four days. By default it suppresses a snapshot identical to the previous one but keeps the latest; the validator accepts only the timestamps actually returned and never invents an hourly quote.
+- For a strict scheduled-start cut, require captured_at < scheduled kickoff. Do not rely only on is_pregame, because the provider says that can remain true for a capture made shortly after the scheduled start. A final line with captured_at=null is not a point-in-time quote.
+- Free credits refresh monthly and do not stack or roll over. The account must remain open while a product is serving users from stored data. Private research/model training is allowed on the free plan, but raw/bulk odds export or redistribution is prohibited.
+- Provider data is best-effort and may be wrong, late, incomplete, duplicated or changed after the fact. Match stats are refreshed after full time and records may be overwritten. Immutable capture plus SHA is therefore necessary; it does not make the provider's underlying data infallible. The public timing page mentions a post-match change log for team/player counting stats, but exact team-stat revision retrieval and field-level coverage remain unverified.
+- The 881-credit estimate is not a guarantee of completeness or a live measurement. It assumes the 115-match synthetic history planner and one 10-credit line-movement call for each of 30 target events. No calls were made.
