@@ -43,3 +43,17 @@ written to a GitHub Actions artifact. The API key is never persisted.
 The original MARKET_ANCHOR_1X2_V2 candidate SHA, 19-feature contract, 20x2
 weights, active_lambda=0, shadow_lambda=1, frozen gates and production artifacts
 are unchanged. No target outcomes are read.
+
+
+## Transport metadata fail-closed hardening
+
+The HTTP capture client now requires `response.url` to be present as a string
+and exactly equal to the fixed StrikerAPI endpoint. It also requires
+`response.history` to be an explicit empty list or tuple. Missing URL/history,
+a null history, or a non-sequence history is rejected before the response body
+is parsed or persisted. This is defense-in-depth around the prepared-request,
+HTTP 200 and no-redirect checks; it does not change the unverified local-clock
+status or evaluation eligibility.
+
+Offline regressions cover missing URL, missing history, malformed history,
+redirects, and cleanup of the reserved private bundle on rejection.
