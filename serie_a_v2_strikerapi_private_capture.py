@@ -1,0 +1,403 @@
+"""Manual-only private local capture for the frozen V2 StrikerAPI source candidate.
+
+No network call is made unless the caller explicitly supplies a session and API key.
+The exact request/response bodies are retained only in an owner-only directory outside
+the repository/workspace. Nothing is uploaded, committed, sent to Supabase, or logged.
+The validator remains authoritative for the frozen feature-compatibility HOLD.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import stat
+from datetime import datetime, timezone
+from typing import Any, Callable, Mapping
+
+from serie_a_v2_strikerapi_prequote_validator import (
+    validate_strikerapi_prequote_batch_exchange,
+)
+
+API_URL = "https://mcp.strikerapi.com/v1/get_game"
+API_PATH = "/v1/get_game"
+SCHEMA_VERSION = "SERIE_A_V2_STRIKERAPI_PRIVATE_CAPTURE_V1"
+MAX_REQUEST_BYTES = 8_192
+MAX_RESPONSE_BYTES = 4_000_000
+READ_CHUNK_BYTES = 64 * 1024
+REQUEST_TIMEOUT = (5, 30)
+
+
+class PrivateCaptureError(ValueError):
+    """Raised when a capture cannot be safely and privately attested."""
+
+
+def _canonical_json(value: Any) -> bytes:
+    try:
+        return json.dumps(
+            value,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        ).encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise PrivateCaptureError("capture metadata is not canonical JSON") from exc
+
+
+def _sha256(payload: bytes) -> str:
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _utc(value: Any, label: str) -> datetime:
+    if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
+        raise PrivateCaptureError(f"{label} must be a timezone-aware datetime")
+    return value.astimezone(timezone.utc)
+
+
+def _clock_now(clock: Callable[[], datetime]) -> datetime:
+    return _utc(clock(), "capture clock")
+
+
+def _safe_private_directory(path: str | Path) -> Path:
+    raw = Path(path).expanduser()
+    if raw.exists() and raw.is_symlink():
+        raise PrivateCaptureError("private capture directory must not be a symlink")
+    try:
+        raw.mkdir(parents=True, exist_ok=True, mode=0o700)
+    except OSError as exc:
+        raise PrivateCaptureError("cannot create private capture directory") from exc
+    if raw.is_symlink() or not raw.is_dir():
+        raise PrivateCaptureError("private capture path must be a real directory")
+    resolved = raw.resolve()
+    repo_root = Path(__file__).resolve().parent
+    if resolved == repo_root or repo_root in resolved.parents:
+        raise PrivateCaptureError("raw provider captures must be stored outside the repository")
+    workspace = os.environ.get("GITHUB_WORKSPACE")
+    if workspace:
+        workspace_path = Path(workspace).resolve()
+        if resolved == workspace_path or workspace_path in resolved.parents:
+            raise PrivateCaptureError("raw provider captures must be stored outside GITHUB_WORKSPACE")
+    try:
+        os.chmod(resolved, 0o700)
+        mode = stat.S_IMODE(resolved.stat().st_mode)
+    except OSError as exc:
+        raise PrivateCaptureError("cannot enforce owner-only capture directory permissions") from exc
+    if mode & 0o077:
+        raise PrivateCaptureError("private capture directory is accessible to group or other users")
+    return resolved
+
+
+def _normalize_game_ids(game_ids: Any) -> list[str]:
+    if isinstance(game_ids, (str, bytes)) or not isinstance(game_ids, (list, tuple)):
+        raise PrivateCaptureError("game_ids must be a list or tuple of 1 to 10 ids")
+    if not 1 <= len(game_ids) <= 10:
+        raise PrivateCaptureError("get_game capture must contain 1 to 10 game ids")
+    normalized: list[str] = []
+    for value in game_ids:
+        if isinstance(value, bool) or not isinstance(value, (str, int)):
+            raise PrivateCaptureError("game_ids must contain non-empty string or integer ids")
+        item = str(value).strip()
+        if not item:
+            raise PrivateCaptureError("game_ids must contain non-empty ids")
+        normalized.append(item)
+    if len(set(normalized)) != len(normalized):
+        raise PrivateCaptureError("game_ids contains duplicates")
+    return normalized
+
+
+def _normalize_expected_games(
+    expected_games: Mapping[str, Mapping[str, Any]],
+    game_ids: list[str],
+) -> dict[str, dict[str, Any]]:
+    if not isinstance(expected_games, Mapping):
+        raise PrivateCaptureError("expected_games must be a mapping")
+    normalized: dict[str, dict[str, Any]] = {}
+    for raw_id, raw_metadata in expected_games.items():
+        game_id = str(raw_id).strip()
+        if not game_id or game_id in normalized or not isinstance(raw_metadata, Mapping):
+            raise PrivateCaptureError("expected_games contains an invalid identity or metadata row")
+        metadata = dict(raw_metadata)
+        for key in ("quote_time_utc", "target_kickoff_utc"):
+            value = metadata.get(key)
+            if isinstance(value, datetime):
+                metadata[key] = _utc(value, key).isoformat()
+        normalized[game_id] = metadata
+    if set(normalized) != set(game_ids):
+        raise PrivateCaptureError("expected_games ids must exactly match game_ids")
+    return normalized
+
+
+def _header(headers: Mapping[str, Any], name: str) -> str:
+    for key, value in headers.items():
+        if str(key).casefold() == name.casefold():
+            return str(value).strip()
+    return ""
+
+
+def _read_exact_json_body(response: Any, *, max_bytes: int) -> bytes:
+    status = getattr(response, "status_code", None)
+    if status != 200 or 300 <= int(status or 0) < 400:
+        raise PrivateCaptureError("StrikerAPI response must be HTTP 200 without redirects")
+    if getattr(response, "history", None):
+        raise PrivateCaptureError("StrikerAPI redirects are forbidden")
+    response_url = getattr(response, "url", API_URL)
+    if response_url and response_url != API_URL:
+        raise PrivateCaptureError("response URL differs from the fixed StrikerAPI endpoint")
+    headers = getattr(response, "headers", {})
+    if not isinstance(headers, Mapping):
+        raise PrivateCaptureError("response headers are malformed")
+    content_type = _header(headers, "content-type").split(";", 1)[0].strip().casefold()
+    if content_type != "application/json":
+        raise PrivateCaptureError("StrikerAPI response Content-Type must be application/json")
+    content_encoding = _header(headers, "content-encoding").casefold()
+    if content_encoding not in ("", "identity"):
+        raise PrivateCaptureError("compressed responses are rejected so the saved body SHA is unambiguous")
+    length_text = _header(headers, "content-length")
+    expected_length: int | None = None
+    if length_text:
+        if not length_text.isdigit():
+            raise PrivateCaptureError("response Content-Length is invalid")
+        expected_length = int(length_text)
+        if expected_length <= 0 or expected_length > max_bytes:
+            raise PrivateCaptureError("response Content-Length is empty or exceeds the size limit")
+
+    raw = getattr(response, "raw", None)
+    reader = getattr(raw, "read", None)
+    if not callable(reader):
+        raise PrivateCaptureError("response does not expose a raw body reader")
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        try:
+            chunk = reader(READ_CHUNK_BYTES, decode_content=False)
+        except TypeError:
+            chunk = reader(READ_CHUNK_BYTES)
+        if not chunk:
+            break
+        if not isinstance(chunk, (bytes, bytearray)):
+            raise PrivateCaptureError("response body reader returned non-bytes")
+        chunk = bytes(chunk)
+        total += len(chunk)
+        if total > max_bytes:
+            raise PrivateCaptureError("response body exceeds the fixed size limit")
+        chunks.append(chunk)
+    body = b"".join(chunks)
+    if not body:
+        raise PrivateCaptureError("StrikerAPI response body is empty")
+    if expected_length is not None and len(body) != expected_length:
+        raise PrivateCaptureError("response Content-Length does not match received body bytes")
+    return body
+
+
+def _write_once(path: Path, payload: bytes) -> None:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    flags |= getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags, 0o600)
+    except OSError as exc:
+        raise PrivateCaptureError(f"refusing to overwrite or follow a capture file: {path.name}") from exc
+    try:
+        view = memoryview(payload)
+        while view:
+            written = os.write(fd, view)
+            if written <= 0:
+                raise PrivateCaptureError("short write while persisting private capture")
+            view = view[written:]
+        os.fsync(fd)
+        try:
+            os.fchmod(fd, 0o400)
+        except (AttributeError, OSError):
+            os.chmod(path, 0o400)
+    finally:
+        os.close(fd)
+
+
+def _expected_games_from_manifest(value: Any) -> dict[str, dict[str, Any]]:
+    if not isinstance(value, dict) or not value:
+        raise PrivateCaptureError("manifest expected_games is missing")
+    return value
+
+
+def verify_private_capture_bundle(bundle_path: str | Path) -> dict[str, str]:
+    """Re-hash and re-run the offline validator against a private local bundle."""
+    bundle = Path(bundle_path).expanduser()
+    if bundle.is_symlink() or not bundle.is_dir():
+        raise PrivateCaptureError("capture bundle must be a real directory")
+    bundle = bundle.resolve()
+    repo_root = Path(__file__).resolve().parent
+    if bundle == repo_root or repo_root in bundle.parents:
+        raise PrivateCaptureError("capture bundle must remain outside the repository")
+    workspace = os.environ.get("GITHUB_WORKSPACE")
+    if workspace:
+        workspace_path = Path(workspace).resolve()
+        if bundle == workspace_path or workspace_path in bundle.parents:
+            raise PrivateCaptureError("capture bundle must remain outside GITHUB_WORKSPACE")
+
+    try:
+        manifest_bytes = (bundle / "manifest.json").read_bytes()
+        manifest = json.loads(manifest_bytes.decode("utf-8"))
+        request_body = (bundle / "request.json").read_bytes()
+        response_body = (bundle / "response.bin").read_bytes()
+        validated_bytes = (bundle / "validated.json").read_bytes()
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise PrivateCaptureError("private capture bundle is incomplete or unreadable") from exc
+    if not isinstance(manifest, dict) or manifest.get("schema_version") != SCHEMA_VERSION:
+        raise PrivateCaptureError("unsupported private capture manifest")
+    request_sha = _sha256(request_body)
+    response_sha = _sha256(response_body)
+    validated_sha = _sha256(validated_bytes)
+    if request_sha != manifest.get("request_body_sha256"):
+        raise PrivateCaptureError("private request body SHA-256 mismatch")
+    if response_sha != manifest.get("response_body_sha256"):
+        raise PrivateCaptureError("private response body SHA-256 mismatch")
+    if validated_sha != manifest.get("validated_projection_sha256"):
+        raise PrivateCaptureError("validated projection SHA-256 mismatch")
+    if _sha256(manifest_bytes) != manifest.get("manifest_sha256"):
+        raise PrivateCaptureError("private manifest SHA-256 mismatch")
+
+    expected_games = _expected_games_from_manifest(manifest.get("expected_games"))
+    result = validate_strikerapi_prequote_batch_exchange(
+        request_body,
+        response_body,
+        expected_request_sha256=request_sha,
+        expected_response_sha256=response_sha,
+        request_method=manifest.get("request_method"),
+        request_path=manifest.get("request_path"),
+        request_started_at_utc=manifest.get("request_started_at_utc"),
+        response_received_at_utc=manifest.get("response_received_at_utc"),
+        expected_games=expected_games,
+    )
+    if _canonical_json(result) != validated_bytes:
+        raise PrivateCaptureError("stored validated projection differs from fresh offline validation")
+    return {
+        "manifest_sha256": _sha256(manifest_bytes),
+        "request_body_sha256": request_sha,
+        "response_body_sha256": response_sha,
+        "validated_projection_sha256": validated_sha,
+    }
+
+
+def capture_strikerapi_prequote_batch(
+    game_ids: list[str | int] | tuple[str | int, ...],
+    *,
+    expected_games: Mapping[str, Mapping[str, Any]],
+    api_key: str,
+    private_dir: str | Path,
+    session: Any,
+    clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+) -> dict[str, Any]:
+    """Make one explicit POST, validate it, and save a write-once private bundle.
+
+    This function is deliberately not called by any workflow. Callers must
+    explicitly supply an API key, HTTP session, quote/kickoff metadata and a
+    private directory outside the repository and GitHub workspace.
+    """
+    if not isinstance(api_key, str) or not api_key.strip():
+        raise PrivateCaptureError("an explicit non-empty StrikerAPI API key is required")
+    if not callable(getattr(session, "post", None)):
+        raise PrivateCaptureError("an explicit HTTP session with post() is required")
+    private_root = _safe_private_directory(private_dir)
+    ids = _normalize_game_ids(game_ids)
+    expected = _normalize_expected_games(expected_games, ids)
+    request_body = _canonical_json({"game_ids": ids, "league": "seriea"})
+    if len(request_body) > MAX_REQUEST_BYTES:
+        raise PrivateCaptureError("request body exceeds the fixed size limit")
+    request_sha = _sha256(request_body)
+    request_started = _clock_now(clock)
+    stamp = request_started.strftime("%Y%m%dT%H%M%S%fZ")
+    bundle = private_root / f"strikerapi-get-game-{stamp}-{request_sha[:12]}"
+    try:
+        bundle.mkdir(mode=0o700)
+    except FileExistsError as exc:
+        raise PrivateCaptureError("a capture bundle already exists for this request timestamp") from exc
+    except OSError as exc:
+        raise PrivateCaptureError("cannot reserve a private capture bundle") from exc
+
+    response = None
+    try:
+        response = session.post(
+            API_URL,
+            data=request_body,
+            headers={
+                "x-api-key": api_key,
+                "content-type": "application/json",
+                "accept": "application/json",
+            },
+            timeout=REQUEST_TIMEOUT,
+            allow_redirects=False,
+            stream=True,
+        )
+        response_body = _read_exact_json_body(response, max_bytes=MAX_RESPONSE_BYTES)
+        response_received = _clock_now(clock)
+        response_sha = _sha256(response_body)
+        validated = validate_strikerapi_prequote_batch_exchange(
+            request_body,
+            response_body,
+            expected_request_sha256=request_sha,
+            expected_response_sha256=response_sha,
+            request_method="POST",
+            request_path=API_PATH,
+            request_started_at_utc=request_started,
+            response_received_at_utc=response_received,
+            expected_games=expected,
+        )
+        validated_bytes = _canonical_json(validated)
+        manifest = {
+            "schema_version": SCHEMA_VERSION,
+            "provider": "StrikerAPI",
+            "endpoint": API_URL,
+            "request_method": "POST",
+            "request_path": API_PATH,
+            "request_started_at_utc": request_started.isoformat(),
+            "response_received_at_utc": response_received.isoformat(),
+            "request_body_sha256": request_sha,
+            "response_body_sha256": response_sha,
+            "validated_projection_sha256": _sha256(validated_bytes),
+            "expected_games": expected,
+            "files": {
+                "request": "request.json",
+                "response": "response.bin",
+                "validated_projection": "validated.json",
+            },
+            "privacy": {
+                "visibility": "owner-only-local-directory",
+                "raw_response_retained": True,
+                "raw_response_uploaded": False,
+                "api_key_persisted": False,
+                "odds_used_for_features": False,
+            },
+        }
+        manifest_without_hash = _canonical_json(manifest)
+        manifest["manifest_sha256"] = _sha256(manifest_without_hash)
+        manifest_bytes = _canonical_json(manifest)
+
+        _write_once(bundle / "request.json", request_body)
+        _write_once(bundle / "response.bin", response_body)
+        _write_once(bundle / "validated.json", validated_bytes)
+        _write_once(bundle / "manifest.json", manifest_bytes)
+        digests = verify_private_capture_bundle(bundle)
+        try:
+            os.chmod(bundle, 0o500)
+        except OSError as exc:
+            raise PrivateCaptureError("cannot make completed capture bundle read-only") from exc
+        return {
+            **validated,
+            "private_capture": {
+                "bundle_path": str(bundle),
+                "storage": "owner-only-local-write-once",
+                **digests,
+            },
+        }
+    except Exception:
+        try:
+            os.chmod(bundle, 0o700)
+            shutil.rmtree(bundle)
+        except OSError:
+            pass
+        raise
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
