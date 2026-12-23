@@ -14,7 +14,7 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 
 import pandas as pd
 import requests
@@ -27,7 +27,7 @@ from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes, fetch_
 
 REPOSITORY = "MaksimBlud/football-ai"
 WORKFLOW_PATH = ".github/workflows/serie-a-v2-current-form-source-capture.yml"
-SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V1"
+SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V2"
 CURRENT_CODE = SERIE_A_RUNTIME_CONFIG.finished_results_source.season_code
 CURRENT_SEASON = SERIE_A_RUNTIME_CONFIG.finished_results_source.season
 CURRENT_URL = f"{PUBLIC_BASE}/{CURRENT_CODE}/{SERIE_A_RUNTIME_CONFIG.finished_results_source.competition_code}.csv"
@@ -51,14 +51,36 @@ def _canonical_team(value: Any) -> str:
     return V2_ONLY_ALIASES.get(known, known)
 
 
-def count_unique_completed_primary_events(
+def _fixture_identity_hash(match_date: date, home: str, away: str) -> str:
+    payload = json.dumps(
+        [match_date.isoformat(), home, away],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def fixture_identity_set_sha256(identity_hashes: Iterable[str]) -> str:
+    """Hash a sorted, unique set of per-fixture SHA-256 identities."""
+    values = tuple(sorted(identity_hashes))
+    if (len(values) != len(set(values))
+            or any(not isinstance(value, str) or len(value) != 64
+                   or any(char not in "0123456789abcdef" for char in value)
+                   for value in values)):
+        raise ValueError("fixture identity hash set is malformed or duplicated")
+    return hashlib.sha256("\n".join(values).encode("ascii")).hexdigest()
+
+
+def completed_primary_fixture_identity_hashes(
     rows: list[Mapping[str, Any]], *, before_date: date
-) -> int:
-    """Count fixture identities only; never request or inspect goal/result fields."""
-    unique: set[tuple[str, str, str]] = set()
+) -> tuple[str, ...]:
+    """Hash only completed fixture date/team identities; never inspect outcomes."""
+    unique: set[str] = set()
     for row in rows:
         match_date = row.get("match_date")
-        if isinstance(match_date, date):
+        if isinstance(match_date, datetime):
+            parsed_date = match_date.date()
+        elif isinstance(match_date, date):
             parsed_date = match_date
         elif isinstance(match_date, str):
             try:
@@ -73,12 +95,20 @@ def count_unique_completed_primary_events(
         away = _canonical_team(row.get("away_team"))
         if home == away:
             raise ValueError("invalid primary event identity in gate metadata")
-        unique.add((parsed_date.isoformat(), home, away))
-    return len(unique)
+        unique.add(_fixture_identity_hash(parsed_date, home, away))
+    return tuple(sorted(unique))
 
 
-def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
-    """Read only event date/team metadata; no goals, result or settlement columns."""
+def count_unique_completed_primary_events(
+    rows: list[Mapping[str, Any]], *, before_date: date
+) -> int:
+    return len(completed_primary_fixture_identity_hashes(rows, before_date=before_date))
+
+
+def read_completed_primary_fixture_identity_hashes(
+    client: Any, *, now: datetime
+) -> tuple[str, ...]:
+    """Read and hash only fixture identity metadata; never select result columns."""
     if now.tzinfo is None:
         raise ValueError("feature-source gate clock must be timezone-aware")
     cutoff = now.astimezone(timezone.utc).date().isoformat()
@@ -105,7 +135,13 @@ def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
         start += page_size
         if start > 10000:
             raise ValueError("Supabase feature-source gate pagination exceeded safety bound")
-    return count_unique_completed_primary_events(rows, before_date=now.astimezone(timezone.utc).date())
+    return completed_primary_fixture_identity_hashes(
+        rows, before_date=now.astimezone(timezone.utc).date()
+    )
+
+
+def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
+    return len(read_completed_primary_fixture_identity_hashes(client, now=now))
 
 
 def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[pd.DataFrame, int]:
@@ -165,6 +201,28 @@ def validate_current_season_csv(raw: bytes, *, captured_at: datetime) -> tuple[p
     return result, len(frame) - len(completed)
 
 
+def current_season_fixture_identity_hashes(frame: pd.DataFrame) -> tuple[str, ...]:
+    """Hash completed current-season fixture identities from date/team columns only."""
+    required = {"Date", "HomeTeam", "AwayTeam"}
+    if not required.issubset(frame.columns):
+        raise ValueError("current-season source lacks fixture identity columns")
+    hashes = []
+    for raw_date, raw_home, raw_away in frame.loc[:, ["Date", "HomeTeam", "AwayTeam"]].itertuples(
+        index=False, name=None
+    ):
+        parsed_date = pd.to_datetime(
+            raw_date, dayfirst=True, format="mixed", errors="raise"
+        ).date()
+        home = _canonical_team(raw_home)
+        away = _canonical_team(raw_away)
+        if home == away:
+            raise ValueError("current-season source has identical canonical teams")
+        hashes.append(_fixture_identity_hash(parsed_date, home, away))
+    if len(hashes) != len(set(hashes)):
+        raise ValueError("current-season source has duplicate fixture identity hashes")
+    return tuple(sorted(hashes))
+
+
 def capture_source_archive(
     *,
     output_dir: Path,
@@ -178,7 +236,8 @@ def capture_source_archive(
     if now.tzinfo is None:
         raise ValueError("source capture clock must be timezone-aware")
     at = now.astimezone(timezone.utc)
-    gate_count = read_completed_primary_event_count(client, now=at)
+    gate_identity_hashes = read_completed_primary_fixture_identity_hashes(client, now=at)
+    gate_count = len(gate_identity_hashes)
     if gate_count < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:
         raise RuntimeError(
             "current-form feature-source gate closed: "
@@ -194,6 +253,13 @@ def capture_source_archive(
     raw = response.content
     observed_at = clock().astimezone(timezone.utc)
     current_rows, excluded_rows = validate_current_season_csv(raw, captured_at=observed_at)
+    source_identity_hashes = current_season_fixture_identity_hashes(current_rows)
+    missing_gate_identities = set(gate_identity_hashes) - set(source_identity_hashes)
+    if missing_gate_identities:
+        raise RuntimeError(
+            "current-season source is missing "
+            f"{len(missing_gate_identities)} completed fixture identities from the metadata gate"
+        )
     if len(current_rows) < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:
         raise RuntimeError(
             "public current-season source has fewer completed prior-day matches than the feature-source gate"
@@ -208,6 +274,8 @@ def capture_source_archive(
         "csv_sha256": hashlib.sha256(raw).hexdigest(),
         "source_observed_at_utc": observed_at.isoformat(),
         "completed_source_rows": len(current_rows),
+        "fixture_identity_count": len(source_identity_hashes),
+        "fixture_identity_set_sha256": fixture_identity_set_sha256(source_identity_hashes),
         "total_source_rows": int(pd.read_csv(BytesIO(raw), low_memory=False).shape[0]),
         "excluded_incomplete_or_same_day_rows": excluded_rows,
     }]
@@ -232,6 +300,9 @@ def capture_source_archive(
         "current_season_source_sha256": hashlib.sha256(raw).hexdigest(),
         "current_season_source_observed_at_utc": observed_at.isoformat(),
         "current_season_completed_prior_day_rows": len(current_rows),
+        "current_season_source_identity_count": len(source_identity_hashes),
+        "current_season_source_identity_sha256": fixture_identity_set_sha256(source_identity_hashes),
+        "current_season_source_contains_all_gate_identities": True,
         "current_season_total_csv_rows": audits[-1]["total_source_rows"],
         "current_season_excluded_incomplete_or_same_day_rows": excluded_rows,
         "feature_source_gate": {
@@ -240,6 +311,10 @@ def capture_source_archive(
             "season": CURRENT_SEASON,
             "minimum_completed_primary_events": MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
             "observed_completed_primary_events": gate_count,
+            "completed_fixture_identity_count": gate_count,
+            "completed_fixture_identity_hashes": list(gate_identity_hashes),
+            "completed_fixture_identity_sha256": fixture_identity_set_sha256(gate_identity_hashes),
+            "identity_hash_algorithm": "SHA256_JSON_DATE_HOME_AWAY_V1",
             "checked_at_utc": at.isoformat(),
             "metadata_fields_read": ["match_date", "home_team", "away_team"],
             "score_or_result_fields_selected_for_gate": False,
