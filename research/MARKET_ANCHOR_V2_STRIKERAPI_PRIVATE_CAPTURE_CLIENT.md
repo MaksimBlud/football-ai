@@ -44,6 +44,13 @@ workflow uses only a fake in-memory HTTP session.
   is made read-only. verify_private_capture_bundle re-hashes the files and
   reruns the offline validator.
 
+Verification itself is bounded: the manifest is capped at 128 KiB, the request at
+8 KiB, the raw response at 4 MB, and the sanitized projection at 4 MB. It rejects
+symlink/non-regular members, group/world-readable files or directories, and any
+missing or unexpected bundle member before parsing or hashing file contents.
+Reads use no-follow file descriptors, fixed-size chunks and before/after file identity
+checks; the verifier does not call unbounded Path.read_bytes().
+
 The local read-only permissions are not a cloud immutability guarantee. SHA-256
 makes later changes detectable only if the manifest digest is anchored in a
 separate trusted record. Do not describe this local bundle as cryptographically
