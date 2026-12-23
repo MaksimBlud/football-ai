@@ -25,8 +25,19 @@ API_PATH = "/v1/get_game"
 SCHEMA_VERSION = "SERIE_A_V2_STRIKERAPI_PRIVATE_CAPTURE_V1"
 MAX_REQUEST_BYTES = 8_192
 MAX_RESPONSE_BYTES = 4_000_000
+MAX_MANIFEST_BYTES = 128 * 1024
+MAX_VALIDATED_PROJECTION_BYTES = 4_000_000
 READ_CHUNK_BYTES = 64 * 1024
 REQUEST_TIMEOUT = (5, 30)
+EXPECTED_MANIFEST_FILES = {
+    "request": "request.json",
+    "response": "response.bin",
+    "validated_projection": "validated.json",
+}
+EXPECTED_BUNDLE_FILES = {
+    **EXPECTED_MANIFEST_FILES,
+    "manifest": "manifest.json",
+}
 
 
 class PrivateCaptureError(ValueError):
@@ -238,8 +249,67 @@ def _expected_games_from_manifest(value: Any) -> dict[str, dict[str, Any]]:
     return value
 
 
+def _read_private_bundle_file(bundle: Path, filename: str, max_bytes: int) -> bytes:
+    """Read one bounded, owner-only regular file without following symlinks."""
+    if filename not in EXPECTED_BUNDLE_FILES.values():
+        raise PrivateCaptureError("unexpected private capture bundle member")
+    path = bundle / filename
+    try:
+        path_info = path.lstat()
+    except OSError as exc:
+        raise PrivateCaptureError("private capture bundle member is missing or unreadable") from exc
+    if not stat.S_ISREG(path_info.st_mode):
+        raise PrivateCaptureError("private capture bundle members must be regular non-symlink files")
+    if stat.S_IMODE(path_info.st_mode) & 0o077:
+        raise PrivateCaptureError("private capture bundle member is accessible to group or other users")
+
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        fd = os.open(path, flags)
+    except OSError as exc:
+        raise PrivateCaptureError("private capture bundle member cannot be opened safely") from exc
+    try:
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode):
+            raise PrivateCaptureError("private capture bundle members must be regular non-symlink files")
+        if (before.st_dev, before.st_ino) != (path_info.st_dev, path_info.st_ino):
+            raise PrivateCaptureError("private capture bundle member changed during safe open")
+        if stat.S_IMODE(before.st_mode) & 0o077:
+            raise PrivateCaptureError("private capture bundle member is accessible to group or other users")
+        if before.st_size > max_bytes:
+            raise PrivateCaptureError("private capture bundle member exceeds its fixed size limit")
+
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            chunk = os.read(fd, min(READ_CHUNK_BYTES, max_bytes - total + 1))
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                raise PrivateCaptureError("private capture bundle member exceeds its fixed size limit")
+            chunks.append(chunk)
+
+        after = os.fstat(fd)
+        before_identity = (
+            before.st_dev, before.st_ino, before.st_size,
+            getattr(before, "st_mtime_ns", None), getattr(before, "st_ctime_ns", None),
+        )
+        after_identity = (
+            after.st_dev, after.st_ino, after.st_size,
+            getattr(after, "st_mtime_ns", None), getattr(after, "st_ctime_ns", None),
+        )
+        if before_identity != after_identity or total != after.st_size:
+            raise PrivateCaptureError("private capture bundle member changed while being read")
+        return b"".join(chunks)
+    except OSError as exc:
+        raise PrivateCaptureError("private capture bundle member could not be read safely") from exc
+    finally:
+        os.close(fd)
+
+
 def verify_private_capture_bundle(bundle_path: str | Path) -> dict[str, str]:
-    """Re-hash and re-run the offline validator against a private local bundle."""
+    """Boundedly re-hash and re-run validation against a private local bundle."""
     bundle = Path(bundle_path).expanduser()
     if bundle.is_symlink() or not bundle.is_dir():
         raise PrivateCaptureError("capture bundle must be a real directory")
@@ -254,15 +324,29 @@ def verify_private_capture_bundle(bundle_path: str | Path) -> dict[str, str]:
             raise PrivateCaptureError("capture bundle must remain outside GITHUB_WORKSPACE")
 
     try:
-        manifest_bytes = (bundle / "manifest.json").read_bytes()
-        manifest = json.loads(manifest_bytes.decode("utf-8"))
-        request_body = (bundle / "request.json").read_bytes()
-        response_body = (bundle / "response.bin").read_bytes()
-        validated_bytes = (bundle / "validated.json").read_bytes()
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        bundle_mode = stat.S_IMODE(bundle.stat().st_mode)
+        if bundle_mode & 0o077:
+            raise PrivateCaptureError("private capture bundle directory is accessible to group or other users")
+        member_names = {entry.name for entry in bundle.iterdir()}
+    except OSError as exc:
         raise PrivateCaptureError("private capture bundle is incomplete or unreadable") from exc
+    if member_names != set(EXPECTED_BUNDLE_FILES.values()):
+        raise PrivateCaptureError("private capture bundle file inventory is incomplete or unexpected")
+
+    manifest_bytes = _read_private_bundle_file(bundle, "manifest.json", MAX_MANIFEST_BYTES)
+    request_body = _read_private_bundle_file(bundle, "request.json", MAX_REQUEST_BYTES)
+    response_body = _read_private_bundle_file(bundle, "response.bin", MAX_RESPONSE_BYTES)
+    validated_bytes = _read_private_bundle_file(
+        bundle, "validated.json", MAX_VALIDATED_PROJECTION_BYTES
+    )
+    try:
+        manifest = json.loads(manifest_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise PrivateCaptureError("private capture bundle manifest is invalid") from exc
     if not isinstance(manifest, dict) or manifest.get("schema_version") != SCHEMA_VERSION:
         raise PrivateCaptureError("unsupported private capture manifest")
+    if manifest.get("files") != EXPECTED_MANIFEST_FILES:
+        raise PrivateCaptureError("private capture manifest file inventory is not exact")
     request_sha = _sha256(request_body)
     response_sha = _sha256(response_body)
     validated_sha = _sha256(validated_bytes)

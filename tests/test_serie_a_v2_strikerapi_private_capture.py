@@ -438,6 +438,71 @@ class PrivateCaptureClientTests(unittest.TestCase):
             with self.assertRaisesRegex(capture.PrivateCaptureError, "response body SHA-256 mismatch"):
                 capture.verify_private_capture_bundle(bundle)
 
+    def test_verify_rejects_oversized_manifest_before_json_parse(self):
+        with tempfile.TemporaryDirectory() as temp:
+            result = self.capture(Path(temp) / "private")
+            bundle = Path(result["private_capture"]["bundle_path"])
+            os.chmod(bundle, 0o700)
+            manifest_path = bundle / "manifest.json"
+            manifest_path.chmod(0o600)
+            with manifest_path.open("ab") as handle:
+                handle.truncate(capture.MAX_MANIFEST_BYTES + 1)
+            with self.assertRaisesRegex(
+                capture.PrivateCaptureError, "exceeds its fixed size limit"
+            ):
+                capture.verify_private_capture_bundle(bundle)
+
+    def test_verify_rejects_oversized_response_before_hashing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            result = self.capture(Path(temp) / "private")
+            bundle = Path(result["private_capture"]["bundle_path"])
+            os.chmod(bundle, 0o700)
+            response_path = bundle / "response.bin"
+            response_path.chmod(0o600)
+            with response_path.open("r+b") as handle:
+                handle.truncate(capture.MAX_RESPONSE_BYTES + 1)
+            with self.assertRaisesRegex(
+                capture.PrivateCaptureError, "exceeds its fixed size limit"
+            ):
+                capture.verify_private_capture_bundle(bundle)
+
+    def test_verify_rejects_symlink_bundle_member_without_following_it(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            result = self.capture(root / "private")
+            bundle = Path(result["private_capture"]["bundle_path"])
+            os.chmod(bundle, 0o700)
+            outside = root / "outside.bin"
+            outside.write_bytes(b"must-not-be-read")
+            response_path = bundle / "response.bin"
+            response_path.unlink()
+            response_path.symlink_to(outside)
+            with self.assertRaisesRegex(
+                capture.PrivateCaptureError, "regular non-symlink files"
+            ):
+                capture.verify_private_capture_bundle(bundle)
+
+    def test_verify_rejects_unexpected_bundle_member(self):
+        with tempfile.TemporaryDirectory() as temp:
+            result = self.capture(Path(temp) / "private")
+            bundle = Path(result["private_capture"]["bundle_path"])
+            os.chmod(bundle, 0o700)
+            (bundle / "unexpected.txt").write_text("extra", encoding="utf-8")
+            with self.assertRaisesRegex(
+                capture.PrivateCaptureError, "file inventory is incomplete or unexpected"
+            ):
+                capture.verify_private_capture_bundle(bundle)
+
+    def test_verify_rejects_group_world_accessible_bundle_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            result = self.capture(Path(temp) / "private")
+            bundle = Path(result["private_capture"]["bundle_path"])
+            os.chmod(bundle, 0o755)
+            with self.assertRaisesRegex(
+                capture.PrivateCaptureError, "directory is accessible to group or other"
+            ):
+                capture.verify_private_capture_bundle(bundle)
+
     def test_capture_workflow_has_no_live_credentials_network_or_artifact_upload(self):
         workflow_path = (
             Path(__file__).resolve().parents[1]
