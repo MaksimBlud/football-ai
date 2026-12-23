@@ -64,12 +64,6 @@ def _safe_private_directory(path: str | Path) -> Path:
     raw = Path(path).expanduser()
     if raw.exists() and raw.is_symlink():
         raise PrivateCaptureError("private capture directory must not be a symlink")
-    try:
-        raw.mkdir(parents=True, exist_ok=True, mode=0o700)
-    except OSError as exc:
-        raise PrivateCaptureError("cannot create private capture directory") from exc
-    if raw.is_symlink() or not raw.is_dir():
-        raise PrivateCaptureError("private capture path must be a real directory")
     resolved = raw.resolve()
     repo_root = Path(__file__).resolve().parent
     if resolved == repo_root or repo_root in resolved.parents:
@@ -80,14 +74,18 @@ def _safe_private_directory(path: str | Path) -> Path:
         if resolved == workspace_path or workspace_path in resolved.parents:
             raise PrivateCaptureError("raw provider captures must be stored outside GITHUB_WORKSPACE")
     try:
-        os.chmod(resolved, 0o700)
+        resolved.mkdir(parents=True, exist_ok=True, mode=0o700)
+    except OSError as exc:
+        raise PrivateCaptureError("cannot create private capture directory") from exc
+    if resolved.is_symlink() or not resolved.is_dir():
+        raise PrivateCaptureError("private capture path must be a real directory")
+    try:
         mode = stat.S_IMODE(resolved.stat().st_mode)
     except OSError as exc:
-        raise PrivateCaptureError("cannot enforce owner-only capture directory permissions") from exc
+        raise PrivateCaptureError("cannot inspect private capture directory permissions") from exc
     if mode & 0o077:
         raise PrivateCaptureError("private capture directory is accessible to group or other users")
     return resolved
-
 
 def _normalize_game_ids(game_ids: Any) -> list[str]:
     if isinstance(game_ids, (str, bytes)) or not isinstance(game_ids, (list, tuple)):
@@ -254,7 +252,9 @@ def verify_private_capture_bundle(bundle_path: str | Path) -> dict[str, str]:
         raise PrivateCaptureError("private response body SHA-256 mismatch")
     if validated_sha != manifest.get("validated_projection_sha256"):
         raise PrivateCaptureError("validated projection SHA-256 mismatch")
-    if _sha256(manifest_bytes) != manifest.get("manifest_sha256"):
+    manifest_without_hash = dict(manifest)
+    recorded_manifest_sha = manifest_without_hash.pop("manifest_sha256", None)
+    if _sha256(_canonical_json(manifest_without_hash)) != recorded_manifest_sha:
         raise PrivateCaptureError("private manifest SHA-256 mismatch")
 
     expected_games = _expected_games_from_manifest(manifest.get("expected_games"))
