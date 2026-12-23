@@ -75,3 +75,19 @@ The frozen as-of manifest requires all nine source columns to be present, numeri
 The validator now fails closed if any required team-stat field is null/missing, requires both game scores, checks those scores against the two `team_stats.goals` values, and checks `game.result` against the same H/D/A outcome before deriving points. These score/result fields are used only for consistency checks and remain excluded from the sanitized output. No feature definition, feature order, weight, scaler, imputer or candidate artifact was changed.
 
 The provider's field-level semantics for `yellow_cards` and `red_cards` are still not documented well enough to establish equivalence to Football-Data `HY/AY` and `HR/AR`. The validator proves structural completeness and score/result consistency, not cross-provider statistical equivalence. Capture and model inference remain HOLD.
+## Grouped get_game batch envelope — offline validation only
+
+The current official get_game prose and OpenAPI contract both document game_ids as an alternative to game_id, with 1–10 IDs per request. The grouped response exposes data.games[], game_count and not_found; IDs not held are listed under not_found and are not charged. Each held match still costs the single-match 5 credits, so batching reduces HTTP request count but not per-match credits. Sources: https://strikerapi.com/docs/get-game and https://mcp.strikerapi.com/openapi.json.
+
+validate_strikerapi_prequote_batch is an offline envelope validator layered over the existing single-match validator. It requires 1–10 unique requested IDs, explicit request_league="seriea", exact equality between requested and expected identity IDs, exactly one returned games[] item per requested ID, no unexpected or duplicate IDs, an empty not_found array when present, and a matching game_count when present. Every returned item is passed through the existing full score/result/stat completeness and per-target source-before-quote checks. One invalid or missing item rejects the entire batch.
+
+The raw batch transport bytes are SHA-256 checked before JSON parsing. The exact batch SHA is attached to every per-match receipt as raw_response_sha256 and source_batch_sha256. Each extracted games[] item also receives a separately labelled canonical-JSON digest (source_item_canonical_sha256); that digest is explicitly not represented as a raw transport hash. Per-match quote and target-kickoff timestamps remain independent, while the capture timestamp is shared by the batch.
+
+The OpenAPI response types each games[] item generically. The implementation therefore assumes each item has the documented single-match shape (game plus team_stats and optional provider fields); any other shape fails closed. No real batch response has been obtained or tested. Tests use synthetic fixtures only. No API request, key use, download or credit spend occurred, and this code does not provision private storage.
+
+### Revision-history discrepancy — unresolved
+
+The current Data Timing and Rights page says the provider records post-match changes to player and team counting stats, while the get_game_revisions endpoint page still describes final score/status revisions. The current OpenAPI response includes stat_changes[] with scope values player and team, but its request selector documents game_id and player_id and does not clearly specify how team-scope changes are retrieved. Sources: https://strikerapi.com/docs/timing-and-rights, https://strikerapi.com/docs/get-game-revisions, https://mcp.strikerapi.com/openapi.json.
+
+Until the provider clarifies the request semantics and team-stat coverage, do not treat get_game_revisions as a complete substitute for a raw pre-quote capture. The existing source-before-quote and private immutable-storage requirements remain unchanged.
+
