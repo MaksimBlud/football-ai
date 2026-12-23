@@ -258,11 +258,16 @@ def _verify_prepared_request(response: Any, request_body: bytes, api_key: str) -
 def _read_exact_json_body(response: Any) -> bytes:
     if getattr(response, "status_code", None) != 200:
         raise TargetQuoteCaptureError("StrikerAPI response must be HTTP 200 without redirects")
-    if getattr(response, "history", None):
-        raise TargetQuoteCaptureError("StrikerAPI redirects are forbidden")
-    response_url = getattr(response, "url", API_URL)
-    if response_url and response_url != API_URL:
-        raise TargetQuoteCaptureError("response URL differs from the fixed StrikerAPI endpoint")
+    history = getattr(response, "history", None)
+    if not isinstance(history, (list, tuple)) or history:
+        raise TargetQuoteCaptureError(
+            "StrikerAPI redirect history must be an explicit empty sequence"
+        )
+    response_url = getattr(response, "url", None)
+    if not isinstance(response_url, str) or response_url != API_URL:
+        raise TargetQuoteCaptureError(
+            "response URL must exactly match the fixed StrikerAPI endpoint"
+        )
     headers = getattr(response, "headers", {})
     if not isinstance(headers, Mapping):
         raise TargetQuoteCaptureError("response headers are malformed")
