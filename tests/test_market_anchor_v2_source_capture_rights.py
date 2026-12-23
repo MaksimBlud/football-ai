@@ -9,7 +9,7 @@ import market_anchor_v2_artifact_privacy as privacy
 import market_anchor_v2_direct_access as direct_access
 import market_anchor_v2_source_capture_rights as capture_rights
 
-NOW = datetime(2026, 12, 18, 13, 2, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 23, 15, 52, 34, tzinfo=timezone.utc)
 
 
 def _synthetic_capture_grant(
@@ -41,7 +41,7 @@ def _synthetic_capture_grant(
         "max_automated_download_sessions_per_week": 2,
         "download_budget_policy": "TWO_AUTOMATED_SESSIONS_PER_ROLLING_7_DAYS",
         "policy_url": "https://football-data.co.uk/data",
-        "policy_checked_at_utc": "2026-12-18T12:00:00Z",
+        "policy_checked_at_utc": "2026-12-23T15:52:34Z",
         "policy_page_updated_date": page_updated,
         "authorization": {
             "provider_issued": True,
@@ -53,7 +53,7 @@ def _synthetic_capture_grant(
             "evidence_file": evidence.name,
             "evidence_sha256": hashlib.sha256(evidence_bytes).hexdigest(),
             "reviewed_by": "synthetic-test-reviewer",
-            "reviewed_at_utc": "2026-12-18T12:00:00Z",
+            "reviewed_at_utc": "2026-12-23T15:52:34Z",
             "valid_from_utc": valid_from,
             "valid_until_utc": valid_until,
         },
@@ -65,11 +65,11 @@ def _synthetic_capture_grant(
 
 def test_current_provider_manifest_keeps_automated_capture_closed():
     manifest = json.loads(capture_rights.DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
-    assert manifest["policy_page_updated_date"] == "2026-12-18"
-    assert manifest["policy_checked_at_utc"] == "2026-12-19T09:52:15Z"
-    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-18"
-    assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261219.md")
-    assert manifest["fair_use_policy_evidence_file"].endswith("football_data_contact_fair_use_20261219.md")
+    assert manifest["policy_page_updated_date"] == "2026-12-21"
+    assert manifest["policy_checked_at_utc"] == "2026-12-23T15:52:34Z"
+    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-21"
+    assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261223.md")
+    assert manifest["fair_use_policy_evidence_file"].endswith("football_data_contact_fair_use_20261223.md")
     assert manifest["research_source_capture_permitted"] is False
     assert manifest["research_inference_permitted"] is False
     assert manifest["ai_model_training_permitted"] is False
@@ -108,7 +108,7 @@ def test_tampered_capture_permission_evidence_fails_sha_check(tmp_path):
 
 
 def test_policy_page_updated_after_review_fails_closed(tmp_path):
-    path, _ = _synthetic_capture_grant(tmp_path, page_updated="2026-12-19")
+    path, _ = _synthetic_capture_grant(tmp_path, page_updated="2026-12-24")
     with pytest.raises(PermissionError, match="later than policy review"):
         capture_rights.require_personal_research_source_capture_scope(
             path, repo_root=tmp_path, now=NOW
