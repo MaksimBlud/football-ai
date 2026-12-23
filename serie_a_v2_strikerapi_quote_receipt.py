@@ -43,6 +43,20 @@ def _mapping(value: Any, label: str) -> Mapping[str, Any]:
     return value
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject duplicate keys instead of silently accepting parser-dependent JSON."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise StrikerApiQuoteReceiptError(f"response contains duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value: str) -> None:
+    raise StrikerApiQuoteReceiptError(f"response contains non-standard JSON constant: {value}")
+
+
 def _text(value: Any, label: str) -> str:
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         raise StrikerApiQuoteReceiptError(f"{label} must be a non-empty string or integer id")
@@ -100,8 +114,8 @@ def _american_price(value: Any, label: str) -> int | float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise StrikerApiQuoteReceiptError(f"{label} must be a finite non-zero American price")
     number = float(value)
-    if not math.isfinite(number) or number == 0:
-        raise StrikerApiQuoteReceiptError(f"{label} must be a finite non-zero American price")
+    if not math.isfinite(number) or abs(number) < 100:
+        raise StrikerApiQuoteReceiptError(f"{label} must be a finite American moneyline price with absolute value at least 100")
     return value
 
 
@@ -200,7 +214,11 @@ def validate_strikerapi_target_quote_receipt(
         )
 
     try:
-        request_payload = json.loads(request_bytes.decode("utf-8"))
+        request_payload = json.loads(
+            request_bytes.decode("utf-8"),
+            object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_json_constant,
+        )
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise StrikerApiQuoteReceiptError("request body must be valid UTF-8 JSON") from exc
     request_payload = _mapping(request_payload, "request body")
@@ -218,7 +236,11 @@ def validate_strikerapi_target_quote_receipt(
     # exchange; this offline validator never marks its output evaluation-eligible.
     # A late response is discarded without opening target outcome fields.
     try:
-        root = json.loads(response_bytes.decode("utf-8"))
+        root = json.loads(
+            response_bytes.decode("utf-8"),
+            object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_json_constant,
+        )
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise StrikerApiQuoteReceiptError("quote response must be valid UTF-8 JSON") from exc
     root = _mapping(root, "response")
@@ -242,6 +264,7 @@ def validate_strikerapi_target_quote_receipt(
         raise StrikerApiQuoteReceiptError("quote response contains no bookmaker movement")
 
     admitted: list[dict[str, Any]] = []
+    seen_snapshot_keys: set[tuple[str, str]] = set()
     before_source_count = 0
     incomplete_count = 0
     for bookmaker_value, raw_rows in movement.items():
@@ -251,6 +274,12 @@ def validate_strikerapi_target_quote_receipt(
         for index, raw_row in enumerate(raw_rows):
             row = _mapping(raw_row, f"movement.{bookmaker}[{index}]")
             captured = _utc(row.get("captured_at"), f"movement.{bookmaker}[{index}].captured_at")
+            snapshot_key = (bookmaker, captured.isoformat())
+            if snapshot_key in seen_snapshot_keys:
+                raise StrikerApiQuoteReceiptError(
+                    "quote response contains duplicate bookmaker/captured_at snapshots"
+                )
+            seen_snapshot_keys.add(snapshot_key)
             if captured >= kickoff:
                 raise StrikerApiQuoteReceiptError("a quote snapshot is not strictly before kickoff")
             if captured > response_received:
