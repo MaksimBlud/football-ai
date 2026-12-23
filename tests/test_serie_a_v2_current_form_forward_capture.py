@@ -316,7 +316,7 @@ def test_forward_verifier_rejects_source_missing_a_gate_fixture_identity():
     current_item["fixture_identity_count"] = len(changed_hashes)
     current_item["fixture_identity_set_sha256"] = changed_identity_sha
     files[CURRENT_FILENAME] = changed_current
-    files[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\\n").encode()
+    files[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\n").encode()
     bio = BytesIO()
     with zipfile.ZipFile(bio, "w", zipfile.ZIP_DEFLATED) as rebuilt:
         for name, body in files.items():
