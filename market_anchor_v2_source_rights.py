@@ -184,7 +184,7 @@ def require_personal_research_inference_scope(
 ) -> dict:
     """Require the project's conservative clearance for frozen V2 inference.
 
-    The official data page and contact/fair-use page both displayed Updated: 16/12/26; the latter was rechecked on 2026-12-18. The current policy limits free use to private personal/academic research, manual or light twice-weekly access, and excludes commercial or AI data-training projects involving bots/scrapers. The project therefore keeps automated capture, frozen inference and AI training fail-closed pending provider-issued authorization.
+    The official data page and contact/fair-use page both displayed Updated: 21/12/26 when reviewed on 2026-12-23. The current policy limits free use to private personal/academic research, manual or light twice-weekly access, and excludes commercial or AI data-training projects involving bots/scrapers. The project therefore keeps automated capture, frozen inference and AI training fail-closed pending provider-issued authorization.
     This is an internal risk-control decision, not a claim that the provider
     expressly prohibits every form of research inference. Missing clearance
     blocks before network, Supabase, archive, quote, feature, or model access.
