@@ -473,3 +473,87 @@ def validate_strikerapi_prequote_batch(
         },
         "matches": matches,
     }
+def validate_strikerapi_prequote_batch_exchange(
+    raw_request_body: bytes,
+    raw_response: bytes,
+    *,
+    expected_request_sha256: str,
+    expected_response_sha256: str,
+    request_method: str,
+    request_path: str,
+    request_started_at_utc: datetime | str,
+    response_received_at_utc: datetime | str,
+    expected_games: Mapping[str, Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Validate the exact documented POST request envelope and its grouped response.
+
+    This is still an offline validator: method/path/timestamps are supplied by
+    the caller and must later be bound to the actual HTTP client exchange and
+    immutable private artifact metadata.
+    """
+    if not isinstance(raw_request_body, (bytes, bytearray)) or not raw_request_body:
+        raise PrequoteSnapshotError("raw_request_body must be non-empty bytes")
+    request_bytes = bytes(raw_request_body)
+    expected_request_hash = _text(expected_request_sha256, "expected_request_sha256").lower()
+    if re.fullmatch(r"[0-9a-f]{64}", expected_request_hash) is None:
+        raise PrequoteSnapshotError("expected_request_sha256 must be a 64-character hexadecimal SHA-256")
+    actual_request_hash = hashlib.sha256(request_bytes).hexdigest()
+    if actual_request_hash != expected_request_hash:
+        raise PrequoteSnapshotError("raw request body SHA-256 does not match the recorded digest")
+
+    method = _text(request_method, "request_method").upper()
+    if method != "POST":
+        raise PrequoteSnapshotError("get_game request method must be POST")
+    path = _text(request_path, "request_path")
+    if path != "/v1/get_game":
+        raise PrequoteSnapshotError("get_game request path must be exactly /v1/get_game")
+
+    try:
+        request_payload = json.loads(request_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise PrequoteSnapshotError("raw request body must be valid UTF-8 JSON") from exc
+    request_payload = _mapping(request_payload, "request_body")
+    if set(request_payload) != {"game_ids", "league"}:
+        raise PrequoteSnapshotError("get_game batch request body must contain exactly game_ids and league")
+    raw_ids = request_payload["game_ids"]
+    if not isinstance(raw_ids, list) or not 1 <= len(raw_ids) <= 10:
+        raise PrequoteSnapshotError("request body game_ids must be an array of 1 to 10 ids")
+    if any(not isinstance(value, str) or not value.strip() for value in raw_ids):
+        raise PrequoteSnapshotError("request body game_ids must contain non-empty strings")
+    if len(set(raw_ids)) != len(raw_ids):
+        raise PrequoteSnapshotError("request body game_ids contains duplicate ids")
+    raw_league = request_payload["league"]
+    if raw_league != "seriea":
+        raise PrequoteSnapshotError("request body must explicitly set league to seriea")
+
+    request_started = _aware_utc(request_started_at_utc, "request_started_at_utc")
+    response_received = _aware_utc(response_received_at_utc, "response_received_at_utc")
+    if request_started > response_received:
+        raise PrequoteSnapshotError("request_started_at_utc must not be after response_received_at_utc")
+
+    result = validate_strikerapi_prequote_batch(
+        raw_response,
+        expected_sha256=expected_response_sha256,
+        captured_at_utc=response_received,
+        request_game_ids=raw_ids,
+        request_league=raw_league,
+        expected_games=expected_games,
+    )
+    batch_receipt = result["batch_receipt"]
+    batch_receipt.update({
+        "request_method": method,
+        "request_path": path,
+        "request_body_sha256": actual_request_hash,
+        "request_body_sha256_scope": "exact-post-json-request-body-bytes",
+        "request_started_at_utc": request_started.isoformat(),
+        "response_received_at_utc": response_received.isoformat(),
+        "capture_time_source": "response_received_at_utc",
+    })
+    for match in result["matches"].values():
+        receipt = match["source_receipt"]
+        receipt["request_method"] = method
+        receipt["request_path"] = path
+        receipt["request_body_sha256"] = actual_request_hash
+        receipt["request_started_at_utc"] = request_started.isoformat()
+        receipt["response_received_at_utc"] = response_received.isoformat()
+    return result
