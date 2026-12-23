@@ -122,7 +122,10 @@ def validate_strikerapi_target_quote_receipt(
 
     The source receipt must come from verify_private_capture_bundle() and be the
     per-match source_receipt object, not a caller-created timestamp-only record.
-    The actual quote time is taken only from movement[*][*].captured_at.
+    Request/response timestamps are caller-supplied and are not authenticated by
+    this offline module; a private HTTP client must bind them to the real exchange
+    before any receipt can be evaluation-eligible. The actual quote time is taken
+    only from movement[*][*].captured_at.
 
     Snapshots at/before source capture are excluded. Every admitted snapshot must
     be strictly after source capture, no later than response receipt, and strictly
@@ -210,8 +213,10 @@ def validate_strikerapi_target_quote_receipt(
     if request_bytes != _canonical_json(dict(request_payload)):
         raise StrikerApiQuoteReceiptError("request body is not canonical JSON")
 
-    # This guard is deliberately before JSON parsing. A late response is discarded
-    # without opening any target result, score, settlement, or outcome fields.
+    # This guard uses caller-supplied receipt metadata and is deliberately before
+    # JSON parsing. A private HTTP client must bind these times to the actual
+    # exchange; this offline validator never marks its output evaluation-eligible.
+    # A late response is discarded without opening target outcome fields.
     try:
         root = json.loads(response_bytes.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -303,6 +308,9 @@ def validate_strikerapi_target_quote_receipt(
         "source_before_all_admitted_quotes": True,
         "all_admitted_quotes_strictly_pre_kickoff": True,
         "target_outcome_fields_used": False,
+        "network_exchange_timestamp_attestation": "CALLER_SUPPLIED_UNVERIFIED",
+        "source_bundle_verification_required": True,
+        "quote_receipt_eligible_for_evaluation": False,
         "market": "1X2",
         "snapshots": admitted,
     }
