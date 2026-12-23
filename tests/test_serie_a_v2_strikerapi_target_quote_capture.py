@@ -288,8 +288,29 @@ class TargetQuoteCaptureTests(unittest.TestCase):
 
     def test_redirect_is_rejected(self):
         session = self.session(response_kwargs={"history": (object(),)})
-        with self.assertRaisesRegex(capture.TargetQuoteCaptureError, "redirects are forbidden"):
+        with self.assertRaisesRegex(capture.TargetQuoteCaptureError, "redirect history"):
             self.capture(session=session)
+
+    def test_missing_response_url_is_rejected(self):
+        session = self.session(response_kwargs={"url": None})
+        with self.assertRaisesRegex(capture.TargetQuoteCaptureError, "response URL"):
+            self.capture(session=session)
+        self.assertTrue(session.response.closed)
+        self.assertEqual(list((self.root / "private-quotes").iterdir()), [])
+
+    def test_missing_redirect_history_is_rejected(self):
+        session = self.session(response_kwargs={"history": None})
+        with self.assertRaisesRegex(capture.TargetQuoteCaptureError, "redirect history"):
+            self.capture(session=session)
+        self.assertTrue(session.response.closed)
+        self.assertEqual(list((self.root / "private-quotes").iterdir()), [])
+
+    def test_non_sequence_redirect_history_is_rejected(self):
+        session = self.session(response_kwargs={"history": {}})
+        with self.assertRaisesRegex(capture.TargetQuoteCaptureError, "redirect history"):
+            self.capture(session=session)
+        self.assertTrue(session.response.closed)
+        self.assertEqual(list((self.root / "private-quotes").iterdir()), [])
 
     def test_non_json_response_is_rejected(self):
         session = self.session(response_kwargs={"response_headers": {
