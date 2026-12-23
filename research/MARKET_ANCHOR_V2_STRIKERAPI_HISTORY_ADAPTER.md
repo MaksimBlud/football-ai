@@ -49,3 +49,13 @@ proof that the raw response bytes were independently verified.
   eligible for product publication.
 - Tests use synthetic in-memory projections only. No real StrikerAPI request
   or provider response has been made or validated in this PR.
+
+
+## Integration dependency
+
+The adapter deliberately emits missing HY/AY/HR/AR columns. On current main,
+the as-of feature manifest remains strict by default and rejects missing card
+values. The separate explicit opt-in in PR #1248
+(`ignore_unverified_card_stats=True`) is required before passing this output
+through that manifest. This PR does not weaken the strict default or bypass
+that separate review.

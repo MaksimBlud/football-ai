@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import copy
 from datetime import datetime, timezone
 
 import pytest
@@ -238,3 +237,99 @@ def test_target_quote_must_precede_target_kickoff():
             quote_time_utc=KICKOFF,
             target_kickoff_utc=KICKOFF,
         )
+
+
+
+def test_adapter_rows_feed_original_builder_with_15_core_features_and_four_missing_card_features():
+    import numpy as np
+    from historical_football_signal_lab import (
+        FEATURE_SETS,
+        add_difference_features,
+        build_point_in_time_features,
+    )
+
+    names = {"A": "Atalanta", "B": "Roma"}
+    matches = []
+    for day_index in range(9):
+        match_day = f"2026-11-{day_index + 1:02d}"
+        for team_index, team_id in enumerate(("A", "B")):
+            opponent_id = f"{team_id}-OPP-{day_index}"
+            names[opponent_id] = f"{team_id} Opponent {day_index}"
+            if day_index % 2 == 0:
+                home_id, away_id = team_id, opponent_id
+            else:
+                home_id, away_id = opponent_id, team_id
+            hour = 12 + team_index * 4
+            matches.append(
+                snapshot(
+                    game_id=f"{team_id}-{day_index}",
+                    match_date=match_day,
+                    starts_at=f"{match_day}T{hour:02d}:00:00Z",
+                    home_id=home_id,
+                    away_id=away_id,
+                    home_goals=day_index % 3,
+                    away_goals=(day_index + 1) % 3,
+                    home_corners=3 + day_index % 4,
+                    away_corners=2 + (day_index + 1) % 4,
+                )
+            )
+    matches.append(
+        snapshot(
+            game_id="A-B-final-history",
+            match_date="2026-11-10",
+            starts_at="2026-11-10T15:00:00Z",
+            home_id="A",
+            away_id="B",
+            home_goals=2,
+            away_goals=1,
+            home_corners=7,
+            away_corners=3,
+        )
+    )
+
+    history = build_strikerapi_history_frame(
+        matches,
+        team_names_by_id=names,
+        quote_time_utc=QUOTE,
+        target_kickoff_utc=KICKOFF,
+    )
+    built = add_difference_features(
+        build_point_in_time_features(history, league="SERIE_A", season="2026-2027")
+    )
+    target = built.loc[
+        (built["home_team"] == "Atalanta") & (built["away_team"] == "Roma")
+    ]
+    assert len(target) == 1
+
+    frozen_features = FEATURE_SETS["ALL_FOOTBALL"]
+    card_features = [name for name in frozen_features if "yellow" in name or "red" in name]
+    core_features = [name for name in frozen_features if name not in card_features]
+    assert len(frozen_features) == 19
+    assert len(core_features) == 15
+    assert len(card_features) == 4
+    assert np.isfinite(target[core_features].to_numpy(dtype=float)).all()
+    assert np.isnan(target[card_features].to_numpy(dtype=float)).all()
+
+    # Changing synthetic provider card values cannot change any of the 15
+    # supported features; the adapter itself always discards those fields.
+    reference_history = history.copy()
+    for index in range(len(reference_history)):
+        reference_history.loc[index, "HY"] = index % 3
+        reference_history.loc[index, "AY"] = (index + 1) % 3
+        reference_history.loc[index, "HR"] = 0
+        reference_history.loc[index, "AR"] = 0
+    reference = add_difference_features(
+        build_point_in_time_features(
+            reference_history, league="SERIE_A", season="2026-2027"
+        )
+    )
+    reference_target = reference.loc[
+        (reference["home_team"] == "Atalanta") & (reference["away_team"] == "Roma")
+    ]
+    assert np.isfinite(reference_target[card_features].to_numpy(dtype=float)).all()
+    assert np.allclose(
+        target[core_features].to_numpy(dtype=float),
+        reference_target[core_features].to_numpy(dtype=float),
+        rtol=0.0,
+        atol=1e-12,
+    )
