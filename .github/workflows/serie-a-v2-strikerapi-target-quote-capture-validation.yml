@@ -39,7 +39,7 @@ jobs:
 
       - name: Verify exact checked-out SHA
         env:
-          EXPECTED_HEAD: \${{ github.sha }}
+          EXPECTED_HEAD: ${{ github.sha }}
         run: |
           actual="$(git rev-parse HEAD)"
           if [[ "$actual" != "$EXPECTED_HEAD" ]]; then
