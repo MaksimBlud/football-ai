@@ -5,7 +5,7 @@ its private source-capture bundle. It validates the exact REST request/response
 bytes for get_line_movement and uses each bookmaker snapshot's own captured_at
 timestamp. It never uses the caller-supplied legacy quote_time as evidence.
 
-No HTTP, API key, filesystem, database, model, or inference. Any response carrying target-outcome fields is rejected before the market projection is built.
+No HTTP, API key, filesystem, database, model, or inference. Any non-null target-outcome value is rejected before the market projection is built; explicit JSON null placeholders on a scheduled fixture are not outcomes.
 """
 from __future__ import annotations
 
@@ -61,10 +61,12 @@ def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def _reject_target_outcome_fields(value: Any) -> None:
-    """Reject outcome-bearing keys anywhere in a target quote response.
+    """Reject every non-null target-outcome value anywhere in a quote response.
 
-    The raw response is retained only after this check. Values are never copied
-    into a receipt, log, or feature projection.
+    Scheduled fixtures may expose the documented result/score keys with JSON
+    null values. Null carries no outcome and is accepted; any non-null value,
+    including zero, an empty string, or a nested object, fails closed. Values
+    are never copied into a receipt, log, or feature projection.
     """
     stack: list[tuple[str, Any]] = [("response", value)]
     while stack:
@@ -74,9 +76,11 @@ def _reject_target_outcome_fields(value: Any) -> None:
                 if isinstance(key, str):
                     normalized = key.strip().casefold()
                     if normalized in _FORBIDDEN_TARGET_OUTCOME_KEYS:
-                        raise StrikerApiQuoteReceiptError(
-                            f"quote response contains forbidden target outcome field: {path}.{key}"
-                        )
+                        if child is not None:
+                            raise StrikerApiQuoteReceiptError(
+                                f"quote response contains forbidden target outcome value: {path}.{key}"
+                            )
+                        continue
                     stack.append((f"{path}.{key}", child))
         elif isinstance(current, list):
             for index, child in enumerate(current):

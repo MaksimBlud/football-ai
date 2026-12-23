@@ -4,20 +4,26 @@ on:
   push:
     branches:
       - research/v2-private-target-quote-client-20261223-run11
+      - research/v2-target-quote-transport-strictness-20261223-run11
     paths:
       - "serie_a_v2_strikerapi_target_quote_capture.py"
+      - "serie_a_v2_strikerapi_private_capture.py"
       - "serie_a_v2_strikerapi_quote_receipt.py"
       - "tests/test_serie_a_v2_strikerapi_target_quote_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_private_capture.py"
       - "tests/test_serie_a_v2_strikerapi_quote_receipt.py"
       - "research/MARKET_ANCHOR_V2_STRIKERAPI_TARGET_QUOTE_CAPTURE.md"
       - ".github/workflows/serie-a-v2-strikerapi-target-quote-capture-validation.yml"
   pull_request:
     branches:
       - research/v2-target-fixture-identity-binding-on-1250-20261223-run11
+      - research/v2-private-target-quote-client-20261223-run11
     paths:
       - "serie_a_v2_strikerapi_target_quote_capture.py"
+      - "serie_a_v2_strikerapi_private_capture.py"
       - "serie_a_v2_strikerapi_quote_receipt.py"
       - "tests/test_serie_a_v2_strikerapi_target_quote_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_private_capture.py"
       - "tests/test_serie_a_v2_strikerapi_quote_receipt.py"
       - "research/MARKET_ANCHOR_V2_STRIKERAPI_TARGET_QUOTE_CAPTURE.md"
       - ".github/workflows/serie-a-v2-strikerapi-target-quote-capture-validation.yml"
@@ -35,6 +41,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up Python 3.12
         uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548
@@ -43,7 +50,7 @@ jobs:
 
       - name: Verify exact checked-out SHA
         env:
-          EXPECTED_HEAD: ${{ github.sha }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           actual="$(git rev-parse HEAD)"
           if [[ "$actual" != "$EXPECTED_HEAD" ]]; then
@@ -58,10 +65,15 @@ jobs:
             serie_a_v2_strikerapi_prequote_validator.py \
             serie_a_v2_strikerapi_private_capture.py \
             serie_a_v2_strikerapi_quote_receipt.py \
-            serie_a_v2_strikerapi_target_quote_capture.py
+            serie_a_v2_strikerapi_target_quote_capture.py \
+            tests/test_serie_a_v2_strikerapi_private_capture.py
 
       - name: Run offline target quote capture regressions
         run: |
+          python -m unittest discover \
+            -s tests \
+            -p "test_serie_a_v2_strikerapi_private_capture.py" \
+            -v
           python -m unittest discover \
             -s tests \
             -p "test_serie_a_v2_strikerapi_target_quote_capture.py" \

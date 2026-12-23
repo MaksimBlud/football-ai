@@ -43,3 +43,46 @@ written to a GitHub Actions artifact. The API key is never persisted.
 The original MARKET_ANCHOR_1X2_V2 candidate SHA, 19-feature contract, 20x2
 weights, active_lambda=0, shadow_lambda=1, frozen gates and production artifacts
 are unchanged. No target outcomes are read.
+
+
+## Transport metadata fail-closed hardening
+
+The HTTP capture client now requires `response.url` to be present as a string
+and exactly equal to the fixed StrikerAPI endpoint. It also requires
+`response.history` to be an explicit empty list or tuple. Missing URL/history,
+a null history, or a non-sequence history is rejected before the response body
+is parsed or persisted. This is defense-in-depth around the prepared-request,
+HTTP 200 and no-redirect checks; it does not change the unverified local-clock
+status or evaluation eligibility.
+
+Offline regressions cover missing URL, missing history, malformed history,
+redirects, and cleanup of the reserved private bundle on rejection.
+
+
+The same fail-closed transport rule now applies to the historical source
+capture client: `response.url` must be present and exactly equal to the fixed
+StrikerAPI endpoint, and `response.history` must be an explicit empty list or
+tuple. Missing or malformed response metadata is rejected before the raw body
+is parsed or persisted. The target-quote validation workflow now runs both
+source-capture and target-quote transport regression suites on the exact PR
+head.
+
+
+## Scheduled response placeholders — 2026-12-23
+
+The public StrikerAPI `get_schedule` example represents a scheduled fixture with
+`home.score=null`, `away.score=null`, and `result=null`. The quote receipt
+validator now accepts only these explicit JSON-null placeholders for forbidden
+outcome keys. Any non-null value remains a hard rejection, including numeric zero,
+an empty string, or a nested object. No outcome field is copied into the market
+receipt or feature projection.
+
+This is a schema-compatibility allowance, not permission to read a result. The
+scheduled status, target identity, kickoff, source-before-quote chronology, and
+per-bookmaker pre-kickoff `captured_at` checks remain mandatory. Offline tests
+cover null placeholders, non-null result/score rejection, and no persistence of
+a rejected target response.
+
+Public schema reference: StrikerAPI `get_schedule` documents the null score and
+result placeholders for scheduled fixtures:
+https://strikerapi.com/docs/get-schedule
