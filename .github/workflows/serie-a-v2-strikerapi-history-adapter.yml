@@ -76,12 +76,3 @@ jobs:
             exit 1
           fi
           echo "PASS: frozen candidate and production model artifacts unchanged"
-; then
-            echo "FAIL: production model artifact change detected"
-            exit 1
-          fi
-          if git diff --name-only origin/main...HEAD | grep -Fx 'research/models/market_anchor_v2_serie_a_frozen_candidate.json'; then
-            echo "FAIL: frozen V2 candidate change detected"
-            exit 1
-          fi
-          echo "PASS: frozen candidate and production model artifacts unchanged"
