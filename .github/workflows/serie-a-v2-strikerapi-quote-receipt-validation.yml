@@ -9,6 +9,7 @@ on:
     paths:
       - "serie_a_v2_strikerapi_quote_receipt.py"
       - "tests/test_serie_a_v2_strikerapi_quote_receipt.py"
+      - "tests/test_serie_a_v2_strikerapi_quote_receipt_workflow.py"
       - "research/MARKET_ANCHOR_V2_STRIKERAPI_QUOTE_RECEIPT.md"
       - ".github/workflows/serie-a-v2-strikerapi-quote-receipt-validation.yml"
   pull_request:
@@ -18,6 +19,7 @@ on:
     paths:
       - "serie_a_v2_strikerapi_quote_receipt.py"
       - "tests/test_serie_a_v2_strikerapi_quote_receipt.py"
+      - "tests/test_serie_a_v2_strikerapi_quote_receipt_workflow.py"
       - "research/MARKET_ANCHOR_V2_STRIKERAPI_QUOTE_RECEIPT.md"
       - ".github/workflows/serie-a-v2-strikerapi-quote-receipt-validation.yml"
 
