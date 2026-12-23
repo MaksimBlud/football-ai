@@ -79,11 +79,17 @@
       "credits_per_game_id": 2,
       "free_plan_included": true,
       "empty_response_refunded": true,
-      "scope": "Final score/status corrections only; log began 2026-12.",
+      "scope": "Score/status revisions documented; stat_changes schema includes player/team scope, but team retrieval semantics remain undocumented and unverified.",
       "included_in_base_estimates": false,
       "planned_calls_default": 0,
       "actual_calls_performed": 0,
-      "protected_2026_27_target_outcomes_read": false
+      "protected_2026_27_target_outcomes_read": false,
+      "stat_changes_schema_scope_values": [
+        "player",
+        "team"
+      ],
+      "team_stat_retrieval_contract_documented": false,
+      "team_stat_live_response_verified": false
     },
     "minimum_credits_without_status_preflight": 702,
     "get_data_status_preflight_calls": 1,
@@ -364,7 +370,7 @@
     "provider_first_observed_timestamp_per_record_documented": false,
     "provider_per_record_revision_history": false,
     "provider_partial_score_status_revision_endpoint": true,
-    "provider_partial_revision_scope": "Final score and status fields only; no corners, cards, team box-score or event-array revisions.",
+    "provider_partial_revision_scope": "Final score/status revisions are documented. OpenAPI response schema also declares stat_changes with scope player/team, but the team-stat retrieval contract is not documented or live-verified.",
     "provider_revision_log_began": "2026-12",
     "provider_revision_timestamp_semantics": "revised_at is when the provider saw the change, not when the league made it.",
     "empty_get_game_revisions_response_refunded": true,
@@ -382,8 +388,16 @@
     "raw_response_visibility": "Private archive only; never publish raw responses or odds. Feature parser must use an explicit allowlist and ignore the response odds object.",
     "events_and_box_scores_refresh_hourly": true,
     "full_daily_refresh_utc": "10:00",
-    "get_game_revisions_scope": "FINAL_SCORE_AND_STATUS_ONLY; NO_TEAM_STATS_CORNERS_CARDS_OR_EVENT_ARRAY_REVISIONS",
-    "get_game_revisions_log_started": "2026-12"
+    "get_game_revisions_scope": "SCORE_STATUS_REVISIONS_DOCUMENTED; STAT_CHANGES_SCHEMA_HAS_PLAYER_AND_TEAM_SCOPE; TEAM_RETRIEVAL_CONTRACT_UNDOCUMENTED",
+    "get_game_revisions_log_started": "2026-12",
+    "provider_stat_changes_response_schema_present": true,
+    "provider_stat_changes_scope_values": [
+      "player",
+      "team"
+    ],
+    "provider_team_stat_revision_query_contract_documented": false,
+    "provider_team_stat_revision_live_response_verified": false,
+    "provider_team_stat_revision_seen_at_semantics": "seen_at is when the provider observed a change between its loads, not when the league made the change."
   },
   "license": {
     "terms_explicitly_allow_research": true,
@@ -422,12 +436,13 @@
     "The public Serie A page documents 140 matches and 12,899 events for 2026/27 as of the audit date and box scores from 2007-08, but does not publish per-fixture completeness for every frozen field.",
     "The exact 19 feature definitions are arithmetic means over the last 5/10 matches and last 5 matches at venue; these remain unchanged.",
     "get_game includes historical odds in its response. The odds object is explicitly excluded from all V2 feature extraction and public artifacts.",
-    "The provider does not publish per-record first-observed timestamps or full stat/event revision history. A new get_game_revisions endpoint logs final score/status changes only from December 2026; revised_at is when the provider saw the change, not when the league made it. It does not version corners, cards, team stats or event arrays. Project-side received_at plus exact response SHA and a completed source artifact before the target quote can prove what the project possessed, but cannot prove the provider's original first-publication time.",
+    "The provider does not publish per-record first-observed timestamps or a complete stat/event revision history. get_game_revisions documents final score/status revisions and its current OpenAPI response schema also declares stat_changes with scope player/team. The operation text only explains player_id for player-stat changes; it does not document a team-stat query/filter or show a team-scope response. Therefore team stat revision retrieval remains unverified. Project-side received_at plus exact response SHA and a completed source artifact before the target quote can prove what the project possessed, but cannot prove the provider's original first-publication time.",
     "Supplemental 2026-12-22 public-doc review: the free plan history window is limited to the latest two seasons; older seasons require paid access or a credit top-up. The provider-wide Serie A history range is not proof of free-tier entitlement. Exact 2026/27 and 2025/26 Serie A free-plan access is not independently verified without an account or API request.",
     "2026-12-23 public documentation confirms that the free plan covers the latest two Serie A seasons, which are 2026-27 and 2025-26; 160/14,775 and 380/29,262 are public-page counts, not API responses.",
     "The Usage Rights page explicitly permits storing pulled data, deriving values, internal research, backtesting and training own models on every plan. Raw data dataset/feed/API redistribution and raw/bulk odds export remain prohibited; no league marks or official affiliation are granted.",
     "get_game documents team_stats yellow_cards and shows red_cards in its example, but red_cards is not enumerated in the documented response-field list. get_events exposes type as a generic string without a documented card enum. Second-yellow counting and equivalence to frozen HY/HR remain unverified.",
-    "No account, key, API request, download, free-credit use, private archive, feature calculation, inference, training, odds use, Supabase write or target-outcome read occurred in the 2026-12-23 review."
+    "No account, key, API request, download, free-credit use, private archive, feature calculation, inference, training, odds use, Supabase write or target-outcome read occurred in the 2026-12-23 review.",
+    "OpenAPI checked 2026-12-23: get_game_revisions response schema includes stat_changes[] with scope enum player/team, stat, old_value, new_value, seen_at and changed_between_loads. Request documentation only explains player_id for player stats; no team_id filter or team-scope example is published. Do not treat schema presence as proof of retrievable or complete team-stat revisions."
   ],
   "operator": "OWSH Unlimited LLC (New York LLC), operator of StrikerAPI",
   "terms": {

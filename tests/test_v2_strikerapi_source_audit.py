@@ -245,3 +245,13 @@ def test_2026_12_23_free_entitlement_is_confirmed_but_data_quality_still_holds()
     assert data["source_capture_allowed"] is False
     assert data["frozen_inference_allowed"] is False
     assert data["project_model_training_allowed"] is False
+
+
+
+def test_revision_openapi_exposes_team_scope_but_does_not_prove_team_stat_retrieval():
+    source_time = candidate()["source_time"]
+    assert source_time["provider_stat_changes_response_schema_present"] is True
+    assert source_time["provider_stat_changes_scope_values"] == ["player", "team"]
+    assert source_time["provider_team_stat_revision_query_contract_documented"] is False
+    assert source_time["provider_team_stat_revision_live_response_verified"] is False
+    assert "TEAM_RETRIEVAL_CONTRACT_UNDOCUMENTED" in source_time["get_game_revisions_scope"]

@@ -187,8 +187,20 @@ The current get_game documentation says 5 credits per held match, supports up to
 
 The Usage Rights page explicitly permits storing pulled data, deriving values, research, backtesting and training one's own models on every plan, including Free. It prohibits redistributing raw data as a dataset/feed/file/API and prohibits raw or bulk odds exports; it grants no league marks or official affiliation. This is sufficient for internal research under the published provider terms, but the provider still does not publish a source list per dataset and says data may be wrong, late, incomplete, duplicated or changed after the fact.
 
-The get_game_revisions endpoint is only a final-score/status correction log, started in December 2026. It does not version corners, cards, team box scores or event arrays. It therefore cannot provide a retrospective stat-revision history. For any separately authorized capture, preserve exact raw response bytes privately, hash them before parsing, record local capture time and game.updated_at, and require source receipt/artifact completion before the saved market quote. Ignore and discard the response odds object entirely; it is not the MARKET_ANCHOR market baseline.
+The get_game_revisions operation text documents final-score/status revisions and a player_id filter for one player's changed stats. The current OpenAPI response schema also declares stat_changes[] with scope=player or scope=team, stat, old/new values, seen_at and changed_between_loads. However, the request documentation does not describe a team_id filter or a team-scope retrieval example. Team-stat revision retrieval is therefore a promising schema capability, not a verified source-history guarantee. The log began in December 2026 and seen_at is when StrikerAPI observed a change between its loads, not when the league made the change; no complete historical revision history or first-observed timestamp is established. For any separately authorized capture, preserve exact raw response bytes privately, hash them before parsing, record local capture time and game.updated_at, and require source receipt/artifact completion before the saved market quote. Ignore and discard the response odds object entirely; it is not the MARKET_ANCHOR market baseline.
 
 **Decision:** free access and internal research rights are now documented, but the provider remains HOLD for live V2 feature use until per-fixture completeness, null rates, card semantics, private immutable storage and source-before-quote proof are demonstrated. No account, key, API call, free-credit spend, download, feature calculation, inference, training, odds use, Supabase write or protected target-outcome read occurred in this review.
 
 Official references checked 2026-12-23: [Serie A coverage](https://strikerapi.com/serie-a), [get_game](https://strikerapi.com/docs/get-game), [get_events](https://strikerapi.com/docs/get-events), [get_game_revisions](https://strikerapi.com/docs/get-game-revisions), [Usage Rights](https://strikerapi.com/docs/usage-rights).
+
+
+## 23 December 2026 — OpenAPI revision-schema clarification
+
+A fresh read of the official OpenAPI document adds an important qualification to the earlier HOLD:
+
+- `POST /v1/get_game_revisions` response schema includes `stat_changes[]` with `scope` values `player` and `team`, plus `game_id`, `stat`, `old_value`, `new_value`, `seen_at` and `changed_between_loads=true`.
+- The operation text explains `player_id` for one player's changed stats, but does not document a `team_id` filter or provide a team-scope response example.
+- Therefore the old statement that the endpoint has no team-stat revision schema was too strong. The correct state is: **team-scope revision schema present; team-stat retrieval contract and live response unverified**.
+- This does not establish a complete revision history, the original league correction time, first-seen time, or equivalence of yellow/red-card counting. No provider request was made.
+
+Official OpenAPI reference reviewed 2026-12-23: https://mcp.strikerapi.com/openapi.json (operation `get_game_revisions`, response schema `stat_changes`).

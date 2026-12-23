@@ -290,7 +290,7 @@ def plan_strikerapi_credit_budget(
             "get_game_revisions_calls": revision_audit_match_count,
             "get_game_revisions_credits_per_call": GET_GAME_REVISIONS_CREDITS,
             "get_game_revisions_credits_gross": revision_audit_credits,
-            "get_game_revisions_scope": "final_score_and_status_only_since_2026-12",
+            "get_game_revisions_scope": "score_status_plus_stat_changes_schema_team_player_team_retrieval_unverified_since_2026-12",
             "get_game_revisions_empty_response_refunded": True,
             "get_events_calls": 0,
             "get_team_stats_calls": 0,

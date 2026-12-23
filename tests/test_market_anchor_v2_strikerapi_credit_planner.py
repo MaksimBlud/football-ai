@@ -107,7 +107,7 @@ def test_optional_score_status_revision_audit_is_estimated_but_never_called():
     assert costs["get_game_revisions_calls"] == 10
     assert costs["get_game_revisions_credits_per_call"] == 2
     assert costs["get_game_revisions_credits_gross"] == 20
-    assert costs["get_game_revisions_scope"] == "final_score_and_status_only_since_2026-12"
+    assert costs["get_game_revisions_scope"] == "score_status_plus_stat_changes_schema_team_player_team_retrieval_unverified_since_2026-12"
     assert costs["get_game_revisions_empty_response_refunded"] is True
     assert costs["total_credits"] == 118
     assert report["paid_provider_calls"] == 0
