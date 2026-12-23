@@ -7,6 +7,7 @@ import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 import tempfile
 import unittest
 
@@ -96,6 +97,7 @@ class FakeResponse:
         self.url = url
         self.history = history or []
         self.raw = FakeRaw(self.body)
+        self.request = None
         self.closed = False
 
     def close(self):
@@ -109,6 +111,12 @@ class FakeSession:
 
     def post(self, url: str, **kwargs):
         self.calls.append({"url": url, **kwargs})
+        self.response.request = SimpleNamespace(
+            method="POST",
+            url=url,
+            body=kwargs.get("data"),
+            headers=dict(kwargs.get("headers") or {}),
+        )
         return self.response
 
 
@@ -156,6 +164,10 @@ class PrivateCaptureClientTests(unittest.TestCase):
             self.assertEqual(call["url"], capture.API_URL)
             self.assertEqual(call["headers"]["x-api-key"], API_KEY)
             self.assertEqual(call["headers"]["content-type"], "application/json")
+            self.assertEqual(call["headers"]["accept-encoding"], "identity")
+            self.assertEqual(session.response.request.body, call["data"])
+            self.assertEqual(session.response.request.method, "POST")
+            self.assertEqual(session.response.request.url, capture.API_URL)
             self.assertEqual(call["allow_redirects"], False)
             self.assertEqual(call["stream"], True)
             self.assertEqual(call["timeout"], capture.REQUEST_TIMEOUT)
@@ -192,6 +204,46 @@ class PrivateCaptureClientTests(unittest.TestCase):
                 },
             )
             self.assertEqual(os.stat(bundle).st_mode & 0o777, 0o500)
+
+    def test_prepared_request_body_must_match_hashed_request_bytes(self):
+        class MutatingSession(FakeSession):
+            def post(self, url: str, **kwargs):
+                response = super().post(url, **kwargs)
+                response.request.body = b'{"game_ids":["different"],"league":"seriea"}'
+                return response
+
+        with tempfile.TemporaryDirectory() as temp:
+            session = MutatingSession()
+            with self.assertRaisesRegex(capture.PrivateCaptureError, "prepared HTTP method, URL or body"):
+                self.capture(Path(temp) / "private", session=session)
+            self.assertEqual(len(session.calls), 1)
+            self.assertEqual(list((Path(temp) / "private").iterdir()), [])
+
+    def test_prepared_request_api_key_header_must_match_explicit_key(self):
+        class MutatingSession(FakeSession):
+            def post(self, url: str, **kwargs):
+                response = super().post(url, **kwargs)
+                response.request.headers["x-api-key"] = "different-key"
+                return response
+
+        with tempfile.TemporaryDirectory() as temp:
+            session = MutatingSession()
+            with self.assertRaisesRegex(capture.PrivateCaptureError, "explicit API key header"):
+                self.capture(Path(temp) / "private", session=session)
+            self.assertEqual(list((Path(temp) / "private").iterdir()), [])
+
+    def test_prepared_request_url_must_match_fixed_endpoint(self):
+        class MutatingSession(FakeSession):
+            def post(self, url: str, **kwargs):
+                response = super().post(url, **kwargs)
+                response.request.url = "https://attacker.example/v1/get_game"
+                return response
+
+        with tempfile.TemporaryDirectory() as temp:
+            session = MutatingSession()
+            with self.assertRaisesRegex(capture.PrivateCaptureError, "prepared HTTP method, URL or body"):
+                self.capture(Path(temp) / "private", session=session)
+            self.assertEqual(list((Path(temp) / "private").iterdir()), [])
 
     def test_request_contains_only_game_ids_and_fixed_league(self):
         with tempfile.TemporaryDirectory() as temp:
