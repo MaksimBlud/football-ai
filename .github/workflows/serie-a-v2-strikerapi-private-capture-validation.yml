@@ -5,9 +5,12 @@ on:
     branches:
       - research/v2-strikerapi-private-capture-client-20261223-run11
       - research/v2-private-capture-bounded-verify-20261223-run11
+      - research/v2-strikerapi-optional-card-stats-20261223-run11
     paths:
       - "serie_a_v2_strikerapi_private_capture.py"
       - "tests/test_serie_a_v2_strikerapi_private_capture.py"
+      - "serie_a_v2_strikerapi_prequote_validator.py"
+      - "tests/test_serie_a_v2_strikerapi_prequote_validator.py"
       - "research/MARKET_ANCHOR_V2_STRIKERAPI_PRIVATE_CAPTURE_CLIENT.md"
       - ".github/workflows/serie-a-v2-strikerapi-private-capture-validation.yml"
   pull_request:
@@ -51,13 +54,20 @@ jobs:
           python -m py_compile \
             serie_a_v2_strikerapi_prequote_validator.py \
             serie_a_v2_strikerapi_private_capture.py \
-            tests/test_serie_a_v2_strikerapi_private_capture.py
+            serie_a_v2_strikerapi_prequote_validator.py \
+            tests/test_serie_a_v2_strikerapi_private_capture.py \
+            tests/test_serie_a_v2_strikerapi_prequote_validator.py
 
       - name: Run offline fake-session and private-bundle regressions
         run: |
           python -m unittest discover \
             -s tests \
             -p "test_serie_a_v2_strikerapi_private_capture.py" \
+            -v
+
+          python -m unittest discover \
+            -s tests \
+            -p "test_serie_a_v2_strikerapi_prequote_validator.py" \
             -v
 
       - name: Enforce no production model artifact changes
