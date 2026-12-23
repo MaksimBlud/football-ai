@@ -5,6 +5,7 @@ on:
     branches:
       - research/v2-private-target-quote-client-20261223-run11
       - research/v2-target-quote-transport-strictness-20261223-run11
+- research/v2-prequote-strict-json-20261223-run11
     paths:
       - "serie_a_v2_strikerapi_target_quote_capture.py"
       - "serie_a_v2_strikerapi_private_capture.py"
