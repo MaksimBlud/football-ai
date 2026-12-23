@@ -363,108 +363,108 @@ def verify_private_target_quote_bundle(bundle_path: str | Path) -> dict[str, str
     if source_digests != manifest.get("source_bundle_digests"):
         raise TargetQuoteCaptureError("source bundle digests changed since quote capture")
     try:
+        base_receipt = validate_strikerapi_target_quote_receipt(
+            request_body,
+            response_body,
+            expected_request_sha256=request_sha,
+            expected_response_sha256=response_sha,
+            source_receipt=source_receipt,
+            target_fixture=_target_fixture_from_source(source_receipt),
+            request_method=manifest.get("request_method"),
+            request_path=manifest.get("request_path"),
+            request_started_at_utc=manifest.get("request_started_at_utc"),
+            response_received_at_utc=manifest.get("response_received_at_utc"),
+        )
+    except Exception as exc:
+        raise TargetQuoteCaptureError(str(exc)) from exc
+    monotonic_start = manifest.get("request_started_monotonic_ns")
+    monotonic_end = manifest.get("response_received_monotonic_ns")
+    if (type(monotonic_start) is not int or type(monotonic_end) is not int
+            or monotonic_start <= 0 or monotonic_end < monotonic_start):
+        raise TargetQuoteCaptureError("local monotonic exchange timestamps are invalid")
+    expected_receipt = _decorate_receipt(base_receipt, monotonic_end - monotonic_start)
+    if _canonical_json(expected_receipt) != validated_bytes:
+        raise TargetQuoteCaptureError("stored quote projection differs from fresh offline validation")
+    return {
+        "manifest_sha256": _sha256(manifest_bytes),
+        "request_body_sha256": request_sha,
+        "response_body_sha256": response_sha,
+        "validated_projection_sha256": validated_sha,
+        "source_manifest_sha256": source_digests["manifest_sha256"],
+    }
+
+
+def capture_strikerapi_target_quote(
+    source_bundle_path: str | Path,
+    source_game_id: str | int,
+    *,
+    api_key: str,
+    private_dir: str | Path,
+    session: Any,
+    clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+    monotonic_ns: Callable[[], int] = time.monotonic_ns,
+) -> dict[str, Any]:
+    """Verify source first, then make one explicit target quote request and save it privately.
+
+    The caller must explicitly supply the API key and HTTP session. The source
+    bundle is re-verified before any network call. No workflow or cron invokes
+    this function.
+    """
+    if (not isinstance(api_key, str) or not api_key.strip()
+            or "\r" in api_key or "\n" in api_key):
+        raise TargetQuoteCaptureError("an explicit non-empty StrikerAPI API key is required")
+    if not callable(getattr(session, "post", None)):
+        raise TargetQuoteCaptureError("an explicit HTTP session with post() is required")
+    private_root = _safe_private_directory(private_dir)
+    source_receipt, source_digests = _load_verified_source_receipt(source_bundle_path, source_game_id)
+    target_fixture = _target_fixture_from_source(source_receipt)
+    source_capture = _utc(source_receipt["captured_at_utc"], "source captured_at_utc")
+    kickoff = _utc(target_fixture["kickoff_utc"], "target kickoff")
+
+    preflight_time = _clock_now(clock)
+    if not source_capture < preflight_time < kickoff:
+        raise TargetQuoteCaptureError("verified source must precede the quote request and target kickoff")
+    request_body = _canonical_json({"game_id": target_fixture["game_id"], "league": "seriea"})
+    if len(request_body) > MAX_REQUEST_BYTES:
+        raise TargetQuoteCaptureError("quote request body exceeds the fixed size limit")
+    request_sha = _sha256(request_body)
+    stamp = preflight_time.strftime("%Y%m%dT%H%M%S%fZ")
+    bundle = private_root / f"strikerapi-target-quote-{stamp}-{request_sha[:12]}"
+    try:
+        bundle.mkdir(mode=0o700)
+    except FileExistsError as exc:
+        raise TargetQuoteCaptureError("a quote capture bundle already exists for this request timestamp") from exc
+    except OSError as exc:
+        raise TargetQuoteCaptureError("cannot reserve a private quote bundle") from exc
+
+    response = None
+    try:
+        request_started = _clock_now(clock)
+        if not source_capture < request_started < kickoff:
+            raise TargetQuoteCaptureError("source, request and kickoff timestamps are not strictly ordered")
+        monotonic_start = monotonic_ns()
+        if type(monotonic_start) is not int or monotonic_start <= 0:
+            raise TargetQuoteCaptureError("monotonic request timestamp is invalid")
+        response = session.post(
+            API_URL,
+            data=request_body,
+            headers={
+                "x-api-key": api_key,
+                "content-type": "application/json",
+                "accept": "application/json",
+                "accept-encoding": "identity",
+            },
+            timeout=REQUEST_TIMEOUT,
+            allow_redirects=False,
+            stream=True,
+        )
+        _verify_prepared_request(response, request_body, api_key)
+        response_body = _read_exact_json_body(response)
+        response_received = _clock_now(clock)
+        monotonic_end = monotonic_ns()
+        if type(monotonic_end) is not int or monotonic_end < monotonic_start:
+            raise TargetQuoteCaptureError("monotonic response timestamp is invalid")
         try:
-            base_receipt = validate_strikerapi_target_quote_receipt(
-                request_body,
-                response_body,
-                expected_request_sha256=request_sha,
-                expected_response_sha256=response_sha,
-                source_receipt=source_receipt,
-                target_fixture=_target_fixture_from_source(source_receipt),
-                request_method=manifest.get("request_method"),
-                request_path=manifest.get("request_path"),
-                request_started_at_utc=manifest.get("request_started_at_utc"),
-                response_received_at_utc=manifest.get("response_received_at_utc"),
-            )
-        except Exception as exc:
-            raise TargetQuoteCaptureError(str(exc)) from exc
-        monotonic_start = manifest.get("request_started_monotonic_ns")
-        monotonic_end = manifest.get("response_received_monotonic_ns")
-        if (type(monotonic_start) is not int or type(monotonic_end) is not int
-                or monotonic_start <= 0 or monotonic_end < monotonic_start):
-            raise TargetQuoteCaptureError("local monotonic exchange timestamps are invalid")
-        expected_receipt = _decorate_receipt(base_receipt, monotonic_end - monotonic_start)
-        if _canonical_json(expected_receipt) != validated_bytes:
-            raise TargetQuoteCaptureError("stored quote projection differs from fresh offline validation")
-        return {
-            "manifest_sha256": _sha256(manifest_bytes),
-            "request_body_sha256": request_sha,
-            "response_body_sha256": response_sha,
-            "validated_projection_sha256": validated_sha,
-            "source_manifest_sha256": source_digests["manifest_sha256"],
-        }
-    
-    
-    def capture_strikerapi_target_quote(
-        source_bundle_path: str | Path,
-        source_game_id: str | int,
-        *,
-        api_key: str,
-        private_dir: str | Path,
-        session: Any,
-        clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
-        monotonic_ns: Callable[[], int] = time.monotonic_ns,
-    ) -> dict[str, Any]:
-        """Verify source first, then make one explicit target quote request and save it privately.
-    
-        The caller must explicitly supply the API key and HTTP session. The source
-        bundle is re-verified before any network call. No workflow or cron invokes
-        this function.
-        """
-        if (not isinstance(api_key, str) or not api_key.strip()
-                or "\r" in api_key or "\n" in api_key):
-            raise TargetQuoteCaptureError("an explicit non-empty StrikerAPI API key is required")
-        if not callable(getattr(session, "post", None)):
-            raise TargetQuoteCaptureError("an explicit HTTP session with post() is required")
-        private_root = _safe_private_directory(private_dir)
-        source_receipt, source_digests = _load_verified_source_receipt(source_bundle_path, source_game_id)
-        target_fixture = _target_fixture_from_source(source_receipt)
-        source_capture = _utc(source_receipt["captured_at_utc"], "source captured_at_utc")
-        kickoff = _utc(target_fixture["kickoff_utc"], "target kickoff")
-    
-        preflight_time = _clock_now(clock)
-        if not source_capture < preflight_time < kickoff:
-            raise TargetQuoteCaptureError("verified source must precede the quote request and target kickoff")
-        request_body = _canonical_json({"game_id": target_fixture["game_id"], "league": "seriea"})
-        if len(request_body) > MAX_REQUEST_BYTES:
-            raise TargetQuoteCaptureError("quote request body exceeds the fixed size limit")
-        request_sha = _sha256(request_body)
-        stamp = preflight_time.strftime("%Y%m%dT%H%M%S%fZ")
-        bundle = private_root / f"strikerapi-target-quote-{stamp}-{request_sha[:12]}"
-        try:
-            bundle.mkdir(mode=0o700)
-        except FileExistsError as exc:
-            raise TargetQuoteCaptureError("a quote capture bundle already exists for this request timestamp") from exc
-        except OSError as exc:
-            raise TargetQuoteCaptureError("cannot reserve a private quote bundle") from exc
-    
-        response = None
-        try:
-            request_started = _clock_now(clock)
-            if not source_capture < request_started < kickoff:
-                raise TargetQuoteCaptureError("source, request and kickoff timestamps are not strictly ordered")
-            monotonic_start = monotonic_ns()
-            if type(monotonic_start) is not int or monotonic_start <= 0:
-                raise TargetQuoteCaptureError("monotonic request timestamp is invalid")
-            response = session.post(
-                API_URL,
-                data=request_body,
-                headers={
-                    "x-api-key": api_key,
-                    "content-type": "application/json",
-                    "accept": "application/json",
-                    "accept-encoding": "identity",
-                },
-                timeout=REQUEST_TIMEOUT,
-                allow_redirects=False,
-                stream=True,
-            )
-            _verify_prepared_request(response, request_body, api_key)
-            response_body = _read_exact_json_body(response)
-            response_received = _clock_now(clock)
-            monotonic_end = monotonic_ns()
-            if type(monotonic_end) is not int or monotonic_end < monotonic_start:
-                raise TargetQuoteCaptureError("monotonic response timestamp is invalid")
             base_receipt = validate_strikerapi_target_quote_receipt(
                 request_body,
                 response_body,
