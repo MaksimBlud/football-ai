@@ -352,6 +352,39 @@ class StrikerApiTargetQuoteReceiptTests(unittest.TestCase):
         with self.assertRaisesRegex(StrikerApiQuoteReceiptError, "non-standard JSON constant: NaN"):
             validate(response=raw)
 
+    def test_rejects_overflowing_float_in_ignored_quote_field(self):
+        raw = raw_response().replace(
+            b'"home_ml":105',
+            b'"home_ml":105,"home_handicap":1e10000',
+            1,
+        )
+        with self.assertRaisesRegex(
+            StrikerApiQuoteReceiptError,
+            "non-finite numeric value",
+        ):
+            validate(response=raw)
+
+    def test_rejects_overflowing_float_in_request_body(self):
+        raw = request_body().replace(
+            b'"league":"seriea"',
+            b'"league":"seriea","unused":1e10000',
+            1,
+        )
+        with self.assertRaisesRegex(
+            StrikerApiQuoteReceiptError,
+            "non-finite numeric value",
+        ):
+            validate(request=raw)
+
+    def test_accepts_finite_ignored_quote_float(self):
+        raw = raw_response().replace(
+            b'"home_ml":105',
+            b'"home_ml":105,"home_handicap":-0.5',
+            1,
+        )
+        receipt = validate(response=raw)
+        self.assertTrue(receipt["source_before_all_admitted_quotes"])
+
     def test_rejects_duplicate_json_object_keys(self):
         raw = raw_response().replace(
             b'"status":"scheduled"',
