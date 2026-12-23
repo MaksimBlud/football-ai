@@ -29,10 +29,13 @@ MAX_MANIFEST_BYTES = 128 * 1024
 MAX_VALIDATED_PROJECTION_BYTES = 4_000_000
 READ_CHUNK_BYTES = 64 * 1024
 REQUEST_TIMEOUT = (5, 30)
-EXPECTED_BUNDLE_FILES = {
+EXPECTED_MANIFEST_FILES = {
     "request": "request.json",
     "response": "response.bin",
     "validated_projection": "validated.json",
+}
+EXPECTED_BUNDLE_FILES = {
+    **EXPECTED_MANIFEST_FILES,
     "manifest": "manifest.json",
 }
 
@@ -342,7 +345,7 @@ def verify_private_capture_bundle(bundle_path: str | Path) -> dict[str, str]:
         raise PrivateCaptureError("private capture bundle manifest is invalid") from exc
     if not isinstance(manifest, dict) or manifest.get("schema_version") != SCHEMA_VERSION:
         raise PrivateCaptureError("unsupported private capture manifest")
-    if manifest.get("files") != EXPECTED_BUNDLE_FILES:
+    if manifest.get("files") != EXPECTED_MANIFEST_FILES:
         raise PrivateCaptureError("private capture manifest file inventory is not exact")
     request_sha = _sha256(request_body)
     response_sha = _sha256(response_body)
