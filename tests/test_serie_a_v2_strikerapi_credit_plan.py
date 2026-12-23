@@ -649,8 +649,8 @@ class FullCaptureBudgetTests(unittest.TestCase):
             "provider_calls_performed": False,
             "total_credits": 581,
             "monthly_batches": [
-                {"month_index": 1, "credits": 496, "detail_matches": 98, "get_game_calls": 10, "metadata_credits": 6},
-                {"month_index": 2, "credits": 85, "detail_matches": 17, "get_game_calls": 2, "metadata_credits": 0},
+                {"month_index": 1, "credits": 496, "match_count": 98, "get_game_calls": 10, "metadata_credits": 6},
+                {"month_index": 2, "credits": 85, "match_count": 17, "get_game_calls": 2, "metadata_credits": 0},
             ],
         }
 
@@ -666,6 +666,7 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["months_needed"], 2)
         self.assertEqual([b["total_credits"] for b in plan["monthly_batches"]], [496, 385])
         self.assertEqual([b["quote_calls"] for b in plan["monthly_batches"]], [0, 30])
+        self.assertEqual([b["source_detail_matches"] for b in plan["monthly_batches"]], [98, 17])
         self.assertEqual(plan["monthly_batches"][1]["remaining_credits"], 115)
         self.assertTrue(plan["source_capture_completes_before_quote_capture"])
         self.assertTrue(plan["source_before_quote_required"])
@@ -716,7 +717,7 @@ class FullCaptureBudgetTests(unittest.TestCase):
     def test_monthly_allowance_must_cover_one_quote_call(self):
         self.source_plan["monthly_credit_allowance"] = 5
         self.source_plan["monthly_batches"] = [
-            {"month_index": 1, "credits": 0, "detail_matches": 0, "get_game_calls": 0, "metadata_credits": 0}
+            {"month_index": 1, "credits": 0, "match_count": 0, "get_game_calls": 0, "metadata_credits": 0}
         ]
         self.source_plan["total_credits"] = 0
         with self.assertRaisesRegex(ValueError, "one get_line_movement quote call"):

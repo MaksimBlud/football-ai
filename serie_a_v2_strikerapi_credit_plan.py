@@ -576,7 +576,7 @@ def plan_full_capture_budget(
         credits = batch.get("credits")
         if type(credits) is not int or credits < 0 or credits > allowance:
             raise ValueError("source month credits must fit the monthly allowance")
-        detail_matches = batch.get("detail_matches", 0)
+        detail_matches = batch.get("match_count", batch.get("detail_matches", 0))
         metadata_credits = batch.get("metadata_credits", 0)
         get_game_calls = batch.get("get_game_calls", 0)
         if any(type(value) is not int or value < 0 for value in (detail_matches, metadata_credits, get_game_calls)):
