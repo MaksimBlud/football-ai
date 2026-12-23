@@ -85,7 +85,7 @@ class FakeResponse:
         status_code: int = 200,
         headers: dict | None = None,
         url: str = capture.API_URL,
-        history: list | None = None,
+        history=(),
     ):
         self.body = raw_response() if body is None else body
         self.status_code = status_code
@@ -95,7 +95,7 @@ class FakeResponse:
             "content-encoding": "identity",
         }
         self.url = url
-        self.history = history or []
+        self.history = history
         self.raw = FakeRaw(self.body)
         self.request = None
         self.closed = False
@@ -383,6 +383,38 @@ class PrivateCaptureClientTests(unittest.TestCase):
             session = FakeSession(FakeResponse(url="https://attacker.example/v1/get_game"))
             with self.assertRaisesRegex(capture.PrivateCaptureError, "fixed StrikerAPI endpoint"):
                 self.capture(Path(temp) / "private", session=session)
+
+    def test_missing_response_url_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            session = FakeSession(FakeResponse(url=None))
+            with self.assertRaisesRegex(capture.PrivateCaptureError, "response URL"):
+                self.capture(Path(temp) / "private", session=session)
+            self.assertTrue(session.response.closed)
+            self.assertEqual(list((Path(temp) / "private").iterdir()), [])
+
+    def test_missing_redirect_history_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            session = FakeSession(FakeResponse(history=None))
+            with self.assertRaisesRegex(capture.PrivateCaptureError, "redirect history"):
+                self.capture(Path(temp) / "private", session=session)
+            self.assertTrue(session.response.closed)
+            self.assertEqual(list((Path(temp) / "private").iterdir()), [])
+
+    def test_non_sequence_redirect_history_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            session = FakeSession(FakeResponse(history={}))
+            with self.assertRaisesRegex(capture.PrivateCaptureError, "redirect history"):
+                self.capture(Path(temp) / "private", session=session)
+            self.assertTrue(session.response.closed)
+            self.assertEqual(list((Path(temp) / "private").iterdir()), [])
+
+    def test_redirect_history_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            session = FakeSession(FakeResponse(history=[object()]))
+            with self.assertRaisesRegex(capture.PrivateCaptureError, "redirect history"):
+                self.capture(Path(temp) / "private", session=session)
+            self.assertTrue(session.response.closed)
+            self.assertEqual(list((Path(temp) / "private").iterdir()), [])
 
     def test_non_json_content_type_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
