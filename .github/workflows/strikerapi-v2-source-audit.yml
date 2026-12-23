@@ -1,0 +1,74 @@
+name: StrikerAPI V2 Source Rights Audit
+
+on:
+  push:
+    branches:
+      - research/v2-strikerapi-serie-a-source-audit-20261209-run11
+    paths:
+      - "research/source_rights/strikerapi_v2_candidate.json"
+      - "research/STRIKERAPI_V2_SOURCE_AUDIT_20261209.md"
+      - "tests/test_v2_strikerapi_source_audit.py"
+      - ".github/workflows/strikerapi-v2-source-audit.yml"
+  pull_request:
+    branches:
+      - research/v2-live-football-api-source-audit-20261209-run11
+    paths:
+      - "research/source_rights/strikerapi_v2_candidate.json"
+      - "research/STRIKERAPI_V2_SOURCE_AUDIT_20261209.md"
+      - "tests/test_v2_strikerapi_source_audit.py"
+      - ".github/workflows/strikerapi-v2-source-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  source-rights-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout exact branch head
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Set up Python 3.12
+        uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548
+        with:
+          python-version: "3.12"
+      - name: Verify exact checkout SHA
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$EXPECTED_HEAD" || {
+            echo "FAIL_CLOSED: exact checkout SHA mismatch"
+            exit 1
+          }
+          echo "PASS: exact HEAD $actual"
+      - name: Compile audit test
+        run: python -m py_compile tests/test_v2_strikerapi_source_audit.py
+      - name: Run offline source-rights and credit-plan assertions
+        run: python -m pytest -q tests/test_v2_strikerapi_source_audit.py
+      - name: Verify audit remains non-authorizing
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          candidate = json.loads(Path("research/source_rights/strikerapi_v2_candidate.json").read_text())
+          assert candidate["free_plan"]["serie_a_2026_27_free_entitlement_verified"] is True
+          assert candidate["free_plan"]["serie_a_2025_26_free_entitlement_verified"] is True
+          assert candidate["source_capture_allowed"] is False
+          assert candidate["frozen_inference_allowed"] is False
+          assert candidate["project_model_training_allowed"] is False
+          assert candidate["decision"] == "HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UNVERIFIED"
+          assert candidate["license"]["raw_data_dataset_feed_or_api_redistribution"] == "PROHIBITED"
+          print("PASS: free entitlement documented; capture, inference and training remain disabled")
+          PY
+      - name: Enforce no production model artifact changes
+        run: |
+          git fetch origin main
+          if git diff --name-only origin/main...HEAD | grep -F '.pkl'; then
+            echo "FAIL: production model artifact change detected"
+            exit 1
+          fi
+          echo "PASS: no production .pkl changes"
