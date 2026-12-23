@@ -333,3 +333,107 @@ def test_adapter_rows_feed_original_builder_with_15_core_features_and_four_missi
         rtol=0.0,
         atol=1e-12,
     )
+
+
+def test_validated_strikerapi_rows_feed_exact_frozen_manifest_and_shadow_with_card_medians():
+    from datetime import date, timedelta
+
+    from historical_football_signal_lab import FEATURE_SETS
+    from serie_a_v2_asof_feature_manifest import (
+        UNVERIFIED_CARD_FEATURES,
+        build_manifest,
+    )
+    from serie_a_v2_frozen_shadow_preview import shadow_preview
+
+    names = {"A": "Atalanta", "B": "Roma"}
+    matches = []
+    first_day = date(2026, 11, 1)
+    for day_index in range(10):
+        match_day = (first_day + timedelta(days=day_index)).isoformat()
+        for team_index, team_id in enumerate(("A", "B")):
+            opponent_id = f"{team_id}-OPP-{day_index}"
+            names[opponent_id] = f"{team_id} Opponent {day_index}"
+            is_home = (day_index + team_index) % 2 == 0
+            home_id, away_id = (
+                (team_id, opponent_id) if is_home else (opponent_id, team_id)
+            )
+            matches.append(
+                snapshot(
+                    game_id=f"{team_id}-history-{day_index}",
+                    match_date=match_day,
+                    starts_at=f"{match_day}T{14 + team_index:02d}:00:00Z",
+                    home_id=home_id,
+                    away_id=away_id,
+                    home_goals=(day_index + team_index) % 4,
+                    away_goals=(day_index + 1) % 3,
+                    home_corners=3 + (day_index % 5),
+                    away_corners=2 + ((day_index + team_index) % 4),
+                )
+            )
+
+    history = build_strikerapi_history_frame(
+        matches,
+        team_names_by_id=names,
+        quote_time_utc=QUOTE,
+        target_kickoff_utc=KICKOFF,
+    )
+    quote = {
+        "event_id": "target-atalanta-roma",
+        "league": "SERIE_A",
+        "home_team": "Atalanta",
+        "away_team": "Roma",
+        "commence_time_utc": KICKOFF.isoformat(),
+        "snapshot_time_utc": QUOTE.isoformat(),
+        "home_odds": 2.1,
+        "draw_odds": 3.4,
+        "away_odds": 4.0,
+    }
+
+    # The adapter's missing card fields must not pass the strict default.
+    with pytest.raises(ValueError, match="unverified or missing history stat"):
+        build_manifest(history, [quote])
+
+    report = build_manifest(
+        history,
+        [quote],
+        ignore_unverified_card_stats=True,
+    )
+    row = report["feature_manifests"][0]
+    assert report["candidate_sha256"] == "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6"
+    assert report["feature_count"] == 19
+    assert list(row["features"]) == list(FEATURE_SETS["ALL_FOOTBALL"])
+    assert row["observed_frozen_feature_count"] == 15
+    assert row["median_imputed_frozen_feature_count"] == 4
+    assert row["unverified_card_features_ignored"] == list(UNVERIFIED_CARD_FEATURES)
+    assert all(row["features"][name] is None for name in UNVERIFIED_CARD_FEATURES)
+    assert all(
+        value is not None
+        for name, value in row["features"].items()
+        if name not in UNVERIFIED_CARD_FEATURES
+    )
+    assert report["card_stats_policy"] == (
+        "IGNORE_UNVERIFIED_CARD_FIELDS_AND_USE_ORIGINAL_FROZEN_MEDIANS"
+    )
+    assert report["independently_attested_information_time"] is False
+    assert report["eligible_for_frozen_prospective_cohort"] is False
+    assert report["eligible_for_product_publication"] is False
+    assert report["paid_provider_requests"] == report["database_writes"] == 0
+
+    shadow = shadow_preview(
+        [quote],
+        report["feature_manifests"],
+        as_of_utc=datetime(2026, 12, 2, 11, 5, tzinfo=UTC),
+    )
+    assert shadow["candidate_sha256"] == report["candidate_sha256"]
+    assert shadow["active_lambda"] == 0.0
+    assert shadow["scored"] == 1
+    assert shadow["eligible_for_product_publication"] is False
+    preview = shadow["previews"][0]
+    assert preview["source_data_quality"] == "PARTIAL_MEDIAN_IMPUTATION"
+    assert set(UNVERIFIED_CARD_FEATURES).issubset(
+        preview["median_imputed_feature_names"]
+    )
+    assert preview["active_market_fallback_1x2"] == pytest.approx(
+        preview["market_1x2"], abs=1e-12
+    )
+    assert preview["no_bet"] is True
