@@ -57,8 +57,9 @@ def response_payload() -> dict:
                 "game_id": "target-001",
                 "starts_at": KICKOFF,
                 "status": "scheduled",
-                "home": {"team_id": "HOME"},
-                "away": {"team_id": "AWAY"},
+                "home": {"team_id": "HOME", "score": None},
+                "away": {"team_id": "AWAY", "score": None},
+                "result": None,
             },
             "movement": {
                 "Book A": [
@@ -165,6 +166,15 @@ class StrikerApiTargetQuoteReceiptTests(unittest.TestCase):
         self.assertIs(receipt["quote_receipt_eligible_for_evaluation"], False)
         self.assertEqual(len(receipt["quote_receipt_sha256"]), 64)
 
+    def test_documented_scheduled_null_result_and_score_placeholders_are_safe(self):
+        payload = response_payload()
+        self.assertIsNone(payload["data"]["game"]["result"])
+        self.assertIsNone(payload["data"]["game"]["home"]["score"])
+        self.assertIsNone(payload["data"]["game"]["away"]["score"])
+        receipt = validate(response=raw_response(payload))
+        self.assertIs(receipt["target_outcome_fields_used"], False)
+        self.assertFalse(any(key in receipt for key in ("result", "outcome", "home_score", "away_score")))
+
     def test_rejects_target_outcome_fields_anywhere_in_response(self):
         mutations = (
             ("game.result", lambda payload: payload["data"]["game"].update({"result": "H"})),
@@ -174,6 +184,7 @@ class StrikerApiTargetQuoteReceiptTests(unittest.TestCase):
             ("data.outcome", lambda payload: payload["data"].update({"outcome": {"result": "H"}})),
             ("movement.home_goals", lambda payload: payload["data"]["movement"]["Book A"][0].update({"home_goals": 2})),
             ("game.final_score", lambda payload: payload["data"]["game"].update({"final_score": "4-0"})),
+            ("game.score", lambda payload: payload["data"]["game"].update({"score": 0})),
         )
         for field, mutate in mutations:
             with self.subTest(field=field):
@@ -181,7 +192,7 @@ class StrikerApiTargetQuoteReceiptTests(unittest.TestCase):
                 mutate(payload)
                 with self.assertRaisesRegex(
                     StrikerApiQuoteReceiptError,
-                    "forbidden target outcome field",
+                    "forbidden target outcome value",
                 ):
                     validate(response=raw_response(payload))
 
