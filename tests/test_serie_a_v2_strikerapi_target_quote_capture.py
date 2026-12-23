@@ -185,6 +185,20 @@ class TargetQuoteCaptureTests(unittest.TestCase):
         for path in bundle.iterdir():
             self.assertNotIn(API_KEY.encode(), path.read_bytes())
 
+    def test_outcome_bearing_response_is_rejected_without_persisting_private_bundle(self):
+        payload = quote_payload()
+        payload["data"]["game"]["result"] = "H"
+        session = self.session(payload)
+        with self.assertRaisesRegex(
+            capture.TargetQuoteCaptureError,
+            "forbidden target outcome field",
+        ):
+            self.capture(session=session)
+        private_root = self.root / "private-quotes"
+        self.assertTrue(private_root.is_dir())
+        self.assertEqual(list(private_root.iterdir()), [])
+        self.assertTrue(session.response.closed)
+
     def test_source_bundle_verification_failure_blocks_before_network(self):
         self.verify_mock.side_effect = RuntimeError("bad source SHA")
         session = self.session()

@@ -5,7 +5,7 @@ its private source-capture bundle. It validates the exact REST request/response
 bytes for get_line_movement and uses each bookmaker snapshot's own captured_at
 timestamp. It never uses the caller-supplied legacy quote_time as evidence.
 
-No HTTP, API key, filesystem, database, model, inference, or outcome access.
+No HTTP, API key, filesystem, database, model, or inference. Any response carrying target-outcome fields is rejected before the market projection is built.
 """
 from __future__ import annotations
 
@@ -34,6 +34,10 @@ _SOURCE_FIELDS = frozenset({
     "target_home_team_id",
     "target_away_team_id",
 })
+_FORBIDDEN_TARGET_OUTCOME_KEYS = frozenset({
+    "result", "outcome", "home_goals", "away_goals",
+    "home_score", "away_score", "score", "final_score",
+})
 
 
 class StrikerApiQuoteReceiptError(ValueError):
@@ -54,6 +58,29 @@ def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
             raise StrikerApiQuoteReceiptError(f"response contains duplicate JSON key: {key}")
         result[key] = value
     return result
+
+
+def _reject_target_outcome_fields(value: Any) -> None:
+    """Reject outcome-bearing keys anywhere in a target quote response.
+
+    The raw response is retained only after this check. Values are never copied
+    into a receipt, log, or feature projection.
+    """
+    stack: list[tuple[str, Any]] = [("response", value)]
+    while stack:
+        path, current = stack.pop()
+        if isinstance(current, Mapping):
+            for key, child in current.items():
+                if isinstance(key, str):
+                    normalized = key.strip().casefold()
+                    if normalized in _FORBIDDEN_TARGET_OUTCOME_KEYS:
+                        raise StrikerApiQuoteReceiptError(
+                            f"quote response contains forbidden target outcome field: {path}.{key}"
+                        )
+                    stack.append((f"{path}.{key}", child))
+        elif isinstance(current, list):
+            for index, child in enumerate(current):
+                stack.append((f"{path}[{index}]", child))
 
 
 def _reject_json_constant(value: str) -> None:
@@ -253,6 +280,7 @@ def validate_strikerapi_target_quote_receipt(
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise StrikerApiQuoteReceiptError("quote response must be valid UTF-8 JSON") from exc
     root = _mapping(root, "response")
+    _reject_target_outcome_fields(root)
     payload = _mapping(root.get("data"), "response.data")
     game = _mapping(payload.get("game"), "response.data.game")
     if _text(game.get("game_id"), "game.game_id") != target_game_id:

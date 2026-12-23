@@ -59,10 +59,6 @@ def response_payload() -> dict:
                 "status": "scheduled",
                 "home": {"team_id": "HOME"},
                 "away": {"team_id": "AWAY"},
-                # These target outcome fields must never enter the receipt.
-                "result": "H",
-                "home_score": 4,
-                "away_score": 0,
             },
             "movement": {
                 "Book A": [
@@ -100,7 +96,6 @@ def response_payload() -> dict:
                     }
                 ],
             },
-            "outcome": {"result": "H", "home_score": 4, "away_score": 0},
         }
     }
 
@@ -169,6 +164,26 @@ class StrikerApiTargetQuoteReceiptTests(unittest.TestCase):
         self.assertIs(receipt["source_bundle_verification_required"], True)
         self.assertIs(receipt["quote_receipt_eligible_for_evaluation"], False)
         self.assertEqual(len(receipt["quote_receipt_sha256"]), 64)
+
+    def test_rejects_target_outcome_fields_anywhere_in_response(self):
+        mutations = (
+            ("game.result", lambda payload: payload["data"]["game"].update({"result": "H"})),
+            ("game.home.score", lambda payload: payload["data"]["game"]["home"].update({"score": 4})),
+            ("game.away.score", lambda payload: payload["data"]["game"]["away"].update({"score": 0})),
+            ("game.home_score", lambda payload: payload["data"]["game"].update({"home_score": 4})),
+            ("data.outcome", lambda payload: payload["data"].update({"outcome": {"result": "H"}})),
+            ("movement.home_goals", lambda payload: payload["data"]["movement"]["Book A"][0].update({"home_goals": 2})),
+            ("game.final_score", lambda payload: payload["data"]["game"].update({"final_score": "4-0"})),
+        )
+        for field, mutate in mutations:
+            with self.subTest(field=field):
+                payload = response_payload()
+                mutate(payload)
+                with self.assertRaisesRegex(
+                    StrikerApiQuoteReceiptError,
+                    "forbidden target outcome field",
+                ):
+                    validate(response=raw_response(payload))
 
     def test_legacy_caller_supplied_quote_time_is_not_used_as_evidence(self):
         # The supplied quote_time is 11:30, but the actual captured snapshot at
