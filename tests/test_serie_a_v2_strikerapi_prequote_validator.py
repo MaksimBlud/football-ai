@@ -111,6 +111,18 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
         self.assertNotIn("attendance", result["match"])
         self.assertNotIn("score", result["match"])
 
+    def test_single_match_stays_ineligible_even_when_card_counts_are_present(self):
+        # Presence of numeric yellow/red counts is structural completeness only.
+        # It does not prove the provider's second-yellow convention matches HY/AY/HR/AR.
+        result = self.call_validator()
+        compatibility = result["source_receipt"]["v2_feature_compatibility"]
+        self.assertFalse(compatibility["eligible_for_frozen_19_feature_builder"])
+        self.assertEqual(compatibility["status"], "BLOCKED_UNVERIFIED_CARD_SEMANTICS")
+        self.assertEqual(
+            compatibility["blocked_feature_names"],
+            ["diff_yellow_5", "diff_yellow_10", "diff_red_5", "diff_red_10"],
+        )
+
     def test_direct_unwrapped_response_is_supported(self):
         payload = valid_payload()["data"]
         result = self.call_validator(payload)
