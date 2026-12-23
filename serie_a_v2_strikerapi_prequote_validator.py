@@ -189,6 +189,13 @@ def validate_strikerapi_prequote_snapshot(
 
     home = _mapping(game.get("home"), "game.home")
     away = _mapping(game.get("away"), "game.away")
+    home_score = _count_or_none(home.get("score"), "game.home.score")
+    away_score = _count_or_none(away.get("score"), "game.away.score")
+    if home_score is None or away_score is None:
+        raise PrequoteSnapshotError("game home/away score is missing or null")
+    game_result = _text(game.get("result"), "game.result").upper()
+    if game_result not in {"H", "D", "A"}:
+        raise PrequoteSnapshotError("game.result must be H, D or A for a final match")
     home_team_id = _text(home.get("team_id"), "game.home.team_id")
     away_team_id = _text(away.get("team_id"), "game.away.team_id")
     expected_home = _text(expected_home_team_id, "expected_home_team_id")
@@ -228,7 +235,17 @@ def validate_strikerapi_prequote_snapshot(
             if field not in row:
                 raise PrequoteSnapshotError(f"team_stats.{field} is missing for {role}")
             values[field] = _count_or_none(row[field], f"team_stats.{field} for {role}")
+            if values[field] is None:
+                raise PrequoteSnapshotError(f"team_stats.{field} is null/unverified for {role}")
         normalized_stats[role] = {"team_id": team_id, **values}
+
+    home_goals = normalized_stats["home"]["goals"]
+    away_goals = normalized_stats["away"]["goals"]
+    if home_score != home_goals or away_score != away_goals:
+        raise PrequoteSnapshotError("game home/away score does not match team_stats goals")
+    expected_result = "H" if home_goals > away_goals else "A" if home_goals < away_goals else "D"
+    if game_result != expected_result:
+        raise PrequoteSnapshotError("game.result does not match team_stats goals")
 
     home_points, away_points = _points(
         normalized_stats["home"]["goals"],
