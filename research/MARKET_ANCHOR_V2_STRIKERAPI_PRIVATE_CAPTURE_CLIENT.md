@@ -25,6 +25,9 @@ workflow uses only a fake in-memory HTTP session.
 - Redirects, non-200 responses, non-JSON content types, compressed responses,
   invalid or mismatched Content-Length, and responses over 4 MB fail closed.
 - The exact request and response bodies are hashed before JSON validation.
+- At capture time, the HTTP PreparedRequest method, fixed URL, exact body bytes,
+  x-api-key presence/value, content type and identity encoding are checked against
+  the bytes and key supplied by the caller.
 - The existing PR #1242 validator enforces request/response SHA, exact batch
   identity sets, provider updated_at <= response capture, source capture
   strictly before every saved quote, each quote strictly before target kickoff,
