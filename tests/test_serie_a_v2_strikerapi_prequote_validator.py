@@ -10,6 +10,7 @@ from pathlib import Path
 from serie_a_v2_strikerapi_prequote_validator import (
     PrequoteSnapshotError,
     validate_strikerapi_prequote_snapshot,
+    validate_strikerapi_prequote_batch,
 )
 
 
@@ -349,3 +350,223 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+class StrikerApiPrequoteBatchValidatorTests(unittest.TestCase):
+    def setUp(self):
+        self.ids = ["740916", "740917"]
+        self.captured = datetime(2026, 12, 2, 10, 0, tzinfo=UTC)
+        self.quote = datetime(2026, 12, 2, 11, 0, tzinfo=UTC)
+        self.kickoff = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
+        self.expected = {
+            game_id: {
+                "expected_season": 2026,
+                "expected_match_date": "2026-12-01",
+                "expected_stage": "Regular Season",
+                "expected_competition": "Italian Serie A",
+                "expected_home_team_id": "382",
+                "expected_away_team_id": "359",
+                "quote_time_utc": self.quote,
+                "target_kickoff_utc": self.kickoff,
+            }
+            for game_id in self.ids
+        }
+        self.payload = {
+            "data": {
+                "games": [self.valid_item(game_id) for game_id in self.ids],
+                "game_count": len(self.ids),
+                "not_found": [],
+            }
+        }
+
+    @staticmethod
+    def valid_item(game_id):
+        item = copy.deepcopy(valid_payload()["data"])
+        item["game"]["game_id"] = game_id
+        item["game"]["date"] = "2026-12-01"
+        item["game"]["starts_at"] = "2026-12-01T18:00:00.000Z"
+        item["game"]["updated_at"] = "2026-12-01T22:00:00.000Z"
+        item["game"]["competition"] = "Italian Serie A"
+        return item
+
+    @staticmethod
+    def encode(payload):
+        return json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+    def call_validator(self, payload=None, **overrides):
+        selected = copy.deepcopy(self.payload if payload is None else payload)
+        raw = self.encode(selected)
+        args = {
+            "captured_at_utc": self.captured,
+            "request_game_ids": self.ids,
+            "request_league": "seriea",
+            "expected_games": self.expected,
+            **overrides,
+        }
+        return validate_strikerapi_prequote_batch(
+            raw,
+            expected_sha256=hashlib.sha256(raw).hexdigest(),
+            **args,
+        )
+
+    def test_valid_batch_binds_each_projection_to_exact_parent_transport_sha(self):
+        raw = self.encode(self.payload)
+        result = self.call_validator()
+        batch_sha = hashlib.sha256(raw).hexdigest()
+        self.assertEqual(result["batch_receipt"]["raw_response_sha256"], batch_sha)
+        self.assertTrue(result["batch_receipt"]["source_before_all_quotes"])
+        self.assertTrue(result["batch_receipt"]["all_target_quotes_pre_kickoff"])
+        self.assertEqual(result["batch_receipt"]["request_game_ids"], self.ids)
+        self.assertEqual(list(result["matches"]), self.ids)
+        for game_id in self.ids:
+            match = result["matches"][game_id]
+            receipt = match["source_receipt"]
+            self.assertEqual(receipt["raw_response_sha256"], batch_sha)
+            self.assertEqual(receipt["source_batch_sha256"], batch_sha)
+            self.assertEqual(
+                receipt["source_item_sha256_scope"],
+                "canonical-json-of-response.data.games-item",
+            )
+            self.assertNotEqual(receipt["source_item_canonical_sha256"], batch_sha)
+            self.assertNotIn("odds", match)
+            self.assertNotIn("players", match)
+            self.assertNotIn("key_events", match)
+
+    def test_single_id_batch_is_supported(self):
+        payload = {"data": {"games": [self.valid_item(self.ids[0])], "not_found": []}}
+        result = self.call_validator(
+            payload,
+            request_game_ids=[self.ids[0]],
+            expected_games={self.ids[0]: self.expected[self.ids[0]]},
+        )
+        self.assertEqual(list(result["matches"]), [self.ids[0]])
+
+    def test_direct_unwrapped_batch_response_is_supported(self):
+        payload = copy.deepcopy(self.payload["data"])
+        result = self.call_validator(payload)
+        self.assertEqual(set(result["matches"]), set(self.ids))
+
+    def test_response_order_does_not_change_requested_identity_order(self):
+        payload = copy.deepcopy(self.payload)
+        payload["data"]["games"].reverse()
+        result = self.call_validator(payload)
+        self.assertEqual(list(result["matches"]), self.ids)
+
+    def test_missing_not_found_field_is_allowed_when_id_sets_match_exactly(self):
+        payload = copy.deepcopy(self.payload)
+        del payload["data"]["not_found"]
+        result = self.call_validator(payload)
+        self.assertEqual(len(result["matches"]), 2)
+
+    def test_nonempty_not_found_is_rejected(self):
+        payload = copy.deepcopy(self.payload)
+        payload["data"]["not_found"] = [{"game_id": "missing"}]
+        with self.assertRaisesRegex(PrequoteSnapshotError, "not_found"):
+            self.call_validator(payload)
+
+    def test_non_array_not_found_is_rejected(self):
+        payload = copy.deepcopy(self.payload)
+        payload["data"]["not_found"] = {"game_id": "missing"}
+        with self.assertRaisesRegex(PrequoteSnapshotError, "must be an array"):
+            self.call_validator(payload)
+
+    def test_missing_requested_game_is_rejected(self):
+        payload = copy.deepcopy(self.payload)
+        payload["data"]["games"] = payload["data"]["games"][:1]
+        payload["data"]["game_count"] = 1
+        with self.assertRaisesRegex(PrequoteSnapshotError, "missing one or more"):
+            self.call_validator(payload)
+
+    def test_unexpected_game_id_is_rejected(self):
+        payload = copy.deepcopy(self.payload)
+        payload["data"]["games"][1]["game"]["game_id"] = "unexpected"
+        with self.assertRaisesRegex(PrequoteSnapshotError, "unexpected game id"):
+            self.call_validator(payload)
+
+    def test_duplicate_returned_game_id_is_rejected(self):
+        payload = copy.deepcopy(self.payload)
+        payload["data"]["games"][1]["game"]["game_id"] = self.ids[0]
+        with self.assertRaisesRegex(PrequoteSnapshotError, "duplicate game id"):
+            self.call_validator(payload)
+
+    def test_duplicate_requested_game_id_is_rejected(self):
+        with self.assertRaisesRegex(PrequoteSnapshotError, "request_game_ids contains duplicate"):
+            self.call_validator(
+                request_game_ids=[self.ids[0], self.ids[0]],
+                expected_games={self.ids[0]: self.expected[self.ids[0]]},
+            )
+
+    def test_batch_size_above_documented_limit_is_rejected(self):
+        ids = [f"game-{index}" for index in range(11)]
+        expected = {game_id: {} for game_id in ids}
+        with self.assertRaisesRegex(PrequoteSnapshotError, "between 1 and 10"):
+            self.call_validator(request_game_ids=ids, expected_games=expected)
+
+    def test_expected_metadata_ids_must_match_request_ids(self):
+        with self.assertRaisesRegex(PrequoteSnapshotError, "exactly match request_game_ids"):
+            self.call_validator(expected_games={self.ids[0]: self.expected[self.ids[0]]})
+
+    def test_expected_metadata_rejects_unknown_or_missing_fields(self):
+        expected = copy.deepcopy(self.expected)
+        expected[self.ids[0]]["home_team_name"] = "Home FC"
+        with self.assertRaisesRegex(PrequoteSnapshotError, "exactly the required"):
+            self.call_validator(expected_games=expected)
+
+    def test_wrong_request_league_is_rejected(self):
+        with self.assertRaisesRegex(PrequoteSnapshotError, "explicitly set to seriea"):
+            self.call_validator(request_league="soccer")
+
+    def test_game_count_must_match_returned_array_length(self):
+        payload = copy.deepcopy(self.payload)
+        payload["data"]["game_count"] = 1
+        with self.assertRaisesRegex(PrequoteSnapshotError, "game_count"):
+            self.call_validator(payload)
+
+    def test_boolean_game_count_is_rejected(self):
+        payload = copy.deepcopy(self.payload)
+        payload["data"]["game_count"] = True
+        with self.assertRaisesRegex(PrequoteSnapshotError, "non-negative integer"):
+            self.call_validator(payload)
+
+    def test_each_match_must_pass_single_match_stat_completeness(self):
+        payload = copy.deepcopy(self.payload)
+        payload["data"]["games"][1]["team_stats"][1]["red_cards"] = None
+        with self.assertRaisesRegex(PrequoteSnapshotError, "null/unverified"):
+            self.call_validator(payload)
+
+    def test_each_match_uses_its_own_quote_and_kickoff_times(self):
+        expected = copy.deepcopy(self.expected)
+        expected[self.ids[1]]["target_kickoff_utc"] = self.quote
+        with self.assertRaisesRegex(PrequoteSnapshotError, "strictly before target kickoff"):
+            self.call_validator(expected_games=expected)
+
+    def test_batch_transport_sha_mismatch_fails_before_parsing(self):
+        raw = self.encode(self.payload)
+        with self.assertRaisesRegex(PrequoteSnapshotError, "batch response SHA-256"):
+            validate_strikerapi_prequote_batch(
+                raw,
+                expected_sha256="0" * 64,
+                captured_at_utc=self.captured,
+                request_game_ids=self.ids,
+                request_league="seriea",
+                expected_games=self.expected,
+            )
+
+    def test_empty_or_missing_games_array_is_rejected(self):
+        payload = {"data": {"games": [], "not_found": []}}
+        with self.assertRaisesRegex(PrequoteSnapshotError, "non-empty array"):
+            self.call_validator(payload)
+        with self.assertRaisesRegex(PrequoteSnapshotError, "non-empty array"):
+            self.call_validator({"data": {"not_found": []}})
+
+    def test_all_batch_receipts_are_bound_to_same_capture_time(self):
+        result = self.call_validator()
+        self.assertEqual(
+            result["batch_receipt"]["captured_at_utc"],
+            self.captured.isoformat(),
+        )
+        for match in result["matches"].values():
+            self.assertEqual(
+                match["source_receipt"]["captured_at_utc"],
+                self.captured.isoformat(),
+            )
+
+
