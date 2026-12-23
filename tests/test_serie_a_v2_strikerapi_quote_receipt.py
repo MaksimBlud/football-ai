@@ -162,6 +162,9 @@ class StrikerApiTargetQuoteReceiptTests(unittest.TestCase):
         self.assertEqual(receipt["market"], "1X2")
         self.assertFalse(any(key in receipt for key in ("result", "outcome", "home_score", "away_score")))
         self.assertIs(receipt["target_outcome_fields_used"], False)
+        self.assertEqual(receipt["network_exchange_timestamp_attestation"], "CALLER_SUPPLIED_UNVERIFIED")
+        self.assertIs(receipt["source_bundle_verification_required"], True)
+        self.assertIs(receipt["quote_receipt_eligible_for_evaluation"], False)
         self.assertEqual(len(receipt["quote_receipt_sha256"]), 64)
 
     def test_legacy_caller_supplied_quote_time_is_not_used_as_evidence(self):
