@@ -103,6 +103,9 @@ def validate_strikerapi_prequote_snapshot(
     request_league: str,
     expected_home_team_id: str | int,
     expected_away_team_id: str | int,
+    expected_target_game_id: str | int,
+    expected_target_home_team_id: str | int,
+    expected_target_away_team_id: str | int,
 ) -> dict[str, Any]:
     """Validate one prior completed match and return a stats-only projection.
 
@@ -254,11 +257,20 @@ def validate_strikerapi_prequote_snapshot(
     normalized_stats["home"]["points"] = home_points
     normalized_stats["away"]["points"] = away_points
 
+    target_game_id = _text(expected_target_game_id, "expected_target_game_id")
+    target_home_team_id = _text(expected_target_home_team_id, "expected_target_home_team_id")
+    target_away_team_id = _text(expected_target_away_team_id, "expected_target_away_team_id")
+    if target_home_team_id == target_away_team_id:
+        raise PrequoteSnapshotError("target home and away team IDs must differ")
+
     return {
         "source_receipt": {
             "provider": "StrikerAPI",
             "request_league": request_league_value,
             "game_id": game_id,
+            "target_game_id": target_game_id,
+            "target_home_team_id": target_home_team_id,
+            "target_away_team_id": target_away_team_id,
             "raw_response_sha256": actual_hash,
             "provider_updated_at_utc": provider_updated_at.isoformat(),
             "captured_at_utc": captured_at.isoformat(),
@@ -302,6 +314,9 @@ _BATCH_EXPECTED_FIELDS = frozenset({
     "expected_competition",
     "expected_home_team_id",
     "expected_away_team_id",
+    "expected_target_game_id",
+    "expected_target_home_team_id",
+    "expected_target_away_team_id",
     "quote_time_utc",
     "target_kickoff_utc",
 })
@@ -435,6 +450,9 @@ def validate_strikerapi_prequote_batch(
             request_league=league,
             expected_home_team_id=metadata["expected_home_team_id"],
             expected_away_team_id=metadata["expected_away_team_id"],
+            expected_target_game_id=metadata["expected_target_game_id"],
+            expected_target_home_team_id=metadata["expected_target_home_team_id"],
+            expected_target_away_team_id=metadata["expected_target_away_team_id"],
         )
         receipt = validated["source_receipt"]
         receipt["raw_response_sha256"] = actual_hash

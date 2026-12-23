@@ -130,6 +130,9 @@ class PrivateCaptureClientTests(unittest.TestCase):
                 "expected_competition": "Italian Serie A",
                 "expected_home_team_id": "382",
                 "expected_away_team_id": "359",
+                "expected_target_game_id": "target-001",
+                "expected_target_home_team_id": "TARGET_HOME",
+                "expected_target_away_team_id": "TARGET_AWAY",
                 "quote_time_utc": QUOTE,
                 "target_kickoff_utc": KICKOFF,
             }
@@ -158,6 +161,10 @@ class PrivateCaptureClientTests(unittest.TestCase):
 
             self.assertTrue(result["batch_receipt"]["source_before_all_quotes"])
             self.assertTrue(result["batch_receipt"]["all_target_quotes_pre_kickoff"])
+            self.assertEqual(
+                result["matches"]["740916"]["source_receipt"]["target_game_id"],
+                "target-001",
+            )
             self.assertFalse(result["batch_receipt"]["all_matches_v2_feature_eligible"])
             self.assertEqual(len(session.calls), 1)
             call = session.calls[0]

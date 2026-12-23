@@ -81,6 +81,9 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
             "request_league": "seriea",
             "expected_home_team_id": "382",
             "expected_away_team_id": "359",
+            "expected_target_game_id": "target-001",
+            "expected_target_home_team_id": "TARGET_HOME",
+            "expected_target_away_team_id": "TARGET_AWAY",
         }
 
     def call_validator(self, payload=None, **overrides):
@@ -99,6 +102,9 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
         self.assertTrue(result["source_receipt"]["target_quote_is_pre_match"])
         self.assertEqual(result["source_receipt"]["target_kickoff_utc"], "2026-12-02T12:00:00+00:00")
         self.assertEqual(result["source_receipt"]["request_league"], "seriea")
+        self.assertEqual(result["source_receipt"]["target_game_id"], "target-001")
+        self.assertEqual(result["source_receipt"]["target_home_team_id"], "TARGET_HOME")
+        self.assertEqual(result["source_receipt"]["target_away_team_id"], "TARGET_AWAY")
         self.assertTrue(result["source_receipt"]["provider_updated_before_capture"])
         self.assertEqual(result["match"]["game_id"], "740916")
         self.assertEqual(result["team_stats"]["home"]["points"], 3)
@@ -377,6 +383,9 @@ class StrikerApiPrequoteBatchValidatorTests(unittest.TestCase):
                 "expected_competition": "Italian Serie A",
                 "expected_home_team_id": "382",
                 "expected_away_team_id": "359",
+                "expected_target_game_id": "target-001",
+                "expected_target_home_team_id": "TARGET_HOME",
+                "expected_target_away_team_id": "TARGET_AWAY",
                 "quote_time_utc": self.quote,
                 "target_kickoff_utc": self.kickoff,
             }

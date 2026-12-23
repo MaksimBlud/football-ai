@@ -27,6 +27,9 @@ SOURCE = {
     "provider_updated_at_utc": PROVIDER_UPDATED,
     "target_kickoff_utc": KICKOFF,
     "request_league": "seriea",
+    "target_game_id": "target-001",
+    "target_home_team_id": "HOME",
+    "target_away_team_id": "AWAY",
     # This legacy timestamp is intentionally not used as quote evidence.
     "quote_time_utc": "2026-12-23T11:30:00Z",
     "source_before_quote": True,
@@ -214,6 +217,20 @@ class StrikerApiTargetQuoteReceiptTests(unittest.TestCase):
         bad = dict(SOURCE)
         bad["target_kickoff_utc"] = "2026-12-23T13:00:00Z"
         with self.assertRaisesRegex(StrikerApiQuoteReceiptError, "different target kickoff"):
+            validate(source=bad)
+
+    def test_rejects_source_receipt_bound_to_different_target_identity(self):
+        bad = dict(SOURCE)
+        bad["target_game_id"] = "other-game"
+        with self.assertRaisesRegex(StrikerApiQuoteReceiptError, "different target game"):
+            validate(source=bad)
+        bad = dict(SOURCE)
+        bad["target_home_team_id"] = "OTHER_HOME"
+        with self.assertRaisesRegex(StrikerApiQuoteReceiptError, "different target home team"):
+            validate(source=bad)
+        bad = dict(SOURCE)
+        bad["target_away_team_id"] = "OTHER_AWAY"
+        with self.assertRaisesRegex(StrikerApiQuoteReceiptError, "different target away team"):
             validate(source=bad)
 
     def test_rejects_request_started_before_source_capture(self):
