@@ -30,6 +30,9 @@ _SOURCE_FIELDS = frozenset({
     "provider_updated_at_utc",
     "target_kickoff_utc",
     "request_league",
+    "target_game_id",
+    "target_home_team_id",
+    "target_away_team_id",
 })
 
 
@@ -196,6 +199,12 @@ def validate_strikerapi_target_quote_receipt(
     target_away_id = _text(target.get("away_team_id"), "target_fixture.away_team_id")
     if target_home_id == target_away_id:
         raise StrikerApiQuoteReceiptError("target home and away team IDs must differ")
+    if _text(source.get("target_game_id"), "source_receipt.target_game_id") != target_game_id:
+        raise StrikerApiQuoteReceiptError("source receipt belongs to a different target game")
+    if _text(source.get("target_home_team_id"), "source_receipt.target_home_team_id") != target_home_id:
+        raise StrikerApiQuoteReceiptError("source receipt belongs to a different target home team")
+    if _text(source.get("target_away_team_id"), "source_receipt.target_away_team_id") != target_away_id:
+        raise StrikerApiQuoteReceiptError("source receipt belongs to a different target away team")
     kickoff = _utc(target.get("kickoff_utc"), "target_fixture.kickoff_utc")
     if source_kickoff != kickoff:
         raise StrikerApiQuoteReceiptError("source receipt belongs to a different target kickoff")
