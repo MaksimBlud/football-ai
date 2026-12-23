@@ -59,3 +59,27 @@ values. The separate explicit opt-in in PR #1248
 (`ignore_unverified_card_stats=True`) is required before passing this output
 through that manifest. This PR does not weaken the strict default or bypass
 that separate review.
+
+
+## 2026-12-23 — Exact original 19-feature manifest and shadow integration
+
+The StrikerAPI adapter branch is now stacked on the explicit card-stat policy branch
+`research/v2-ignore-unverified-card-stats-20261223-run11` (PR #1248). Its new
+offline integration regression passes validated synthetic StrikerAPI history rows
+through the adapter, the unchanged original as-of 19-feature manifest with
+`ignore_unverified_card_stats=True`, and the frozen shadow preview.
+
+The test proves:
+- the strict manifest default still rejects the adapter's missing card values;
+- the explicit opt-in discards all provider card fields and leaves exactly the
+  four original yellow/red features missing;
+- the other 15 original V2 features are observed from synthetic prior-match rows;
+- the manifest retains the exact frozen candidate SHA and original feature order;
+- the original frozen imputer supplies the stored medians and the shadow path
+  preserves `active_lambda=0`, market identity, `NO_BET`, and all publication/
+  prospective-evaluation holds.
+
+This is synthetic offline integration only. It does not authenticate a live
+provider clock, independently verify a target fixture schedule, create a
+prospective forecast, or establish that the model beats the market. No API key,
+StrikerAPI request, Supabase access, paid call, or production artifact is used.
