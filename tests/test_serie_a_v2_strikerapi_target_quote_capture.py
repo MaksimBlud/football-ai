@@ -45,8 +45,9 @@ def quote_payload(*, game_id="target-001", home_id="HOME", away_id="AWAY",
                 "game_id": game_id,
                 "status": "scheduled",
                 "starts_at": kickoff,
-                "home": {"team_id": home_id},
-                "away": {"team_id": away_id},
+                "home": {"team_id": home_id, "score": None},
+                "away": {"team_id": away_id, "score": None},
+                "result": None,
             },
             "movement": {
                 "bookmaker-a": [{
@@ -185,13 +186,20 @@ class TargetQuoteCaptureTests(unittest.TestCase):
         for path in bundle.iterdir():
             self.assertNotIn(API_KEY.encode(), path.read_bytes())
 
+    def test_scheduled_null_result_and_score_placeholders_are_captured_without_projection(self):
+        session = self.session(quote_payload())
+        result, _ = self.capture(session=session)
+        self.assertEqual(result["quote_snapshot_count"], 1)
+        self.assertIs(result["target_outcome_fields_used"], False)
+        self.assertFalse(any(key in result for key in ("result", "outcome", "home_score", "away_score")))
+
     def test_outcome_bearing_response_is_rejected_without_persisting_private_bundle(self):
         payload = quote_payload()
         payload["data"]["game"]["result"] = "H"
         session = self.session(payload)
         with self.assertRaisesRegex(
             capture.TargetQuoteCaptureError,
-            "forbidden target outcome field",
+            "forbidden target outcome value",
         ):
             self.capture(session=session)
         private_root = self.root / "private-quotes"
