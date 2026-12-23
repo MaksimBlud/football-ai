@@ -113,17 +113,15 @@ The official [`get_game_revisions`](https://strikerapi.com/docs/get-game-revisio
 
 The current provider terms explicitly permit research, analysis, model training, storage while the account is active, and commercial applications that show derived statistics or forecasts. They prohibit redistributing the underlying data as a standalone dataset/feed/API and prohibit raw/bulk odds redistribution.
 
-The same terms say StrikerAPI is not the original producer of sports facts, combines public sites/feeds, open datasets and paid providers, does not disclose a source list per dataset, and grants rights only to the extent it is allowed to grant them. Third-party restrictions may apply. It grants no league/team marks or official affiliation.
-
-Therefore the provider's general model-training permission is encouraging but does not prove that every upstream Serie A statistic may be stored and used under this project. Written, Serie A-specific confirmation of the relevant upstream rights is required before capture.
+The same terms say StrikerAPI is not the original producer of sports facts, combines public sites/feeds, open datasets and paid providers, and does not disclose a source list per dataset. It grants no league/team marks or official affiliation. For private research and model training, the published Usage Rights page now explicitly permits storage, derivation, research, backtesting and training on every plan. The remaining caution is provenance and upstream source transparency, not a blanket prohibition on internal research. Raw-data and raw-odds redistribution remain prohibited.
 
 ## 5. Admission conditions
 
 Keep this candidate on HOLD until all of the following are satisfied:
-1. written confirmation of upstream rights for Serie A match results, goals, corners, yellow cards and red cards for private storage, research/model training and derived commercial outputs;
+1. keep use within the published internal-research/derived-output rights: no raw dataset/feed/API redistribution, no raw odds export, and no claim of official league affiliation;
 2. explicit confirmation of how second-yellow dismissals are represented in yellow_cards and red_cards, compared with the frozen source semantics;
-3. a documented per-fixture coverage/completeness report for the 2026/27 Serie A matches and all required fields;
-4. a permitted free-tier capture with no paid top-up, followed by schema validation on non-target prior matches only;
+3. a documented per-fixture coverage/completeness and per-field null-rate report for the 2026/27 Serie A matches and all required fields;
+4. a separately authorized free-tier capture with no paid top-up, followed by schema validation on non-target prior matches only;
 5. private source-first archive and SHA proof under the default-deny workflow, with no public raw-data or odds artifact;
 6. exact feature parity tests against the original 19-feature builder, without modifying its code, weights, scaler, medians or contract.
 
@@ -156,7 +154,7 @@ At the documented rates, a conservative full 160-match detail backfill upper bou
 
 This is an upper-bound full-season archive estimate, not a calculation of the exact union for a particular future target cohort. The 18 December Matchday 16 eight-fixture estimate (503 credits) is now a stale historical planning example, not a current prospective cohort. Do not reuse those fixtures or read their outcomes.
 
-The HOLD decision is unchanged: no provider match IDs, per-fixture field completeness, per-field null rates, second-yellow/red-card semantics, or project-specific upstream rights have been verified. The provider's general model-training permission does not establish that it can grant every underlying league/data right. No capture, feature calculation, inference, paid top-up, odds use, Supabase write or target-outcome read is authorized by this page refresh.
+The HOLD decision remains for per-fixture field completeness, per-field null rates, second-yellow/red-card semantics and point-in-time proof. The free entitlement for the two current Serie A seasons and the provider's internal-research/model-training permission are now confirmed by public documentation. The provider's general model-training permission does not establish that it can grant every underlying league/data right. No capture, feature calculation, inference, paid top-up, odds use, Supabase write or target-outcome read is authorized by this page refresh.
 
 Official current references: [Serie A coverage](https://strikerapi.com/serie-a), [get_game (5 credits)](https://strikerapi.com/docs/get-game), [list_games (2 credits; max limit 200)](https://strikerapi.com/docs/list-games), [get_data_status](https://strikerapi.com/docs/get-data-status), [usage rights](https://strikerapi.com/docs/usage-rights), [data timing and rights](https://strikerapi.com/docs/timing-and-rights).
 
@@ -166,11 +164,31 @@ Official current references: [Serie A coverage](https://strikerapi.com/serie-a),
 A further review of the current official StrikerAPI documentation distinguishes the provider-wide Serie A history range from the free-plan entitlement. The Free plan is documented as covering only the **latest two seasons**; older seasons require a paid plan or credit top-up. The public Serie A page's provider-wide range of 2001/02–2026/27 must not be interpreted as free-tier access to that entire history.
 
 For this project:
-- the exact free-tier entitlement for Serie A 2026/27 and 2025/26 is **not independently verified** by a public per-league free-plan matrix;
-- the latest-two-season rule may be sufficient in principle for a current-season-only rolling feature window, but it does not establish that every required Serie A fixture/field is available under the Free plan;
+- the latest-two-season rule is now explicitly shown on the Serie A page itself, confirming Free-plan history access for 2026/27 and 2025/26; this does not establish that every required fixture/field is present in every response;
+- the latest-two-season window is sufficient in principle for the current rolling feature horizon, but the per-fixture completeness and null rates still require validation;
 - the free plan cannot be relied on to reconstruct the full 2016/17–2025/26 historical research dataset;
 - the already documented 160-match full-detail upper bound remains 803 credits, 303 above the 500-credit monthly allowance; the seven-fixture 468-credit estimate is a historical offline planning example only, not a current authorization or a prospective cohort.
 
 The public timing documentation also describes hourly event/box-score refreshes and a full daily refresh around 10:00 UTC. These frequencies are indicative, not a guaranteed provider first-seen receipt or immutable correction history. A project-side UTC receipt plus response SHA can prove local possession time, but not the provider's original publication time.
 
-Decision remains HOLD for upstream rights, exact free-season entitlement, per-fixture completeness, null rates and HY/HR card semantics. No account, key, API call, quota use, download, feature calculation, inference, training, odds use, Supabase write or target-outcome read occurred.
+Decision remains HOLD for per-fixture completeness, null rates, HY/HR card semantics and source-before-quote proof; the free-season entitlement and internal-research rights are no longer blockers. No account, key, API call, quota use, download, feature calculation, inference, training, odds use, Supabase write or target-outcome read occurred.
+
+
+## 23 December 2026 — free-tier entitlement confirmed for both current Serie A seasons
+
+The official Serie A page now says **Data updated Dec 23, 2026**. On that same Serie A-specific page, the Free plan is explicitly stated to cover the latest season and the one before it. The listed seasons are:
+
+- 2026-27: **160 matches / 14,775 events**;
+- 2025-26: **380 matches / 29,262 events**.
+
+This closes the earlier uncertainty about whether the latest-two-season free entitlement applies to Serie A specifically. It does not grant free access to older seasons; older history requires a paid plan or credit top-up. The 500 monthly credits and no-card allowance remain unchanged. The full 160-match 2026-27 detail upper bound remains 803 credits with catalog and freshness preflight, so it cannot be fully backfilled in one free period. The current rolling feature window may require a much smaller cached union; #1241 contains the synthetic 115-detail / 581-credit planner and explicitly does not claim that it is a measured provider ID set.
+
+The current get_game documentation says 5 credits per held match, supports up to 10 game IDs per HTTP request, and returns team box scores. Its response-field list documents team_stats goals, corners and yellow_cards; the example also shows red_cards, but red_cards is not separately enumerated in the response-field list. The get_events response exposes events[].type as a generic string, not a documented card-type enum. Therefore the exact second-yellow and red-card counting conventions remain unverified against the frozen Football-Data HY/HR semantics. The four original card features remain blocked; no missing values may be filled with zero and no feature definitions may be changed.
+
+The Usage Rights page explicitly permits storing pulled data, deriving values, research, backtesting and training one's own models on every plan, including Free. It prohibits redistributing raw data as a dataset/feed/file/API and prohibits raw or bulk odds exports; it grants no league marks or official affiliation. This is sufficient for internal research under the published provider terms, but the provider still does not publish a source list per dataset and says data may be wrong, late, incomplete, duplicated or changed after the fact.
+
+The get_game_revisions endpoint is only a final-score/status correction log, started in December 2026. It does not version corners, cards, team box scores or event arrays. It therefore cannot provide a retrospective stat-revision history. For any separately authorized capture, preserve exact raw response bytes privately, hash them before parsing, record local capture time and game.updated_at, and require source receipt/artifact completion before the saved market quote. Ignore and discard the response odds object entirely; it is not the MARKET_ANCHOR market baseline.
+
+**Decision:** free access and internal research rights are now documented, but the provider remains HOLD for live V2 feature use until per-fixture completeness, null rates, card semantics, private immutable storage and source-before-quote proof are demonstrated. No account, key, API call, free-credit spend, download, feature calculation, inference, training, odds use, Supabase write or protected target-outcome read occurred in this review.
+
+Official references checked 2026-12-23: [Serie A coverage](https://strikerapi.com/serie-a), [get_game](https://strikerapi.com/docs/get-game), [get_events](https://strikerapi.com/docs/get-events), [get_game_revisions](https://strikerapi.com/docs/get-game-revisions), [Usage Rights](https://strikerapi.com/docs/usage-rights).
