@@ -253,7 +253,7 @@ def verify_private_capture_bundle(bundle_path: str | Path) -> dict[str, str]:
     if validated_sha != manifest.get("validated_projection_sha256"):
         raise PrivateCaptureError("validated projection SHA-256 mismatch")
     manifest_without_hash = dict(manifest)
-    recorded_manifest_sha = manifest_without_hash.pop("manifest_sha256", None)
+    recorded_manifest_sha = manifest_without_hash.pop("manifest_payload_sha256", None)
     if _canonical_json(manifest) != manifest_bytes:
         raise PrivateCaptureError("private manifest SHA-256 mismatch")
     if _sha256(_canonical_json(manifest_without_hash)) != recorded_manifest_sha:
