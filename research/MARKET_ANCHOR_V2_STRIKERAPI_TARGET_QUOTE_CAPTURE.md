@@ -57,3 +57,12 @@ status or evaluation eligibility.
 
 Offline regressions cover missing URL, missing history, malformed history,
 redirects, and cleanup of the reserved private bundle on rejection.
+
+
+The same fail-closed transport rule now applies to the historical source
+capture client: `response.url` must be present and exactly equal to the fixed
+StrikerAPI endpoint, and `response.history` must be an explicit empty list or
+tuple. Missing or malformed response metadata is rejected before the raw body
+is parsed or persisted. The target-quote validation workflow now runs both
+source-capture and target-quote transport regression suites on the exact PR
+head.
