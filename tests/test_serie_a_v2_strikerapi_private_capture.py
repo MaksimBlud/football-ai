@@ -205,6 +205,43 @@ class PrivateCaptureClientTests(unittest.TestCase):
             )
             self.assertEqual(os.stat(bundle).st_mode & 0o777, 0o500)
 
+    def test_missing_card_counts_are_saved_as_unobserved_and_never_used(self):
+        item = valid_item()
+        del item["team_stats"][1]["red_cards"]
+        item["team_stats"][0]["yellow_cards"] = None
+        body = json.dumps(
+            {"data": {"games": [item], "game_count": 1, "not_found": []}},
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+
+        with tempfile.TemporaryDirectory() as temp:
+            session = FakeSession(FakeResponse(body))
+            result = self.capture(Path(temp) / "private", session=session)
+            bundle = Path(result["private_capture"]["bundle_path"])
+            projection = json.loads(
+                (bundle / "validated.json").read_text(encoding="utf-8")
+            )
+            match = projection["matches"]["740916"]
+
+            self.assertIsNone(match["team_stats"]["home"]["yellow_cards"])
+            self.assertIsNone(match["team_stats"]["away"]["red_cards"])
+            self.assertFalse(match["source_receipt"]["card_fields_used"])
+            self.assertFalse(
+                match["source_receipt"]["v2_feature_compatibility"][
+                    "eligible_for_frozen_19_feature_builder"
+                ]
+            )
+            self.assertEqual(
+                match["source_receipt"]["v2_feature_compatibility"]["status"],
+                "BLOCKED_UNVERIFIED_CARD_SEMANTICS",
+            )
+            self.assertEqual((bundle / "response.bin").read_bytes(), body)
+            self.assertEqual(
+                capture.verify_private_capture_bundle(bundle)["response_body_sha256"],
+                hashlib.sha256(body).hexdigest(),
+            )
+
     def test_prepared_request_body_must_match_hashed_request_bytes(self):
         class MutatingSession(FakeSession):
             def post(self, url: str, **kwargs):
