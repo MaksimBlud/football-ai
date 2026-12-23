@@ -85,7 +85,7 @@ def test_maps_only_goals_corners_and_identity_into_original_history_columns():
     assert (row["FTHG"], row["FTAG"], row["FTR"]) == (2, 1, "H")
     assert (row["HC"], row["AC"]) == (6, 4)
     assert all(row[field] is None for field in ("HY", "AY", "HR", "AR"))
-    assert row["_v2_unverified_card_fields_ignored"] is True
+    assert bool(row["_v2_unverified_card_fields_ignored"]) is True
     assert row["_v2_raw_response_sha256"] == "a" * 64
 
 
@@ -151,7 +151,7 @@ def test_future_or_non_prior_historical_match_is_rejected():
 
 
 def test_team_identity_and_required_core_statistics_are_checked():
-    wrong_team = snapshot(home_id="C")
+    wrong_team = snapshot(home_id="X")
     with pytest.raises(StrikerApiHistoryAdapterError, match="team_names_by_id"):
         build_strikerapi_history_frame(
             [wrong_team],

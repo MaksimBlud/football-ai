@@ -135,10 +135,8 @@ def _row_from_validated_snapshot(
         raise StrikerApiHistoryAdapterError(
             "date-only V2 history must be strictly earlier than the UTC quote date"
         )
-    if not starts_at < quote and starts_at < kickoff:
-        raise StrikerApiHistoryAdapterError("historical match must start before the target quote")
     if starts_at >= quote or starts_at >= kickoff:
-        raise StrikerApiHistoryAdapterError("historical match is not prior to the target quote")
+        raise StrikerApiHistoryAdapterError("historical match is not prior to the target quote or kickoff")
 
     home_id = _text(match.get("home_team_id"), "match.home_team_id")
     away_id = _text(match.get("away_team_id"), "match.away_team_id")
