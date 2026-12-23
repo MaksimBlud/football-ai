@@ -107,6 +107,19 @@ def _assert_outside_workspace(path: Path) -> Path:
     return resolved
 
 
+def _reject_quote_directory_inside_source(
+    private_dir: str | Path,
+    source_bundle_path: str | Path,
+) -> tuple[Path, Path]:
+    source_bundle = _assert_outside_workspace(Path(source_bundle_path))
+    destination = _assert_outside_workspace(Path(private_dir))
+    if destination == source_bundle or source_bundle in destination.parents:
+        raise TargetQuoteCaptureError(
+            "private quote directory must not be inside the verified source bundle"
+        )
+    return source_bundle, destination
+
+
 def _safe_private_directory(path: str | Path) -> Path:
     resolved = _assert_outside_workspace(Path(path))
     try:
@@ -354,8 +367,11 @@ def verify_private_target_quote_bundle(bundle_path: str | Path) -> dict[str, str
     if _sha256(_canonical_json(manifest_without_hash)) != recorded_manifest_sha:
         raise TargetQuoteCaptureError("private target quote manifest SHA-256 mismatch")
 
+    source_bundle_path = _assert_outside_workspace(Path(manifest.get("source_bundle_path", "")))
+    if source_bundle_path == bundle or source_bundle_path in bundle.parents:
+        raise TargetQuoteCaptureError("quote bundle must not be inside the verified source bundle")
     source_receipt, source_digests = _load_verified_source_receipt(
-        manifest.get("source_bundle_path", ""),
+        source_bundle_path,
         manifest.get("source_game_id", ""),
     )
     if _canonical_json(source_receipt) != _canonical_json(manifest.get("source_receipt")):
@@ -415,8 +431,11 @@ def capture_strikerapi_target_quote(
         raise TargetQuoteCaptureError("an explicit non-empty StrikerAPI API key is required")
     if not callable(getattr(session, "post", None)):
         raise TargetQuoteCaptureError("an explicit HTTP session with post() is required")
-    private_root = _safe_private_directory(private_dir)
-    source_receipt, source_digests = _load_verified_source_receipt(source_bundle_path, source_game_id)
+    source_bundle_resolved, private_dir_resolved = _reject_quote_directory_inside_source(
+        private_dir, source_bundle_path,
+    )
+    private_root = _safe_private_directory(private_dir_resolved)
+    source_receipt, source_digests = _load_verified_source_receipt(source_bundle_resolved, source_game_id)
     target_fixture = _target_fixture_from_source(source_receipt)
     source_capture = _utc(source_receipt["captured_at_utc"], "source captured_at_utc")
     kickoff = _utc(target_fixture["kickoff_utc"], "target kickoff")
