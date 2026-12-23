@@ -91,6 +91,13 @@ def _reject_json_constant(value: str) -> None:
     raise StrikerApiQuoteReceiptError(f"response contains non-standard JSON constant: {value}")
 
 
+def _finite_json_float(value: str) -> float:
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise StrikerApiQuoteReceiptError("JSON contains a non-finite numeric value")
+    return parsed
+
+
 def _text(value: Any, label: str) -> str:
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         raise StrikerApiQuoteReceiptError(f"{label} must be a non-empty string or integer id")
@@ -258,6 +265,7 @@ def validate_strikerapi_target_quote_receipt(
             request_bytes.decode("utf-8"),
             object_pairs_hook=_unique_json_object,
             parse_constant=_reject_json_constant,
+            parse_float=_finite_json_float,
         )
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise StrikerApiQuoteReceiptError("request body must be valid UTF-8 JSON") from exc
@@ -280,6 +288,7 @@ def validate_strikerapi_target_quote_receipt(
             response_bytes.decode("utf-8"),
             object_pairs_hook=_unique_json_object,
             parse_constant=_reject_json_constant,
+            parse_float=_finite_json_float,
         )
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise StrikerApiQuoteReceiptError("quote response must be valid UTF-8 JSON") from exc
