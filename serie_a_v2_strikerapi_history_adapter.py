@@ -202,6 +202,8 @@ def build_strikerapi_history_frame(
     {"matches": {game_id: output}} result. The function only maps completed
     historical source records; it never accepts or reads a target result.
     """
+    if not isinstance(team_names_by_id, Mapping):
+        raise StrikerApiHistoryAdapterError("team_names_by_id must be a mapping")
     expected_quote = _utc(quote_time_utc, "quote_time_utc")
     expected_kickoff = _utc(target_kickoff_utc, "target_kickoff_utc")
     if not expected_quote < expected_kickoff:
