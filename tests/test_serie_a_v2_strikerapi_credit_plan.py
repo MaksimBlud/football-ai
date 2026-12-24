@@ -117,21 +117,23 @@ def synthetic_source_plan_for_fixture_count(target_fixture_count):
 
 
 class FreshBatchBudgetProbeTests(unittest.TestCase):
-    def test_six_fixture_source_and_quote_budget_probe(self):
-        source = synthetic_source_plan_for_fixture_count(6)
-        combined = plan_full_capture_budget(
-            source, 6, target_fixture_discovery_calls=1
-        )
-        print("FRESH_BATCH_BUDGET_PROBE", {
-            "fixture_count": source["fixture_count"],
-            "detail_matches": source["get_game_match_count"],
-            "source_total_credits": source["total_credits"],
-            "source_months": source["months_needed_at_free_allowance"],
-            "combined_total_credits": combined["total_credits"],
-            "combined_months": combined["months_needed"],
-            "monthly_totals": [row["total_credits"] for row in combined["monthly_batches"]],
-        })
-        self.assertEqual(source["fixture_count"], 6)
+    def test_single_month_fresh_batch_capacity_probe(self):
+        rows = []
+        for fixture_count in range(1, 11):
+            source = synthetic_source_plan_for_fixture_count(fixture_count)
+            combined = plan_full_capture_budget(
+                source, fixture_count, target_fixture_discovery_calls=1
+            )
+            rows.append({
+                "fixture_count": source["fixture_count"],
+                "detail_matches": source["get_game_match_count"],
+                "source_total_credits": source["total_credits"],
+                "source_months": source["months_needed_at_free_allowance"],
+                "combined_total_credits": combined["total_credits"],
+                "combined_months": combined["months_needed"],
+            })
+        print("FRESH_BATCH_BUDGET_PROBE", rows)
+        self.assertEqual(rows[5]["fixture_count"], 6)
 
 
 
