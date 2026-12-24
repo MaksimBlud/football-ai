@@ -6,6 +6,7 @@ import json
 import pytest
 
 import serie_a_v2_schedule_source_binding as binding
+from serie_a_v2_github_timestamp_witness import render_witness_body
 
 
 REPOSITORY = "MaksimBlud/football-ai"
@@ -91,6 +92,22 @@ def source_witness():
 
 def receipt_bytes():
     return canonical(schedule_receipt())
+
+
+
+def source_comment(source=None, **changes):
+    source = source or source_witness()
+    created_at = source["created_at_utc"]
+    comment = {
+        "id": source["comment_id"],
+        "issue_url": f"https://api.github.com/repos/{REPOSITORY}/issues/{ISSUE}",
+        "user": {"login": AUTHOR},
+        "created_at": created_at,
+        "updated_at": created_at,
+        "body": render_witness_body(source["payload"]),
+    }
+    comment.update(changes)
+    return comment
 
 
 def binding_payload(source=None):
@@ -332,8 +349,9 @@ class FakeResponse:
 
 
 class FakeSession:
-    def __init__(self, comment):
+    def __init__(self, comment, source=None):
         self.comment = comment
+        self.source = source or source_comment()
         self.calls = []
 
     def post(self, url, **kwargs):
@@ -342,14 +360,15 @@ class FakeSession:
 
     def get(self, url, **kwargs):
         self.calls.append(("GET", url, kwargs))
-        return FakeResponse(status_code=200, url=url, payload=self.comment)
+        comment = self.source if url.endswith(f"/{self.source['id']}") else self.comment
+        return FakeResponse(status_code=200, url=url, payload=comment)
 
 
 def test_explicit_github_witness_post_and_reread_use_no_redirects(monkeypatch):
     monkeypatch.setattr(binding, "EXPECTED_PDF_SHA256", hashlib.sha256(PDF).hexdigest())
     payload = binding_payload()
     comment = schedule_comment(payload)
-    session = FakeSession(comment)
+    session = FakeSession(comment, source_comment())
     result = binding.create_schedule_source_binding_witness(
         session,
         token="explicit-test-token",
@@ -362,7 +381,7 @@ def test_explicit_github_witness_post_and_reread_use_no_redirects(monkeypatch):
         expected_author=AUTHOR,
     )
     assert result["comment_id"] == 11
-    assert [call[0] for call in session.calls] == ["POST", "GET"]
+    assert [call[0] for call in session.calls] == ["GET", "POST", "GET"]
     assert all(call[2]["allow_redirects"] is False for call in session.calls)
     assert "explicit-test-token" not in comment["body"]
 
@@ -409,3 +428,50 @@ def test_provider_quote_fixture_kickoff_must_match_official_schedule(monkeypatch
         binding.verify_schedule_quote_fixture_identity(
             source, schedule, wrong, kickoff_utc=KICKOFF,
         )
+
+
+def test_schedule_binding_creation_reverifies_owner_source_comment_before_post(monkeypatch):
+    monkeypatch.setattr(binding, "EXPECTED_PDF_SHA256", hashlib.sha256(PDF).hexdigest())
+    source = source_witness()
+    forged = dict(source)
+    forged["created_at_utc"] = "2026-12-20T10:02:00Z"
+    session = FakeSession(schedule_comment(), source_comment(source))
+    with pytest.raises(
+        binding.ScheduleSourceBindingError,
+        match="does not match the owner-authored source witness",
+    ):
+        binding.create_schedule_source_binding_witness(
+            session,
+            token="explicit-test-token",
+            schedule_receipt_bytes=receipt_bytes(),
+            pdf_bytes=PDF,
+            source_witness=forged,
+            provider_fixture=fixture(),
+            repository=REPOSITORY,
+            issue_number=ISSUE,
+            expected_author=AUTHOR,
+        )
+    assert [call[0] for call in session.calls] == ["GET"]
+
+
+def test_schedule_binding_creation_rejects_edited_source_comment_before_post(monkeypatch):
+    monkeypatch.setattr(binding, "EXPECTED_PDF_SHA256", hashlib.sha256(PDF).hexdigest())
+    source = source_witness()
+    edited = source_comment(source, updated_at="2026-12-20T10:00:01Z")
+    session = FakeSession(schedule_comment(), edited)
+    with pytest.raises(
+        binding.ScheduleSourceBindingError,
+        match="GitHub source-bundle witness comment is invalid",
+    ):
+        binding.create_schedule_source_binding_witness(
+            session,
+            token="explicit-test-token",
+            schedule_receipt_bytes=receipt_bytes(),
+            pdf_bytes=PDF,
+            source_witness=source,
+            provider_fixture=fixture(),
+            repository=REPOSITORY,
+            issue_number=ISSUE,
+            expected_author=AUTHOR,
+        )
+    assert [call[0] for call in session.calls] == ["GET"]
