@@ -24,6 +24,21 @@ feature builder or production inference.
 The raw target quote response is never uploaded, committed, sent to Supabase or
 written to a GitHub Actions artifact. The API key is never persisted.
 
+## Scheduled response null placeholders
+
+The current StrikerAPI OpenAPI examples for scheduled fixtures show
+`game.result: null`, `game.home.score: null`, and `game.away.score: null`.
+The quote receipt first requires `game.status == "scheduled"`, then permits
+only those three exact JSON-null placeholders. Any non-null value, any
+`outcome` object, any alternate score field, or any outcome-shaped field
+inside bookmaker movement remains rejected. This is schema compatibility,
+not target-outcome use; the receipt still records
+`target_outcome_fields_used=false` and
+`quote_receipt_eligible_for_evaluation=false`.
+
+References: [StrikerAPI get_line_movement](https://strikerapi.com/docs/get-line-movement)
+and [StrikerAPI OpenAPI examples](https://mcp.strikerapi.com/openapi.json).
+
 ## Scientific and operational limits
 
 - No live API request has been made and no provider compatibility claim is implied.
