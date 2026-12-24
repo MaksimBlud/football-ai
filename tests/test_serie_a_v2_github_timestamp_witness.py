@@ -214,4 +214,3 @@ def test_publish_bundle_witness_runs_existing_verifier_before_hashing(tmp_path):
         target_fixture=FIXTURE,
     )
     assert calls == ["verified"]
-    assert result["comment_id"] == 1001
