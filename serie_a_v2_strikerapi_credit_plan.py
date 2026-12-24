@@ -534,12 +534,16 @@ def plan_full_capture_budget(
     target_quote_count: int,
     *,
     get_line_movement_credits: int = GET_LINE_MOVEMENT_CREDITS,
+    target_fixture_discovery_calls: int = 0,
+    list_games_credits: int = LIST_GAMES_CREDITS,
 ) -> dict[str, Any]:
-    """Plan historical source details followed by one pre-kickoff quote call per target.
+    """Plan source detail, scheduled-fixture discovery, then pre-kickoff quotes.
 
-    Quote calls are deliberately allocated only after every source month is
-    complete. StrikerAPI quote receipts are chronology evidence only; they
-    never replace the project's saved/de-vigged market anchor.
+    Each scheduled-fixture discovery call is one billable list_games page using
+    status=scheduled and an identity-only projection. Discovery is allocated
+    after all source batches and before any quote calls. The planner never
+    performs provider calls and never treats provider quotes as the market
+    anchor; the project's saved/de-vigged market remains active_lambda=0.
     """
     if not isinstance(source_plan, Mapping):
         raise ValueError("source_plan must be a mapping")
@@ -547,6 +551,12 @@ def plan_full_capture_budget(
         raise ValueError("target_quote_count must be a non-negative integer")
     if type(get_line_movement_credits) is not int or get_line_movement_credits <= 0:
         raise ValueError("get_line_movement_credits must be a positive integer")
+    if type(target_fixture_discovery_calls) is not int or target_fixture_discovery_calls < 0:
+        raise ValueError("target_fixture_discovery_calls must be a non-negative integer")
+    if type(list_games_credits) is not int or list_games_credits <= 0:
+        raise ValueError("list_games_credits must be a positive integer")
+    if target_fixture_discovery_calls and target_quote_count == 0:
+        raise ValueError("scheduled fixture discovery requires at least one target quote")
     if source_plan.get("metadata_discovery_included") is not True:
         raise ValueError("combined budget requires complete list_games metadata discovery")
     if source_plan.get("history_catalog_complete") is not True:
@@ -562,6 +572,8 @@ def plan_full_capture_budget(
         raise ValueError("source plan total_credits must be a non-negative integer")
     if target_quote_count and allowance < get_line_movement_credits:
         raise ValueError("monthly allowance cannot cover one get_line_movement quote call")
+    if target_fixture_discovery_calls and allowance < list_games_credits:
+        raise ValueError("monthly allowance cannot cover one scheduled fixture discovery call")
 
     source_batches = source_plan.get("monthly_batches")
     if not isinstance(source_batches, Sequence) or isinstance(source_batches, (str, bytes)):
@@ -588,6 +600,8 @@ def plan_full_capture_budget(
             "source_detail_matches": detail_matches,
             "source_get_game_calls": get_game_calls,
             "source_metadata_credits": metadata_credits,
+            "target_fixture_discovery_calls": 0,
+            "target_fixture_discovery_credits": 0,
             "quote_calls": 0,
             "quote_credits": 0,
         })
@@ -596,8 +610,40 @@ def plan_full_capture_budget(
     if not monthly and source_total:
         raise ValueError("non-zero source credits require explicit monthly batches")
 
+    remaining_discovery_calls = target_fixture_discovery_calls
+    discovery_month_index = len(monthly) if monthly else 1
+    while remaining_discovery_calls:
+        if discovery_month_index > len(monthly):
+            monthly.append({
+                "month_index": discovery_month_index,
+                "source_credits": 0,
+                "source_detail_matches": 0,
+                "source_get_game_calls": 0,
+                "source_metadata_credits": 0,
+                "target_fixture_discovery_calls": 0,
+                "target_fixture_discovery_credits": 0,
+                "quote_calls": 0,
+                "quote_credits": 0,
+            })
+        batch = monthly[discovery_month_index - 1]
+        used = batch["source_credits"] + batch["target_fixture_discovery_credits"]
+        capacity = allowance - used
+        calls_fit = capacity // list_games_credits
+        calls = min(remaining_discovery_calls, calls_fit)
+        if calls:
+            batch["target_fixture_discovery_calls"] += calls
+            batch["target_fixture_discovery_credits"] += calls * list_games_credits
+            remaining_discovery_calls -= calls
+        if remaining_discovery_calls:
+            discovery_month_index += 1
+
+    quote_month_index = (
+        discovery_month_index
+        if target_fixture_discovery_calls
+        else (len(monthly) if monthly else 1)
+    )
     remaining_quotes = target_quote_count
-    month_index = len(monthly) if monthly else 1
+    month_index = quote_month_index
     while remaining_quotes:
         if month_index > len(monthly):
             monthly.append({
@@ -606,11 +652,17 @@ def plan_full_capture_budget(
                 "source_detail_matches": 0,
                 "source_get_game_calls": 0,
                 "source_metadata_credits": 0,
+                "target_fixture_discovery_calls": 0,
+                "target_fixture_discovery_credits": 0,
                 "quote_calls": 0,
                 "quote_credits": 0,
             })
         batch = monthly[month_index - 1]
-        used = batch["source_credits"] + batch["quote_credits"]
+        used = (
+            batch["source_credits"]
+            + batch["target_fixture_discovery_credits"]
+            + batch["quote_credits"]
+        )
         capacity = allowance - used
         calls_fit = capacity // get_line_movement_credits
         calls = min(remaining_quotes, calls_fit)
@@ -623,7 +675,11 @@ def plan_full_capture_budget(
 
     combined_batches = []
     for batch in monthly:
-        total = batch["source_credits"] + batch["quote_credits"]
+        total = (
+            batch["source_credits"]
+            + batch["target_fixture_discovery_credits"]
+            + batch["quote_credits"]
+        )
         combined_batches.append({
             **batch,
             "total_credits": total,
@@ -631,24 +687,39 @@ def plan_full_capture_budget(
         })
 
     quote_credits = target_quote_count * get_line_movement_credits
+    discovery_credits = target_fixture_discovery_calls * list_games_credits
     total_months = len(combined_batches)
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "source_total_credits": source_total,
+        "target_fixture_discovery_calls": target_fixture_discovery_calls,
+        "target_fixture_discovery_credits_per_call": list_games_credits,
+        "target_fixture_discovery_credits": discovery_credits,
+        "target_fixture_discovery_credits_included": target_fixture_discovery_calls > 0,
+        "target_fixture_discovery_endpoint": "list_games" if target_fixture_discovery_calls else None,
+        "target_fixture_discovery_status_filter": "scheduled" if target_fixture_discovery_calls else None,
+        "target_fixture_discovery_projection": (
+            "fixture identity/time/status only; do not use score/result/summary/odds/probabilities"
+            if target_fixture_discovery_calls else None
+        ),
+        "target_fixture_discovery_response_outcome_fields_used": False,
+        "target_fixture_discovery_response_market_fields_used": False,
+        "target_fixture_discovery_execution": False,
+        "target_fixture_discovery_before_quote_capture": target_fixture_discovery_calls > 0,
         "target_quote_count": target_quote_count,
         "get_line_movement_calls": target_quote_count,
         "get_line_movement_credits_per_call": get_line_movement_credits,
         "get_line_movement_credits": quote_credits,
-        "total_credits": source_total + quote_credits,
+        "total_credits": source_total + discovery_credits + quote_credits,
         "monthly_credit_allowance": allowance,
         "monthly_batches": combined_batches,
         "months_needed": total_months,
         "quote_capture_starts_after_source_month": len(source_batches),
+        "quote_capture_starts_after_target_discovery_month": quote_month_index if target_fixture_discovery_calls else None,
         "source_capture_completes_before_quote_capture": True,
         "credit_plan_is_execution": False,
-        "target_fixture_ids_assumed_preknown_for_credit_math": True,
+        "target_fixture_ids_assumed_preknown_for_credit_math": target_fixture_discovery_calls == 0,
         "target_fixture_schedule_independently_verified": False,
-        "target_fixture_discovery_credits_included": False,
         "source_before_quote_required": True,
         "strikerapi_quote_receipts_are_market_anchor": False,
         "market_anchor": "existing project-saved de-vigged market; active_lambda=0",
