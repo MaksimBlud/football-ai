@@ -118,6 +118,187 @@ def project_game_metadata(game: Mapping[str, Any]) -> dict[str, str]:
     }
 
 
+
+_SCHEDULED_SUMMARY_FIELDS = frozenset({
+    "scope", "games", "goals_per_game", "over_1_5", "over_2_5", "over_3_5",
+    "both_teams_scored", "home_win", "draw", "away_win",
+})
+_SCHEDULED_SUMMARY_METRICS = frozenset({
+    "goals_per_game", "over_1_5", "over_2_5", "over_3_5",
+    "both_teams_scored", "home_win", "draw", "away_win",
+})
+_SCHEDULED_OUTCOME_KEYS = frozenset({
+    "score", "result", "goals", "home_goals", "away_goals",
+    "home_score", "away_score", "home_score_ft", "away_score_ft",
+    "scoreline", "outcome", "winner", "winning_team",
+})
+_SCHEDULED_MARKET_KEYS = frozenset({
+    "odds", "prices", "bookmakers", "win_prob", "probabilities",
+    "market", "line", "price", "bookmaker", "market_odds",
+    "home_odds", "draw_odds", "away_odds", "home_ml", "draw_ml", "away_ml",
+    "home_price", "draw_price", "away_price", "win_probability",
+    "implied_probability", "implied_probabilities", "fair_probability", "fair_odds",
+})
+_SCHEDULED_NULL_PLACEHOLDER_PATHS = frozenset({
+    "game.result", "game.home.score", "game.away.score",
+})
+
+
+def project_scheduled_fixture_response(
+    response_data: Mapping[str, Any],
+    *,
+    as_of_utc: datetime | str,
+) -> list[dict[str, str]]:
+    """Project only future fixture identity from an outcome-blind list_games page.
+
+    The provider's list_games response can include an aggregate summary of
+    completed matches even when the requested page is for scheduled fixtures.
+    Before the protected-outcome gate, a page is accepted only if that summary
+    is absent or proves that its completed-match count and every outcome metric
+    are exactly zero. Scheduled rows must carry only the documented JSON-null
+    result/score placeholders. Any non-null outcome or any market field fails
+    closed. The function performs no network, persistence, or model operation.
+    """
+    if not isinstance(response_data, Mapping):
+        raise ValueError("list_games response data must be an object")
+    allowed_top_level = {"games", "count", "next_offset", "summary"}
+    unexpected_top_level = set(response_data) - allowed_top_level
+    if unexpected_top_level:
+        raise ValueError(
+            "list_games response contains unexpected top-level fields: "
+            + ", ".join(sorted(str(key) for key in unexpected_top_level))
+        )
+
+    games = response_data.get("games")
+    if not isinstance(games, Sequence) or isinstance(games, (str, bytes)):
+        raise ValueError("list_games response games must be an array")
+    if len(games) > LIST_GAMES_MAX_PAGE_SIZE:
+        raise ValueError("list_games response exceeds the documented maximum page size")
+    count = response_data.get("count")
+    if type(count) is not int or count != len(games):
+        raise ValueError("list_games response count must equal the page length")
+    if "next_offset" in response_data:
+        next_offset = response_data.get("next_offset")
+        if type(next_offset) is not int or next_offset < 0:
+            raise ValueError("list_games next_offset must be a non-negative integer")
+
+    if "summary" in response_data:
+        summary = response_data.get("summary")
+        if not isinstance(summary, Mapping):
+            raise ValueError("list_games summary must be an object")
+        unexpected_summary = set(summary) - _SCHEDULED_SUMMARY_FIELDS
+        if unexpected_summary:
+            raise ValueError(
+                "list_games summary contains unrecognized fields: "
+                + ", ".join(sorted(str(key) for key in unexpected_summary))
+            )
+        if type(summary.get("games")) is not int or summary.get("games") != 0:
+            raise ValueError(
+                "list_games summary exposes completed matches; scheduled fixture page is outcome-tainted"
+            )
+        for field in _SCHEDULED_SUMMARY_METRICS:
+            if field not in summary:
+                continue
+            value = summary[field]
+            if value is not None and not (
+                type(value) in (int, float) and value == 0
+            ):
+                raise ValueError(
+                    f"list_games summary contains a non-zero outcome metric: {field}"
+                )
+
+    as_of = _parse_utc(as_of_utc, "as_of_utc")
+    projected: list[dict[str, str]] = []
+    seen_game_ids: set[str] = set()
+    seen_fixture_ids: set[tuple[str, str, str]] = set()
+    seen_fixture_name_ids: set[tuple[str, str, str]] = set()
+
+    def reject_outcome_or_market_fields(value: Any, path: str) -> None:
+        if isinstance(value, Mapping):
+            for key, child in value.items():
+                if not isinstance(key, str):
+                    raise ValueError("list_games row contains a non-string field name")
+                normalized = key.strip().casefold()
+                child_path = f"{path}.{key}"
+                if normalized in _SCHEDULED_MARKET_KEYS:
+                    raise ValueError(
+                        f"list_games scheduled page contains forbidden market field: {child_path}"
+                    )
+                if normalized in _SCHEDULED_OUTCOME_KEYS:
+                    if (
+                        child_path in _SCHEDULED_NULL_PLACEHOLDER_PATHS
+                        and child is None
+                    ):
+                        continue
+                    raise ValueError(
+                        f"list_games scheduled page contains forbidden outcome field: {child_path}"
+                    )
+                reject_outcome_or_market_fields(child, child_path)
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                reject_outcome_or_market_fields(child, f"{path}[{index}]")
+
+    for index, row in enumerate(games):
+        if not isinstance(row, Mapping):
+            raise ValueError(f"list_games games[{index}] must be an object")
+        reject_outcome_or_market_fields(row, "game")
+
+        if "result" not in row or row.get("result") is not None:
+            raise ValueError("scheduled fixture result must be the documented JSON null placeholder")
+        home = row.get("home")
+        away = row.get("away")
+        if (
+            not isinstance(home, Mapping)
+            or not isinstance(away, Mapping)
+            or "score" not in home
+            or "score" not in away
+            or home.get("score") is not None
+            or away.get("score") is not None
+        ):
+            raise ValueError("scheduled fixture home/away scores must be documented JSON null placeholders")
+
+        metadata = project_game_metadata(row)
+        if metadata["status"] != "scheduled":
+            raise ValueError("list_games fixture page must contain scheduled rows only")
+        if metadata["stage"] != "regular season":
+            raise ValueError("list_games fixture page must contain Serie A regular-season rows only")
+        if not metadata["season"].isdigit():
+            raise ValueError("list_games Serie A season must be a numeric start year")
+        if (
+            metadata["home_team_id"] == metadata["away_team_id"]
+            or metadata["home_team_name"].casefold() == metadata["away_team_name"].casefold()
+        ):
+            raise ValueError("list_games fixture cannot have identical home and away team identities")
+        kickoff = _parse_utc(metadata["kickoff_utc"], "scheduled kickoff")
+        if kickoff <= as_of:
+            raise ValueError("scheduled fixture kickoff must be strictly after the planning clock")
+
+        game_id = metadata["game_id"]
+        fixture_identity = (
+            metadata["match_date"],
+            metadata["home_team_id"],
+            metadata["away_team_id"],
+        )
+        fixture_name_identity = (
+            metadata["match_date"],
+            metadata["home_team_name"].casefold(),
+            metadata["away_team_name"].casefold(),
+        )
+        if game_id in seen_game_ids:
+            raise ValueError("list_games scheduled page contains duplicate game IDs")
+        if fixture_identity in seen_fixture_ids or fixture_name_identity in seen_fixture_name_ids:
+            raise ValueError("list_games scheduled page contains duplicate fixture identities")
+        seen_game_ids.add(game_id)
+        seen_fixture_ids.add(fixture_identity)
+        seen_fixture_name_ids.add(fixture_name_identity)
+        projected.append(metadata)
+
+    return sorted(
+        projected,
+        key=lambda item: (item["kickoff_utc"], item["game_id"]),
+    )
+
+
 def _normalize_rows(
     rows: Sequence[Mapping[str, Any]],
     *,
