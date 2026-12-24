@@ -201,6 +201,10 @@ def validate_strikerapi_prequote_snapshot(
         raise PrequoteSnapshotError("game.result must be H, D or A for a final match")
     home_team_id = _text(home.get("team_id"), "game.home.team_id")
     away_team_id = _text(away.get("team_id"), "game.away.team_id")
+    home_team_name = _text(home.get("name"), "game.home.name")
+    away_team_name = _text(away.get("name"), "game.away.name")
+    if home_team_name.casefold() == away_team_name.casefold():
+        raise PrequoteSnapshotError("home and away team names must be different")
     expected_home = _text(expected_home_team_id, "expected_home_team_id")
     expected_away = _text(expected_away_team_id, "expected_away_team_id")
     if home_team_id != expected_home or away_team_id != expected_away:
@@ -307,6 +311,8 @@ def validate_strikerapi_prequote_snapshot(
             "competition": competition,
             "home_team_id": home_team_id,
             "away_team_id": away_team_id,
+            "home_team_name": home_team_name,
+            "away_team_name": away_team_name,
         },
         "team_stats": normalized_stats,
     }
