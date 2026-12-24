@@ -96,6 +96,11 @@ class FakeResponse:
         self.closed = True
 
 
+class FakeStrikerApiSession:
+    def post(self, *args, **kwargs):
+        raise AssertionError("provider HTTP is patched in these offline tests")
+
+
 class FakeGitHubSession:
     def __init__(self, comments, *, redirect_ids=()):
         self.comments = comments
@@ -262,7 +267,7 @@ def setup_capture(monkeypatch, tmp_path, *, schedule_created="2026-12-20T10:01:0
     kwargs = {
         "api_key": "test-key-not-persisted",
         "private_dir": tmp_path / "private-quotes",
-        "strikerapi_session": object(),
+        "strikerapi_session": FakeStrikerApiSession(),
         "github_session": github,
         "github_token": "test-github-token",
         "repository": REPOSITORY,
