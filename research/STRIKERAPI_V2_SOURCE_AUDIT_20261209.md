@@ -204,3 +204,14 @@ A fresh read of the official OpenAPI document adds an important qualification to
 - This does not establish a complete revision history, the original league correction time, first-seen time, or equivalence of yellow/red-card counting. No provider request was made.
 
 Official OpenAPI reference reviewed 2026-12-23: https://mcp.strikerapi.com/openapi.json (operation `get_game_revisions`, response schema `stat_changes`).
+
+
+## 24 December 2026 — provider correction log and point-in-time implications
+
+The official [StrikerAPI corrections log](https://strikerapi.com/corrections) was rechecked on 24 December 2026. It states that StrikerAPI serves the current version of each record rather than a full revision history. The log lists two 23 December corrections outside the target Serie A cohort: Nantes–Toulouse in Ligue 1 2025/26 changed from cancelled/no score to a completed 0–0, and ten Granada matches in La Liga 2011/12 changed from 0–0 to their real scores. These examples do **not** show a correction to Serie A 2026/27; they demonstrate that historical provider values can change after initial publication.
+
+The same log records a 3 December correction affecting about 1.4 million historical odds lines across six brands: lines first read after a match now have `captured_at=null` plus a note, because the load time was not the price's original capture time. The provider's [timing and rights documentation](https://strikerapi.com/docs/timing-and-rights) requires a strict point-in-time cut to use `minutes_before_scheduled_start > 0`; `is_pregame=true` alone is looser and may include a capture after scheduled kickoff. Null `captured_at` is therefore not an admissible historical timestamp.
+
+**V2 consequence:** keep raw source responses private, hash exact bytes at receipt, preserve the project-side capture time and immutable source artifact, and require source artifact/workflow completion before the saved project market quote. Do not treat the provider's current record as a complete revision history, and do not use its odds payload as the project's `active_lambda=0` market anchor. The published [usage rights](https://strikerapi.com/docs/usage-rights) permit internal storage, research, backtesting and training on the Free plan, but that permission does not establish per-fixture completeness, card semantics, provider first-observed times, or source-before-quote runtime proof.
+
+No API request, key use, download, credit spend, Supabase operation, feature calculation, inference, training, or target-outcome read occurred for this review. The existing HOLD decision and all frozen V2 invariants remain unchanged.
