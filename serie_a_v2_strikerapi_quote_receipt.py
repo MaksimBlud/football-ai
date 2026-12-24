@@ -60,11 +60,23 @@ def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def _reject_target_outcome_fields(value: Any) -> None:
-    """Reject outcome-bearing keys anywhere in a target quote response.
+_SCHEDULED_NULL_OUTCOME_PATHS = frozenset({
+    "response.data.game.result",
+    "response.data.game.home.score",
+    "response.data.game.away.score",
+})
 
-    The raw response is retained only after this check. Values are never copied
-    into a receipt, log, or feature projection.
+
+def _reject_target_outcome_fields(
+    value: Any,
+    *,
+    allow_scheduled_null_placeholders: bool = False,
+) -> None:
+    """Reject target outcomes, allowing only documented nulls on scheduled games.
+
+    StrikerAPI's scheduled-fixture examples include result=null and home/away
+    score=null. Those exact placeholders are not outcomes. Every non-null value
+    and every other outcome-bearing key remains forbidden.
     """
     stack: list[tuple[str, Any]] = [("response", value)]
     while stack:
@@ -73,11 +85,18 @@ def _reject_target_outcome_fields(value: Any) -> None:
             for key, child in current.items():
                 if isinstance(key, str):
                     normalized = key.strip().casefold()
+                    child_path = f"{path}.{key}"
                     if normalized in _FORBIDDEN_TARGET_OUTCOME_KEYS:
+                        if (
+                            allow_scheduled_null_placeholders
+                            and child_path in _SCHEDULED_NULL_OUTCOME_PATHS
+                            and child is None
+                        ):
+                            continue
                         raise StrikerApiQuoteReceiptError(
-                            f"quote response contains forbidden target outcome field: {path}.{key}"
+                            f"quote response contains forbidden target outcome field: {child_path}"
                         )
-                    stack.append((f"{path}.{key}", child))
+                    stack.append((child_path, child))
         elif isinstance(current, list):
             for index, child in enumerate(current):
                 stack.append((f"{path}[{index}]", child))
@@ -280,13 +299,15 @@ def validate_strikerapi_target_quote_receipt(
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise StrikerApiQuoteReceiptError("quote response must be valid UTF-8 JSON") from exc
     root = _mapping(root, "response")
-    _reject_target_outcome_fields(root)
     payload = _mapping(root.get("data"), "response.data")
     game = _mapping(payload.get("game"), "response.data.game")
     if _text(game.get("game_id"), "game.game_id") != target_game_id:
         raise StrikerApiQuoteReceiptError("quote response game_id does not match target fixture")
     if _text(game.get("status"), "game.status").casefold() != "scheduled":
         raise StrikerApiQuoteReceiptError("target fixture must still be scheduled")
+    # Check status before inspecting outcome-shaped keys. Only the exact null
+    # placeholders documented for scheduled fixtures are admitted.
+    _reject_target_outcome_fields(root, allow_scheduled_null_placeholders=True)
     if _utc(game.get("starts_at"), "game.starts_at") != kickoff:
         raise StrikerApiQuoteReceiptError("quote response kickoff does not match target fixture")
     home = _mapping(game.get("home"), "game.home")

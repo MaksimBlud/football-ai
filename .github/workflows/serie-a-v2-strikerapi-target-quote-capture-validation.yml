@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/v2-private-target-quote-client-20261223-run11
+      - research/v2-scheduled-null-outcome-placeholders-on-1252-20261224-run11
     paths:
       - "serie_a_v2_strikerapi_target_quote_capture.py"
       - "serie_a_v2_strikerapi_quote_receipt.py"
@@ -14,6 +15,7 @@ on:
   pull_request:
     branches:
       - research/v2-target-fixture-identity-binding-on-1250-20261223-run11
+      - research/v2-private-target-quote-client-20261223-run11
     paths:
       - "serie_a_v2_strikerapi_target_quote_capture.py"
       - "serie_a_v2_strikerapi_quote_receipt.py"
@@ -33,6 +35,7 @@ jobs:
       - name: Checkout exact branch head
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -43,7 +46,7 @@ jobs:
 
       - name: Verify exact checked-out SHA
         env:
-          EXPECTED_HEAD: ${{ github.sha }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           actual="$(git rev-parse HEAD)"
           if [[ "$actual" != "$EXPECTED_HEAD" ]]; then
@@ -72,9 +75,11 @@ jobs:
             -v
 
       - name: Enforce no production model artifact changes
+        env:
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref || 'research/v2-target-fixture-identity-binding-on-1250-20261223-run11' }}
         run: |
-          git fetch origin research/v2-target-fixture-identity-binding-on-1250-20261223-run11
-          changed="$(git diff --name-only origin/research/v2-target-fixture-identity-binding-on-1250-20261223-run11...HEAD -- '*.pkl')"
+          git fetch origin "$BASE_BRANCH"
+          changed="$(git diff --name-only "origin/$BASE_BRANCH...HEAD" -- '*.pkl')"
           if [[ -n "$changed" ]]; then
             echo "FAIL: production model artifact change detected:"
             printf '%s\n' "$changed"
