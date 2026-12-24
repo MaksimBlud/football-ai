@@ -84,7 +84,7 @@ def test_maps_only_goals_corners_and_identity_into_original_history_columns():
     row = frame.iloc[0]
     assert row["Date"] == "2026-12-01"
     assert row["HomeTeam"] == "Atalanta"
-    assert row["AwayTeam"] == "Roma"
+    assert row["AwayTeam"] == "AS Roma"
     assert (row["FTHG"], row["FTAG"], row["FTR"]) == (2, 1, "H")
     assert (row["HC"], row["AC"]) == (6, 4)
     assert all(row[field] is None for field in ("HY", "AY", "HR", "AR"))
@@ -303,7 +303,7 @@ def test_adapter_rows_feed_original_builder_with_15_core_features_and_four_missi
         build_point_in_time_features(history, league="SERIE_A", season="2026-2027")
     )
     target = built.loc[
-        (built["home_team"] == "Atalanta") & (built["away_team"] == "Roma")
+        (built["home_team"] == "Atalanta") & (built["away_team"] == "AS Roma")
     ]
     assert len(target) == 1
 
@@ -330,7 +330,7 @@ def test_adapter_rows_feed_original_builder_with_15_core_features_and_four_missi
         )
     )
     reference_target = reference.loc[
-        (reference["home_team"] == "Atalanta") & (reference["away_team"] == "Roma")
+        (reference["home_team"] == "Atalanta") & (reference["away_team"] == "AS Roma")
     ]
     assert np.isfinite(reference_target[card_features].to_numpy(dtype=float)).all()
     assert np.allclose(
