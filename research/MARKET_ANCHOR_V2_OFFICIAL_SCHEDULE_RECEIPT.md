@@ -15,14 +15,14 @@ The script hashes the exact downloaded PDF bytes with SHA-256 and emits a small 
 - ten fixture identities and local kickoff times;
 - the selected target fixture converted to UTC.
 
-The workflow downloads the PDF to ephemeral runner storage, prints only the receipt, and does not upload the PDF or any artifact. No target outcome is read.
+The workflow downloads the PDF to ephemeral runner storage through a bounded standard-library HTTP client. It rejects redirects, non-200 responses, a changed final URL, non-PDF content types, non-identity content encoding, invalid/mismatched Content-Length, empty bodies, and any body above 10,000,000 bytes. It streams in 64-KiB chunks, closes the response on every path, prints only the receipt, and does not upload the PDF or any artifact. No target outcome is read.
 
 ## Limits
 
 - The PDF's printed timestamp is a publisher assertion, not an independent server-time witness.
 - The receipt explicitly sets server_time_attested=false and schedule_receipt_eligible_for_quote=false.
 - The SHA must later be included in the private source-bundle manifest and anchored by the GitHub server-time witness before it can support source-before-quote.
-- The local container could not resolve images.legaseriea.it during this run; the dedicated GitHub Actions run must prove that the exact PDF can be fetched and parsed. A failed download is a blocker, not a pass.
+- Dedicated GitHub Actions run [#51483250246](https://github.com/MaksimBlud/football-ai/actions/runs/51483250246) downloaded the exact PDF on the runner, verified SHA-256 `6d0fbd6722cad9e6f71da74818a4215ec5f2628c934a173fd8f2d1bbdd7a3fd7`, and parsed the ten fixtures. The receipt still correctly reports `server_time_attested=false` and `schedule_receipt_eligible_for_quote=false`; this transport check does not create a private source-manifest binding or a time witness.
 - This is schedule metadata only. It does not provide team statistics, odds, model features, predictions, or target outcomes.
 
 No StrikerAPI, The Odds API, Supabase, production artifacts, model weights, feature contracts, lambdas, frozen gates, cron, or other agent settings are touched.
