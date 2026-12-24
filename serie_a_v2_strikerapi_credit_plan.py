@@ -205,7 +205,7 @@ def project_scheduled_fixture_response(
             details.append("missing: " + ", ".join(sorted(missing)))
         if unexpected:
             details.append("unexpected: " + ", ".join(sorted(str(key) for key in unexpected)))
-        raise ValueError("list_games summary schema mismatch (" + "; ".join(details) + ")")
+        raise ValueError("list_games summary schema mismatch; unrecognized fields or missing documented fields (" + "; ".join(details) + ")")
     if summary.get("scope") != _SCHEDULED_SUMMARY_SCOPE:
         raise ValueError("list_games summary scope does not prove all matching completed fixtures are covered")
     if type(summary.get("games")) is not int or summary.get("games") != 0:
@@ -255,13 +255,13 @@ def project_scheduled_fixture_response(
     for index, row in enumerate(games):
         if not isinstance(row, Mapping):
             raise ValueError(f"list_games games[{index}] must be an object")
+        reject_outcome_or_market_fields(row, "game")
         unexpected_row_fields = set(row) - _SCHEDULED_GAME_FIELDS
         if unexpected_row_fields:
             raise ValueError(
                 f"list_games games[{index}] has undocumented fields: "
                 + ", ".join(sorted(str(key) for key in unexpected_row_fields))
             )
-        reject_outcome_or_market_fields(row, "game")
 
         if "result" not in row or row.get("result") is not None:
             raise ValueError("scheduled fixture result must be the documented JSON null placeholder")
