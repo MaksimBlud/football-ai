@@ -1185,5 +1185,40 @@ class ScheduledFixtureResponseProjectionTests(unittest.TestCase):
             project_scheduled_fixture_response(payload, as_of_utc=self.AS_OF)
 
 
+    def test_page_larger_than_documented_maximum_is_rejected(self):
+        rows = [
+            scheduled_provider_row(game_id=f"scheduled-{index}")
+            for index in range(LIST_GAMES_MAX_PAGE_SIZE + 1)
+        ]
+        with self.assertRaisesRegex(ValueError, "maximum page size"):
+            project_scheduled_fixture_response(
+                self.payload(rows), as_of_utc=self.AS_OF
+            )
+
+    def test_singular_market_and_price_fields_are_rejected(self):
+        for key in ("market", "line", "price", "bookmaker", "win_probability"):
+            row = scheduled_provider_row()
+            row[key] = "unexpected"
+            with self.subTest(key=key):
+                with self.assertRaisesRegex(ValueError, "forbidden market field"):
+                    project_scheduled_fixture_response(
+                        self.payload([row]), as_of_utc=self.AS_OF
+                    )
+
+    def test_same_team_ids_and_non_numeric_seasons_are_rejected(self):
+        row = scheduled_provider_row()
+        row["away"]["team_id"] = row["home"]["team_id"]
+        with self.assertRaisesRegex(ValueError, "identical home and away"):
+            project_scheduled_fixture_response(
+                self.payload([row]), as_of_utc=self.AS_OF
+            )
+        row = scheduled_provider_row()
+        row["season"] = "2026/27"
+        with self.assertRaisesRegex(ValueError, "numeric start year"):
+            project_scheduled_fixture_response(
+                self.payload([row]), as_of_utc=self.AS_OF
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

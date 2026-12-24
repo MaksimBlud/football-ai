@@ -134,8 +134,10 @@ _SCHEDULED_OUTCOME_KEYS = frozenset({
 })
 _SCHEDULED_MARKET_KEYS = frozenset({
     "odds", "prices", "bookmakers", "win_prob", "probabilities",
-    "market_odds", "home_odds", "draw_odds", "away_odds",
-    "home_ml", "draw_ml", "away_ml", "implied_probability", "fair_probability",
+    "market", "line", "price", "bookmaker", "market_odds",
+    "home_odds", "draw_odds", "away_odds", "home_ml", "draw_ml", "away_ml",
+    "home_price", "draw_price", "away_price", "win_probability",
+    "implied_probability", "implied_probabilities", "fair_probability", "fair_odds",
 })
 _SCHEDULED_NULL_PLACEHOLDER_PATHS = frozenset({
     "game.result", "game.home.score", "game.away.score",
@@ -170,6 +172,8 @@ def project_scheduled_fixture_response(
     games = response_data.get("games")
     if not isinstance(games, Sequence) or isinstance(games, (str, bytes)):
         raise ValueError("list_games response games must be an array")
+    if len(games) > LIST_GAMES_MAX_PAGE_SIZE:
+        raise ValueError("list_games response exceeds the documented maximum page size")
     count = response_data.get("count")
     if type(count) is not int or count != len(games):
         raise ValueError("list_games response count must equal the page length")
@@ -257,6 +261,10 @@ def project_scheduled_fixture_response(
             raise ValueError("list_games fixture page must contain scheduled rows only")
         if metadata["stage"] != "regular season":
             raise ValueError("list_games fixture page must contain Serie A regular-season rows only")
+        if not metadata["season"].isdigit():
+            raise ValueError("list_games Serie A season must be a numeric start year")
+        if metadata["home_team_id"] == metadata["away_team_id"]:
+            raise ValueError("list_games fixture cannot have identical home and away team IDs")
         kickoff = _parse_utc(metadata["kickoff_utc"], "scheduled kickoff")
         if kickoff <= as_of:
             raise ValueError("scheduled fixture kickoff must be strictly after the planning clock")
