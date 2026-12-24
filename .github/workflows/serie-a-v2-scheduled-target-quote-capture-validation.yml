@@ -46,7 +46,7 @@ jobs:
             research/serie_a_v2_official_schedule_receipt.py
       - name: Run source/schedule/quote provenance regressions
         env:
-          PYTHONPATH: .
+          PYTHONPATH: .:research
         run: |
           pytest -q \
             tests/test_serie_a_v2_strikerapi_quote_receipt.py \
