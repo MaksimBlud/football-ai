@@ -1,6 +1,6 @@
 # MARKET_ANCHOR_1X2_V2 — StrikerAPI minimum-credit and batched-request plan (research only)
 
-**Checked:** 2026-12-23. **Decision remains HOLD for live capture.** This note and the companion planner do not create an account, call the provider, spend credits, read odds, read target outcomes, write Supabase, or change the frozen model.
+**Checked:** 2026-12-24. **Decision remains HOLD for live capture.** This note and the companion planner do not create an account, call the provider, spend credits, read odds, read target outcomes, write Supabase, or change the frozen model.
 
 ## Why the exact 30-match window matters
 
@@ -110,11 +110,13 @@ The previous 881-credit example assumed target fixture IDs were already known an
 
 The intended lookup is `list_games` with `league=seriea`, `stage=league`, `status=scheduled`, and the official fixture date range. The API documents 2 credits per call and supports date/range filters plus pagination. Its response also includes aggregate `summary` fields for completed matches; the planner's existing `project_game_metadata` reads only fixture identity/time/status/team fields and does not copy or use scores, results, summary, odds or provider probabilities. Do not use `get_schedule` for this identity step: its documented response includes sportsbook lines and a third-party `win_prob` model, neither of which may replace the project's saved/de-vigged market anchor.
 
-### Outcome-blind response gate added in the child PR
+### Outcome-blind response gate and strict documented-schema refinement
 
-The public \`list_games\` response schema includes a \`summary\` over final matches. A scheduled-only page is therefore not assumed to be outcome-blind merely because every row has \`status=scheduled\`. The new \`project_scheduled_fixture_response\` accepts the page only when the summary is absent or reports exactly zero completed matches and all documented outcome-rate fields are zero/null. It requires \`result\`, \`home.score\`, and \`away.score\` to be explicit JSON null placeholders on every scheduled row, rejects any alternate outcome or market field, rejects non-scheduled/started fixtures, and returns only fixture identity/time/team metadata.
+The public list_games response schema includes a summary over every final match matching the request filters, not only the current page. A scheduled-only page is therefore not assumed to be outcome-blind merely because every row has status=scheduled. The projection now requires the documented summary, the exact all-matching-finals scope statement, a zero completed-match count, and every documented outcome-rate field to be zero or null. A missing summary, missing metric, changed scope, non-zero count or non-zero metric fails closed.
 
-If the provider returns a non-zero completed-match summary, the page is rejected before fixture IDs are used. No fallback to \`get_schedule\`, odds, provider probabilities, or target results is permitted. This is an offline parser contract only; no API request was made and it does not authenticate the official fixture schedule or source/quote chronology.
+The top-level response, each scheduled game row, and both nested team objects are allowlisted against the currently documented list_games schema. Any new or undocumented field—including an alternate score, outcome, event statistic or market field—fails closed until explicitly reviewed. Each row must have JSON-null result, home.score, and away.score; attendance and shot_coverage must remain null. The projection returns only fixture identity/time/team metadata.
+
+No fallback to get_schedule, odds, provider probabilities, or target results is permitted. This is an offline parser contract only; no API request was made and it does not authenticate the official fixture schedule or source/quote chronology.
 
 
 For a single 30-target source/quote batch, the aggregate arithmetic is 883 credits (581 history + 2 discovery + 300 quotes), but it is **not an executable schedule**: the 24-hour source-freshness contract forbids carrying a source archive across monthly resets, and the combined batch exceeds the 500-credit allowance. The executable cohort planner instead requires independent, freshly captured batches. For the synthetic 30-event fixture, it uses five batches of 7, 7, 7, 7 and 2 events, costs 2,075 credits total, and packs them into five free periods [478, 478, 478, 478, 163]. Each batch completes its own source capture, scheduled-fixture discovery and quote receipts within one free period, in source-before-discovery-before-quote order. This is offline synthetic planning only; no provider call or credit spend occurred. The five-discovery / 42-quote scenario remains a separate synthetic test with three periods [496, 495, 20].
