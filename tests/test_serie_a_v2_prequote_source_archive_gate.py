@@ -8,6 +8,8 @@ import zipfile
 
 import pytest
 
+import serie_a_v2_prequote_source_archive_gate as gate
+
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes
 from serie_a_v2_prequote_source_archive_gate import (
@@ -151,3 +153,78 @@ def test_quote_outcome_field_is_never_read_as_source_timing_evidence(tmp_path):
     malicious = {**quote(), "result": "H"}
     with pytest.raises(ValueError, match="outcomes or settlement fields forbidden"):
         verify_archive(archive, [malicious], as_of_utc=AFTER)
+
+
+def _rewrite_archive_member(source_path, target_path, member_name, payload):
+    with zipfile.ZipFile(source_path, "r") as source:
+        members = [(info.filename, source.read(info.filename)) for info in source.infolist()]
+    replaced = False
+    with zipfile.ZipFile(target_path, "w", compression=zipfile.ZIP_DEFLATED) as target:
+        for name, body in members:
+            if name == member_name:
+                body = payload
+                replaced = True
+            target.writestr(name, body)
+    assert replaced
+
+
+def test_original_archive_rejects_oversized_member_before_decompression(tmp_path, monkeypatch):
+    source, _digest = make_archive(tmp_path)
+    target = tmp_path / "oversized-member.zip"
+    member = SOURCE_DIR + f"serie_a_{_source_codes()[0]}.csv"
+    _rewrite_archive_member(source, target, member, b"x" * (gate.MAX_CSV_BYTES + 1))
+
+    def forbidden_open(*_args, **_kwargs):
+        pytest.fail("ZIP member decompression started before size validation")
+
+    monkeypatch.setattr(zipfile.ZipFile, "open", forbidden_open)
+    with pytest.raises(ValueError, match="oversized archived CSV"):
+        verify_archive(target, [], as_of_utc=AFTER)
+
+
+def test_original_archive_rejects_aggregate_expansion_before_decompression(tmp_path, monkeypatch):
+    archive, _digest = make_archive(tmp_path)
+    monkeypatch.setattr(gate, "MAX_TOTAL_UNCOMPRESSED_BYTES", 1)
+
+    def forbidden_open(*_args, **_kwargs):
+        pytest.fail("ZIP member decompression started before aggregate size validation")
+
+    monkeypatch.setattr(zipfile.ZipFile, "open", forbidden_open)
+    with pytest.raises(ValueError, match="aggregate uncompressed byte limit"):
+        verify_archive(archive, [], as_of_utc=AFTER)
+
+
+def test_original_archive_bounded_reader_stops_on_actual_expansion_overflow():
+    class FakeInfo:
+        file_size = 0
+
+    class FakeStream:
+        def __init__(self):
+            self.chunks = [b"12345", b"unread"]
+            self.read_calls = 0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self, size):
+            self.read_calls += 1
+            return self.chunks.pop(0) if self.chunks else b""
+
+    class FakeZip:
+        def __init__(self):
+            self.stream = FakeStream()
+
+        def getinfo(self, _filename):
+            return FakeInfo()
+
+        def open(self, _filename, _mode):
+            return self.stream
+
+    archive = FakeZip()
+    with pytest.raises(ValueError, match="uncompressed byte limit"):
+        gate._read_bounded_zip_member(archive, "member.csv", max_bytes=4)
+    assert archive.stream.read_calls == 1
+    assert archive.stream.chunks == [b"unread"]
