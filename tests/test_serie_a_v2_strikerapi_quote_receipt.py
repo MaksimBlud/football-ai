@@ -57,8 +57,8 @@ def response_payload() -> dict:
                 "game_id": "target-001",
                 "starts_at": KICKOFF,
                 "status": "scheduled",
-                "home": {"team_id": "HOME", "score": None},
-                "away": {"team_id": "AWAY", "score": None},
+                "home": {"team_id": "HOME", "name": "Cagliari", "score": None},
+                "away": {"team_id": "AWAY", "name": "Genoa", "score": None},
                 "result": None,
             },
             "movement": {
@@ -404,6 +404,54 @@ class StrikerApiTargetQuoteReceiptTests(unittest.TestCase):
             "duplicate bookmaker/captured_at snapshots",
         ):
             validate(response=raw_response(payload))
+
+
+class StrictScheduledPlaceholderTests(unittest.TestCase):
+    def validate_payload(self, payload):
+        request = request_body()
+        response = canonical(payload)
+        return validate_strikerapi_target_quote_receipt(
+            request,
+            response,
+            expected_request_sha256=hashlib.sha256(request).hexdigest(),
+            expected_response_sha256=hashlib.sha256(response).hexdigest(),
+            source_receipt=SOURCE,
+            target_fixture=TARGET,
+            request_method="POST",
+            request_path=API_PATH,
+            request_started_at_utc=REQUEST_STARTED,
+            response_received_at_utc=RESPONSE_RECEIVED,
+        )
+
+    def test_exact_scheduled_null_placeholders_are_allowed_and_team_names_are_projected(self):
+        receipt = self.validate_payload(response_payload())
+        self.assertEqual(receipt["target_home_team_name"], "Cagliari")
+        self.assertEqual(receipt["target_away_team_name"], "Genoa")
+        self.assertFalse(receipt["target_outcome_fields_used"])
+
+    def test_null_outcome_key_outside_exact_scheduled_paths_is_rejected(self):
+        payload = response_payload()
+        payload["data"]["other"] = {"score": None}
+        with self.assertRaisesRegex(StrikerApiQuoteReceiptError, "forbidden target outcome value"):
+            self.validate_payload(payload)
+
+    def test_null_result_at_wrong_path_is_rejected(self):
+        payload = response_payload()
+        payload["data"]["game"]["metadata"] = {"result": None}
+        with self.assertRaisesRegex(StrikerApiQuoteReceiptError, "forbidden target outcome value"):
+            self.validate_payload(payload)
+
+    def test_non_null_scheduled_score_is_rejected(self):
+        payload = response_payload()
+        payload["data"]["game"]["home"]["score"] = 0
+        with self.assertRaisesRegex(StrikerApiQuoteReceiptError, "forbidden target outcome value"):
+            self.validate_payload(payload)
+
+    def test_missing_provider_team_name_is_rejected(self):
+        payload = response_payload()
+        del payload["data"]["game"]["away"]["name"]
+        with self.assertRaisesRegex(StrikerApiQuoteReceiptError, "game.away.name"):
+            self.validate_payload(payload)
 
 
 if __name__ == "__main__":

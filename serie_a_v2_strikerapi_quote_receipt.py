@@ -38,6 +38,11 @@ _FORBIDDEN_TARGET_OUTCOME_KEYS = frozenset({
     "result", "outcome", "home_goals", "away_goals",
     "home_score", "away_score", "score", "final_score",
 })
+_SCHEDULED_NULL_OUTCOME_PATHS = frozenset({
+    "response.data.game.result",
+    "response.data.game.home.score",
+    "response.data.game.away.score",
+})
 
 
 class StrikerApiQuoteReceiptError(ValueError):
@@ -60,14 +65,12 @@ def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def _reject_target_outcome_fields(value: Any) -> None:
-    """Reject every non-null target-outcome value anywhere in a quote response.
-
-    Scheduled fixtures may expose the documented result/score keys with JSON
-    null values. Null carries no outcome and is accepted; any non-null value,
-    including zero, an empty string, or a nested object, fails closed. Values
-    are never copied into a receipt, log, or feature projection.
-    """
+def _reject_target_outcome_fields(
+    value: Any,
+    *,
+    allow_scheduled_null_placeholders: bool = False,
+) -> None:
+    """Reject outcome fields except the three exact scheduled-fixture null placeholders."""
     stack: list[tuple[str, Any]] = [("response", value)]
     while stack:
         path, current = stack.pop()
@@ -75,13 +78,18 @@ def _reject_target_outcome_fields(value: Any) -> None:
             for key, child in current.items():
                 if isinstance(key, str):
                     normalized = key.strip().casefold()
+                    child_path = f"{path}.{key}"
                     if normalized in _FORBIDDEN_TARGET_OUTCOME_KEYS:
-                        if child is not None:
-                            raise StrikerApiQuoteReceiptError(
-                                f"quote response contains forbidden target outcome value: {path}.{key}"
-                            )
-                        continue
-                    stack.append((f"{path}.{key}", child))
+                        if (
+                            allow_scheduled_null_placeholders
+                            and child_path in _SCHEDULED_NULL_OUTCOME_PATHS
+                            and child is None
+                        ):
+                            continue
+                        raise StrikerApiQuoteReceiptError(
+                            f"quote response contains forbidden target outcome value: {child_path}"
+                        )
+                    stack.append((child_path, child))
         elif isinstance(current, list):
             for index, child in enumerate(current):
                 stack.append((f"{path}[{index}]", child))
@@ -293,13 +301,13 @@ def validate_strikerapi_target_quote_receipt(
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise StrikerApiQuoteReceiptError("quote response must be valid UTF-8 JSON") from exc
     root = _mapping(root, "response")
-    _reject_target_outcome_fields(root)
     payload = _mapping(root.get("data"), "response.data")
     game = _mapping(payload.get("game"), "response.data.game")
     if _text(game.get("game_id"), "game.game_id") != target_game_id:
         raise StrikerApiQuoteReceiptError("quote response game_id does not match target fixture")
     if _text(game.get("status"), "game.status").casefold() != "scheduled":
         raise StrikerApiQuoteReceiptError("target fixture must still be scheduled")
+    _reject_target_outcome_fields(root, allow_scheduled_null_placeholders=True)
     if _utc(game.get("starts_at"), "game.starts_at") != kickoff:
         raise StrikerApiQuoteReceiptError("quote response kickoff does not match target fixture")
     home = _mapping(game.get("home"), "game.home")
@@ -308,6 +316,10 @@ def validate_strikerapi_target_quote_receipt(
         raise StrikerApiQuoteReceiptError("quote response home team does not match target fixture")
     if _text(away.get("team_id"), "game.away.team_id") != target_away_id:
         raise StrikerApiQuoteReceiptError("quote response away team does not match target fixture")
+    home_name = _text(home.get("name"), "game.home.name")
+    away_name = _text(away.get("name"), "game.away.name")
+    if home_name.casefold() == away_name.casefold():
+        raise StrikerApiQuoteReceiptError("quote response home and away team names must differ")
 
     movement = _mapping(payload.get("movement"), "response.data.movement")
     if not movement:
@@ -377,6 +389,8 @@ def validate_strikerapi_target_quote_receipt(
         "target_game_id": target_game_id,
         "target_home_team_id": target_home_id,
         "target_away_team_id": target_away_id,
+        "target_home_team_name": home_name,
+        "target_away_team_name": away_name,
         "target_kickoff_utc": kickoff.isoformat(),
         "earliest_quote_captured_at_utc": earliest.isoformat(),
         "latest_quote_captured_at_utc": latest.isoformat(),

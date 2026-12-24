@@ -166,6 +166,7 @@ def test_binding_comment_and_three_stage_server_time_order_are_verified(monkeypa
     result = binding.verify_schedule_source_quote_order(
         source, schedule, quote,
         [{"captured_at_utc": "2026-12-20T10:02:00Z"}],
+        quote_fixture=fixture(),
         kickoff_utc=KICKOFF,
     )
     assert result["schedule_receipt_bound_to_source_bundle"] is True
@@ -297,7 +298,8 @@ def test_schedule_witness_must_precede_every_quote_snapshot(monkeypatch):
         binding.verify_schedule_source_quote_order(
             source, schedule, quote,
             [{"captured_at_utc": "2026-12-20T10:00:30Z"}],
-            kickoff_utc=KICKOFF,
+            quote_fixture=fixture(),
+        kickoff_utc=KICKOFF,
         )
 
 
@@ -312,7 +314,8 @@ def test_quote_witness_must_reference_the_same_source_witness(monkeypatch):
         binding.verify_schedule_source_quote_order(
             source, schedule, quote,
             [{"captured_at_utc": "2026-12-20T10:02:00Z"}],
-            kickoff_utc=KICKOFF,
+            quote_fixture=fixture(),
+        kickoff_utc=KICKOFF,
         )
 
 
@@ -369,3 +372,40 @@ def test_import_and_payload_builder_do_not_make_network_calls(monkeypatch):
     payload = binding_payload()
     assert payload["kind"] == "SCHEDULE_SOURCE_BINDING"
     assert "odds" not in json.dumps(payload).lower()
+
+
+
+def test_provider_quote_fixture_names_must_match_official_schedule(monkeypatch):
+    monkeypatch.setattr(binding, "EXPECTED_PDF_SHA256", hashlib.sha256(PDF).hexdigest())
+    source = source_witness()
+    schedule = verified_schedule_witness()
+    wrong = fixture()
+    wrong["home_team"] = "Inter"
+    with pytest.raises(binding.ScheduleSourceBindingError, match="home team name differs"):
+        binding.verify_schedule_quote_fixture_identity(
+            source, schedule, wrong, kickoff_utc=KICKOFF,
+        )
+
+
+def test_provider_quote_fixture_team_ids_must_match_source_witness(monkeypatch):
+    monkeypatch.setattr(binding, "EXPECTED_PDF_SHA256", hashlib.sha256(PDF).hexdigest())
+    source = source_witness()
+    schedule = verified_schedule_witness()
+    wrong = fixture()
+    wrong["away_team_id"] = "different-team"
+    with pytest.raises(binding.ScheduleSourceBindingError, match="IDs or kickoff differ"):
+        binding.verify_schedule_quote_fixture_identity(
+            source, schedule, wrong, kickoff_utc=KICKOFF,
+        )
+
+
+def test_provider_quote_fixture_kickoff_must_match_official_schedule(monkeypatch):
+    monkeypatch.setattr(binding, "EXPECTED_PDF_SHA256", hashlib.sha256(PDF).hexdigest())
+    source = source_witness()
+    schedule = verified_schedule_witness()
+    wrong = fixture()
+    wrong["kickoff_utc"] = "2027-01-02T12:30:00+00:00"
+    with pytest.raises(binding.ScheduleSourceBindingError, match="IDs or kickoff differ"):
+        binding.verify_schedule_quote_fixture_identity(
+            source, schedule, wrong, kickoff_utc=KICKOFF,
+        )

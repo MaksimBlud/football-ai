@@ -1,0 +1,63 @@
+name: Serie A V2 Scheduled Target Quote Capture Validation
+
+on:
+  push:
+    branches:
+      - research/v2-scheduled-target-quote-official-identity-20261224-run11
+  pull_request:
+    branches:
+      - research/v2-schedule-source-binding-20261224-run11
+    paths:
+      - "serie_a_v2_strikerapi_quote_receipt.py"
+      - "serie_a_v2_schedule_source_binding.py"
+      - "serie_a_v2_strikerapi_scheduled_target_quote_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_quote_receipt.py"
+      - "tests/test_serie_a_v2_schedule_source_binding.py"
+      - "tests/test_serie_a_v2_scheduled_target_quote_capture.py"
+      - ".github/workflows/serie-a-v2-scheduled-target-quote-capture-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  offline-schedule-quote-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout exact head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install offline test dependencies
+        run: |
+          python -m pip install --disable-pip-version-check pytest pypdf==7.4.2
+      - name: Compile provenance modules
+        run: |
+          python -m py_compile \
+            serie_a_v2_strikerapi_quote_receipt.py \
+            serie_a_v2_schedule_source_binding.py \
+            serie_a_v2_strikerapi_target_quote_capture.py \
+            serie_a_v2_strikerapi_scheduled_target_quote_capture.py \
+            serie_a_v2_github_timestamp_witness.py \
+            research/serie_a_v2_official_schedule_receipt.py
+      - name: Run source/schedule/quote provenance regressions
+        run: |
+          pytest -q \
+            tests/test_serie_a_v2_strikerapi_quote_receipt.py \
+            tests/test_serie_a_v2_schedule_source_binding.py \
+            tests/test_serie_a_v2_scheduled_target_quote_capture.py \
+            tests/test_serie_a_v2_strikerapi_target_quote_capture.py \
+            tests/test_serie_a_v2_github_timestamp_witness.py \
+            tests/test_serie_a_v2_official_schedule_receipt.py
+      - name: Reject model, weights, feature-contract and production artifact changes
+        run: |
+          git fetch origin research/v2-schedule-source-binding-20261224-run11 --depth=1
+          git diff --check FETCH_HEAD...HEAD
+          if git diff --name-only FETCH_HEAD...HEAD | grep -E '(^|/).*\\.pkl$|^research/models/market_anchor_v2_serie_a_frozen_candidate\\.json$|^historical_football_signal_lab\\.py$|^serie_a_v2_asof_feature_manifest\\.py$'; then
+            echo "Forbidden production/model/feature-contract path changed"
+            exit 1
+          fi
