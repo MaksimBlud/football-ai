@@ -31,6 +31,7 @@ on:
       - research/v2-current-form-source-length-restack-on-1221-20261220-run11
       - research/v2-immutable-quote-receipt-on-1222-20261221-run11
       - research/v2-collector-runtime-lock-closure-on-1232-20261221-run11
+      - research/v2-market-last-update-integration-on-1232-20261222-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
