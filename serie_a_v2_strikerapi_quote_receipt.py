@@ -160,6 +160,34 @@ def _american_price(value: Any, label: str) -> int | float:
     return value
 
 
+
+def _optional_pregame_timing(row: Mapping[str, Any], label: str) -> tuple[dict[str, Any], bool, bool]:
+    """Cross-check provider timing metadata when present; never trust is_pregame alone."""
+    projection: dict[str, Any] = {}
+    has_minutes = "minutes_before_scheduled_start" in row
+    has_is_pregame = "is_pregame" in row
+    if has_minutes:
+        minutes = row.get("minutes_before_scheduled_start")
+        if (
+            isinstance(minutes, bool)
+            or not isinstance(minutes, (int, float))
+            or not math.isfinite(float(minutes))
+            or float(minutes) <= 0
+        ):
+            raise StrikerApiQuoteReceiptError(
+                f"{label}.minutes_before_scheduled_start must be finite and strictly positive"
+            )
+        projection["minutes_before_scheduled_start"] = minutes
+    if has_is_pregame:
+        flag = row.get("is_pregame")
+        if not isinstance(flag, bool):
+            raise StrikerApiQuoteReceiptError(f"{label}.is_pregame must be a boolean")
+        if flag is not True:
+            raise StrikerApiQuoteReceiptError(f"{label}.is_pregame must be true when supplied")
+        projection["is_pregame"] = True
+    return projection, has_minutes, has_is_pregame
+
+
 def validate_strikerapi_target_quote_receipt(
     raw_request_body: bytes,
     raw_response_body: bytes,
@@ -317,13 +345,23 @@ def validate_strikerapi_target_quote_receipt(
     seen_snapshot_keys: set[tuple[str, str]] = set()
     before_source_count = 0
     incomplete_count = 0
+    provider_minutes_checked_count = 0
+    provider_minutes_missing_count = 0
+    provider_is_pregame_checked_count = 0
+    provider_is_pregame_missing_count = 0
     for bookmaker_value, raw_rows in movement.items():
         bookmaker = _text(bookmaker_value, "movement bookmaker")
         if not isinstance(raw_rows, list):
             raise StrikerApiQuoteReceiptError("each bookmaker movement value must be a list")
         for index, raw_row in enumerate(raw_rows):
             row = _mapping(raw_row, f"movement.{bookmaker}[{index}]")
-            captured = _utc(row.get("captured_at"), f"movement.{bookmaker}[{index}].captured_at")
+            row_label = f"movement.{bookmaker}[{index}]"
+            captured = _utc(row.get("captured_at"), f"{row_label}.captured_at")
+            pregame_projection, has_minutes, has_is_pregame = _optional_pregame_timing(row, row_label)
+            provider_minutes_checked_count += int(has_minutes)
+            provider_minutes_missing_count += int(not has_minutes)
+            provider_is_pregame_checked_count += int(has_is_pregame)
+            provider_is_pregame_missing_count += int(not has_is_pregame)
             snapshot_key = (bookmaker, captured.isoformat())
             if snapshot_key in seen_snapshot_keys:
                 raise StrikerApiQuoteReceiptError(
@@ -342,13 +380,15 @@ def validate_strikerapi_target_quote_receipt(
             if any(value is None for value in prices):
                 incomplete_count += 1
                 continue
-            admitted.append({
+            admitted_snapshot = {
                 "bookmaker": bookmaker,
                 "captured_at_utc": captured.isoformat(),
                 "home_ml": _american_price(prices[0], f"{bookmaker}.home_ml"),
                 "draw_ml": _american_price(prices[1], f"{bookmaker}.draw_ml"),
                 "away_ml": _american_price(prices[2], f"{bookmaker}.away_ml"),
-            })
+            }
+            admitted_snapshot.update(pregame_projection)
+            admitted.append(admitted_snapshot)
 
     if not admitted:
         raise StrikerApiQuoteReceiptError(
@@ -384,6 +424,11 @@ def validate_strikerapi_target_quote_receipt(
         "bookmaker_count": len({item["bookmaker"] for item in admitted}),
         "pre_source_snapshot_count": before_source_count,
         "incomplete_1x2_snapshot_count": incomplete_count,
+        "provider_minutes_before_scheduled_start_checked_count": provider_minutes_checked_count,
+        "provider_minutes_before_scheduled_start_missing_count": provider_minutes_missing_count,
+        "provider_is_pregame_checked_count": provider_is_pregame_checked_count,
+        "provider_is_pregame_missing_count": provider_is_pregame_missing_count,
+        "strict_pregame_time_basis": "captured_at_before_target_kickoff; minutes_before_scheduled_start_must_be_positive_when_present; is_pregame_is_supplementary_only",
         "source_before_all_admitted_quotes": True,
         "all_admitted_quotes_strictly_pre_kickoff": True,
         "target_outcome_fields_used": False,
