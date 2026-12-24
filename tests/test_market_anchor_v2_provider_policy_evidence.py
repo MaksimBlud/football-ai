@@ -11,7 +11,7 @@ from market_anchor_v2_provider_policy_evidence import (
 )
 from market_anchor_v2_source_rights import DEFAULT_RIGHTS_MANIFEST_PATH
 
-NOW = datetime(2026, 12, 15, 5, 47, 51, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 24, 22, 52, 25, tzinfo=timezone.utc)
 
 
 def _write_note(root: Path, name: str, content: bytes) -> str:
@@ -19,8 +19,8 @@ def _write_note(root: Path, name: str, content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
-def _manifest(root: Path, *, data_date="2026-12-14", fair_date="2026-12-14",
-              data_checked="2026-12-15T05:47:51Z", fair_checked="2026-12-15T05:47:51Z"):
+def _manifest(root: Path, *, data_date="2026-12-21", fair_date="2026-12-21",
+              data_checked="2026-12-23T15:52:34Z", fair_checked="2026-12-23T15:52:34Z"):
     data = b"synthetic data-page policy note"
     fair = b"synthetic fair-use policy note"
     data_sha = _write_note(root, "data.md", data)
@@ -44,8 +44,8 @@ def _manifest(root: Path, *, data_date="2026-12-14", fair_date="2026-12-14",
 def test_checked_in_policy_pages_are_current_sha_pinned_and_still_deny_access():
     manifest = __import__("json").loads(DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
     result = verify_checked_in_policy_evidence(now_utc=NOW)
-    assert result["policy_page_updated_date"] == "2026-12-14"
-    assert result["fair_use_policy_page_updated_date"] == "2026-12-14"
+    assert result["policy_page_updated_date"] == "2026-12-24"
+    assert result["fair_use_policy_page_updated_date"] == "2026-12-21"
     assert result["policy_evidence_sha256"] == manifest["policy_evidence_sha256"]
     assert result["fair_use_policy_evidence_sha256"] == manifest["fair_use_policy_evidence_sha256"]
     assert manifest["research_source_capture_permitted"] is False
@@ -69,7 +69,7 @@ def test_tampered_fair_use_note_fails_sha_check(tmp_path):
 
 
 def test_page_update_later_than_review_fails_closed(tmp_path):
-    manifest = _manifest(tmp_path, fair_date="2026-12-16", fair_checked="2026-12-15T05:47:51Z")
+    manifest = _manifest(tmp_path, fair_date="2026-12-24", fair_checked="2026-12-23T15:52:33Z")
     with pytest.raises(PermissionError, match="fair-use policy page was updated later than policy review"):
         verify_fair_use_policy_evidence(manifest, now_utc=NOW, repo_root=tmp_path)
 
