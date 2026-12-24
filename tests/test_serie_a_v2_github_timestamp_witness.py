@@ -214,3 +214,93 @@ def test_publish_bundle_witness_runs_existing_verifier_before_hashing(tmp_path):
         target_fixture=FIXTURE,
     )
     assert calls == ["verified"]
+
+
+def test_private_bundle_witness_verifier_rechecks_both_manifests_and_exact_fixture(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    source_bundle = tmp_path / "source-bundle"
+    quote_bundle = tmp_path / "quote-bundle"
+    source_bundle.mkdir(mode=0o700)
+    quote_bundle.mkdir(mode=0o700)
+    source_manifest = b'{"source":"private-bundle-v1"}'
+    (source_bundle / "manifest.json").write_bytes(source_manifest)
+    source_validated = {
+        "matches": {
+            "game-123": {
+                "source_receipt": {
+                    "target_game_id": FIXTURE["game_id"],
+                    "target_home_team_id": FIXTURE["home_team_id"],
+                    "target_away_team_id": FIXTURE["away_team_id"],
+                    "target_kickoff_utc": FIXTURE["kickoff_utc"],
+                }
+            }
+        }
+    }
+    (source_bundle / "validated.json").write_text(json.dumps(source_validated), encoding="utf-8")
+    quote_manifest = {
+        "source_bundle_path": str(source_bundle.resolve()),
+        "source_game_id": "game-123",
+    }
+    quote_manifest_bytes = json.dumps(quote_manifest, sort_keys=True, separators=(",", ":")).encode()
+    (quote_bundle / "manifest.json").write_bytes(quote_manifest_bytes)
+    quote_validated = {
+        "target_game_id": FIXTURE["game_id"],
+        "target_home_team_id": FIXTURE["home_team_id"],
+        "target_away_team_id": FIXTURE["away_team_id"],
+        "target_kickoff_utc": FIXTURE["kickoff_utc"],
+        "snapshots": [{"captured_at_utc": "2026-12-24T10:03:00Z"}],
+    }
+    (quote_bundle / "validated.json").write_text(json.dumps(quote_validated), encoding="utf-8")
+    fake_capture = types.SimpleNamespace(
+        verify_private_capture_bundle=lambda path: {"response_body_sha256": "d" * 64}
+    )
+    fake_quote = types.SimpleNamespace(
+        verify_private_target_quote_bundle=lambda path: {"response_body_sha256": "f" * 64}
+    )
+    monkeypatch.setitem(sys.modules, "serie_a_v2_strikerapi_private_capture", fake_capture)
+    monkeypatch.setitem(sys.modules, "serie_a_v2_strikerapi_target_quote_capture", fake_quote)
+
+    source_sha = hashlib.sha256(source_manifest).hexdigest()
+    quote_sha = hashlib.sha256(quote_manifest_bytes).hexdigest()
+    source_raw = comment(4001, "SOURCE_BUNDLE", source_sha, "2026-12-24T10:00:00Z")
+    source_verified = verify_source(source_raw, source_sha)
+    quote_raw = comment(4002, "QUOTE_BUNDLE", quote_sha, "2026-12-24T10:05:00Z", source_verified)
+    from serie_a_v2_github_timestamp_witness import verify_private_bundle_time_witnesses
+    proof = verify_private_bundle_time_witnesses(
+        source_bundle, quote_bundle, source_raw, quote_raw,
+        repository=REPO, issue_number=ISSUE, expected_author=OWNER,
+    )
+    assert proof["source_before_quote_server_time_attested"] is True
+    assert proof["quote_bundle_existed_before_kickoff_server_time_attested"] is True
+    assert proof["source_response_sha256"] == "d" * 64
+    assert proof["quote_response_sha256"] == "f" * 64
+    assert proof["quote_receipt_eligible_for_evaluation"] is False
+
+
+def test_private_bundle_witness_verifier_rejects_wrong_source_bundle_path(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    source_bundle = tmp_path / "source"
+    other_source = tmp_path / "other-source"
+    quote_bundle = tmp_path / "quote"
+    for path in (source_bundle, other_source, quote_bundle):
+        path.mkdir(mode=0o700)
+        (path / "manifest.json").write_text("{}", encoding="utf-8")
+        (path / "validated.json").write_text("{}", encoding="utf-8")
+    (quote_bundle / "manifest.json").write_text(
+        json.dumps({"source_bundle_path": str(other_source.resolve()), "source_game_id": "game-123"}),
+        encoding="utf-8",
+    )
+    fake_capture = types.SimpleNamespace(verify_private_capture_bundle=lambda path: {})
+    fake_quote = types.SimpleNamespace(verify_private_target_quote_bundle=lambda path: {})
+    monkeypatch.setitem(sys.modules, "serie_a_v2_strikerapi_private_capture", fake_capture)
+    monkeypatch.setitem(sys.modules, "serie_a_v2_strikerapi_target_quote_capture", fake_quote)
+    from serie_a_v2_github_timestamp_witness import verify_private_bundle_time_witnesses
+    with pytest.raises(GitHubTimeWitnessError):
+        verify_private_bundle_time_witnesses(
+            source_bundle, quote_bundle, {}, {},
+            repository=REPO, issue_number=ISSUE, expected_author=OWNER,
+        )
