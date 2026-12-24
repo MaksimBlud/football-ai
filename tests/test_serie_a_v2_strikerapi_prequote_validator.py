@@ -511,6 +511,12 @@ class StrikerApiPrequoteBatchValidatorTests(unittest.TestCase):
             self.assertNotIn("players", match)
             self.assertNotIn("key_events", match)
 
+    def test_batch_projection_preserves_source_bound_team_names(self):
+        result = self.call_validator()
+        for match in result["matches"].values():
+            self.assertEqual(match["match"]["home_team_name"], "Home FC")
+            self.assertEqual(match["match"]["away_team_name"], "Away FC")
+
     def test_single_id_batch_is_supported(self):
         payload = {"data": {"games": [self.valid_item(self.ids[0])], "not_found": []}}
         result = self.call_validator(
