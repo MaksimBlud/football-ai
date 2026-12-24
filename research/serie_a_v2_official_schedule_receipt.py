@@ -55,7 +55,7 @@ def parse_match_program_text(text: str) -> dict[str, Any]:
     if not isinstance(text, str) or not text.strip():
         raise ScheduleReceiptError("official match-program page text is empty")
     normalized = re.sub(r"\s+", " ", text.replace("|", " ")).strip()
-    if "SERIE A ENILIVE 2026/2027" not in normalized.upper():
+    if not re.search(r"SERIE A ENILIVE 2026[-/]2027", normalized, re.IGNORECASE):
         raise ScheduleReceiptError("document is not the official Serie A 2026/27 match program")
     current_matchday = re.search(r"Giornata\s+(\d+)", normalized, re.IGNORECASE)
     if not current_matchday or int(current_matchday.group(1)) != EXPECTED_CURRENT_MATCHDAY:
