@@ -77,6 +77,64 @@ def complete_catalog(history, counts_by_season):
     return rows
 
 
+def synthetic_source_plan_for_fixture_count(target_fixture_count):
+    teams = [f"T{i:02d}" for i in range(20)]
+    history = []
+    for round_index in range(30):
+        rotated = teams[round_index % 20:] + teams[:round_index % 20]
+        season = "2025" if round_index < 14 else "2026"
+        match_date = (
+            date(2026, 7, 1) + timedelta(days=(round_index - 14) * 7)
+        ).isoformat()
+        for pair_index in range(10):
+            history.append(game(
+                f"history-r{round_index:02d}-m{pair_index:02d}",
+                round_index + 1,
+                rotated[pair_index],
+                rotated[pair_index + 10],
+                season=season,
+                match_date=match_date,
+            ))
+    history = complete_catalog(history, {"2025": 380, "2026": 160})
+    fixtures = []
+    for fixture_index in range(target_fixture_count):
+        round_index = fixture_index // 10
+        pair_index = fixture_index % 10
+        rotated = teams[round_index % 20:] + teams[:round_index % 20]
+        fixtures.append(upcoming(
+            f"target-{fixture_index:02d}",
+            32 + 7 * round_index,
+            rotated[pair_index],
+            rotated[pair_index + 10],
+        ))
+    return plan_feature_window_calls(
+        history,
+        fixtures,
+        as_of_utc=datetime(2026, 11, 2, 9, tzinfo=UTC),
+        catalog_query_scope=SERIE_A_CATALOG_SCOPE,
+        catalog_match_counts_by_season={"2025": 380, "2026": 160},
+    )
+
+
+class FreshBatchBudgetProbeTests(unittest.TestCase):
+    def test_six_fixture_source_and_quote_budget_probe(self):
+        source = synthetic_source_plan_for_fixture_count(6)
+        combined = plan_full_capture_budget(
+            source, 6, target_fixture_discovery_calls=1
+        )
+        print("FRESH_BATCH_BUDGET_PROBE", {
+            "fixture_count": source["fixture_count"],
+            "detail_matches": source["get_game_match_count"],
+            "source_total_credits": source["total_credits"],
+            "source_months": source["months_needed_at_free_allowance"],
+            "combined_total_credits": combined["total_credits"],
+            "combined_months": combined["months_needed"],
+            "monthly_totals": [row["total_credits"] for row in combined["monthly_batches"]],
+        })
+        self.assertEqual(source["fixture_count"], 6)
+
+
+
 class FrozenFeatureWindowIdentityTests(unittest.TestCase):
     def test_documented_credit_constants(self):
         self.assertEqual(GET_GAME_CREDITS, 5)
