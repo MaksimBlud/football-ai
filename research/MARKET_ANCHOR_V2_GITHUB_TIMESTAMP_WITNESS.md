@@ -39,3 +39,8 @@ The comment body contains no raw response, team statistics, odds, prices, scores
 ## Runtime and safety
 
 The helper is opt-in. Importing it performs no network request. Only an explicit call to create_github_timestamp_witness or publish_bundle_witness writes a GitHub issue/PR comment. The validation workflow uses synthetic comments and performs no live network calls, StrikerAPI calls, paid API calls, Supabase reads/writes, or cron changes.
+
+
+## Private-bundle integration
+
+The bundle-level verifier is verify_private_bundle_time_witnesses. It re-runs the existing source and quote private-bundle verifiers, checks that the quote manifest points to the exact supplied source bundle and same target fixture, recomputes both manifest SHA-256 values, validates the owner-authored GitHub comments, and checks the provider snapshot times against the two GitHub server timestamps. It returns only hashes, timestamps and proof flags; it never returns odds or source statistics. The caller must pass the verified private bundle paths and the two GitHub comment JSON objects. Evaluation eligibility remains false.
