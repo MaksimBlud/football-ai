@@ -537,13 +537,12 @@ def plan_full_capture_budget(
     target_fixture_discovery_calls: int = 0,
     list_games_credits: int = LIST_GAMES_CREDITS,
 ) -> dict[str, Any]:
-    """Plan source detail, scheduled-fixture discovery, then pre-kickoff quotes.
+    """Plan one source-fresh batch: source, scheduled-ID discovery, then quotes.
 
-    Each scheduled-fixture discovery call is one billable list_games page using
-    status=scheduled and an identity-only projection. Discovery is allocated
-    after all source batches and before any quote calls. The planner never
-    performs provider calls and never treats provider quotes as the market
-    anchor; the project's saved/de-vigged market remains active_lambda=0.
+    A source archive must be completed before its quote and be no more than
+    24 hours old at quote time. Therefore source, fixture discovery and quotes
+    for one batch must fit inside one free monthly allowance; this function
+    deliberately refuses to spread a single batch across monthly resets.
     """
     if not isinstance(source_plan, Mapping):
         raise ValueError("source_plan must be a mapping")
@@ -564,6 +563,10 @@ def plan_full_capture_budget(
     if source_plan.get("provider_calls_performed") is not False:
         raise ValueError("offline budget planner must not perform provider calls")
 
+    fixture_count = source_plan.get("fixture_count")
+    if type(fixture_count) is not int or fixture_count != target_quote_count:
+        raise ValueError("source plan fixture_count must equal target_quote_count")
+
     allowance = source_plan.get("monthly_credit_allowance")
     source_total = source_plan.get("total_credits")
     if type(allowance) is not int or allowance <= 0:
@@ -578,8 +581,10 @@ def plan_full_capture_budget(
     source_batches = source_plan.get("monthly_batches")
     if not isinstance(source_batches, Sequence) or isinstance(source_batches, (str, bytes)):
         raise ValueError("source plan monthly_batches must be a sequence")
-    monthly: list[dict[str, Any]] = []
     source_credit_sum = 0
+    source_detail_matches = 0
+    source_get_game_calls = 0
+    source_metadata_credits = 0
     for expected_month, batch in enumerate(source_batches, start=1):
         if not isinstance(batch, Mapping):
             raise ValueError("source month batch must be an object")
@@ -594,103 +599,48 @@ def plan_full_capture_budget(
         if any(type(value) is not int or value < 0 for value in (detail_matches, metadata_credits, get_game_calls)):
             raise ValueError("source month counters must be non-negative integers")
         source_credit_sum += credits
-        monthly.append({
-            "month_index": expected_month,
-            "source_credits": credits,
-            "source_detail_matches": detail_matches,
-            "source_get_game_calls": get_game_calls,
-            "source_metadata_credits": metadata_credits,
-            "target_fixture_discovery_calls": 0,
-            "target_fixture_discovery_credits": 0,
-            "quote_calls": 0,
-            "quote_credits": 0,
-        })
+        source_detail_matches += detail_matches
+        source_metadata_credits += metadata_credits
+        source_get_game_calls += get_game_calls
+
     if source_credit_sum != source_total:
         raise ValueError("source month credits do not sum to source plan total_credits")
-    if not monthly and source_total:
-        raise ValueError("non-zero source credits require explicit monthly batches")
-
-    remaining_discovery_calls = target_fixture_discovery_calls
-    discovery_month_index = len(monthly) if monthly else 1
-    while remaining_discovery_calls:
-        if discovery_month_index > len(monthly):
-            monthly.append({
-                "month_index": discovery_month_index,
-                "source_credits": 0,
-                "source_detail_matches": 0,
-                "source_get_game_calls": 0,
-                "source_metadata_credits": 0,
-                "target_fixture_discovery_calls": 0,
-                "target_fixture_discovery_credits": 0,
-                "quote_calls": 0,
-                "quote_credits": 0,
-            })
-        batch = monthly[discovery_month_index - 1]
-        used = batch["source_credits"] + batch["target_fixture_discovery_credits"]
-        capacity = allowance - used
-        calls_fit = capacity // list_games_credits
-        calls = min(remaining_discovery_calls, calls_fit)
-        if calls:
-            batch["target_fixture_discovery_calls"] += calls
-            batch["target_fixture_discovery_credits"] += calls * list_games_credits
-            remaining_discovery_calls -= calls
-        if remaining_discovery_calls:
-            discovery_month_index += 1
-
-    quote_month_index = (
-        discovery_month_index
-        if target_fixture_discovery_calls
-        else (len(monthly) if monthly else 1)
-    )
-    remaining_quotes = target_quote_count
-    month_index = quote_month_index
-    while remaining_quotes:
-        if month_index > len(monthly):
-            monthly.append({
-                "month_index": month_index,
-                "source_credits": 0,
-                "source_detail_matches": 0,
-                "source_get_game_calls": 0,
-                "source_metadata_credits": 0,
-                "target_fixture_discovery_calls": 0,
-                "target_fixture_discovery_credits": 0,
-                "quote_calls": 0,
-                "quote_credits": 0,
-            })
-        batch = monthly[month_index - 1]
-        used = (
-            batch["source_credits"]
-            + batch["target_fixture_discovery_credits"]
-            + batch["quote_credits"]
+    if target_quote_count and (source_total == 0 or not source_batches):
+        raise ValueError("non-zero quote cohort requires captured source detail batches")
+    if source_total > allowance or len(source_batches) > 1:
+        raise ValueError(
+            "source capture exceeds one free monthly allowance; cross-month source batches "
+            "cannot prove the required 24-hour source-before-quote freshness; split target fixtures"
         )
-        capacity = allowance - used
-        calls_fit = capacity // get_line_movement_credits
-        calls = min(remaining_quotes, calls_fit)
-        if calls:
-            batch["quote_calls"] += calls
-            batch["quote_credits"] += calls * get_line_movement_credits
-            remaining_quotes -= calls
-        if remaining_quotes:
-            month_index += 1
 
-    combined_batches = []
-    for batch in monthly:
-        total = (
-            batch["source_credits"]
-            + batch["target_fixture_discovery_credits"]
-            + batch["quote_credits"]
+    discovery_credits = target_fixture_discovery_calls * list_games_credits
+    quote_credits = target_quote_count * get_line_movement_credits
+    total_credits = source_total + discovery_credits + quote_credits
+    if total_credits > allowance:
+        raise ValueError(
+            "combined source, scheduled fixture discovery and quote batch exceeds one free "
+            "monthly allowance; do not carry a source archive across monthly resets; split target fixtures"
         )
-        combined_batches.append({
-            **batch,
-            "total_credits": total,
-            "remaining_credits": allowance - total,
+
+    monthly_batches = []
+    if total_credits:
+        monthly_batches.append({
+            "month_index": 1,
+            "source_credits": source_total,
+            "source_detail_matches": source_detail_matches,
+            "source_get_game_calls": source_get_game_calls,
+            "source_metadata_credits": source_metadata_credits,
+            "target_fixture_discovery_calls": target_fixture_discovery_calls,
+            "target_fixture_discovery_credits": discovery_credits,
+            "quote_calls": target_quote_count,
+            "quote_credits": quote_credits,
+            "total_credits": total_credits,
+            "remaining_credits": allowance - total_credits,
         })
 
-    quote_credits = target_quote_count * get_line_movement_credits
-    discovery_credits = target_fixture_discovery_calls * list_games_credits
-    total_months = len(combined_batches)
     return {
-        "schema_version": 2,
+        "schema_version": 3,
+        "fixture_count": fixture_count,
         "source_total_credits": source_total,
         "target_fixture_discovery_calls": target_fixture_discovery_calls,
         "target_fixture_discovery_credits_per_call": list_games_credits,
@@ -710,13 +660,17 @@ def plan_full_capture_budget(
         "get_line_movement_calls": target_quote_count,
         "get_line_movement_credits_per_call": get_line_movement_credits,
         "get_line_movement_credits": quote_credits,
-        "total_credits": source_total + discovery_credits + quote_credits,
+        "total_credits": total_credits,
         "monthly_credit_allowance": allowance,
-        "monthly_batches": combined_batches,
-        "months_needed": total_months,
-        "quote_capture_starts_after_source_month": len(source_batches),
-        "quote_capture_starts_after_target_discovery_month": quote_month_index if target_fixture_discovery_calls else None,
+        "monthly_batches": monthly_batches,
+        "months_needed": 1 if total_credits else 0,
+        "source_capture_freshness_window_hours": 24,
+        "source_and_quote_batch_fits_one_free_period": total_credits <= allowance,
+        "source_capture_completes_before_fixture_discovery": target_fixture_discovery_calls > 0,
         "source_capture_completes_before_quote_capture": True,
+        "quote_capture_starts_after_source_month": 1 if target_quote_count else None,
+        "quote_capture_starts_after_target_discovery_month": 1 if target_fixture_discovery_calls else None,
+        "source_before_quote_runtime_verified": False,
         "credit_plan_is_execution": False,
         "target_fixture_ids_assumed_preknown_for_credit_math": target_fixture_discovery_calls == 0,
         "target_fixture_schedule_independently_verified": False,
@@ -726,9 +680,112 @@ def plan_full_capture_budget(
         "shadow_lambda": 1.0,
         "prospective_evaluation_gate_open": False,
         "provider_calls_performed": False,
-        "status": (
-            "NO_QUOTES_REQUIRED" if target_quote_count == 0
-            else "WITHIN_ONE_FREE_MONTH" if total_months <= 1
-            else "REQUIRES_MULTIPLE_FREE_MONTHS"
-        ),
+        "status": "NO_QUOTES_REQUIRED" if target_quote_count == 0 else "WITHIN_ONE_FREE_MONTH",
+    }
+
+
+def plan_cohort_capture_budget(
+    source_plans: Sequence[Mapping[str, Any]],
+    *,
+    target_fixture_discovery_calls_per_batch: int = 1,
+    get_line_movement_credits: int = GET_LINE_MOVEMENT_CREDITS,
+    list_games_credits: int = LIST_GAMES_CREDITS,
+) -> dict[str, Any]:
+    """Pack independent, <=24-hour source-before-quote batches into free periods.
+
+    Each source plan must describe exactly the fixtures quoted in that batch.
+    A batch is never split across monthly resets; separate batches may share a
+    free period only when their complete source+discovery+quote costs fit.
+    """
+    if not isinstance(source_plans, Sequence) or isinstance(source_plans, (str, bytes)):
+        raise ValueError("source_plans must be a sequence")
+    if type(target_fixture_discovery_calls_per_batch) is not int or target_fixture_discovery_calls_per_batch < 0:
+        raise ValueError("target_fixture_discovery_calls_per_batch must be a non-negative integer")
+    if not source_plans:
+        return {
+            "schema_version": 1,
+            "target_event_count": 0,
+            "batch_count": 0,
+            "total_credits": 0,
+            "monthly_credit_allowance": FREE_MONTHLY_CREDITS,
+            "months_needed": 0,
+            "monthly_batches": [],
+            "source_capture_freshness_window_hours": 24,
+            "each_batch_fits_one_free_period": True,
+            "source_before_quote_runtime_verified": False,
+            "credit_plan_is_execution": False,
+            "provider_calls_performed": False,
+            "target_outcomes_read": False,
+            "prospective_evaluation_gate_open": False,
+            "status": "NO_BATCHES",
+        }
+
+    batch_plans: list[dict[str, Any]] = []
+    allowance: int | None = None
+    for source_plan in source_plans:
+        if not isinstance(source_plan, Mapping):
+            raise ValueError("each source plan must be a mapping")
+        fixture_count = source_plan.get("fixture_count")
+        if type(fixture_count) is not int or fixture_count <= 0:
+            raise ValueError("each cohort source plan must contain a positive fixture_count")
+        batch_plan = plan_full_capture_budget(
+            source_plan,
+            fixture_count,
+            get_line_movement_credits=get_line_movement_credits,
+            target_fixture_discovery_calls=target_fixture_discovery_calls_per_batch,
+            list_games_credits=list_games_credits,
+        )
+        batch_allowance = batch_plan["monthly_credit_allowance"]
+        if allowance is None:
+            allowance = batch_allowance
+        elif allowance != batch_allowance:
+            raise ValueError("all cohort source plans must use the same monthly credit allowance")
+        batch_plans.append(batch_plan)
+
+    monthly: list[dict[str, Any]] = []
+    for batch_index, batch_plan in enumerate(batch_plans, start=1):
+        batch_total = batch_plan["total_credits"]
+        if not monthly or monthly[-1]["total_credits"] + batch_total > allowance:
+            monthly.append({
+                "month_index": len(monthly) + 1,
+                "batch_indices": [],
+                "target_events": 0,
+                "source_credits": 0,
+                "target_fixture_discovery_calls": 0,
+                "target_fixture_discovery_credits": 0,
+                "quote_calls": 0,
+                "quote_credits": 0,
+                "total_credits": 0,
+            })
+        month = monthly[-1]
+        month["batch_indices"].append(batch_index)
+        month["target_events"] += batch_plan["fixture_count"]
+        month["source_credits"] += batch_plan["source_total_credits"]
+        month["target_fixture_discovery_calls"] += batch_plan["target_fixture_discovery_calls"]
+        month["target_fixture_discovery_credits"] += batch_plan["target_fixture_discovery_credits"]
+        month["quote_calls"] += batch_plan["get_line_movement_calls"]
+        month["quote_credits"] += batch_plan["get_line_movement_credits"]
+        month["total_credits"] += batch_total
+
+    for month in monthly:
+        month["remaining_credits"] = allowance - month["total_credits"]
+
+    return {
+        "schema_version": 1,
+        "target_event_count": sum(plan["fixture_count"] for plan in batch_plans),
+        "batch_count": len(batch_plans),
+        "total_credits": sum(plan["total_credits"] for plan in batch_plans),
+        "monthly_credit_allowance": allowance,
+        "months_needed": len(monthly),
+        "monthly_batches": monthly,
+        "source_capture_freshness_window_hours": 24,
+        "each_batch_fits_one_free_period": True,
+        "source_before_quote_runtime_verified": False,
+        "batch_plans": batch_plans,
+        "source_before_quote_required": True,
+        "credit_plan_is_execution": False,
+        "provider_calls_performed": False,
+        "target_outcomes_read": False,
+        "prospective_evaluation_gate_open": False,
+        "status": "PLANNED_ONLY",
     }
