@@ -22,6 +22,7 @@ SOURCE_URL = (
 ROME = ZoneInfo("Europe/Rome")
 EXPECTED_MATCHDAY = 17
 EXPECTED_CURRENT_MATCHDAY = 16
+EXPECTED_PDF_SHA256 = "6d0fbd6722cad9e6f71da74818a4215ec5f2628c934a173fd8f2d1bbdd7a3fd7"
 EXPECTED_FIXTURES = {
     ("CAGLIARI", "GENOA"): ("02/01/2027", "12:30"),
     ("FIORENTINA", "LAZIO"): ("02/01/2027", "15:00"),
@@ -115,9 +116,16 @@ def build_schedule_receipt(
     target_home: str = "CAGLIARI",
     target_away: str = "GENOA",
     source_url: str = SOURCE_URL,
+    expected_pdf_sha256: str | None = EXPECTED_PDF_SHA256,
 ) -> dict[str, Any]:
     if not isinstance(pdf_bytes, bytes) or not pdf_bytes:
         raise ScheduleReceiptError("official PDF bytes are required")
+    pdf_sha256 = hashlib.sha256(pdf_bytes).hexdigest()
+    if expected_pdf_sha256 is not None:
+        if not isinstance(expected_pdf_sha256, str) or re.fullmatch(r"[0-9a-f]{64}", expected_pdf_sha256) is None:
+            raise ScheduleReceiptError("expected PDF SHA-256 must be 64 lowercase hexadecimal characters")
+        if pdf_sha256 != expected_pdf_sha256:
+            raise ScheduleReceiptError("official PDF bytes differ from the preregistered SHA-256")
     try:
         from pypdf import PdfReader
         reader = PdfReader(BytesIO(pdf_bytes), strict=True)
@@ -144,7 +152,7 @@ def build_schedule_receipt(
         "schema_version": "MARKET_ANCHOR_V2_OFFICIAL_SCHEDULE_RECEIPT_V1",
         "source_name": "Lega Serie A official match program",
         "source_url": source_url,
-        "pdf_sha256": hashlib.sha256(pdf_bytes).hexdigest(),
+        "pdf_sha256": pdf_sha256,
         "page_number": 10,
         "current_matchday": parsed["current_matchday"],
         "target_matchday": parsed["target_matchday"],
