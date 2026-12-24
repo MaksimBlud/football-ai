@@ -12,6 +12,7 @@ from serie_a_v2_strikerapi_credit_plan import (
     GET_LINE_MOVEMENT_CREDITS,
     plan_full_capture_budget,
     plan_cohort_capture_budget,
+    plan_source_before_quote_window,
     LIST_GAMES_CREDITS,
     LIST_GAMES_DEFAULT_PAGE_SIZE,
     LIST_GAMES_MAX_PAGE_SIZE,
@@ -676,9 +677,6 @@ class FeatureWindowPlannerTests(unittest.TestCase):
             )
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class FullCaptureBudgetTests(unittest.TestCase):
     def setUp(self):
@@ -872,3 +870,149 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["monthly_batches"][0]["total_credits"], 326)
         self.assertEqual(plan["monthly_batches"][0]["remaining_credits"], 174)
 
+
+
+class SourceBeforeQuoteWindowTests(unittest.TestCase):
+    MATCHDAY_17 = [
+        {"fixture_id": "CAG-GEN", "kickoff_utc": "2027-01-02T11:30:00Z"},
+        {"fixture_id": "FIO-LAZ", "kickoff_utc": "2027-01-02T14:00:00Z"},
+        {"fixture_id": "TOR-VEN", "kickoff_utc": "2027-01-02T14:00:00Z"},
+        {"fixture_id": "ROM-FRO", "kickoff_utc": "2027-01-02T17:00:00Z"},
+        {"fixture_id": "MON-MIL", "kickoff_utc": "2027-01-02T19:45:00Z"},
+        {"fixture_id": "INT-SAS", "kickoff_utc": "2027-01-03T11:30:00Z"},
+        {"fixture_id": "COM-LEC", "kickoff_utc": "2027-01-03T14:00:00Z"},
+        {"fixture_id": "UDI-ATA", "kickoff_utc": "2027-01-03T14:00:00Z"},
+        {"fixture_id": "PAR-NAP", "kickoff_utc": "2027-01-03T17:00:00Z"},
+        {"fixture_id": "BOL-JUV", "kickoff_utc": "2027-01-03T19:45:00Z"},
+    ]
+
+    def test_matchday_17_has_a_39h45m_common_four_day_quote_window(self):
+        plan = plan_source_before_quote_window(self.MATCHDAY_17)
+        self.assertEqual(plan["fixture_count"], 10)
+        self.assertEqual(
+            plan["common_quote_window_start_utc"],
+            "2026-12-30T19:45:00+00:00",
+        )
+        self.assertEqual(
+            plan["common_quote_window_end_exclusive_utc"],
+            "2027-01-02T11:30:00+00:00",
+        )
+        self.assertEqual(plan["common_quote_window_duration_seconds"], 143100)
+        self.assertEqual(
+            plan["source_capture_window_start_inclusive_utc"],
+            "2026-12-29T19:45:00+00:00",
+        )
+        self.assertEqual(plan["status"], "PLANNING_ONLY_NO_SOURCE_RECEIPT")
+
+    def test_december_24_source_archive_is_too_old_for_matchday_17(self):
+        plan = plan_source_before_quote_window(
+            self.MATCHDAY_17,
+            source_captured_at_utc="2026-12-24T12:50:59Z",
+        )
+        self.assertIs(plan["source_time_feasible"], False)
+        self.assertEqual(plan["status"], "SOURCE_TOO_OLD_FOR_COMMON_WINDOW")
+        self.assertIsNone(plan["quote_capture_window_start_inclusive_utc"])
+
+    def test_fresh_source_before_common_window_allows_a_24_hour_quote_window(self):
+        plan = plan_source_before_quote_window(
+            self.MATCHDAY_17,
+            source_captured_at_utc="2026-12-30T19:44:00Z",
+        )
+        self.assertIs(plan["source_time_feasible"], True)
+        self.assertEqual(
+            plan["quote_capture_window_start_inclusive_utc"],
+            "2026-12-30T19:45:00+00:00",
+        )
+        self.assertEqual(
+            plan["quote_capture_window_end_inclusive_utc"],
+            "2026-12-31T19:44:00+00:00",
+        )
+
+    def test_source_exactly_24_hours_before_common_window_is_boundary_feasible(self):
+        plan = plan_source_before_quote_window(
+            self.MATCHDAY_17,
+            source_captured_at_utc="2026-12-29T19:45:00Z",
+        )
+        self.assertIs(plan["source_time_feasible"], True)
+        self.assertEqual(
+            plan["quote_capture_window_start_inclusive_utc"],
+            "2026-12-30T19:45:00+00:00",
+        )
+        self.assertEqual(
+            plan["quote_capture_window_end_inclusive_utc"],
+            "2026-12-30T19:45:00+00:00",
+        )
+
+    def test_source_one_microsecond_too_old_fails_closed(self):
+        plan = plan_source_before_quote_window(
+            self.MATCHDAY_17,
+            source_captured_at_utc="2026-12-29T19:44:59.999999Z",
+        )
+        self.assertIs(plan["source_time_feasible"], False)
+        self.assertEqual(plan["status"], "SOURCE_TOO_OLD_FOR_COMMON_WINDOW")
+
+    def test_source_after_earliest_kickoff_fails_closed(self):
+        plan = plan_source_before_quote_window(
+            self.MATCHDAY_17,
+            source_captured_at_utc="2027-01-02T11:30:00Z",
+        )
+        self.assertIs(plan["source_time_feasible"], False)
+        self.assertEqual(plan["status"], "SOURCE_AFTER_EARLIEST_KICKOFF")
+
+    def test_source_too_late_to_leave_any_pre_kickoff_quote_time_fails_closed(self):
+        plan = plan_source_before_quote_window(
+            self.MATCHDAY_17,
+            source_captured_at_utc="2027-01-02T11:29:59.999999Z",
+        )
+        self.assertIs(plan["source_time_feasible"], False)
+        self.assertEqual(plan["status"], "NO_QUOTE_TIME_AFTER_SOURCE")
+
+    def test_fixture_batch_without_common_provider_window_is_rejected(self):
+        fixtures = [
+            {"fixture_id": "early", "kickoff_utc": "2027-01-02T11:30:00Z"},
+            {"fixture_id": "late", "kickoff_utc": "2027-01-07T11:30:00Z"},
+        ]
+        with self.assertRaisesRegex(ValueError, "no common provider quote window"):
+            plan_source_before_quote_window(fixtures)
+
+    def test_duplicate_fixture_id_is_rejected(self):
+        fixtures = [
+            {"fixture_id": "same", "kickoff_utc": "2027-01-02T11:30:00Z"},
+            {"fixture_id": "same", "kickoff_utc": "2027-01-02T12:30:00Z"},
+        ]
+        with self.assertRaisesRegex(ValueError, "duplicate fixture_id"):
+            plan_source_before_quote_window(fixtures)
+
+    def test_naive_kickoff_is_rejected(self):
+        fixtures = [{"fixture_id": "naive", "kickoff_utc": "2027-01-02T11:30:00"}]
+        with self.assertRaisesRegex(ValueError, "explicit UTC offset"):
+            plan_source_before_quote_window(fixtures)
+
+    def test_empty_fixtures_and_invalid_windows_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "non-empty sequence"):
+            plan_source_before_quote_window([])
+        for value in (True, 0, -1, 1.5, "96"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "provider_lookahead_hours"):
+                    plan_source_before_quote_window(
+                        self.MATCHDAY_17, provider_lookahead_hours=value
+                    )
+        with self.assertRaisesRegex(ValueError, "max_source_age_hours"):
+            plan_source_before_quote_window(self.MATCHDAY_17, max_source_age_hours=0)
+
+    def test_planner_never_claims_runtime_sha_or_market_anchor(self):
+        plan = plan_source_before_quote_window(self.MATCHDAY_17)
+        self.assertIs(plan["source_before_quote_runtime_verified"], False)
+        self.assertIs(plan["source_sha_verified"], False)
+        self.assertIs(plan["provider_calls_performed"], False)
+        self.assertIs(plan["target_outcomes_read"], False)
+        self.assertIs(plan["strikerapi_quote_receipts_are_market_anchor"], False)
+        self.assertEqual(
+            plan["market_anchor"],
+            "existing project-saved de-vigged market; active_lambda=0",
+        )
+        self.assertIs(plan["prospective_evaluation_gate_open"], False)
+
+
+if __name__ == "__main__":
+    unittest.main()
