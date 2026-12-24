@@ -255,3 +255,27 @@ def test_revision_openapi_exposes_team_scope_but_does_not_prove_team_stat_retrie
     assert source_time["provider_team_stat_revision_query_contract_documented"] is False
     assert source_time["provider_team_stat_revision_live_response_verified"] is False
     assert "TEAM_RETRIEVAL_CONTRACT_UNDOCUMENTED" in source_time["get_game_revisions_scope"]
+
+
+
+def test_dec24_corrections_log_preserves_point_in_time_hold():
+    data = candidate()
+    corrections = data["data_corrections"]
+    assert corrections["reviewed_at_utc"] == "2026-12-24"
+    assert corrections["provider_serves_current_record_version_only"] is True
+    assert corrections["complete_revision_history_available"] is False
+    assert len(corrections["examples"]) == 3
+    assert corrections["examples"][0]["applies_to_serie_a_2026_27"] is False
+    assert corrections["examples"][1]["applies_to_serie_a_2026_27"] is False
+    assert corrections["examples"][2]["applies_to_serie_a_2026_27"] is False
+    source_time = data["source_time"]
+    assert source_time["provider_corrections_log_reviewed_at_utc"] == "2026-12-24"
+    assert source_time["provider_serves_current_record_version_only"] is True
+    assert source_time["provider_complete_historical_revision_history_available"] is False
+    assert source_time["strict_point_in_time_odds_require_nonnull_captured_at"] is True
+    assert source_time["strict_point_in_time_odds_require_minutes_before_scheduled_start_gt_zero"] is True
+    assert source_time["null_captured_at_means_post_game_loaded_price_with_unknown_capture_time"] is True
+    assert data["source_capture_allowed"] is False
+    assert data["frozen_inference_allowed"] is False
+    assert data["project_model_training_allowed"] is False
+    assert data["decision"] == "HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UNVERIFIED"
