@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/v2-official-serie-a-schedule-receipt-20261224-run11
+      - research/v2-official-schedule-bounded-download-20261224-run11
     paths:
       - "research/serie_a_v2_official_schedule_receipt.py"
       - "tests/test_serie_a_v2_official_schedule_receipt.py"
@@ -45,17 +46,11 @@ jobs:
           python-version: "3.12"
       - name: Install pinned PDF parser
         run: python -m pip install pypdf==7.4.2
-      - name: Download official match-program PDF (ephemeral only)
-        run: |
-          curl -fL --retry 3 --connect-timeout 10 --max-time 60 \
-            -A "MARKET_ANCHOR_V2 official schedule verifier" \
-            "https://images.legaseriea.it/image/private/fl_attachment/prd/wftn5ctagrv8erbwglgv.pdf" \
-            -o /tmp/serie_a_match_program.pdf
-      - name: Hash and validate matchday 17 schedule (no artifact upload)
+      - name: Bounded-download, hash and validate official matchday 17 schedule (ephemeral only)
         run: |
           python -m py_compile research/serie_a_v2_official_schedule_receipt.py
           python research/serie_a_v2_official_schedule_receipt.py \
-            --pdf /tmp/serie_a_match_program.pdf \
+            --download \
             --out /tmp/serie_a_schedule_receipt.json \
             --target-home CAGLIARI \
             --target-away GENOA
