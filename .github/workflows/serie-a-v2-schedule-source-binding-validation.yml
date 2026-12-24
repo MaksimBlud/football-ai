@@ -1,0 +1,54 @@
+name: Serie A V2 Schedule-to-Source Binding Validation
+
+on:
+  push:
+    branches:
+      - "research/v2-schedule-source-binding-*"
+    paths:
+      - ".github/workflows/serie-a-v2-schedule-source-binding-validation.yml"
+      - "serie_a_v2_schedule_source_binding.py"
+      - "research/serie_a_v2_official_schedule_receipt.py"
+      - "serie_a_v2_github_timestamp_witness.py"
+      - "tests/test_serie_a_v2_schedule_source_binding.py"
+      - "research/MARKET_ANCHOR_V2_SCHEDULE_SOURCE_BINDING.md"
+  pull_request:
+    paths:
+      - ".github/workflows/serie-a-v2-schedule-source-binding-validation.yml"
+      - "serie_a_v2_schedule_source_binding.py"
+      - "research/serie_a_v2_official_schedule_receipt.py"
+      - "serie_a_v2_github_timestamp_witness.py"
+      - "tests/test_serie_a_v2_schedule_source_binding.py"
+      - "research/MARKET_ANCHOR_V2_SCHEDULE_SOURCE_BINDING.md"
+
+permissions:
+  contents: read
+
+jobs:
+  schedule-source-binding:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Verify exact PR head
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            expected_head_sha="$(python -c 'import json,os; print(json.load(open(os.environ["GITHUB_EVENT_PATH"]))["pull_request"]["head"]["sha"])')"
+          else
+            expected_head_sha="$GITHUB_SHA"
+          fi
+          test "$(git rev-parse HEAD)" = "$expected_head_sha"
+      - name: Install offline test dependency
+        run: python -m pip install pytest==9.2.0
+      - name: Compile provenance modules
+        run: |
+          python -m py_compile \
+            serie_a_v2_schedule_source_binding.py \
+            serie_a_v2_github_timestamp_witness.py \
+            research/serie_a_v2_official_schedule_receipt.py
+      - name: Run schedule/source witness regressions
+        run: python -m pytest -q tests/test_serie_a_v2_schedule_source_binding.py
