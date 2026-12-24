@@ -454,6 +454,88 @@ def create_schedule_source_binding_witness(
     )
 
 
+def verify_schedule_quote_fixture_identity(
+    source_witness: Mapping[str, Any],
+    schedule_witness: Mapping[str, Any],
+    quote_fixture: Mapping[str, Any],
+    *,
+    kickoff_utc: str,
+) -> dict[str, Any]:
+    """Bind actual get_line_movement game identity/names to the witnessed official fixture."""
+    source_payload = source_witness.get("payload") if isinstance(source_witness, Mapping) else None
+    schedule_payload = schedule_witness.get("payload") if isinstance(schedule_witness, Mapping) else None
+    if not isinstance(source_payload, Mapping) or not isinstance(schedule_payload, Mapping):
+        raise ScheduleSourceBindingError("verified source and schedule witnesses are required for quote identity")
+    if (source_payload.get("kind") != "SOURCE_BUNDLE"
+            or source_payload.get("schema_version") != GITHUB_WITNESS_SCHEMA_VERSION
+            or schedule_payload.get("kind") != "SCHEDULE_SOURCE_BINDING"
+            or schedule_payload.get("schema_version") != SCHEMA_VERSION):
+        raise ScheduleSourceBindingError("source or schedule witness schema/kind is invalid")
+    for witness, payload, label in (
+        (source_witness, source_payload, "source"),
+        (schedule_witness, schedule_payload, "schedule"),
+    ):
+        if hashlib.sha256(_canonical(dict(payload))).hexdigest() != witness.get("payload_sha256"):
+            raise ScheduleSourceBindingError(f"{label} witness payload digest is invalid")
+    source_id = source_witness.get("comment_id")
+    if type(source_id) is not int or source_id <= 0:
+        raise ScheduleSourceBindingError("source witness comment ID is invalid")
+    source_target = source_payload.get("target_fixture")
+    if not isinstance(source_target, Mapping) or set(source_target) != _WITNESS_FIXTURE_FIELDS:
+        raise ScheduleSourceBindingError("source witness target fixture is malformed")
+    official = schedule_payload.get("official_target_fixture")
+    if not isinstance(official, Mapping) or set(official) != {"home", "away", "kickoff_utc"}:
+        raise ScheduleSourceBindingError("official schedule target fixture is malformed")
+    if schedule_payload.get("target_fixture") != source_target:
+        raise ScheduleSourceBindingError("schedule witness target fixture differs from source witness")
+    if schedule_payload.get("source_witness_comment_id") != source_id:
+        raise ScheduleSourceBindingError("schedule witness does not reference the exact source witness")
+    if schedule_payload.get("source_witness_payload_sha256") != source_witness.get("payload_sha256"):
+        raise ScheduleSourceBindingError("schedule witness source-witness digest does not match")
+    if schedule_payload.get("source_bundle_manifest_sha256") != source_payload.get("bundle_manifest_sha256"):
+        raise ScheduleSourceBindingError("schedule witness is not attached to the exact source manifest")
+    expected_fields = {
+        "game_id", "home_team_id", "away_team_id", "home_team", "away_team", "kickoff_utc",
+    }
+    if not isinstance(quote_fixture, Mapping) or set(quote_fixture) != expected_fields:
+        raise ScheduleSourceBindingError("provider quote fixture must contain the exact identity/name fields")
+    actual = {
+        "game_id": _identifier(quote_fixture.get("game_id"), "quote game_id"),
+        "home_team_id": _identifier(quote_fixture.get("home_team_id"), "quote home team ID"),
+        "away_team_id": _identifier(quote_fixture.get("away_team_id"), "quote away team ID"),
+        "kickoff_utc": _utc(quote_fixture.get("kickoff_utc"), "quote kickoff").isoformat(),
+    }
+    expected = {
+        "game_id": _identifier(source_target.get("game_id"), "source game_id"),
+        "home_team_id": _identifier(source_target.get("home_team_id"), "source home team ID"),
+        "away_team_id": _identifier(source_target.get("away_team_id"), "source away team ID"),
+        "kickoff_utc": _utc(source_target.get("kickoff_utc"), "source kickoff").isoformat(),
+    }
+    if actual != expected:
+        raise ScheduleSourceBindingError("provider quote game/team IDs or kickoff differ from the source witness")
+    if _utc(actual["kickoff_utc"], "provider quote kickoff") != _utc(kickoff_utc, "requested kickoff"):
+        raise ScheduleSourceBindingError("provider quote kickoff differs from the requested kickoff")
+    home_name = _team_name(quote_fixture.get("home_team"), "provider quote home team")
+    away_name = _team_name(quote_fixture.get("away_team"), "provider quote away team")
+    official_home = _team_name(official.get("home"), "official schedule home team")
+    official_away = _team_name(official.get("away"), "official schedule away team")
+    if home_name != official_home:
+        raise ScheduleSourceBindingError("provider quote home team name differs from the official schedule")
+    if away_name != official_away:
+        raise ScheduleSourceBindingError("provider quote away team name differs from the official schedule")
+    if home_name == away_name:
+        raise ScheduleSourceBindingError("provider quote home and away team names must differ")
+    return {
+        "provider_quote_fixture_identity_matches_official_schedule": True,
+        "provider_quote_game_id": actual["game_id"],
+        "provider_quote_home_team_id": actual["home_team_id"],
+        "provider_quote_away_team_id": actual["away_team_id"],
+        "provider_quote_home_team": home_name,
+        "provider_quote_away_team": away_name,
+        "provider_quote_kickoff_utc": actual["kickoff_utc"],
+    }
+
+
 def verify_schedule_source_quote_order(
     source_witness: Mapping[str, Any],
     schedule_witness: Mapping[str, Any],
@@ -461,8 +543,9 @@ def verify_schedule_source_quote_order(
     quote_snapshots: list[Mapping[str, Any]],
     *,
     kickoff_utc: str,
+    quote_fixture: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """Prove source witness < schedule witness < every quote snapshot <= quote witness < kickoff."""
+    """Prove fixture identity and source < schedule < every quote snapshot <= quote witness < kickoff."""
     source_payload = source_witness.get("payload") if isinstance(source_witness, Mapping) else None
     schedule_payload = schedule_witness.get("payload") if isinstance(schedule_witness, Mapping) else None
     quote_payload = quote_witness.get("payload") if isinstance(quote_witness, Mapping) else None
@@ -517,6 +600,9 @@ def verify_schedule_source_quote_order(
         raise ScheduleSourceBindingError("official schedule fixture binding is missing")
     if _utc(official_fixture.get("kickoff_utc"), "official schedule kickoff") != _utc(kickoff_utc, "requested kickoff"):
         raise ScheduleSourceBindingError("official schedule kickoff differs from requested kickoff")
+    identity_proof = verify_schedule_quote_fixture_identity(
+        source_witness, schedule_witness, quote_fixture, kickoff_utc=kickoff_utc,
+    )
     source_time = _utc(source_witness.get("created_at_utc"), "source witness time")
     schedule_time = _utc(schedule_witness.get("created_at_utc"), "schedule witness time")
     quote_time = _utc(quote_witness.get("created_at_utc"), "quote witness time")
@@ -534,6 +620,7 @@ def verify_schedule_source_quote_order(
             raise ScheduleSourceBindingError("quote snapshot is outside the schedule/source witness time window")
         captured.append(value)
     return {
+        **identity_proof,
         "schedule_receipt_bound_to_source_bundle": True,
         "schedule_receipt_sha256": _sha(schedule_payload.get("schedule_receipt_sha256"), "schedule receipt SHA-256"),
         "schedule_pdf_sha256": _sha(schedule_payload.get("schedule_pdf_sha256"), "official PDF SHA-256"),
