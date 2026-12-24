@@ -397,7 +397,15 @@
     ],
     "provider_team_stat_revision_query_contract_documented": false,
     "provider_team_stat_revision_live_response_verified": false,
-    "provider_team_stat_revision_seen_at_semantics": "seen_at is when the provider observed a change between its loads, not when the league made the change."
+    "provider_team_stat_revision_seen_at_semantics": "seen_at is when the provider observed a change between its loads, not when the league made the change.",
+    "provider_corrections_log_reviewed_at_utc": "2026-12-24",
+    "provider_corrections_log_url": "https://strikerapi.com/corrections",
+    "provider_serves_current_record_version_only": true,
+    "provider_complete_historical_revision_history_available": false,
+    "strict_point_in_time_odds_require_nonnull_captured_at": true,
+    "strict_point_in_time_odds_require_minutes_before_scheduled_start_gt_zero": true,
+    "null_captured_at_means_post_game_loaded_price_with_unknown_capture_time": true,
+    "correction_log_is_not_a_complete_revision_history": true
   },
   "license": {
     "terms_explicitly_allow_research": true,
@@ -451,5 +459,46 @@
     "current_terms_apply_to_accounts_created_before_2026_10_17_from": "2026-12-16",
     "note": "No account was created in this audit; a future new account must accept the terms displayed at signup."
   },
-  "supplemental_review_date_utc": "2026-12-23"
+  "supplemental_review_date_utc": "2026-12-23",
+  "supplemental_corrections_review_date_utc": "2026-12-24",
+  "data_corrections": {
+    "reviewed_at_utc": "2026-12-24",
+    "url": "https://strikerapi.com/corrections",
+    "provider_serves_current_record_version_only": true,
+    "complete_revision_history_available": false,
+    "examples": [
+      {
+        "date": "2026-12-23",
+        "endpoints": [
+          "list_games",
+          "get_standings"
+        ],
+        "scope": "Ligue 1 2025-26; Nantes v Toulouse",
+        "correction": "A match previously marked cancelled/no score is now recorded as a finished 0-0.",
+        "applies_to_serie_a_2026_27": false,
+        "interpretation": "Demonstrates that historical source records can be corrected; it is not evidence that this Serie A cohort was corrected."
+      },
+      {
+        "date": "2026-12-23",
+        "endpoints": [
+          "list_games"
+        ],
+        "scope": "La Liga 2011-12; ten Granada matches",
+        "correction": "Ten matches previously served as 0-0 were corrected to their real scores.",
+        "applies_to_serie_a_2026_27": false,
+        "interpretation": "Demonstrates mutable historical values and the need to preserve exact response bytes and SHA at each project capture."
+      },
+      {
+        "date": "2026-12-03",
+        "endpoints": [
+          "get_odds"
+        ],
+        "scope": "Past-season odds loaded after matches across six brands",
+        "correction": "Approximately 1.4 million stored lines now carry captured_at=null and a captured_at_note when the line was first read after the match; later refreshes no longer rewrite a stored capture stamp.",
+        "applies_to_serie_a_2026_27": false,
+        "interpretation": "A null captured_at is not point-in-time evidence and must be rejected for strict quote admission."
+      }
+    ],
+    "no_provider_request_or_download_performed": true
+  }
 }
