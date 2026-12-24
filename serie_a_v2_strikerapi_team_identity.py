@@ -212,7 +212,7 @@ def validate_strikerapi_team_identity_response(
 
     root = _mapping(_parse_json(response_bytes, "response body"), "response body")
     payload = _mapping(root.get("data", root), "response.data")
-    _reject_outcome_fields(payload)
+    _reject_outcome_fields(root)
     if _season(payload.get("season"), "response.season") != expected_year:
         raise TeamIdentityError("response season does not match request season")
 
@@ -263,7 +263,7 @@ def validate_strikerapi_team_identity_response(
             "season": expected_year,
             "request_body_sha256": actual_request_sha,
         },
-        "response": {"raw_response_sha256": actual_response_sha},
+        "response": {"season": expected_year, "raw_response_sha256": actual_response_sha},
         "source_receipt": {
             "request_started_at_utc": _iso(request_started),
             "response_received_at_utc": _iso(response_received),
@@ -311,7 +311,13 @@ def verify_strikerapi_team_identity_manifest(
         raise TeamIdentityError("source receipt is not identity-only")
     if source.get("odds_fields_read") is not False:
         raise TeamIdentityError("source receipt must attest that odds fields were not read")
+    started = _utc(source.get("request_started_at_utc"), "source_receipt.request_started_at_utc")
+    received = _utc(source.get("response_received_at_utc"), "source_receipt.response_received_at_utc")
     captured = _utc(source.get("captured_at_utc"), "source_receipt.captured_at_utc")
+    if started > received:
+        raise TeamIdentityError("request start cannot be later than response receipt")
+    if received != captured:
+        raise TeamIdentityError("captured_at_utc must equal response_received_at_utc")
     if quote_time_utc is not None and captured >= _utc(quote_time_utc, "quote_time_utc"):
         raise TeamIdentityError("team identity capture must precede the target quote")
 
@@ -322,6 +328,8 @@ def verify_strikerapi_team_identity_manifest(
     if request.get("league") != LEAGUE or _season(request.get("season"), "request.season") != _season(value.get("season"), "manifest.season"):
         raise TeamIdentityError("team identity request receipt season/league mismatch")
     _sha(request.get("request_body_sha256"), "request_body_sha256")
+    if _season(response.get("season"), "response.season") != _season(value.get("season"), "manifest.season"):
+        raise TeamIdentityError("team identity response receipt season mismatch")
     _sha(response.get("raw_response_sha256"), "raw_response_sha256")
 
     raw_teams = value.get("teams")
@@ -390,6 +398,14 @@ def merge_strikerapi_team_identity_manifests(
         raise TeamIdentityError("merged team identity map is missing required team IDs: " + ", ".join(sorted(missing)))
 
     source_digests = [by_season[year][0] for year in sorted(by_season)]
+    source_receipts = []
+    for year in sorted(by_season):
+        manifest = next(item for item in manifests if _season(item.get("season"), "manifest.season") == year)
+        source_receipts.append({
+            "season": year,
+            "manifest_sha256": by_season[year][0],
+            "captured_at_utc": manifest["source_receipt"]["captured_at_utc"],
+        })
     merged: dict[str, Any] = {
         "schema_version": MERGED_SCHEMA_VERSION,
         "provider": PROVIDER,
@@ -397,6 +413,7 @@ def merge_strikerapi_team_identity_manifests(
         "seasons": sorted(by_season),
         "team_names_by_id": dict(sorted(combined.items())),
         "source_manifest_sha256s": source_digests,
+        "source_receipts": source_receipts,
         "team_count": len(combined),
         "eligible_for_original_v2_team_identity": True,
         "outcome_fields_read": False,

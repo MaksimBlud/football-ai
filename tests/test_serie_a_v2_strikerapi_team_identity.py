@@ -284,3 +284,50 @@ def test_required_unknown_team_id_and_duplicate_season_are_rejected():
         verify_strikerapi_team_identity_manifest(manifest, required_team_ids=["missing"])
     with pytest.raises(TeamIdentityError, match="duplicate season"):
         merge_strikerapi_team_identity_manifests([manifest, manifest])
+
+
+def _resign_manifest(manifest: dict) -> dict:
+    value = dict(manifest)
+    value.pop("manifest_sha256", None)
+    canonical = json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode("utf-8")
+    value["manifest_sha256"] = hashlib.sha256(canonical).hexdigest()
+    return value
+
+
+def test_outcome_field_at_response_envelope_level_is_rejected():
+    wrapped = {
+        "data": json.loads(response_bytes())["data"],
+        "result": "H",
+    }
+    raw = json.dumps(wrapped, sort_keys=True, separators=(",", ":")).encode()
+    with pytest.raises(TeamIdentityError, match="outcome/odds field"):
+        validate(response=raw)
+
+
+def test_manifest_verifier_rechecks_capture_clock_consistency():
+    manifest = validate()
+    manifest["source_receipt"]["request_started_at_utc"] = "2026-12-01T09:00:03Z"
+    manifest = _resign_manifest(manifest)
+    with pytest.raises(TeamIdentityError, match="request start cannot be later"):
+        verify_strikerapi_team_identity_manifest(manifest)
+
+
+def test_manifest_verifier_rechecks_response_season():
+    manifest = validate()
+    manifest["response"]["season"] = 2025
+    manifest = _resign_manifest(manifest)
+    with pytest.raises(TeamIdentityError, match="response receipt season mismatch"):
+        verify_strikerapi_team_identity_manifest(manifest)
+
+
+def test_merged_manifest_retains_each_season_capture_receipt():
+    first = validate(season=2025)
+    second = validate(season=2026)
+    merged = merge_strikerapi_team_identity_manifests([first, second])
+    assert [item["season"] for item in merged["source_receipts"]] == [2025, 2026]
+    assert [item["captured_at_utc"] for item in merged["source_receipts"]] == [
+        RECEIVED.isoformat().replace("+00:00", "Z"),
+        RECEIVED.isoformat().replace("+00:00", "Z"),
+    ]
