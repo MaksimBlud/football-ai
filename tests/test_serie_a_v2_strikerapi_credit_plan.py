@@ -747,7 +747,7 @@ class FullCaptureBudgetTests(unittest.TestCase):
             plan_full_capture_budget(self.source_plan, 30, target_fixture_discovery_calls=1, list_games_credits=0)
         with self.assertRaisesRegex(ValueError, "one scheduled fixture discovery call"):
             plan_full_capture_budget(
-                self.source_plan, 30, target_fixture_discovery_calls=1, list_games_credits=11
+                self.source_plan, 30, target_fixture_discovery_calls=1, list_games_credits=501
             )
 
     def test_strikerapi_quote_receipts_never_replace_original_market_anchor(self):
