@@ -385,9 +385,6 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
         self.assertNotIn("STRIKERAPI_API_KEY", workflow)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_home_and_away_team_names_are_required_and_distinct(self):
         payload = valid_payload()
         del payload["data"]["game"]["home"]["name"]
@@ -398,6 +395,10 @@ if __name__ == "__main__":
         payload["data"]["game"]["away"]["name"] = "Home FC"
         with self.assertRaisesRegex(PrequoteSnapshotError, "home and away team names"):
             self.call_validator(payload)
+
+
+if __name__ == "__main__":
+    unittest.main()
 
 class StrikerApiPrequoteBatchValidatorTests(unittest.TestCase):
     def setUp(self):
