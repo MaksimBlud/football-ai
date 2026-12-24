@@ -886,7 +886,7 @@ class SourceBeforeQuoteWindowTests(unittest.TestCase):
         {"fixture_id": "BOL-JUV", "kickoff_utc": "2027-01-03T19:45:00Z"},
     ]
 
-    def test_matchday_17_has_a_39h45m_common_four_day_quote_window(self):
+    def test_matchday_17_has_a_63h45m_common_four_day_quote_window(self):
         plan = plan_source_before_quote_window(self.MATCHDAY_17)
         self.assertEqual(plan["fixture_count"], 10)
         self.assertEqual(
@@ -897,7 +897,7 @@ class SourceBeforeQuoteWindowTests(unittest.TestCase):
             plan["common_quote_window_end_exclusive_utc"],
             "2027-01-02T11:30:00+00:00",
         )
-        self.assertEqual(plan["common_quote_window_duration_seconds"], 143100)
+        self.assertEqual(plan["common_quote_window_duration_seconds"], 229500)
         self.assertEqual(
             plan["source_capture_window_start_inclusive_utc"],
             "2026-12-29T19:45:00+00:00",
