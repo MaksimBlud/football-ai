@@ -13,7 +13,7 @@ from market_anchor_v2_source_rights import (
     require_personal_research_inference_scope,
 )
 
-NOW = datetime(2026, 12, 23, 15, 52, 34, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 24, 22, 52, 25, tzinfo=timezone.utc)
 
 
 def _write_synthetic_grant(
@@ -68,11 +68,11 @@ def _write_synthetic_grant(
 
 def test_current_repository_manifest_keeps_frozen_inference_closed():
     manifest = json.loads(DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
-    assert manifest["policy_page_updated_date"] == "2026-12-21"
-    assert manifest["policy_checked_at_utc"] == "2026-12-23T15:52:34Z"
+    assert manifest["policy_page_updated_date"] == "2026-12-24"
+    assert manifest["policy_checked_at_utc"] == "2026-12-24T22:52:25Z"
     assert manifest["fair_use_policy_page_updated_date"] == "2026-12-21"
-    assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261223.md")
-    assert manifest["fair_use_policy_evidence_file"].endswith("football_data_contact_fair_use_20261223.md")
+    assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261224.md")
+    assert manifest["fair_use_policy_evidence_file"].endswith("football_data_contact_fair_use_20261224.md")
     assert manifest["research_source_capture_permitted"] is False
     assert manifest["research_inference_permitted"] is False
     assert manifest["ai_model_training_permitted"] is False
