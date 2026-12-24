@@ -6,7 +6,6 @@ on:
       - research/v2-strikerapi-feature-window-credit-plan-20261222-run11
       - research/v2-strikerapi-scheduled-fixture-discovery-budget-20261224-run11
       - research/v2-scheduled-fixture-outcome-blind-projection-20261224-run11
-      - research/v2-scheduled-fixture-outcome-blind-projection-20261224-run11
     paths:
       - "serie_a_v2_strikerapi_credit_plan.py"
       - "tests/test_serie_a_v2_strikerapi_credit_plan.py"
@@ -16,6 +15,7 @@ on:
     branches:
       - main
       - research/v2-strikerapi-scheduled-fixture-discovery-budget-20261224-run11
+      - research/v2-scheduled-fixture-outcome-blind-projection-20261224-run11
     paths:
       - "serie_a_v2_strikerapi_credit_plan.py"
       - "tests/test_serie_a_v2_strikerapi_credit_plan.py"
