@@ -82,6 +82,10 @@ def download_official_schedule_pdf(
     try:
         response = client.open(request, timeout=DOWNLOAD_TIMEOUT_SECONDS)
     except HTTPError as exc:
+        try:
+            exc.close()
+        except Exception:
+            pass
         if 300 <= exc.code < 400:
             raise ScheduleReceiptError("official PDF redirects are not permitted") from exc
         raise ScheduleReceiptError("official PDF request returned a non-success HTTP status") from exc
@@ -113,7 +117,7 @@ def download_official_schedule_pdf(
             if not raw_length.isdigit():
                 raise ScheduleReceiptError("official PDF Content-Length is invalid")
             expected_length = int(raw_length)
-            if expected_length <= 0 or expected_length > max_bytes:
+            if expected_length > max_bytes:
                 raise ScheduleReceiptError("official PDF Content-Length exceeds the byte limit")
 
         chunks: list[bytes] = []
