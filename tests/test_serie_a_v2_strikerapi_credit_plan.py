@@ -1220,5 +1220,16 @@ class ScheduledFixtureResponseProjectionTests(unittest.TestCase):
             )
 
 
+    def test_duplicate_fixture_names_with_changed_provider_ids_are_rejected(self):
+        first = scheduled_provider_row(game_id="scheduled-a")
+        second = scheduled_provider_row(game_id="scheduled-b")
+        second["home"]["team_id"] = "new-provider-home-id"
+        second["away"]["team_id"] = "new-provider-away-id"
+        with self.assertRaisesRegex(ValueError, "duplicate fixture identities"):
+            project_scheduled_fixture_response(
+                self.payload([first, second]), as_of_utc=self.AS_OF
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

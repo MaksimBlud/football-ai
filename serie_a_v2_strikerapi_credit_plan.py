@@ -211,6 +211,7 @@ def project_scheduled_fixture_response(
     projected: list[dict[str, str]] = []
     seen_game_ids: set[str] = set()
     seen_fixture_ids: set[tuple[str, str, str]] = set()
+    seen_fixture_name_ids: set[tuple[str, str, str]] = set()
 
     def reject_outcome_or_market_fields(value: Any, path: str) -> None:
         if isinstance(value, Mapping):
@@ -263,8 +264,11 @@ def project_scheduled_fixture_response(
             raise ValueError("list_games fixture page must contain Serie A regular-season rows only")
         if not metadata["season"].isdigit():
             raise ValueError("list_games Serie A season must be a numeric start year")
-        if metadata["home_team_id"] == metadata["away_team_id"]:
-            raise ValueError("list_games fixture cannot have identical home and away team IDs")
+        if (
+            metadata["home_team_id"] == metadata["away_team_id"]
+            or metadata["home_team_name"].casefold() == metadata["away_team_name"].casefold()
+        ):
+            raise ValueError("list_games fixture cannot have identical home and away team identities")
         kickoff = _parse_utc(metadata["kickoff_utc"], "scheduled kickoff")
         if kickoff <= as_of:
             raise ValueError("scheduled fixture kickoff must be strictly after the planning clock")
@@ -275,12 +279,18 @@ def project_scheduled_fixture_response(
             metadata["home_team_id"],
             metadata["away_team_id"],
         )
+        fixture_name_identity = (
+            metadata["match_date"],
+            metadata["home_team_name"].casefold(),
+            metadata["away_team_name"].casefold(),
+        )
         if game_id in seen_game_ids:
             raise ValueError("list_games scheduled page contains duplicate game IDs")
-        if fixture_identity in seen_fixture_ids:
+        if fixture_identity in seen_fixture_ids or fixture_name_identity in seen_fixture_name_ids:
             raise ValueError("list_games scheduled page contains duplicate fixture identities")
         seen_game_ids.add(game_id)
         seen_fixture_ids.add(fixture_identity)
+        seen_fixture_name_ids.add(fixture_name_identity)
         projected.append(metadata)
 
     return sorted(
