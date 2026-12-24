@@ -379,3 +379,91 @@ def verify_source_quote_timestamp_order(
         "target_kickoff_utc": kickoff.isoformat(),
         "quote_receipt_eligible_for_evaluation": False,
     }
+
+
+def verify_private_bundle_time_witnesses(
+    source_bundle_path: str | Path,
+    quote_bundle_path: str | Path,
+    source_witness_comment: Mapping[str, Any],
+    quote_witness_comment: Mapping[str, Any],
+    *,
+    repository: str,
+    issue_number: int,
+    expected_author: str,
+) -> dict[str, Any]:
+    """Re-verify private bundles, then prove their GitHub/provider/kickoff time order."""
+    from serie_a_v2_strikerapi_private_capture import verify_private_capture_bundle
+    from serie_a_v2_strikerapi_target_quote_capture import verify_private_target_quote_bundle
+
+    source_bundle = Path(source_bundle_path).expanduser().resolve()
+    quote_bundle = Path(quote_bundle_path).expanduser().resolve()
+    source_digests = verify_private_capture_bundle(source_bundle)
+    quote_digests = verify_private_target_quote_bundle(quote_bundle)
+    try:
+        source_manifest_bytes = (source_bundle / "manifest.json").read_bytes()
+        source_validated = json.loads((source_bundle / "validated.json").read_text(encoding="utf-8"))
+        quote_manifest_bytes = (quote_bundle / "manifest.json").read_bytes()
+        quote_manifest = json.loads(quote_manifest_bytes.decode("utf-8"))
+        quote_validated = json.loads((quote_bundle / "validated.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise GitHubTimeWitnessError("private source/quote bundle metadata could not be re-read") from exc
+
+    recorded_source = Path(quote_manifest.get("source_bundle_path", "")).expanduser().resolve()
+    if recorded_source != source_bundle:
+        raise GitHubTimeWitnessError("quote bundle is not bound to the supplied source bundle")
+    source_game_id = str(quote_manifest.get("source_game_id", "")).strip()
+    matches = source_validated.get("matches") if isinstance(source_validated, Mapping) else None
+    match = matches.get(source_game_id) if isinstance(matches, Mapping) else None
+    source_receipt = match.get("source_receipt") if isinstance(match, Mapping) else None
+    if not isinstance(source_receipt, Mapping):
+        raise GitHubTimeWitnessError("source bundle lacks the exact target fixture receipt")
+    target = _fixture({
+        "game_id": source_receipt.get("target_game_id"),
+        "home_team_id": source_receipt.get("target_home_team_id"),
+        "away_team_id": source_receipt.get("target_away_team_id"),
+        "kickoff_utc": source_receipt.get("target_kickoff_utc"),
+    })
+    if not isinstance(quote_validated, Mapping):
+        raise GitHubTimeWitnessError("quote validated projection is malformed")
+    quote_target = _fixture({
+        "game_id": quote_validated.get("target_game_id"),
+        "home_team_id": quote_validated.get("target_home_team_id"),
+        "away_team_id": quote_validated.get("target_away_team_id"),
+        "kickoff_utc": quote_validated.get("target_kickoff_utc"),
+    })
+    if quote_target != target:
+        raise GitHubTimeWitnessError("quote bundle target differs from the source bundle target")
+
+    source_witness = verify_witness_comment(
+        source_witness_comment,
+        repository=repository,
+        issue_number=issue_number,
+        expected_author=expected_author,
+        kind="SOURCE_BUNDLE",
+        manifest_sha256=hashlib.sha256(source_manifest_bytes).hexdigest(),
+        target_fixture=target,
+    )
+    quote_witness = verify_witness_comment(
+        quote_witness_comment,
+        repository=repository,
+        issue_number=issue_number,
+        expected_author=expected_author,
+        kind="QUOTE_BUNDLE",
+        manifest_sha256=hashlib.sha256(quote_manifest_bytes).hexdigest(),
+        target_fixture=target,
+        source_witness=source_witness,
+    )
+    proof = verify_source_quote_timestamp_order(
+        source_witness,
+        quote_witness,
+        quote_validated.get("snapshots"),
+        kickoff_utc=target["kickoff_utc"],
+    )
+    return {
+        **proof,
+        "source_bundle_manifest_sha256": hashlib.sha256(source_manifest_bytes).hexdigest(),
+        "quote_bundle_manifest_sha256": hashlib.sha256(quote_manifest_bytes).hexdigest(),
+        "source_response_sha256": source_digests["response_body_sha256"],
+        "quote_response_sha256": quote_digests["response_body_sha256"],
+        "quote_receipt_eligible_for_evaluation": False,
+    }
