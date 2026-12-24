@@ -59,11 +59,8 @@ jobs:
         run: |
           git fetch origin research/v2-schedule-source-binding-20261224-run11 --depth=1
           git diff --check FETCH_HEAD HEAD
-          if git diff --name-only FETCH_HEAD HEAD | grep -E '(^|/)[^/]*[.]pkl$|^research/models/market_anchor_v2_serie_a_frozen_candidate[.]json$|^historical_football_signal_lab[.]py$|^serie_a_v2_asof_feature_manifest[.]py; then
-            echo "Forbidden production/model/feature-contract path changed"
-            exit 1
-          fi
-; then
+          changed_paths="$(git diff --name-only FETCH_HEAD HEAD)"
+          if printf '%s\n' "$changed_paths" | grep -Eq '(^|/)[^/]*[.]pkl$|^research/models/market_anchor_v2_serie_a_frozen_candidate[.]json$|^historical_football_signal_lab[.]py$|^serie_a_v2_asof_feature_manifest[.]py$'; then
             echo "Forbidden production/model/feature-contract path changed"
             exit 1
           fi
