@@ -1042,11 +1042,11 @@ def scheduled_provider_row(
 class ScheduledFixtureResponseProjectionTests(unittest.TestCase):
     AS_OF = datetime(2026, 12, 24, 15, tzinfo=UTC)
 
-    def payload(self, rows=None, summary=None):
+    def payload(self, rows=None, summary=None, include_summary=True):
         rows = [scheduled_provider_row()] if rows is None else rows
         result = {"games": rows, "count": len(rows), "next_offset": len(rows)}
-        if summary is not None:
-            result["summary"] = summary
+        if include_summary:
+            result["summary"] = self.zero_summary() if summary is None else summary
         return result
 
     def zero_summary(self):
@@ -1080,6 +1080,44 @@ class ScheduledFixtureResponseProjectionTests(unittest.TestCase):
             self.payload(summary=self.zero_summary()), as_of_utc=self.AS_OF
         )
         self.assertEqual([row["game_id"] for row in rows], ["scheduled-1"])
+
+    def test_missing_summary_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "missing its documented completed-match summary"):
+            project_scheduled_fixture_response(
+                self.payload(include_summary=False), as_of_utc=self.AS_OF
+            )
+
+    def test_summary_scope_must_cover_all_matching_finals(self):
+        summary = self.zero_summary()
+        summary["scope"] = "this page only"
+        with self.assertRaisesRegex(ValueError, "summary scope"):
+            project_scheduled_fixture_response(
+                self.payload(summary=summary), as_of_utc=self.AS_OF
+            )
+
+    def test_missing_summary_metric_is_rejected(self):
+        summary = self.zero_summary()
+        del summary["away_win"]
+        with self.assertRaisesRegex(ValueError, "summary schema mismatch"):
+            project_scheduled_fixture_response(
+                self.payload(summary=summary), as_of_utc=self.AS_OF
+            )
+
+    def test_unknown_game_field_is_rejected(self):
+        row = scheduled_provider_row()
+        row["home_score_ht"] = None
+        with self.assertRaisesRegex(ValueError, "undocumented fields"):
+            project_scheduled_fixture_response(
+                self.payload([row]), as_of_utc=self.AS_OF
+            )
+
+    def test_unknown_nested_team_field_is_rejected(self):
+        row = scheduled_provider_row()
+        row["home"]["score_ht"] = None
+        with self.assertRaisesRegex(ValueError, "undocumented fields"):
+            project_scheduled_fixture_response(
+                self.payload([row]), as_of_utc=self.AS_OF
+            )
 
     def test_nonzero_completed_summary_is_rejected_before_projection(self):
         summary = self.zero_summary()
