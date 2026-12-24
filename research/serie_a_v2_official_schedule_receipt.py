@@ -14,6 +14,8 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
+from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 SOURCE_URL = (
     "https://images.legaseriea.it/image/private/fl_attachment/prd/"
@@ -23,6 +25,10 @@ ROME = ZoneInfo("Europe/Rome")
 EXPECTED_MATCHDAY = 17
 EXPECTED_CURRENT_MATCHDAY = 16
 EXPECTED_PDF_SHA256 = "6d0fbd6722cad9e6f71da74818a4215ec5f2628c934a173fd8f2d1bbdd7a3fd7"
+MAX_PDF_BYTES = 10_000_000
+READ_CHUNK_BYTES = 64 * 1024
+DOWNLOAD_TIMEOUT_SECONDS = 60
+DOWNLOAD_USER_AGENT = "MARKET_ANCHOR_V2 official schedule verifier"
 EXPECTED_FIXTURES = {
     ("CAGLIARI", "GENOA"): ("02/01/2027", "12:30"),
     ("FIORENTINA", "LAZIO"): ("02/01/2027", "15:00"),
@@ -50,6 +56,89 @@ _PRINTED_PATTERN = re.compile(
 
 class ScheduleReceiptError(ValueError):
     """Raised when the official schedule document cannot be validated."""
+
+
+class _NoRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def download_official_schedule_pdf(
+    *, opener: Any | None = None, max_bytes: int = MAX_PDF_BYTES
+) -> bytes:
+    """Download only the pinned public PDF with bounded, no-redirect streaming."""
+    if type(max_bytes) is not int or max_bytes <= 0 or max_bytes > MAX_PDF_BYTES:
+        raise ScheduleReceiptError("PDF byte limit must be a positive bounded integer")
+    request = Request(
+        SOURCE_URL,
+        headers={
+            "Accept": "application/pdf",
+            "Accept-Encoding": "identity",
+            "User-Agent": DOWNLOAD_USER_AGENT,
+        },
+        method="GET",
+    )
+    client = opener if opener is not None else build_opener(_NoRedirectHandler())
+    try:
+        response = client.open(request, timeout=DOWNLOAD_TIMEOUT_SECONDS)
+    except HTTPError as exc:
+        if 300 <= exc.code < 400:
+            raise ScheduleReceiptError("official PDF redirects are not permitted") from exc
+        raise ScheduleReceiptError("official PDF request returned a non-success HTTP status") from exc
+    except Exception as exc:
+        raise ScheduleReceiptError("official PDF request failed") from exc
+
+    try:
+        status = getattr(response, "status", None)
+        if status is None:
+            status = response.getcode()
+        if status != 200:
+            raise ScheduleReceiptError("official PDF response must be HTTP 200")
+        if response.geturl() != SOURCE_URL:
+            raise ScheduleReceiptError("official PDF response URL differs from the pinned source URL")
+        headers = getattr(response, "headers", None)
+        if headers is None or not hasattr(headers, "get"):
+            raise ScheduleReceiptError("official PDF response headers are unavailable")
+        content_type = str(headers.get("Content-Type", "")).split(";", 1)[0].strip().casefold()
+        if content_type != "application/pdf":
+            raise ScheduleReceiptError("official schedule response Content-Type must be application/pdf")
+        content_encoding = str(headers.get("Content-Encoding", "identity")).strip().casefold()
+        if content_encoding not in {"", "identity"}:
+            raise ScheduleReceiptError("official schedule response must use identity Content-Encoding")
+
+        expected_length = None
+        raw_length = headers.get("Content-Length")
+        if raw_length is not None:
+            raw_length = str(raw_length).strip()
+            if not raw_length.isdigit():
+                raise ScheduleReceiptError("official PDF Content-Length is invalid")
+            expected_length = int(raw_length)
+            if expected_length <= 0 or expected_length > max_bytes:
+                raise ScheduleReceiptError("official PDF Content-Length exceeds the byte limit")
+
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            chunk = response.read(min(READ_CHUNK_BYTES, max_bytes - total + 1))
+            if not chunk:
+                break
+            if not isinstance(chunk, bytes):
+                raise ScheduleReceiptError("official PDF response body is not bytes")
+            total += len(chunk)
+            if total > max_bytes:
+                raise ScheduleReceiptError("official PDF response exceeds the byte limit")
+            chunks.append(chunk)
+        if total == 0:
+            raise ScheduleReceiptError("official PDF response body is empty")
+        if expected_length is not None and total != expected_length:
+            raise ScheduleReceiptError("official PDF body length differs from Content-Length")
+        return b"".join(chunks)
+    except ScheduleReceiptError:
+        raise
+    except Exception as exc:
+        raise ScheduleReceiptError("official PDF response could not be read safely") from exc
+    finally:
+        response.close()
 
 
 def parse_match_program_text(text: str) -> dict[str, Any]:
@@ -174,13 +263,17 @@ def build_schedule_receipt(
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--pdf", required=True, type=Path)
+    parser.add_argument("--pdf", type=Path, help="read an already-downloaded PDF")
+    parser.add_argument("--download", action="store_true", help="download the pinned official PDF with bounded no-redirect transport")
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--target-home", default="CAGLIARI")
     parser.add_argument("--target-away", default="GENOA")
     args = parser.parse_args()
+    if args.download == (args.pdf is not None):
+        parser.error("provide exactly one of --pdf or --download")
+    pdf_bytes = download_official_schedule_pdf() if args.download else args.pdf.read_bytes()
     receipt = build_schedule_receipt(
-        args.pdf.read_bytes(),
+        pdf_bytes,
         target_home=args.target_home,
         target_away=args.target_away,
     )
