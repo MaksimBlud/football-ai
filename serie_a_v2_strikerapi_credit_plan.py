@@ -556,6 +556,50 @@ def plan_full_capture_budget(
         raise ValueError("list_games_credits must be a positive integer")
     if target_fixture_discovery_calls and target_quote_count == 0:
         raise ValueError("scheduled fixture discovery requires at least one target quote")
+    if target_quote_count == 0:
+        # A zero-quote plan is a true no-op: do not price historical catalog
+        # discovery or create a source-capture period when no target cohort exists.
+        return {
+            "schema_version": 3,
+            "fixture_count": 0,
+            "source_total_credits": 0,
+            "target_fixture_discovery_calls": 0,
+            "target_fixture_discovery_credits_per_call": list_games_credits,
+            "target_fixture_discovery_credits": 0,
+            "target_fixture_discovery_credits_included": False,
+            "target_fixture_discovery_endpoint": None,
+            "target_fixture_discovery_status_filter": None,
+            "target_fixture_discovery_projection": None,
+            "target_fixture_discovery_response_outcome_fields_used": False,
+            "target_fixture_discovery_response_market_fields_used": False,
+            "target_fixture_discovery_execution": False,
+            "target_fixture_discovery_before_quote_capture": False,
+            "target_quote_count": 0,
+            "get_line_movement_calls": 0,
+            "get_line_movement_credits_per_call": get_line_movement_credits,
+            "get_line_movement_credits": 0,
+            "total_credits": 0,
+            "monthly_credit_allowance": FREE_MONTHLY_CREDITS,
+            "monthly_batches": [],
+            "months_needed": 0,
+            "source_capture_freshness_window_hours": 24,
+            "source_and_quote_batch_fits_one_free_period": True,
+            "source_capture_completes_before_fixture_discovery": False,
+            "source_capture_completes_before_quote_capture": False,
+            "quote_capture_starts_after_source_month": None,
+            "quote_capture_starts_after_target_discovery_month": None,
+            "source_before_quote_runtime_verified": False,
+            "credit_plan_is_execution": False,
+            "target_fixture_ids_assumed_preknown_for_credit_math": False,
+            "target_fixture_schedule_independently_verified": False,
+            "source_before_quote_required": True,
+            "strikerapi_quote_receipts_are_market_anchor": False,
+            "market_anchor": "existing project-saved de-vigged market; active_lambda=0",
+            "shadow_lambda": 1.0,
+            "prospective_evaluation_gate_open": False,
+            "provider_calls_performed": False,
+            "status": "NO_QUOTES_REQUIRED",
+        }
     if source_plan.get("metadata_discovery_included") is not True:
         raise ValueError("combined budget requires complete list_games metadata discovery")
     if source_plan.get("history_catalog_complete") is not True:
