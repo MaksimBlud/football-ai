@@ -142,6 +142,13 @@ _SCHEDULED_MARKET_KEYS = frozenset({
 _SCHEDULED_NULL_PLACEHOLDER_PATHS = frozenset({
     "game.result", "game.home.score", "game.away.score",
 })
+_SCHEDULED_GAME_FIELDS = frozenset({
+    "game_id", "season", "stage", "date", "starts_at", "status",
+    "status_detail", "home", "away", "result", "neutral_site", "venue",
+    "city", "attendance", "updated_at", "shot_coverage",
+})
+_SCHEDULED_TEAM_FIELDS = frozenset({"team_id", "abbrev", "name", "score"})
+_SCHEDULED_SUMMARY_SCOPE = "every final match the filters match, not only this page"
 
 
 def project_scheduled_fixture_response(
@@ -153,11 +160,14 @@ def project_scheduled_fixture_response(
 
     The provider's list_games response can include an aggregate summary of
     completed matches even when the requested page is for scheduled fixtures.
-    Before the protected-outcome gate, a page is accepted only if that summary
-    is absent or proves that its completed-match count and every outcome metric
-    are exactly zero. Scheduled rows must carry only the documented JSON-null
-    result/score placeholders. Any non-null outcome or any market field fails
-    closed. The function performs no network, persistence, or model operation.
+    Before the protected-outcome gate, a page is accepted only if the
+    documented summary is present, has the provider's all-matching-finals scope,
+    and proves that its completed-match count and every outcome metric are zero
+    or null. The response, game-row and team-row schemas are allowlisted against
+    the documented response fields; unknown fields fail closed. Scheduled rows
+    must carry documented JSON-null result/score placeholders and null
+    attendance/shot-coverage. Any non-null outcome or market field fails closed.
+    The function performs no network, persistence, or model operation.
     """
     if not isinstance(response_data, Mapping):
         raise ValueError("list_games response data must be an object")
@@ -182,30 +192,34 @@ def project_scheduled_fixture_response(
         if type(next_offset) is not int or next_offset < 0:
             raise ValueError("list_games next_offset must be a non-negative integer")
 
-    if "summary" in response_data:
-        summary = response_data.get("summary")
-        if not isinstance(summary, Mapping):
-            raise ValueError("list_games summary must be an object")
-        unexpected_summary = set(summary) - _SCHEDULED_SUMMARY_FIELDS
-        if unexpected_summary:
+    if "summary" not in response_data:
+        raise ValueError("list_games response is missing its documented completed-match summary")
+    summary = response_data.get("summary")
+    if not isinstance(summary, Mapping):
+        raise ValueError("list_games summary must be an object")
+    if set(summary) != _SCHEDULED_SUMMARY_FIELDS:
+        missing = _SCHEDULED_SUMMARY_FIELDS - set(summary)
+        unexpected = set(summary) - _SCHEDULED_SUMMARY_FIELDS
+        details = []
+        if missing:
+            details.append("missing: " + ", ".join(sorted(missing)))
+        if unexpected:
+            details.append("unexpected: " + ", ".join(sorted(str(key) for key in unexpected)))
+        raise ValueError("list_games summary schema mismatch (" + "; ".join(details) + ")")
+    if summary.get("scope") != _SCHEDULED_SUMMARY_SCOPE:
+        raise ValueError("list_games summary scope does not prove all matching completed fixtures are covered")
+    if type(summary.get("games")) is not int or summary.get("games") != 0:
+        raise ValueError(
+            "list_games summary exposes completed matches; scheduled fixture page is outcome-tainted"
+        )
+    for field in _SCHEDULED_SUMMARY_METRICS:
+        value = summary[field]
+        if value is not None and not (
+            type(value) in (int, float) and value == 0
+        ):
             raise ValueError(
-                "list_games summary contains unrecognized fields: "
-                + ", ".join(sorted(str(key) for key in unexpected_summary))
+                f"list_games summary contains a non-zero outcome metric: {field}"
             )
-        if type(summary.get("games")) is not int or summary.get("games") != 0:
-            raise ValueError(
-                "list_games summary exposes completed matches; scheduled fixture page is outcome-tainted"
-            )
-        for field in _SCHEDULED_SUMMARY_METRICS:
-            if field not in summary:
-                continue
-            value = summary[field]
-            if value is not None and not (
-                type(value) in (int, float) and value == 0
-            ):
-                raise ValueError(
-                    f"list_games summary contains a non-zero outcome metric: {field}"
-                )
 
     as_of = _parse_utc(as_of_utc, "as_of_utc")
     projected: list[dict[str, str]] = []
@@ -241,21 +255,36 @@ def project_scheduled_fixture_response(
     for index, row in enumerate(games):
         if not isinstance(row, Mapping):
             raise ValueError(f"list_games games[{index}] must be an object")
+        unexpected_row_fields = set(row) - _SCHEDULED_GAME_FIELDS
+        if unexpected_row_fields:
+            raise ValueError(
+                f"list_games games[{index}] has undocumented fields: "
+                + ", ".join(sorted(str(key) for key in unexpected_row_fields))
+            )
         reject_outcome_or_market_fields(row, "game")
 
         if "result" not in row or row.get("result") is not None:
             raise ValueError("scheduled fixture result must be the documented JSON null placeholder")
         home = row.get("home")
         away = row.get("away")
+        if not isinstance(home, Mapping) or not isinstance(away, Mapping):
+            raise ValueError("scheduled fixture requires documented home and away team objects")
+        for side, team in (("home", home), ("away", away)):
+            unexpected_team_fields = set(team) - _SCHEDULED_TEAM_FIELDS
+            if unexpected_team_fields:
+                raise ValueError(
+                    f"scheduled fixture {side} team has undocumented fields: "
+                    + ", ".join(sorted(str(key) for key in unexpected_team_fields))
+                )
         if (
-            not isinstance(home, Mapping)
-            or not isinstance(away, Mapping)
-            or "score" not in home
+            "score" not in home
             or "score" not in away
             or home.get("score") is not None
             or away.get("score") is not None
         ):
             raise ValueError("scheduled fixture home/away scores must be documented JSON null placeholders")
+        if row.get("attendance") is not None or row.get("shot_coverage") is not None:
+            raise ValueError("scheduled fixture attendance and shot coverage must remain null")
 
         metadata = project_game_metadata(row)
         if metadata["status"] != "scheduled":
