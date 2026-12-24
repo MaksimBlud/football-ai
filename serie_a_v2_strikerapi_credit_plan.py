@@ -5,7 +5,7 @@ It performs no network, provider, odds, database, or model operation.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from math import ceil
 from collections.abc import Mapping, Sequence
 import hashlib
@@ -727,6 +727,113 @@ def plan_full_capture_budget(
         "status": "NO_QUOTES_REQUIRED" if target_quote_count == 0 else "WITHIN_ONE_FREE_MONTH",
     }
 
+
+
+def plan_source_before_quote_window(
+    fixtures: Sequence[Mapping[str, Any]],
+    *,
+    source_captured_at_utc: Any | None = None,
+    provider_lookahead_hours: int = 96,
+    max_source_age_hours: int = 24,
+) -> dict[str, Any]:
+    """Plan a common provider quote window without reading odds or outcomes.
+
+    Only fixture IDs and scheduled kickoff timestamps are used. The optional
+    source timestamp is planning input, not a source receipt: SHA verification,
+    collector attestation, and actual source-before-quote proof remain separate.
+    """
+    if not isinstance(fixtures, Sequence) or isinstance(fixtures, (str, bytes)) or not fixtures:
+        raise ValueError("fixtures must be a non-empty sequence")
+    if type(provider_lookahead_hours) is not int or provider_lookahead_hours <= 0:
+        raise ValueError("provider_lookahead_hours must be a positive integer")
+    if type(max_source_age_hours) is not int or max_source_age_hours <= 0:
+        raise ValueError("max_source_age_hours must be a positive integer")
+
+    seen_ids: set[str] = set()
+    fixture_times: list[tuple[str, datetime]] = []
+    for fixture in fixtures:
+        if not isinstance(fixture, Mapping):
+            raise ValueError("fixture schedule row must be an object")
+        fixture_id = _required_text(fixture.get("fixture_id"), "fixture_id")
+        if fixture_id in seen_ids:
+            raise ValueError("duplicate fixture_id in source-before-quote schedule")
+        seen_ids.add(fixture_id)
+        kickoff = _parse_utc(fixture.get("kickoff_utc"), f"{fixture_id}.kickoff_utc")
+        fixture_times.append((fixture_id, kickoff))
+
+    max_age = timedelta(hours=max_source_age_hours)
+    lookahead = timedelta(hours=provider_lookahead_hours)
+    earliest_kickoff = min(kickoff for _, kickoff in fixture_times)
+    common_quote_start = max(kickoff - lookahead for _, kickoff in fixture_times)
+    if common_quote_start >= earliest_kickoff:
+        raise ValueError("fixture batch has no common provider quote window")
+
+    result: dict[str, Any] = {
+        "schema_version": 1,
+        "fixture_count": len(fixture_times),
+        "fixture_ids_by_kickoff": [
+            fixture_id
+            for fixture_id, _ in sorted(fixture_times, key=lambda item: (item[1], item[0]))
+        ],
+        "provider_lookahead_hours": provider_lookahead_hours,
+        "max_source_age_hours": max_source_age_hours,
+        "common_quote_window_start_utc": common_quote_start.isoformat(),
+        "common_quote_window_end_exclusive_utc": earliest_kickoff.isoformat(),
+        "common_quote_window_duration_seconds": int(
+            (earliest_kickoff - common_quote_start).total_seconds()
+        ),
+        "source_capture_window_start_inclusive_utc": (
+            common_quote_start - max_age
+        ).isoformat(),
+        "source_capture_window_end_exclusive_utc": earliest_kickoff.isoformat(),
+        "source_captured_at_utc": None,
+        "source_time_feasible": None,
+        "quote_capture_window_start_inclusive_utc": None,
+        "quote_capture_window_end_inclusive_utc": None,
+        "source_before_quote_runtime_verified": False,
+        "source_sha_verified": False,
+        "target_fixture_schedule_independently_verified": False,
+        "provider_calls_performed": False,
+        "target_outcomes_read": False,
+        "strikerapi_quote_receipts_are_market_anchor": False,
+        "market_anchor": "existing project-saved de-vigged market; active_lambda=0",
+        "shadow_lambda": 1.0,
+        "prospective_evaluation_gate_open": False,
+        "status": "PLANNING_ONLY_NO_SOURCE_RECEIPT",
+    }
+
+    if source_captured_at_utc is None:
+        return result
+
+    source_at = _parse_utc(source_captured_at_utc, "source_captured_at_utc")
+    result["source_captured_at_utc"] = source_at.isoformat()
+    if source_at >= earliest_kickoff:
+        result["source_time_feasible"] = False
+        result["status"] = "SOURCE_AFTER_EARLIEST_KICKOFF"
+        return result
+
+    quote_start = max(common_quote_start, source_at + timedelta(microseconds=1))
+    quote_end = min(
+        earliest_kickoff - timedelta(microseconds=1),
+        source_at + max_age,
+    )
+    if quote_start > quote_end:
+        result["source_time_feasible"] = False
+        result["status"] = (
+            "SOURCE_TOO_OLD_FOR_COMMON_WINDOW"
+            if source_at + max_age < common_quote_start
+            else "NO_QUOTE_TIME_AFTER_SOURCE"
+        )
+        return result
+
+    result["source_time_feasible"] = True
+    result["quote_capture_window_start_inclusive_utc"] = quote_start.isoformat()
+    result["quote_capture_window_end_inclusive_utc"] = quote_end.isoformat()
+    result["quote_capture_window_duration_seconds"] = int(
+        (quote_end - quote_start).total_seconds()
+    )
+    result["status"] = "SOURCE_TIME_FEASIBLE"
+    return result
 
 def plan_cohort_capture_budget(
     source_plans: Sequence[Mapping[str, Any]],
