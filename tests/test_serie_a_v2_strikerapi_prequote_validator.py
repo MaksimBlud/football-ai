@@ -101,6 +101,8 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
         self.assertEqual(result["source_receipt"]["request_league"], "seriea")
         self.assertTrue(result["source_receipt"]["provider_updated_before_capture"])
         self.assertEqual(result["match"]["game_id"], "740916")
+        self.assertEqual(result["match"]["home_team_name"], "Home FC")
+        self.assertEqual(result["match"]["away_team_name"], "Away FC")
         self.assertEqual(result["team_stats"]["home"]["points"], 3)
         self.assertEqual(result["team_stats"]["away"]["points"], 0)
         self.assertEqual(result["team_stats"]["home"]["corners"], 6)
@@ -157,14 +159,36 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
         self.assertEqual(result["team_stats"]["home"]["points"], 1)
         self.assertEqual(result["team_stats"]["away"]["points"], 1)
 
-    def test_null_required_stats_are_rejected_not_imputed_or_zero_filled(self):
+    def test_null_core_stats_are_rejected_not_imputed_or_zero_filled(self):
         for team_index in (0, 1):
-            for field in ("goals", "corners", "yellow_cards", "red_cards"):
+            for field in ("goals", "corners"):
                 with self.subTest(team_index=team_index, field=field):
                     payload = valid_payload()
                     payload["data"]["team_stats"][team_index][field] = None
                     with self.assertRaisesRegex(PrequoteSnapshotError, f"team_stats.{field} is null"):
                         self.call_validator(payload)
+
+    def test_missing_or_null_card_counts_remain_unobserved_and_block_v2_compatibility(self):
+        for team_index in (0, 1):
+            for field in ("yellow_cards", "red_cards"):
+                for missing in (False, True):
+                    with self.subTest(team_index=team_index, field=field, missing=missing):
+                        payload = valid_payload()
+                        if missing:
+                            del payload["data"]["team_stats"][team_index][field]
+                        else:
+                            payload["data"]["team_stats"][team_index][field] = None
+                        result = self.call_validator(payload)
+                        role = "home" if team_index == 0 else "away"
+                        self.assertIsNone(result["team_stats"][role][field])
+                        receipt = result["source_receipt"]
+                        self.assertFalse(receipt["card_fields_used"])
+                        self.assertIn(field, receipt["unverified_card_fields_ignored"])
+                        self.assertFalse(receipt["v2_feature_compatibility"]["eligible_for_frozen_19_feature_builder"])
+                        self.assertEqual(
+                            receipt["v2_feature_compatibility"]["status"],
+                            "BLOCKED_UNVERIFIED_CARD_SEMANTICS",
+                        )
 
     def test_missing_goals_are_rejected(self):
         payload = valid_payload()
@@ -361,8 +385,21 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
         self.assertNotIn("STRIKERAPI_API_KEY", workflow)
 
 
+    def test_home_and_away_team_names_are_required_and_distinct(self):
+        payload = valid_payload()
+        del payload["data"]["game"]["home"]["name"]
+        with self.assertRaisesRegex(PrequoteSnapshotError, "game.home.name"):
+            self.call_validator(payload)
+
+        payload = valid_payload()
+        payload["data"]["game"]["away"]["name"] = "Home FC"
+        with self.assertRaisesRegex(PrequoteSnapshotError, "home and away team names"):
+            self.call_validator(payload)
+
+
 if __name__ == "__main__":
     unittest.main()
+
 class StrikerApiPrequoteBatchValidatorTests(unittest.TestCase):
     def setUp(self):
         self.ids = ["740916", "740917"]
@@ -571,11 +608,16 @@ class StrikerApiPrequoteBatchValidatorTests(unittest.TestCase):
         with self.assertRaisesRegex(PrequoteSnapshotError, "non-negative integer"):
             self.call_validator(payload)
 
-    def test_each_match_must_pass_single_match_stat_completeness(self):
+    def test_each_match_keeps_unverified_card_counts_missing_without_losing_other_stats(self):
         payload = copy.deepcopy(self.payload)
-        payload["data"]["games"][1]["team_stats"][1]["red_cards"] = None
-        with self.assertRaisesRegex(PrequoteSnapshotError, "null/unverified"):
-            self.call_validator(payload)
+        del payload["data"]["games"][1]["team_stats"][1]["red_cards"]
+        payload["data"]["games"][0]["team_stats"][0]["yellow_cards"] = None
+        result = self.call_validator(payload)
+        for match in result["matches"].values():
+            self.assertFalse(match["source_receipt"]["card_fields_used"])
+            self.assertFalse(match["source_receipt"]["v2_feature_compatibility"]["eligible_for_frozen_19_feature_builder"])
+        self.assertIsNone(result["matches"][self.ids[1]]["team_stats"]["away"]["red_cards"])
+        self.assertIsNone(result["matches"][self.ids[0]]["team_stats"]["home"]["yellow_cards"])
 
     def test_each_match_uses_its_own_quote_and_kickoff_times(self):
         expected = copy.deepcopy(self.expected)
@@ -687,4 +729,6 @@ class StrikerApiPrequoteBatchValidatorTests(unittest.TestCase):
         too_many = self.encode_request(game_ids=[f"g-{i}" for i in range(11)])
         with self.assertRaisesRegex(PrequoteSnapshotError, "1 to 10"):
             self.call_exchange(request_body=too_many)
+
+
 
