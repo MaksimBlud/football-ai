@@ -95,6 +95,10 @@ WORKFLOWS = {
     },
 }
 
+OFFLINE_ONLY_WORKFLOWS = {
+    ".github/workflows/serie-a-frozen-v2-shadow-tests.yml",
+}
+
 
 def _workflow(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
@@ -443,8 +447,8 @@ def _has_external_io(text: str) -> bool:
 OFFLINE_ACTIONS = {
     "actions/checkout@v4",
     "actions/setup-python@v5",
-    "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
-    "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+    "actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8",
+    "actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548",
 }
 
 
@@ -649,12 +653,28 @@ def test_live_v2_workflow_inventory_cannot_grow_around_the_hold():
         if _is_original_v2_live_workflow(text, workflow_path=relative_path):
             discovered.add(relative_path)
 
-    unexpected = discovered - set(WORKFLOWS)
+    unexpected = discovered - set(WORKFLOWS) - OFFLINE_ONLY_WORKFLOWS
     assert not unexpected, (
         "New V2 live-access workflow(s) bypass the explicit fail-closed "
         f"inventory: {sorted(unexpected)}"
     )
 
+
+
+def test_offline_only_frozen_shadow_workflow_has_no_provider_access_or_public_upload():
+    path = ".github/workflows/serie-a-frozen-v2-shadow-tests.yml"
+    text = _workflow(path)
+    assert "permissions:\n  contents: read" in text
+    assert "schedule:" not in text
+    assert "THE_ODDS_API_KEY" not in text
+    assert "SUPABASE_URL" not in text
+    assert "SUPABASE_KEY" not in text
+    assert "get_h2h_odds" not in text
+    assert "requests.get(" not in text
+    assert "httpx.get(" not in text
+    assert "actions/upload-artifact" not in text
+    assert "persist-credentials: false" in text
+    assert "git diff --name-only origin/main...HEAD -- '*.pkl'" in text
 
 
 def test_original_market_anchor_1x2_v2_script_cannot_escape_live_workflow_inventory():
@@ -971,9 +991,9 @@ def test_external_io_inventory_recognizes_compiled_runtimes_shells_and_container
 
 
 PINNED_LIVE_ACTIONS = {
-    "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
-    "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
-    "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+    "actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8",
+    "actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548",
+    "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
 }
 
 
@@ -987,7 +1007,7 @@ def test_live_v2_workflows_pin_actions_and_disable_checkout_credentials():
         checkout_lines = text.splitlines()
         checkout_index = next(
             (i for i, line in enumerate(checkout_lines)
-             if line == "      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683"),
+             if line == "      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8"),
             None,
         )
         assert checkout_index is not None, f"{path}: pinned checkout action missing"
@@ -1017,23 +1037,23 @@ def test_live_v2_workflows_pin_actions_and_disable_checkout_credentials():
 
 def test_pinned_checkout_and_setup_python_are_offline_allowlisted():
     assert not _has_unapproved_action(
-        "      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683"
+        "      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8"
     )
     assert not _has_unapproved_action(
-        "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065"
+        "      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548"
     )
 
 def test_frozen_v2_shadow_test_workflow_uses_immutable_actions_and_no_persisted_checkout_credentials():
     path = ".github/workflows/serie-a-frozen-v2-shadow-tests.yml"
     text = _workflow(path)
     assert _action_refs(text) == [
-        "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
-        "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+        "actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8",
+        "actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548",
     ]
     lines = text.splitlines()
     checkout_index = next(
         (i for i, line in enumerate(lines)
-         if line == "      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683"),
+         if line == "      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8"),
         None,
     )
     assert checkout_index is not None, "immutable checkout action missing"
@@ -1094,7 +1114,7 @@ def test_frozen_v2_shadow_workflow_checks_committed_pickle_changes_against_main(
     lines = text.splitlines()
     checkout_index = next(
         i for i, line in enumerate(lines)
-        if line == "      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683"
+        if line == "      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8"
     )
     checkout_end = next(
         (i for i in range(checkout_index + 1, len(lines)) if lines[i].startswith("      - ")),

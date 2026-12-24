@@ -45,8 +45,8 @@ def test_saved_quote_pagination_workflow_uses_the_locked_runtime() -> None:
     assert "python -m pip install -r requirements/v2-core-py311.lock" in workflow
     assert "python -m pip check" in workflow
     assert "python -m pip freeze --all | sort" in workflow
-    assert "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683" in workflow
-    assert "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065" in workflow
+    assert "actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8" in workflow
+    assert "actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548" in workflow
     assert "persist-credentials: false" in workflow
     assert "python -m pip install --upgrade pip" not in workflow
     assert "python -m pip install pytest numpy pandas scipy scikit-learn requests supabase" not in workflow

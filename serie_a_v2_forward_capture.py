@@ -46,7 +46,7 @@ SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-free-real-quote-diagnostic.
 SOURCE_CAPTURE_WORKFLOW_NAME = "Serie A V2 Free Real-Quote Diagnostic"
 SOURCE_CAPTURE_JOB_NAME = "free-diagnostic"
 SOURCE_CAPTURE_SCRIPT_PATH = "serie_a_v2_live_diagnostic_report.py"
-EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1 = "e48c576b127ee0e4ae6c6b2f514bf3dbc50c7f0d"
+EXPECTED_SOURCE_WORKFLOW_BLOB_SHA1 = "8f8a0710df775548a0e05d39469c9b4df870fd53"
 EXPECTED_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "92c793b48f1e61fc1830d1aa1665e4fc6a6869b2"
 GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
 SCHEMA_VERSION = "SERIE_A_ORIGINAL_V2_FORWARD_SOURCE_BEFORE_QUOTE_V1"
@@ -55,14 +55,16 @@ LIVE_ACCESS_FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
 QUOTE_CAPTURE_WORKFLOW_FILE = "serie-a-odds-snapshots.yml"
 QUOTE_CAPTURE_WORKFLOW_PATH = ".github/workflows/serie-a-odds-snapshots.yml"
 QUOTE_CAPTURE_WORKFLOW_NAME = "Serie A Odds Snapshots"
-EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1 = "641ee450b274f8ac32351e1b6ff5233a09532f5b"
+EXPECTED_QUOTE_CAPTURE_WORKFLOW_BLOB_SHA1 = "7cb4970f6d67be730cf687be86970807ae2e8b06"
 QUOTE_CAPTURE_JOB_NAME = "snapshot"
 QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH = "scheduled_serie_a_odds_snapshot.py"
 EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1 = "34f3e96150d379e5aa3ca2fa84c772dc979359a3"
 QUOTE_CAPTURE_WRITER_SCRIPT_PATH = "save_serie_a_odds_snapshot.py"
-EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1 = "63b2d5c51d59b32df9a9c729088b4f2c089e876a"
+EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1 = "46f5889a9fc7962c85817e9dc44f6ba5df84db8c"
 QUOTE_CAPTURE_RECEIPT_MODULE_PATH = "serie_a_v2_quote_receipt.py"
-EXPECTED_QUOTE_CAPTURE_RECEIPT_MODULE_BLOB_SHA1 = "40238f2bbec56a596179da68e370763f2c0c1d61"
+EXPECTED_QUOTE_CAPTURE_RECEIPT_MODULE_BLOB_SHA1 = "173221400f92e7d03e3b98044c4cedae00b3de46"
+QUOTE_CAPTURE_RUNTIME_LOCK_PATH = "requirements/v2-core-py311.lock"
+EXPECTED_QUOTE_CAPTURE_RUNTIME_LOCK_BLOB_SHA1 = "dbfb9bdaa7056dff7625004e0b110aef835bbf6e"
 # Full local code dependency closure for the manual quote collector. Package versions
 # installed by that workflow remain floating; these pins attest repository code only.
 QUOTE_CAPTURE_COMPONENTS = (
@@ -70,8 +72,9 @@ QUOTE_CAPTURE_COMPONENTS = (
     ("wrapper", QUOTE_CAPTURE_WRAPPER_SCRIPT_PATH, EXPECTED_QUOTE_CAPTURE_WRAPPER_SCRIPT_BLOB_SHA1),
     ("writer", QUOTE_CAPTURE_WRITER_SCRIPT_PATH, EXPECTED_QUOTE_CAPTURE_WRITER_SCRIPT_BLOB_SHA1),
     ("receipt", QUOTE_CAPTURE_RECEIPT_MODULE_PATH, EXPECTED_QUOTE_CAPTURE_RECEIPT_MODULE_BLOB_SHA1),
+    ("runtime_lock", QUOTE_CAPTURE_RUNTIME_LOCK_PATH, EXPECTED_QUOTE_CAPTURE_RUNTIME_LOCK_BLOB_SHA1),
     ("odds_service", "the_odds_service.py", "c94c02819ecf7e7154d249431f12c0c7072911f5"),
-    ("bookmaker_snapshot", "h2h_bookmaker_snapshot.py", "e65b0ad480f4b632b3dc33991691b3f99802f5ed"),
+    ("bookmaker_snapshot", "h2h_bookmaker_snapshot.py", "2d3479793244412090b763e05046fdf56fb21505"),
     ("db_writer_constants", "save_odds_snapshot.py", "db8b678e397260d177dfdaadb9b845eefe81da33"),
     ("fixture_identity", "fixture_identity.py", "004ed0c208a89d271e5559f4a80c144ff99f156e"),
     ("serie_a_runtime_config", "serie_a_runtime_config.py", "305472ca129459bda69a55a1c1c9501b3aea7b51"),

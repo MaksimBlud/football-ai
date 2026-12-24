@@ -39,10 +39,10 @@ jobs:
       MKL_NUM_THREADS: "1"
       PYTHONPATH: .
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548
         with:
           python-version: "3.11.18"
           cache: pip
@@ -89,7 +89,7 @@ jobs:
         run: python market_anchor_v2_workflow_access_preflight.py
       - name: Archive diagnostic and exact public CSV bytes for provenance
         if: ${{ success() && env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED == 'true' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: serie-a-v2-free-real-quote-diagnostic
           path: |

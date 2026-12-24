@@ -15,7 +15,7 @@ import re
 from typing import Any, Mapping
 import zipfile
 
-SCHEMA_VERSION = "SERIE_A_V2_IMMUTABLE_QUOTE_RECEIPT_V1"
+SCHEMA_VERSION = "SERIE_A_V2_IMMUTABLE_QUOTE_RECEIPT_V2"
 ARTIFACT_NAME = "serie-a-quote-capture-receipt"
 FILENAME = "serie_a_quote_receipt.json"
 MAX_ARCHIVE_BYTES = 1_000_000
@@ -39,8 +39,17 @@ ENTRY_FIELDS = {
     "snapshot_time_utc",
     "commence_time_utc",
     "created_at",
+    "provider_last_update_min_utc",
+    "provider_last_update_max_utc",
+    "provider_bookmaker_count",
+    "provider_updates",
+    "provider_update_manifest_sha256",
     "row_sha256",
 }
+PROVIDER_UPDATE_FIELDS = {"provider_updates", "provider_update_manifest_sha256"}
+PROVIDER_UPDATE_ENTRY_FIELDS = {"bookmaker_key", "last_update_utc"}
+PROVIDER_NAME = "THE_ODDS_API"
+MAX_PROVIDER_UPDATES_PER_EVENT = 100
 RECEIPT_FIELDS = {
     "schema_version",
     "collector_run_id",
@@ -96,6 +105,77 @@ def _price(row: Mapping[str, Any], key: str) -> float:
     return number
 
 
+def _parse_provider_update_utc(value: Any) -> datetime:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("provider last_update must be an explicit-offset timestamp")
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("provider last_update must be an explicit-offset timestamp") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("provider last_update must be an explicit-offset timestamp")
+    return parsed.astimezone(timezone.utc)
+
+
+def _provider_update_projection(
+    metadata: Mapping[str, Any],
+    *,
+    event_id: str,
+    snapshot: datetime,
+    kickoff: datetime,
+) -> dict[str, Any]:
+    """Normalize and verify the metadata-only market-level update manifest."""
+    if not isinstance(metadata, Mapping) or set(metadata) != PROVIDER_UPDATE_FIELDS:
+        raise ValueError("quote receipt provider update metadata fields are not exact")
+    updates = metadata.get("provider_updates")
+    if (
+        not isinstance(updates, list)
+        or not updates
+        or len(updates) > MAX_PROVIDER_UPDATES_PER_EVENT
+    ):
+        raise ValueError("quote receipt provider update list is empty or oversized")
+
+    normalized = []
+    seen = set()
+    for item in updates:
+        if not isinstance(item, Mapping) or set(item) != PROVIDER_UPDATE_ENTRY_FIELDS:
+            raise ValueError("quote receipt provider update entry schema is malformed")
+        key = _text(item, "bookmaker_key")
+        if key in seen:
+            raise ValueError("quote receipt provider update contains duplicate bookmakers")
+        seen.add(key)
+        updated_at = _parse_provider_update_utc(item.get("last_update_utc"))
+        if updated_at > snapshot or updated_at >= kickoff:
+            raise ValueError("provider last_update is after the local snapshot or kickoff")
+        normalized.append({
+            "bookmaker_key": key,
+            "last_update_utc": updated_at.isoformat(),
+        })
+    normalized.sort(key=lambda item: (item["bookmaker_key"], item["last_update_utc"]))
+
+    manifest = {
+        "provider": PROVIDER_NAME,
+        "market_key": "h2h",
+        "event_id": event_id,
+        "updates": normalized,
+    }
+    digest = hashlib.sha256(_canonical_json(manifest).encode("utf-8")).hexdigest()
+    claimed = metadata.get("provider_update_manifest_sha256")
+    if not isinstance(claimed, str) or not re.fullmatch(r"[0-9a-f]{64}", claimed):
+        raise ValueError("quote receipt provider update manifest SHA-256 is malformed")
+    if claimed != digest:
+        raise ValueError("quote receipt provider update manifest SHA-256 mismatch")
+
+    update_times = [_parse_utc(item["last_update_utc"]) for item in normalized]
+    return {
+        "provider_updates": normalized,
+        "provider_update_manifest_sha256": digest,
+        "provider_last_update_min_utc": min(update_times).isoformat(),
+        "provider_last_update_max_utc": max(update_times).isoformat(),
+        "provider_bookmaker_count": len(normalized),
+    }
+
+
 def _projection(row: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(row, Mapping):
         raise ValueError("quote receipt row must be an object")
@@ -142,8 +222,9 @@ def build_quote_receipt(
     run_id: int,
     run_attempt: int,
     head_sha: str,
+    provider_update_metadata_by_event: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, Any]:
-    """Build a metadata-only receipt from rows returned by the successful DB upsert."""
+    """Bind persisted quote rows to market-level provider update timestamps."""
     if not isinstance(persisted_rows, list) or not persisted_rows:
         raise ValueError("quote receipt requires persisted rows returned by Supabase")
     if len(persisted_rows) > MAX_ROWS:
@@ -154,6 +235,8 @@ def build_quote_receipt(
         raise ValueError("quote receipt collector run attempt is invalid")
     if not isinstance(head_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", head_sha):
         raise ValueError("quote receipt collector head SHA is invalid")
+    if not isinstance(provider_update_metadata_by_event, Mapping):
+        raise ValueError("quote receipt requires provider update metadata by event")
 
     entries = []
     seen = set()
@@ -168,15 +251,30 @@ def build_quote_receipt(
         if key in seen:
             raise ValueError("quote receipt contains duplicate event observations")
         seen.add(key)
+        provider_metadata = provider_update_metadata_by_event.get(projected["event_id"])
+        provider = _provider_update_projection(
+            provider_metadata,
+            event_id=projected["event_id"],
+            snapshot=_parse_utc(projected["snapshot_time_utc"]),
+            kickoff=_parse_utc(projected["commence_time_utc"]),
+        )
         entries.append({
             "event_id": projected["event_id"],
             "snapshot_time_utc": projected["snapshot_time_utc"],
             "commence_time_utc": projected["commence_time_utc"],
             "created_at": projected["created_at"],
+            "provider_last_update_min_utc": provider["provider_last_update_min_utc"],
+            "provider_last_update_max_utc": provider["provider_last_update_max_utc"],
+            "provider_bookmaker_count": provider["provider_bookmaker_count"],
+            "provider_updates": provider["provider_updates"],
+            "provider_update_manifest_sha256": provider["provider_update_manifest_sha256"],
             "row_sha256": hashlib.sha256(
                 _canonical_json(projected).encode("utf-8")
             ).hexdigest(),
         })
+    row_event_ids = {item[0] for item in seen}
+    if set(provider_update_metadata_by_event) != row_event_ids:
+        raise ValueError("provider update metadata event identities do not exactly match persisted quote rows")
     entries.sort(key=lambda item: (item["event_id"], item["snapshot_time_utc"]))
     payload = {
         "schema_version": SCHEMA_VERSION,
@@ -311,12 +409,39 @@ def verify_quote_receipt_archive(
             and created < kickoff
         ):
             raise ValueError("quote receipt row violates source/job/snapshot/persistence/artifact chronology")
+        provider = _provider_update_projection(
+            {
+                "provider_updates": entry.get("provider_updates"),
+                "provider_update_manifest_sha256": entry.get("provider_update_manifest_sha256"),
+            },
+            event_id=event_id.strip(),
+            snapshot=snapshot,
+            kickoff=kickoff,
+        )
+        if (
+            entry.get("provider_last_update_min_utc") != provider["provider_last_update_min_utc"]
+            or entry.get("provider_last_update_max_utc") != provider["provider_last_update_max_utc"]
+            or type(entry.get("provider_bookmaker_count")) is not int
+            or entry.get("provider_bookmaker_count") != provider["provider_bookmaker_count"]
+        ):
+            raise ValueError("quote receipt provider update summary does not match its manifest")
+        if not source_completed < _parse_utc(provider["provider_last_update_min_utc"]):
+            raise ValueError("provider market last_update is not strictly after the source archive job")
         key = (event_id.strip(), snapshot.isoformat())
         if key in rows_by_key:
             raise ValueError("quote receipt contains duplicate event observations")
         ordered_keys.append(key)
-        rows_by_key[key] = dict(entry, snapshot_time_utc=snapshot.isoformat(),
-                                created_at=created.isoformat(), commence_time_utc=kickoff.isoformat())
+        rows_by_key[key] = dict(
+            entry,
+            snapshot_time_utc=snapshot.isoformat(),
+            created_at=created.isoformat(),
+            commence_time_utc=kickoff.isoformat(),
+            provider_updates=provider["provider_updates"],
+            provider_last_update_min_utc=provider["provider_last_update_min_utc"],
+            provider_last_update_max_utc=provider["provider_last_update_max_utc"],
+            provider_bookmaker_count=provider["provider_bookmaker_count"],
+            provider_update_manifest_sha256=provider["provider_update_manifest_sha256"],
+        )
     if ordered_keys != sorted(ordered_keys):
         raise ValueError("quote receipt rows are not in canonical identity order")
     if len({key[1] for key in ordered_keys}) != 1:

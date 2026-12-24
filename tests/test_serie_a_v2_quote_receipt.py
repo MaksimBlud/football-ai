@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 import hashlib
 import json
@@ -13,12 +13,14 @@ from serie_a_v2_quote_receipt import (
     ARTIFACT_NAME,
     FILENAME,
     SCHEMA_VERSION,
-    build_quote_receipt,
+    build_quote_receipt as _build_quote_receipt,
     quote_row_sha256,
     verify_quote_receipt_archive,
     verify_saved_quote_row,
     write_quote_receipt,
 )
+from h2h_bookmaker_snapshot import build_h2h_provider_update_metadata
+from save_serie_a_odds_snapshot import build_snapshot_rows
 
 
 SOURCE_COMPLETED = datetime(2026, 10, 13, 15, 1, tzinfo=timezone.utc)
@@ -42,12 +44,68 @@ def quote_row():
     }
 
 
-def receipt_archive(rows=None):
-    receipt = build_quote_receipt(
-        [quote_row()] if rows is None else rows,
+def synthetic_events_for_rows(rows, update_offsets=(30, 20)):
+    unique_rows = {}
+    for row in rows:
+        unique_rows.setdefault(row["event_id"], row)
+    events = []
+    for row in unique_rows.values():
+        snapshot = datetime.fromisoformat(row["snapshot_time_utc"].replace("Z", "+00:00"))
+        outcomes = [
+            {"name": row["home_team"], "price": row["home_odds"]},
+            {"name": "Draw", "price": row["draw_odds"]},
+            {"name": row["away_team"], "price": row["away_odds"]},
+        ]
+        bookmakers = []
+        for index, offset in enumerate(update_offsets, start=1):
+            updated_at = (snapshot - timedelta(seconds=offset)).isoformat()
+            bookmakers.append({
+                "key": f"book-{index}",
+                "title": f"Book {index}",
+                "markets": [{
+                    "key": "h2h",
+                    "last_update": updated_at,
+                    "outcomes": outcomes,
+                }],
+            })
+        events.append({
+            "id": row["event_id"],
+            "home_team": row["home_team"],
+            "away_team": row["away_team"],
+            "commence_time": row["commence_time_utc"],
+            "bookmakers": bookmakers,
+        })
+    return events
+
+
+def provider_metadata_for_rows(rows, update_offsets=(30, 20)):
+    if not rows:
+        return {}
+    events = synthetic_events_for_rows(rows, update_offsets=update_offsets)
+    return build_h2h_provider_update_metadata(
+        events, snapshot_time_utc=rows[0]["snapshot_time_utc"]
+    )
+
+
+def build_receipt(rows, *, provider_update_metadata_by_event=None, update_offsets=(30, 20)):
+    metadata = provider_update_metadata_by_event
+    if metadata is None:
+        metadata = provider_metadata_for_rows(rows, update_offsets=update_offsets)
+    return _build_quote_receipt(
+        rows,
         run_id=789,
         run_attempt=2,
         head_sha="c" * 40,
+        provider_update_metadata_by_event=metadata,
+    )
+
+
+def receipt_archive(rows=None, *, provider_update_metadata_by_event=None, update_offsets=(30, 20)):
+    selected_rows = [quote_row()] if rows is None else rows
+    receipt = build_receipt(
+        selected_rows,
+        provider_update_metadata_by_event=provider_update_metadata_by_event,
+        update_offsets=update_offsets,
     )
     bio = BytesIO()
     with zipfile.ZipFile(bio, "w") as archive:
@@ -78,8 +136,15 @@ def test_receipt_contains_only_metadata_and_hashes_not_prices_or_outcomes():
     assert receipt["collector_run_attempt"] == 2
     assert receipt["row_count"] == 1
     assert set(receipt["rows"][0]) == {
-        "event_id", "snapshot_time_utc", "commence_time_utc", "created_at", "row_sha256"
+        "event_id", "snapshot_time_utc", "commence_time_utc", "created_at",
+        "provider_last_update_min_utc", "provider_last_update_max_utc",
+        "provider_bookmaker_count", "provider_updates",
+        "provider_update_manifest_sha256", "row_sha256",
     }
+    assert set(receipt["rows"][0]["provider_updates"][0]) == {
+        "bookmaker_key", "last_update_utc"
+    }
+    assert receipt["rows"][0]["provider_bookmaker_count"] == 2
     receipt_text = json.dumps(receipt, sort_keys=True)
     assert "home_odds" not in receipt_text
     assert "1.92" not in receipt_text
@@ -160,24 +225,14 @@ def test_receipt_rejects_snapshot_before_quote_job_started():
 
 def test_receipt_rejects_duplicate_event_observation():
     with pytest.raises(ValueError, match="duplicate event observations"):
-        build_quote_receipt(
-            [quote_row(), quote_row()],
-            run_id=789,
-            run_attempt=2,
-            head_sha="c" * 40,
-        )
+        build_receipt([quote_row(), quote_row()])
 
 
 def test_receipt_rejects_outcome_fields():
     row = quote_row()
     row["home_goals"] = 2
     with pytest.raises(ValueError, match="outcome fields"):
-        build_quote_receipt(
-            [row],
-            run_id=789,
-            run_attempt=2,
-            head_sha="c" * 40,
-        )
+        build_receipt([row])
 
 
 def test_receipt_archive_requires_one_exact_file():
@@ -305,10 +360,26 @@ def test_manual_quote_workflow_uploads_only_metadata_receipt_and_remains_explici
     assert "if: ${{ inputs.enable_paid_collection == true }}" in workflow
     assert "schedule:" not in workflow
     assert "if: success() && hashFiles('artifacts/serie_a_quote_receipt.json') != ''" in workflow
-    assert "uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02" in workflow
+    # Verified upstream action.yml at these exact commits uses Node 24.
+    assert "uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" in workflow
+    assert "uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0" in workflow
+    assert "uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f" in workflow
+    assert "uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02" not in workflow
     assert "name: serie-a-quote-capture-receipt" in workflow
     assert "path: artifacts/serie_a_quote_receipt.json" in workflow
     assert "retention-days: 90" in workflow
+
+
+def test_frozen_v2_shadow_test_workflow_uses_node24_pinned_actions():
+    workflow = (
+        Path(__file__).resolve().parents[1]
+        / ".github" / "workflows" / "serie-a-frozen-v2-shadow-tests.yml"
+    ).read_text(encoding="utf-8")
+    assert "uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8" in workflow
+    assert "uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548" in workflow
+    assert "uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683" not in workflow
+    assert "uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065" not in workflow
+    assert "schedule:" not in workflow
 
 
 def test_write_quote_receipt_is_atomic_and_round_trips(tmp_path):
@@ -317,3 +388,98 @@ def test_write_quote_receipt_is_atomic_and_round_trips(tmp_path):
     assert path.is_file()
     assert json.loads(path.read_text(encoding="utf-8")) == receipt
     assert not (tmp_path / "receipt.json.tmp").exists()
+
+
+@pytest.mark.parametrize(
+    "created_at",
+    [
+        "2026-10-14T05:59:59Z",  # an upsert conflict returning an older row
+        "2026-10-14T06:00:00Z",  # persistence equal to the quote snapshot
+        "2026-10-14T08:00:00Z",  # persistence equal to kickoff
+        "2026-10-14T08:00:01Z",  # persistence after kickoff
+    ],
+)
+def test_receipt_rejects_noncausal_database_persistence_time(created_at):
+    row = quote_row()
+    row["created_at"] = created_at
+    with pytest.raises(ValueError, match="snapshot < created_at < kickoff"):
+        build_receipt([row])
+
+def test_provider_update_manifest_is_market_level_timestamp_only_and_deterministic():
+    metadata = provider_metadata_for_rows([quote_row()])
+    entry = metadata["event-123"]
+    assert len(entry["provider_updates"]) == 2
+    assert len(entry["provider_update_manifest_sha256"]) == 64
+    assert all(set(item) == {"bookmaker_key", "last_update_utc"} for item in entry["provider_updates"])
+    assert "home_odds" not in json.dumps(entry)
+    assert "1.92" not in json.dumps(entry)
+
+
+def test_provider_update_manifest_rejects_missing_market_last_update():
+    event = synthetic_events_for_rows([quote_row()])[0]
+    event["bookmakers"][0]["markets"][0].pop("last_update")
+    with pytest.raises(ValueError, match="explicit-offset provider last_update"):
+        build_h2h_provider_update_metadata(
+            [event], snapshot_time_utc=quote_row()["snapshot_time_utc"]
+        )
+
+
+def test_provider_update_manifest_rejects_naive_market_last_update():
+    event = synthetic_events_for_rows([quote_row()])[0]
+    event["bookmakers"][0]["markets"][0]["last_update"] = "2026-10-14T05:59:30"
+    with pytest.raises(ValueError, match="explicit-offset provider last_update"):
+        build_h2h_provider_update_metadata(
+            [event], snapshot_time_utc=quote_row()["snapshot_time_utc"]
+        )
+
+
+def test_provider_update_manifest_rejects_market_update_after_snapshot():
+    with pytest.raises(ValueError, match="after the local snapshot or kickoff"):
+        provider_metadata_for_rows([quote_row()], update_offsets=(-10, -20))
+
+
+def test_quote_receipt_rejects_provider_update_before_source_archive_completion():
+    receipt, raw, digest = receipt_archive(update_offsets=(15 * 60 * 60, 15 * 60 * 60 + 10))
+    with pytest.raises(ValueError, match="not strictly after the source archive job"):
+        verify(raw, digest)
+
+
+def test_quote_receipt_rejects_missing_provider_update_metadata():
+    with pytest.raises(ValueError, match="provider update metadata fields are not exact"):
+        _build_quote_receipt(
+            [quote_row()],
+            run_id=789,
+            run_attempt=2,
+            head_sha="c" * 40,
+            provider_update_metadata_by_event={},
+        )
+
+
+def test_quote_receipt_verifier_rejects_naive_provider_market_timestamp():
+    metadata = {
+        "event-123": {
+            "provider_updates": [{
+                "bookmaker_key": "book-a",
+                "last_update_utc": "2026-10-14T05:59:30",
+            }],
+            "provider_update_manifest_sha256": "0" * 64,
+        }
+    }
+    with pytest.raises(ValueError, match="provider last_update must be an explicit-offset timestamp"):
+        build_receipt([quote_row()], provider_update_metadata_by_event=metadata)
+
+
+
+def test_quote_receipt_rejects_provider_update_manifest_tampering():
+    metadata = provider_metadata_for_rows([quote_row()])
+    metadata["event-123"]["provider_update_manifest_sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="manifest SHA-256 mismatch"):
+        build_receipt([quote_row()], provider_update_metadata_by_event=metadata)
+
+
+def test_paid_snapshot_builder_excludes_live_and_past_events():
+    row = quote_row()
+    event = synthetic_events_for_rows([row])[0]
+    event["commence_time"] = "2026-10-14T05:59:00Z"
+    assert build_snapshot_rows([event], row["snapshot_time_utc"]).empty
+
