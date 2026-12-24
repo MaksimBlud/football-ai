@@ -204,3 +204,33 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["target_outcome_evaluation_gate"]["outcome_gate_open"] is False
     assert report["paid_provider_calls"] == report["supabase_writes"] == 0
     assert report["model_refit_or_promotion"] is False
+
+
+
+def test_live_alias_collisions_keep_2026_27_feature_gate_at_160_unique_fixtures():
+    # The 2026-27 read-only Supabase metadata audit returned 163 raw rows.
+    # Three Atalanta BC labels duplicate the same canonical Atalanta fixtures.
+    start = date(2026, 8, 22)
+    rows = [
+        {
+            "match_date": (start + timedelta(days=i % 121)).isoformat(),
+            "home_team": f"Home {i}",
+            "away_team": f"Away {i}",
+        }
+        for i in range(157)
+    ]
+    alias_collisions = [
+        ("2026-08-23", "Atalanta", "Sassuolo", "Atalanta BC", "Sassuolo"),
+        ("2026-08-31", "Atalanta", "Bologna", "Atalanta BC", "Bologna"),
+        ("2026-09-05", "AS Roma", "Atalanta", "AS Roma", "Atalanta BC"),
+    ]
+    for day, home, away, alias_home, alias_away in alias_collisions:
+        rows.extend([
+            {"match_date": day, "home_team": home, "away_team": away},
+            {"match_date": day, "home_team": alias_home, "away_team": alias_away},
+        ])
+
+    assert len(rows) == 163
+    assert count_unique_completed_primary_events(
+        rows, before_date=date(2026, 12, 24)
+    ) == 160
