@@ -15,6 +15,11 @@ from typing import Any
 
 import pandas as pd
 
+from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
+
+
+V2_HISTORICAL_TEAM_ALIASES = {"Atalanta BC": "Atalanta"}
+
 
 class StrikerApiHistoryAdapterError(ValueError):
     """Raised when a validated source projection cannot become safe V2 history."""
@@ -36,6 +41,15 @@ def _text(value: Any, label: str) -> str:
     if not result:
         raise StrikerApiHistoryAdapterError(f"{label} must be a non-empty string or integer id")
     return result
+
+
+def _canonical_team_name(value: Any, label: str) -> str:
+    name = _text(value, label)
+    known = SERIE_A_RUNTIME_CONFIG.aliases.get(name, name)
+    canonical = V2_HISTORICAL_TEAM_ALIASES.get(known, known)
+    if not canonical:
+        raise StrikerApiHistoryAdapterError(f"{label} must resolve to a non-empty canonical team name")
+    return canonical
 
 
 def _utc(value: Any, label: str) -> datetime:
@@ -89,7 +103,7 @@ def _count(value: Any, label: str) -> int:
 def _row_from_validated_snapshot(
     snapshot: Mapping[str, Any],
     *,
-    team_names_by_id: Mapping[str, str],
+    team_names_by_id: Mapping[str, str] | None,
     expected_quote: datetime,
     expected_kickoff: datetime,
 ) -> dict[str, Any]:
@@ -143,10 +157,21 @@ def _row_from_validated_snapshot(
     if home_id == away_id:
         raise StrikerApiHistoryAdapterError("home and away team IDs must differ")
 
-    names: dict[str, str] = {}
-    for team_id in (home_id, away_id):
-        name = team_names_by_id.get(team_id)
-        names[team_id] = _text(name, f"team_names_by_id[{team_id}]")
+    home_name = _canonical_team_name(match.get("home_team_name"), "match.home_team_name")
+    away_name = _canonical_team_name(match.get("away_team_name"), "match.away_team_name")
+    if home_name.casefold() == away_name.casefold():
+        raise StrikerApiHistoryAdapterError("home and away provider team names must be different")
+    names = {home_id: home_name, away_id: away_name}
+    if team_names_by_id is not None:
+        for team_id, provider_name in names.items():
+            mapped = team_names_by_id.get(team_id)
+            if mapped is None:
+                raise StrikerApiHistoryAdapterError(f"team_names_by_id is missing team ID {team_id}")
+            canonical_mapped = _canonical_team_name(mapped, f"team_names_by_id[{team_id}]")
+            if canonical_mapped != provider_name:
+                raise StrikerApiHistoryAdapterError(
+                    f"provider team name for ID {team_id} does not match the identity-only mapping"
+                )
 
     home_stats = _mapping(stats.get("home"), "team_stats.home")
     away_stats = _mapping(stats.get("away"), "team_stats.away")
@@ -179,6 +204,8 @@ def _row_from_validated_snapshot(
         "_v2_game_id": game_id,
         "_v2_home_team_id": home_id,
         "_v2_away_team_id": away_id,
+        "_v2_home_team_name": home_name,
+        "_v2_away_team_name": away_name,
         "_v2_starts_at_utc": starts_at.isoformat(),
         "_v2_raw_response_sha256": raw_sha,
         "_v2_provider_updated_at_utc": provider_updated.isoformat(),
@@ -192,7 +219,7 @@ def _row_from_validated_snapshot(
 def build_strikerapi_history_frame(
     validated_matches: Sequence[Mapping[str, Any]] | Mapping[str, Any],
     *,
-    team_names_by_id: Mapping[str, str],
+    team_names_by_id: Mapping[str, str] | None = None,
     quote_time_utc: datetime | str,
     target_kickoff_utc: datetime | str,
 ) -> pd.DataFrame:
@@ -202,8 +229,8 @@ def build_strikerapi_history_frame(
     {"matches": {game_id: output}} result. The function only maps completed
     historical source records; it never accepts or reads a target result.
     """
-    if not isinstance(team_names_by_id, Mapping):
-        raise StrikerApiHistoryAdapterError("team_names_by_id must be a mapping")
+    if team_names_by_id is not None and not isinstance(team_names_by_id, Mapping):
+        raise StrikerApiHistoryAdapterError("team_names_by_id must be a mapping when supplied")
     expected_quote = _utc(quote_time_utc, "quote_time_utc")
     expected_kickoff = _utc(target_kickoff_utc, "target_kickoff_utc")
     if not expected_quote < expected_kickoff:

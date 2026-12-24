@@ -14,8 +14,12 @@ run inference, or produce forecasts.
 - Historical goals and corners are required non-negative integer counts.
 - `FTR` and points are derived from the two validated historical goal counts;
   provider game-level result/score fields are not consumed by this adapter.
-- Team names come from a separate team-ID-to-name mapping supplied by the
-  identity-only planning step.
+- Team names come from `game.home.name` and `game.away.name` in the exact
+  get_game response bytes already verified by the upstream SHA receipt. The
+  validator preserves these names in its sanitized projection.
+- The adapter canonicalizes provider names with the same existing Serie A
+  runtime aliases and V2 Atalanta alias. An optional team-ID-to-name mapping
+  may be supplied as a cross-check; any mismatch fails closed.
 - Provider card values are never read. `HY`, `AY`, `HR`, and `AR` are emitted
   as missing values, because second-yellow and red-card counting semantics have
   not been shown equivalent to the original Football-Data definitions.
@@ -83,3 +87,21 @@ This is synthetic offline integration only. It does not authenticate a live
 provider clock, independently verify a target fixture schedule, create a
 prospective forecast, or establish that the model beats the market. No API key,
 StrikerAPI request, Supabase access, paid call, or production artifact is used.
+
+
+## 2026-12-24 — Source-bound team identity
+
+The upstream prequote validator in PR #1247 now preserves the provider's
+`game.home.name` and `game.away.name` fields alongside the validated team IDs.
+Those names are part of the exact raw `get_game` response whose SHA-256 is
+recorded in the private capture receipt. This removes the prior need to trust an
+unbound external name dictionary as the sole source of `HomeTeam`/`AwayTeam`.
+
+The adapter uses the source-bound names and the existing V2/Serie A aliases.
+If an identity-only planning map is supplied, it is used only as a consistency
+check against those source-bound names. It cannot override the names in the
+hashed provider response. No list_teams endpoint is used because its current
+official documentation does not document a Serie A league selector.
+
+Synthetic tests only. No live provider response, API key, credit spend,
+Supabase operation, model change, or prospective evaluation.

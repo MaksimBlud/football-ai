@@ -27,6 +27,8 @@ def snapshot(
     away_goals=1,
     home_corners=6,
     away_corners=4,
+    home_name=None,
+    away_name=None,
     captured="2026-12-02T10:00:00Z",
     updated="2026-12-01T22:00:00Z",
 ):
@@ -50,6 +52,8 @@ def snapshot(
             "starts_at_utc": starts_at,
             "home_team_id": home_id,
             "away_team_id": away_id,
+            "home_team_name": home_name or NAMES.get(home_id, f"Provider {home_id}"),
+            "away_team_name": away_name or NAMES.get(away_id, f"Provider {away_id}"),
         },
         "team_stats": {
             "home": {
@@ -267,6 +271,8 @@ def test_adapter_rows_feed_original_builder_with_15_core_features_and_four_missi
                     starts_at=f"{match_day}T{hour:02d}:00:00Z",
                     home_id=home_id,
                     away_id=away_id,
+                    home_name=names[home_id],
+                    away_name=names[away_id],
                     home_goals=day_index % 3,
                     away_goals=(day_index + 1) % 3,
                     home_corners=3 + day_index % 4,
@@ -364,6 +370,8 @@ def test_validated_strikerapi_rows_feed_exact_frozen_manifest_and_shadow_with_ca
                     starts_at=f"{match_day}T{14 + team_index:02d}:00:00Z",
                     home_id=home_id,
                     away_id=away_id,
+                    home_name=names[home_id],
+                    away_name=names[away_id],
                     home_goals=(day_index + team_index) % 4,
                     away_goals=(day_index + 1) % 3,
                     home_corners=3 + (day_index % 5),
@@ -437,3 +445,62 @@ def test_validated_strikerapi_rows_feed_exact_frozen_manifest_and_shadow_with_ca
         preview["market_1x2"], abs=1e-12
     )
     assert preview["no_bet"] is True
+
+
+def test_source_bound_provider_names_are_canonicalized_and_used_without_external_mapping():
+    item = snapshot(home_name="Atalanta BC", away_name="Inter")
+    frame = build_strikerapi_history_frame(
+        [item],
+        quote_time_utc=QUOTE,
+        target_kickoff_utc=KICKOFF,
+    )
+    row = frame.iloc[0]
+    assert row["HomeTeam"] == "Atalanta"
+    assert row["AwayTeam"] == "Inter Milan"
+    assert row["_v2_home_team_name"] == "Atalanta"
+    assert row["_v2_away_team_name"] == "Inter Milan"
+
+
+def test_provider_names_are_cross_checked_against_optional_identity_map():
+    item = snapshot(home_name="Atalanta BC", away_name="Roma")
+    frame = build_strikerapi_history_frame(
+        [item],
+        team_names_by_id={"A": "Atalanta", "B": "Roma"},
+        quote_time_utc=QUOTE,
+        target_kickoff_utc=KICKOFF,
+    )
+    assert frame.iloc[0]["HomeTeam"] == "Atalanta"
+    with pytest.raises(StrikerApiHistoryAdapterError, match="does not match the identity-only mapping"):
+        build_strikerapi_history_frame(
+            [item],
+            team_names_by_id={"A": "Roma", "B": "Roma"},
+            quote_time_utc=QUOTE,
+            target_kickoff_utc=KICKOFF,
+        )
+
+
+def test_missing_provider_name_is_rejected_even_when_external_mapping_exists():
+    item = snapshot()
+    del item["match"]["home_team_name"]
+    with pytest.raises(StrikerApiHistoryAdapterError, match="match.home_team_name"):
+        build_strikerapi_history_frame(
+            [item],
+            team_names_by_id=NAMES,
+            quote_time_utc=QUOTE,
+            target_kickoff_utc=KICKOFF,
+        )
+
+
+def test_adapter_alias_map_matches_original_v2_manifest_literal():
+    import ast
+    from pathlib import Path
+    from serie_a_v2_strikerapi_history_adapter import V2_HISTORICAL_TEAM_ALIASES
+
+    source = (Path(__file__).resolve().parents[1] / "serie_a_v2_asof_feature_manifest.py").read_text(encoding="utf-8")
+    parsed = ast.parse(source)
+    assignment = next(
+        node for node in parsed.body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "V2_HISTORICAL_TEAM_ALIASES" for target in node.targets)
+    )
+    assert ast.literal_eval(assignment.value) == V2_HISTORICAL_TEAM_ALIASES
