@@ -19,7 +19,10 @@ from research.serie_a_v2_official_schedule_receipt import (
     EXPECTED_PDF_SHA256,
     SOURCE_URL,
 )
-from serie_a_v2_github_timestamp_witness import SCHEMA_VERSION as GITHUB_WITNESS_SCHEMA_VERSION
+from serie_a_v2_github_timestamp_witness import (
+    SCHEMA_VERSION as GITHUB_WITNESS_SCHEMA_VERSION,
+    verify_witness_comment,
+)
 
 API_BASE = "https://api.github.com"
 SCHEMA_VERSION = "MARKET_ANCHOR_V2_SCHEDULE_SOURCE_BINDING_V1"
@@ -387,6 +390,100 @@ def verify_schedule_binding_comment(
     }
 
 
+def _fetch_verified_source_witness(
+    session: Any,
+    *,
+    token: str,
+    source_witness: Mapping[str, Any],
+    repository: str,
+    issue_number: int,
+    expected_author: str,
+) -> dict[str, Any]:
+    """Re-fetch and authenticate the owner-authored source comment before binding it."""
+    if not callable(getattr(session, "get", None)):
+        raise ScheduleSourceBindingError("an explicit GitHub HTTP session with get() is required")
+    if not isinstance(source_witness, Mapping) or set(source_witness) != {
+        "comment_id", "created_at_utc", "payload", "payload_sha256",
+    }:
+        raise ScheduleSourceBindingError("source witness must have the exact verified witness fields")
+    comment_id = source_witness.get("comment_id")
+    if type(comment_id) is not int or comment_id <= 0:
+        raise ScheduleSourceBindingError("source witness comment ID is invalid")
+    payload = source_witness.get("payload")
+    if not isinstance(payload, Mapping):
+        raise ScheduleSourceBindingError("source witness payload is malformed")
+    manifest_sha256 = payload.get("bundle_manifest_sha256")
+    target_fixture = payload.get("target_fixture")
+    url = f"{API_BASE}/repos/{repository}/issues/comments/{comment_id}"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    response = None
+    try:
+        response = session.get(
+            url, headers=headers, timeout=(5, 20), allow_redirects=False,
+        )
+        if (
+            getattr(response, "status_code", None) != 200
+            or getattr(response, "history", None)
+            or getattr(response, "url", url) != url
+        ):
+            raise ScheduleSourceBindingError(
+                "GitHub source-bundle witness could not be fetched without redirects"
+            )
+        response_headers = getattr(response, "headers", None)
+        if not isinstance(response_headers, Mapping):
+            raise ScheduleSourceBindingError("GitHub source-witness response headers are malformed")
+        content_type = ""
+        for key, value in response_headers.items():
+            if str(key).casefold() == "content-type":
+                content_type = str(value).split(";", 1)[0].strip().casefold()
+                break
+        if content_type != "application/json":
+            raise ScheduleSourceBindingError("GitHub source-witness response must be JSON")
+        comment = response.json()
+        if not isinstance(comment, Mapping) or comment.get("id") != comment_id:
+            raise ScheduleSourceBindingError("GitHub returned a different source-witness comment")
+        try:
+            verified = verify_witness_comment(
+                comment,
+                repository=repository,
+                issue_number=issue_number,
+                expected_author=expected_author,
+                kind="SOURCE_BUNDLE",
+                manifest_sha256=manifest_sha256,
+                target_fixture=target_fixture,
+            )
+        except Exception as exc:
+            raise ScheduleSourceBindingError(
+                "GitHub source-bundle witness comment is invalid"
+            ) from exc
+        if (
+            verified.get("comment_id") != comment_id
+            or verified.get("payload") != dict(payload)
+            or verified.get("payload_sha256") != source_witness.get("payload_sha256")
+            or _utc(verified.get("created_at_utc"), "verified source-witness time")
+            != _utc(source_witness.get("created_at_utc"), "supplied source-witness time")
+        ):
+            raise ScheduleSourceBindingError(
+                "supplied source witness does not match the owner-authored source witness comment"
+            )
+        return verified
+    except ScheduleSourceBindingError:
+        raise
+    except Exception as exc:
+        raise ScheduleSourceBindingError("GitHub source-bundle witness fetch failed") from exc
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            try:
+                close()
+            except Exception:
+                pass
+
+
 def create_schedule_source_binding_witness(
     session: Any,
     *,
@@ -408,8 +505,16 @@ def create_schedule_source_binding_witness(
         raise ScheduleSourceBindingError("issue number must be positive")
     if not isinstance(expected_author, str) or expected_author.casefold() != repository.split("/", 1)[0].casefold():
         raise ScheduleSourceBindingError("expected author must be the repository owner")
+    verified_source_witness = _fetch_verified_source_witness(
+        session,
+        token=token,
+        source_witness=source_witness,
+        repository=repository,
+        issue_number=issue_number,
+        expected_author=expected_author,
+    )
     payload = build_schedule_source_binding_payload(
-        schedule_receipt_bytes, pdf_bytes, source_witness, provider_fixture,
+        schedule_receipt_bytes, pdf_bytes, verified_source_witness, provider_fixture,
         repository=repository, issue_number=issue_number,
     )
     headers = {
@@ -449,7 +554,7 @@ def create_schedule_source_binding_witness(
         raise ScheduleSourceBindingError("GitHub re-read returned a different schedule binding comment")
     return verify_schedule_binding_comment(
         comment, schedule_receipt_bytes=schedule_receipt_bytes, pdf_bytes=pdf_bytes,
-        source_witness=source_witness, provider_fixture=provider_fixture,
+        source_witness=verified_source_witness, provider_fixture=provider_fixture,
         repository=repository, issue_number=issue_number, expected_author=expected_author,
     )
 
