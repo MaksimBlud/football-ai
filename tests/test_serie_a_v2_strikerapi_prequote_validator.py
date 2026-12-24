@@ -387,6 +387,18 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_home_and_away_team_names_are_required_and_distinct(self):
+        payload = valid_payload()
+        del payload["data"]["game"]["home"]["name"]
+        with self.assertRaisesRegex(PrequoteSnapshotError, "game.home.name"):
+            self.call_validator(payload)
+
+        payload = valid_payload()
+        payload["data"]["game"]["away"]["name"] = "Home FC"
+        with self.assertRaisesRegex(PrequoteSnapshotError, "home and away team names"):
+            self.call_validator(payload)
+
 class StrikerApiPrequoteBatchValidatorTests(unittest.TestCase):
     def setUp(self):
         self.ids = ["740916", "740917"]
@@ -719,13 +731,3 @@ class StrikerApiPrequoteBatchValidatorTests(unittest.TestCase):
 
 
 
-    def test_home_and_away_team_names_are_required_and_distinct(self):
-        payload = valid_payload()
-        del payload["data"]["game"]["home"]["name"]
-        with self.assertRaisesRegex(PrequoteSnapshotError, "game.home.name"):
-            self.call_validator(payload)
-
-        payload = valid_payload()
-        payload["data"]["game"]["away"]["name"] = "Home FC"
-        with self.assertRaisesRegex(PrequoteSnapshotError, "home and away team names"):
-            self.call_validator(payload)
