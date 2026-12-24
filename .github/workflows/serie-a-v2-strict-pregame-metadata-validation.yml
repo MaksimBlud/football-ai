@@ -1,0 +1,47 @@
+name: Serie A V2 Strict Pregame Metadata Validation
+
+on:
+  push:
+    branches:
+      - research/v2-strict-pregame-metadata-20261224-run11
+    paths:
+      - "serie_a_v2_strikerapi_quote_receipt.py"
+      - "tests/test_serie_a_v2_strikerapi_quote_receipt.py"
+      - ".github/workflows/serie-a-v2-strict-pregame-metadata-validation.yml"
+  pull_request:
+    paths:
+      - "serie_a_v2_strikerapi_quote_receipt.py"
+      - "tests/test_serie_a_v2_strikerapi_quote_receipt.py"
+      - ".github/workflows/serie-a-v2-strict-pregame-metadata-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  strict-pregame-metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify exact checked-out SHA
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          actual="$(git rev-parse HEAD)"
+          if [[ "$actual" != "$EXPECTED_HEAD" ]]; then
+            echo "FAIL_CLOSED: checked-out HEAD differs from workflow SHA"
+            exit 1
+          fi
+          echo "PASS: exact HEAD $actual"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Compile and run quote receipt regressions
+        run: |
+          python -m py_compile serie_a_v2_strikerapi_quote_receipt.py
+          python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_quote_receipt.py" -v

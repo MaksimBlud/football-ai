@@ -406,5 +406,55 @@ class StrikerApiTargetQuoteReceiptTests(unittest.TestCase):
             validate(response=raw_response(payload))
 
 
+    def test_optional_provider_minutes_metadata_is_preserved_and_counted(self):
+        payload = response_payload()
+        payload["data"]["movement"]["Book A"][1]["minutes_before_scheduled_start"] = 179.0
+        payload["data"]["movement"]["Book A"][1]["is_pregame"] = True
+        receipt = validate(response=raw_response(payload))
+        self.assertEqual(receipt["provider_minutes_before_scheduled_start_checked_count"], 1)
+        self.assertEqual(receipt["provider_minutes_before_scheduled_start_missing_count"], 4)
+        self.assertEqual(receipt["provider_is_pregame_checked_count"], 1)
+        self.assertEqual(receipt["provider_is_pregame_missing_count"], 4)
+        admitted = next(
+            row for row in receipt["snapshots"]
+            if row["captured_at_utc"] == "2026-12-23T09:01:00+00:00"
+        )
+        self.assertEqual(admitted["minutes_before_scheduled_start"], 179.0)
+        self.assertIs(admitted["is_pregame"], True)
+        self.assertIn("minutes_before_scheduled_start_must_be_positive_when_present", receipt["strict_pregame_time_basis"])
+
+    def test_missing_optional_provider_minutes_field_uses_strict_timestamp_cut(self):
+        receipt = validate()
+        self.assertEqual(receipt["provider_minutes_before_scheduled_start_checked_count"], 0)
+        self.assertEqual(receipt["provider_minutes_before_scheduled_start_missing_count"], 5)
+        self.assertTrue(receipt["all_admitted_quotes_strictly_pre_kickoff"])
+
+    def test_rejects_non_positive_or_unknown_provider_minutes_when_field_is_present(self):
+        for invalid in (0, -0.1, None, "179", True):
+            with self.subTest(invalid=invalid):
+                payload = response_payload()
+                payload["data"]["movement"]["Book A"][1]["minutes_before_scheduled_start"] = invalid
+                with self.assertRaisesRegex(
+                    StrikerApiQuoteReceiptError,
+                    "minutes_before_scheduled_start must be finite and strictly positive",
+                ):
+                    validate(response=raw_response(payload))
+
+    def test_is_pregame_is_not_accepted_as_a_substitute_for_strict_scheduled_cut(self):
+        payload = response_payload()
+        payload["data"]["movement"]["Book A"][1]["is_pregame"] = True
+        payload["data"]["movement"]["Book A"][1]["captured_at"] = KICKOFF
+        with self.assertRaisesRegex(StrikerApiQuoteReceiptError, "not strictly before kickoff"):
+            validate(response=raw_response(payload))
+
+    def test_false_or_non_boolean_is_pregame_flag_is_rejected(self):
+        for invalid in (False, None, "true", 1):
+            with self.subTest(invalid=invalid):
+                payload = response_payload()
+                payload["data"]["movement"]["Book A"][1]["is_pregame"] = invalid
+                with self.assertRaisesRegex(StrikerApiQuoteReceiptError, "is_pregame"):
+                    validate(response=raw_response(payload))
+
+
 if __name__ == "__main__":
     unittest.main()
