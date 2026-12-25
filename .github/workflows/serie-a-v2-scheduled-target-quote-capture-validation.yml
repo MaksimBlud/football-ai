@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/v2-scheduled-target-quote-official-identity-20261224-run11
+      - research/v2-scheduled-target-quote-24h-source-freshness-20261225-run11
   pull_request:
     branches:
       - research/v2-schedule-source-binding-20261224-run11
