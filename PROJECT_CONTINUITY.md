@@ -9464,3 +9464,39 @@ The original candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b
 Official StrikerAPI docs checked 2026-12-25 list 500 free credits/month, `list_games` at 2 credits and `get_line_at_time` at 5 credits; no request or credit was used. Football-Data's fair-use page still limits free automated use to light personal/academic research (at most twice weekly) and excludes automated commercial/AI training projects; the existing daily source workflow remains a rights blocker pending owner review. No cron, paid provider, other agent, production artifact, frozen contract, main branch or Supabase setting was changed.
 
 PR #1119 remains open, non-Draft, mergeable, and has eight successful PR workflows plus one successful push workflow on exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; HUMAN-MERGE only. PRs #657, #659 and #660 remain merged and were not duplicated.
+
+
+## 2026-12-25 — current V2 source/quote evidence and post-capture witness
+
+### New child PR
+- [PR #1286](https://github.com/MaksimBlud/football-ai/pull/1286), Draft, stacked on #1285.
+- Base SHA: a84ae11072837efff72d8c284ac1c2b68b130bdd.
+- Exact head SHA: e7ad10e397aa8f062a756ee8274963027af24406.
+- Exact-head push workflow #51847324121: SUCCESS.
+- Offline verified-source workflow #51847324065: SUCCESS.
+- Both workflows verified the exact head SHA and passed 321 tests across 8 unittest suites.
+- New bridge re-verifies the private at-time quote bundle, binds its manifest and source-archive SHA to source and schedule witnesses, publishes a hash-only QUOTE_BUNDLE comment, re-reads all three comments after publication, and proves source server time < schedule server time < every provider at_time capture <= quote witness server time < kickoff.
+- Quote receipts remain explicitly evaluation-ineligible. CI used synthetic comments/bundles only; no provider calls, credits, Supabase operations, target-outcome reads or real GitHub comments.
+
+### Fresh read-only odds snapshot audit
+Query used only league, event ID, snapshot timestamp and scheduled kickoff timestamp; no prices, scores or outcomes were selected. Strict pre-match condition: snapshot_time_utc < commence_time_utc.
+
+| League | Strict pre-match rows | Events | Latest strict snapshot UTC |
+|---|---:|---:|---|
+| Bundesliga | 394 | 35 | 2026-09-11 15:49:52 |
+| EPL | 1,135 | 70 | 2026-10-09 15:25:57 |
+| Eredivisie | 410 | 39 | 2026-09-11 15:50:20 |
+| La Liga | 798 | 52 | 2026-09-11 15:45:28 |
+| Ligue 1 | 387 | 35 | 2026-09-11 15:49:24 |
+| Primeira Liga | 9 | 9 | 2026-09-11 16:06:24 |
+| RPL | 153 | 15 | 2026-09-05 15:07:55 |
+| Serie A | 620 | 63 | 2026-10-13 14:48:53 |
+| Turkey Super Lig | 9 | 9 | 2026-09-11 16:06:26 |
+
+No league had a strict pre-match snapshot in the last 7 days; no future event had a saved strict pre-match snapshot. Thus the current Supabase market anchor cannot supply new prospective 1X2 quotes.
+
+### Supabase security observation
+Schema metadata reports RLS disabled on public tables teams, predictions, match_statistics, league_prediction_ledger, and epl_ai_market_pair_ledger. This was surfaced as a security warning only. No policies, grants, schema, or data were changed; remediation remains outside this research-only run.
+
+### Existing root hold
+PR #1119 remains open, not Draft, mergeable, and unmerged at head 2ad94f559a4e43a65379d9857d7c625e6908bf6f. Its 8 pull_request checks plus 1 push check are SUCCESS. It remains the manual root hold for public source/archive and live quote access; previously published artifacts are not retroactively removed.
