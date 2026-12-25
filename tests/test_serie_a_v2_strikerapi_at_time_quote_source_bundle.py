@@ -157,7 +157,9 @@ class VerifiedSourceBundleAtTimeTests(unittest.TestCase):
             binding["fixture_identity_sha256"],
         )
         self.assertFalse(result["source_bundle_attestation"]["schedule_witness_authenticated"])
-        self.assertFalse(result["fixture_identity_binding"]["quote_receipt_eligible_for_evaluation"])
+        self.assertFalse(
+            result["source_bundle_attestation"]["fixture_identity_binding"]["quote_receipt_eligible_for_evaluation"]
+        )
 
     def test_scheduled_fixture_projection_identity_mismatch_blocks_before_quote(self):
         for field, value in (
