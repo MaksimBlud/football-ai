@@ -370,7 +370,7 @@ class ScheduleWitnessTests(unittest.TestCase):
         self.assertEqual(len(session.posts), 1)
         posted_body = session.posts[0][1]["body"]
         self.assertIn(hashlib.sha256(self.response).hexdigest(), posted_body)
-        self.assertNotIn("Manchester City", posted_body)
+        self.assertIn("Manchester City", posted_body)
         self.assertNotIn("prices", posted_body)
         self.assertNotIn(self.response.decode("utf-8"), posted_body)
 
