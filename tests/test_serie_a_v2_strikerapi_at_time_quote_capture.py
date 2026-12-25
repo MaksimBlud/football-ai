@@ -285,6 +285,8 @@ class AtTimeQuoteValidatorTests(unittest.TestCase):
                 response_received_at_utc=RESPONSE_RECEIVED,
                 target_kickoff_utc=KICKOFF,
                 expected_game_id="740916",
+                expected_home_abbrev="MNC",
+                expected_away_abbrev="ARS",
             )
 
     def test_naive_timestamp_is_rejected(self):
