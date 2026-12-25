@@ -151,3 +151,28 @@ The scheduled `list_games` projection already required non-empty home/away abbre
 The projection now preserves `home_team_abbrev` and `away_team_abbrev` in exact home/away order. The pure `bind_at_time_quote_fixture_identity` helper compares the four target identity fields from a re-verified private source receipt (game ID, home team ID, away team ID, kickoff) with one scheduled projection and derives the expected abbreviations from that projection. It emits a deterministic SHA-256 identity digest and keeps the receipt evaluation-ineligible.
 
 This helper is not a source or schedule witness: the caller must still authenticate the exact raw `list_games` response bytes, their SHA, and the source bundle before using it. It performs no network request and does not change the original V2 candidate, 19 features, weights, medians, scaler, lambda, production artifacts, Supabase, or evaluation gate.
+
+
+## 2026-12-25 — endpoint-accurate at-time quote budget
+
+The at-time capture path uses the documented `get_line_at_time` endpoint at **5 credits per call**, not the separate `get_line_movement` endpoint at 10 credits per call. The offline planner now exposes `plan_at_time_capture_budget` and keeps the endpoint, HTTP method, API path, per-call price, call count and credit total separate. It reuses the existing source-catalog completeness, source-before-quote and 24-hour batch guards.
+
+For the synthetic seven-fixture batch: 406 historical-source credits + 2 scheduled-fixture discovery credits + 35 at-time quote credits = **443 total**, leaving 57 of the 500 monthly free credits. The prior 10-credit line-movement path would cost 478 for the same synthetic batch. An eight-fixture at-time batch is 498 credits (2 remaining); a nine-fixture batch is rejected before quote capture because the source batch alone exceeds the free allowance.
+
+This is deterministic offline arithmetic, not a live entitlement check or a provider call. It does not execute `list_games`, `get_game` or `get_line_at_time`, spend credits, read odds or target outcomes, write Supabase, or make a quote evaluation-eligible. The original project-saved/de-vigged market remains `active_lambda=0`; StrikerAPI quotes remain diagnostic-only with `shadow_lambda=1`.
+
+
+## 2026-12-25 — endpoint-accurate 30-event cohort budget
+
+The at-time quote correction also applies to the separate 30-event cohort planner. `plan_at_time_cohort_capture_budget` reuses the existing source-first monthly batch packing but prices each target receipt at 5 credits via `get_line_at_time`, not 10 credits via `get_line_movement`. It keeps endpoint-specific call/credit fields separate and leaves the prospective evaluation gate closed.
+
+For the existing synthetic split of 7 + 7 + 7 + 7 + 2 target fixtures, the at-time plan is **1,925 credits across five independent monthly batches**: 443, 443, 443, 443 and 153 credits. This is the same synthetic source workload as the previous 10-credit movement plan (2,075 credits), reduced by 150 quote credits. The batching scenario is not an optimized global minimum and is not a measured live provider cohort.
+
+No provider request, key use, credit spend, quote read, target-outcome read, Supabase operation, model inference, production artifact change or frozen V2 contract change occurs. A planned 30 quote receipts do not equal 30 completed eligible prospective forecasts and do not open the separate evaluation gate.
+
+
+## 2026-12-25 — four-period synthetic 30-receipt split
+
+The same deterministic fixture generator also supports a denser `8 + 8 + 8 + 6` target split. The endpoint-accurate at-time cohort planner returns four monthly batches of **498, 498, 498 and 388 credits**, for **1,882 credits total**. Each batch remains wholly inside one 500-credit period and retains its own source-before-quote / 24-hour boundary. This is a more credit-efficient synthetic split than the earlier 7 + 7 + 7 + 7 + 2 scenario, but it is still not a measured live provider union or a proof of global optimality.
+
+This remains a budget for 30 planned quote receipts only. It does not mean 30 completed eligible forecasts, does not open the preregistered evaluation gate, and does not authorize provider requests or credit spend.

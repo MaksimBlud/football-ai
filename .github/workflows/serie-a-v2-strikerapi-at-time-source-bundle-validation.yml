@@ -5,6 +5,7 @@ on:
     branches:
       - research/v2-at-time-verified-source-bundle-20261225-run11
       - research/v2-at-time-fixture-identity-integration-20261225-run11
+      - research/v2-at-time-credit-budget-integration-20261225-run11
     paths:
       - "serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
@@ -18,12 +19,15 @@ on:
       - "research/MARKET_ANCHOR_V2_STRIKERAPI_AT_TIME_SOURCE_BUNDLE.md"
       - "serie_a_v2_strikerapi_credit_plan.py"
       - "tests/test_serie_a_v2_strikerapi_credit_plan.py"
+      - "tests/test_serie_a_v2_strikerapi_prequote_validator.py"
+      - "tests/test_serie_a_v2_strikerapi_private_capture.py"
       - "research/MARKET_ANCHOR_V2_STRIKERAPI_CREDIT_PLAN.md"
       - ".github/workflows/serie-a-v2-strikerapi-at-time-source-bundle-validation.yml"
   pull_request:
     branches:
       - research/v2-private-target-quote-client-20261223-run11
       - research/v2-at-time-source-freshness-guard-20261225-run11
+      - research/v2-at-time-fixture-identity-integration-20261225-run11
     paths:
       - "serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
@@ -37,6 +41,8 @@ on:
       - "research/MARKET_ANCHOR_V2_STRIKERAPI_AT_TIME_SOURCE_BUNDLE.md"
       - "serie_a_v2_strikerapi_credit_plan.py"
       - "tests/test_serie_a_v2_strikerapi_credit_plan.py"
+      - "tests/test_serie_a_v2_strikerapi_prequote_validator.py"
+      - "tests/test_serie_a_v2_strikerapi_private_capture.py"
       - "research/MARKET_ANCHOR_V2_STRIKERAPI_CREDIT_PLAN.md"
       - ".github/workflows/serie-a-v2-strikerapi-at-time-source-bundle-validation.yml"
 
@@ -85,6 +91,8 @@ jobs:
         run: |
           python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_target_quote_capture.py" -v
           python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_quote_receipt.py" -v
+          python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_prequote_validator.py" -v
+          python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_private_capture.py" -v
 
       - name: Run at-time quote and verified-source integration regressions
         run: |
