@@ -1,6 +1,6 @@
 # MARKET_ANCHOR_1X2_V2 — StrikerAPI minimum-credit and batched-request plan (research only)
 
-**Checked:** 2026-12-23. **Decision remains HOLD for live capture.** This note and the companion planner do not create an account, call the provider, spend credits, read odds, read target outcomes, write Supabase, or change the frozen model.
+**Checked:** 2026-12-24. **Decision remains HOLD for live capture.** This note and the companion planner do not create an account, call the provider, spend credits, read odds, read target outcomes, write Supabase, or change the frozen model.
 
 ## Why the exact 30-match window matters
 
@@ -103,3 +103,38 @@ A second direct read of the current [OpenAPI document](https://mcp.strikerapi.co
 The earlier claim that OpenAPI did not define `game_ids` was a misread and is withdrawn. The planner is restored to the supported maximum of 10 IDs per request. For the synthetic 115-detail fixture, this means 12 HTTP requests (10 + 2) and the same 581 credits across two free periods; batching reduces HTTP request count, not credits.
 
 The response schema types grouped per-match objects generically. The #1242 validator now applies the single-match statistical/identity validator to each grouped `data.games[]` item and proves every requested ID is present exactly once, with no `not_found`, duplicate or unexpected IDs; the parent transport bytes are SHA-bound. This remains an offline code proof only; no live grouped response has been retrieved. No API request, key use, download or credit spend occurred.
+
+## 2026-12-24 — correction to the batch execution order
+
+The initial schema-v3 wording incorrectly placed source capture before scheduled fixture-ID discovery. The existing private source-capture contract in [PR #1252](https://github.com/MaksimBlud/football-ai/pull/1252) binds each historical source receipt to the target provider game ID and target home/away team IDs. Those IDs are obtained from the scheduled-only `list_games` identity response, so discovery must finish before the source capture can be constructed.
+
+The valid per-batch order is therefore **scheduled fixture discovery → historical source capture → target quote capture**. The source archive must still be captured strictly before every target quote and be no more than 24 hours old when quoted. The combined budget schema is now version 4; it removes the false source-before-discovery claim and explicitly reports discovery-before-source and source-before-quote as separate planning constraints. Runtime ordering, source SHA and provider compatibility remain unverified until an owner-authorized private capture is actually performed.
+
+## 2026-12-24 — include scheduled fixture-ID discovery in the offline 30-event budget
+
+The previous 881-credit example assumed target fixture IDs were already known and explicitly excluded their discovery cost. This child PR adds a separate `target_fixture_discovery_calls` input to `plan_full_capture_budget`. Each call is priced at the documented 2-credit `list_games` rate. The planner does not infer page count from the number of target quotes: callers must count each scheduled-only page/query actually required by the independently witnessed target window.
+
+The intended lookup is `list_games` with `league=seriea`, `stage=league`, `status=scheduled`, and the official fixture date range. The API documents 2 credits per call and supports date/range filters plus pagination. Its response also includes aggregate `summary` fields for completed matches; the planner's existing `project_game_metadata` reads only fixture identity/time/status/team fields and does not copy or use scores, results, summary, odds or provider probabilities. Do not use `get_schedule` for this identity step: its documented response includes sportsbook lines and a third-party `win_prob` model, neither of which may replace the project's saved/de-vigged market anchor.
+
+For a single 30-target source/quote batch, the aggregate arithmetic is 883 credits (581 history + 2 discovery + 300 quotes), but it is **not an executable schedule**: the 24-hour source-freshness contract forbids carrying a source archive across monthly resets, and the combined batch exceeds the 500-credit allowance. The executable cohort planner instead requires independent, freshly captured batches. For the synthetic 30-event fixture, it uses five batches of 7, 7, 7, 7 and 2 events, costs 2,075 credits total, and packs them into five free periods [478, 478, 478, 478, 163]. Each batch completes scheduled fixture-ID discovery, source capture and quote receipts within one free period, in discovery-before-source-before-quote order. This order is required because the private source-capture contract binds the target provider game ID and target home/away team IDs into each source receipt; those IDs come from the scheduled-only list_games response. The source bundle still must be captured before every target quote and remain no more than 24 hours old at quote time. Schema v4 records this dependency; runtime ordering remains unverified until a real private capture is performed. This is offline synthetic planning only; no provider call or credit spend occurred. The five-discovery / 42-quote scenario remains a separate synthetic test with three periods [496, 495, 20].
+
+This is still an offline budget projection, not an API execution. It does not prove that the official schedule and provider fixture IDs match; `target_fixture_schedule_independently_verified` remains false until the separate official schedule witness and exact fixture-identity binding pass. No provider request, key, credit, quote, model inference, target outcome or database write is used by this planner.
+
+
+## Schedule-window feasibility is separate from credit feasibility
+
+The offline planner now has a pure source-before-quote window calculation. It accepts only fixture IDs and timezone-aware kickoffs, optionally plus a source-capture timestamp. It does not read scores, results, odds, source bytes, or call StrikerAPI. It always reports runtime source-before-quote verification and source SHA verification as false; actual SHA and collector/server-time receipts remain mandatory.
+
+For the official Lega Serie A 2026/27 Matchday 17 schedule (10 fixtures, 2–3 January 2027), the common 96-hour provider quote window is **2026-12-30 19:45 UTC through 2027-01-02 11:30 UTC** (63h45m). The earliest individual window opens earlier, but the common window for all ten fixtures is set by the last kickoff, Bologna–Juventus. A source archive must be captured no earlier than **2026-12-29 19:45 UTC** to leave at least one quote time within the 24-hour freshness limit; it must still precede the selected quote snapshot and the first kickoff.
+
+The 2026-12-24 current-form source artifact (ID 17769705489, created 12:51:00 UTC) is too old for that future common window and must not be reused for Matchday 17. This is a scheduling calculation only: no StrikerAPI request was made, no quote was captured, no source SHA was re-attested for this future cohort, and no target outcome was read. StrikerAPI quote receipts still do **not** replace the original project-saved de-vigged market (active_lambda=0).
+
+Sources: [Lega Serie A official fixtures](https://en.legaseriea.it/serie-a/fixtures-results); [StrikerAPI line-movement documentation](https://strikerapi.com/docs/get-line-movement).
+
+
+## 2026-12-25 — change-feed endpoints do not replace frozen match-level source
+
+- Re-read the current official [get_changes_since documentation](https://strikerapi.com/docs/get-changes-since). It costs 1 credit and supports `scope=watchlist|league` plus event types including `final` and `correction`. Its documented example includes final home/away scores, and its response is a change-event feed rather than the complete per-match `team_stats` projection required by the frozen V2 history builder.
+- A league-wide change-feed poll could expose final scores or corrections for prospective target events before the 30-primary-completed-event evaluation gate. It is therefore not included in the V2 capture plan. A watchlist restricted to historical feature-input matches might be useful for a separate correction audit, but that restriction and its completeness are not yet proven.
+- The official [get_game_revisions documentation](https://strikerapi.com/docs/get-game-revisions) costs 2 credits and returns final-score/status revisions; its log began in December 2026 and explicitly does not contain earlier corrections. It cannot certify that all goals/corners/card statistics in an old source bundle remained unchanged.
+- These endpoints therefore do not replace the exact `get_game` match-level source rows and do not justify reducing the current synthetic 478-credit seven-fixture batch. No change-feed or revision request, API key use, credit spend, target-outcome read or database operation occurred.

@@ -11,6 +11,8 @@ from serie_a_v2_strikerapi_credit_plan import (
     GET_GAME_CREDITS,
     GET_LINE_MOVEMENT_CREDITS,
     plan_full_capture_budget,
+    plan_cohort_capture_budget,
+    plan_source_before_quote_window,
     LIST_GAMES_CREDITS,
     LIST_GAMES_DEFAULT_PAGE_SIZE,
     LIST_GAMES_MAX_PAGE_SIZE,
@@ -75,6 +77,45 @@ def complete_catalog(history, counts_by_season):
                 match_date=match_day,
             ))
     return rows
+
+
+def synthetic_source_plan_for_fixture_count(target_fixture_count):
+    teams = [f"T{i:02d}" for i in range(20)]
+    history = []
+    for round_index in range(30):
+        rotated = teams[round_index % 20:] + teams[:round_index % 20]
+        season = "2025" if round_index < 14 else "2026"
+        match_date = (
+            date(2026, 7, 1) + timedelta(days=(round_index - 14) * 7)
+        ).isoformat()
+        for pair_index in range(10):
+            history.append(game(
+                f"history-r{round_index:02d}-m{pair_index:02d}",
+                round_index + 1,
+                rotated[pair_index],
+                rotated[pair_index + 10],
+                season=season,
+                match_date=match_date,
+            ))
+    history = complete_catalog(history, {"2025": 380, "2026": 160})
+    fixtures = []
+    for fixture_index in range(target_fixture_count):
+        round_index = fixture_index // 10
+        pair_index = fixture_index % 10
+        rotated = teams[round_index % 20:] + teams[:round_index % 20]
+        fixtures.append(upcoming(
+            f"target-{fixture_index:02d}",
+            32 + 7 * round_index,
+            rotated[pair_index],
+            rotated[pair_index + 10],
+        ))
+    return plan_feature_window_calls(
+        history,
+        fixtures,
+        as_of_utc=datetime(2026, 11, 2, 9, tzinfo=UTC),
+        catalog_query_scope=SERIE_A_CATALOG_SCOPE,
+        catalog_match_counts_by_season={"2025": 380, "2026": 160},
+    )
 
 
 class FrozenFeatureWindowIdentityTests(unittest.TestCase):
@@ -636,98 +677,358 @@ class FeatureWindowPlannerTests(unittest.TestCase):
             )
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class FullCaptureBudgetTests(unittest.TestCase):
     def setUp(self):
-        self.source_plan = {
-            "monthly_credit_allowance": 500,
-            "metadata_discovery_included": True,
-            "history_catalog_complete": True,
-            "provider_calls_performed": False,
-            "total_credits": 581,
-            "monthly_batches": [
-                {"month_index": 1, "credits": 496, "match_count": 98, "get_game_calls": 10, "metadata_credits": 6},
-                {"month_index": 2, "credits": 85, "match_count": 17, "get_game_calls": 2, "metadata_credits": 0},
-            ],
-        }
+        self.source_plan = synthetic_source_plan_for_fixture_count(7)
+        self.zero_source_plan = synthetic_source_plan_for_fixture_count(0)
 
     def test_documented_line_movement_price_is_ten_credits_per_call(self):
         self.assertEqual(GET_LINE_MOVEMENT_CREDITS, 10)
 
-    def test_thirty_quote_receipts_fit_two_free_periods_after_source_capture(self):
-        plan = plan_full_capture_budget(self.source_plan, 30)
-        self.assertEqual(plan["source_total_credits"], 581)
-        self.assertEqual(plan["get_line_movement_calls"], 30)
-        self.assertEqual(plan["get_line_movement_credits"], 300)
-        self.assertEqual(plan["total_credits"], 881)
-        self.assertEqual(plan["months_needed"], 2)
-        self.assertEqual([b["total_credits"] for b in plan["monthly_batches"]], [496, 385])
-        self.assertEqual([b["quote_calls"] for b in plan["monthly_batches"]], [0, 30])
-        self.assertEqual([b["source_detail_matches"] for b in plan["monthly_batches"]], [98, 17])
-        self.assertEqual(plan["monthly_batches"][1]["remaining_credits"], 115)
+    def test_seven_fixture_discovery_source_and_quote_batch_fits_one_free_period(self):
+        self.assertEqual(self.source_plan["fixture_count"], 7)
+        self.assertEqual(self.source_plan["get_game_match_count"], 80)
+        self.assertEqual(self.source_plan["total_credits"], 406)
+        plan = plan_full_capture_budget(
+            self.source_plan, 7, target_fixture_discovery_calls=1
+        )
+        self.assertEqual(plan["source_total_credits"], 406)
+        self.assertEqual(plan["target_fixture_discovery_calls"], 1)
+        self.assertEqual(plan["target_fixture_discovery_credits"], 2)
+        self.assertEqual(plan["get_line_movement_calls"], 7)
+        self.assertEqual(plan["get_line_movement_credits"], 70)
+        self.assertEqual(plan["total_credits"], 478)
+        self.assertEqual(plan["schema_version"], 4)
+        self.assertEqual(plan["months_needed"], 1)
+        self.assertEqual([b["total_credits"] for b in plan["monthly_batches"]], [478])
+        self.assertEqual(plan["monthly_batches"][0]["remaining_credits"], 22)
+        self.assertEqual(plan["monthly_batches"][0]["target_fixture_discovery_calls"], 1)
+        self.assertEqual(plan["monthly_batches"][0]["quote_calls"], 7)
+        self.assertEqual(plan["source_capture_freshness_window_hours"], 24)
+        self.assertTrue(plan["source_and_quote_batch_fits_one_free_period"])
+        self.assertTrue(plan["target_fixture_discovery_completes_before_source_capture"])
+        self.assertTrue(plan["source_capture_requires_target_fixture_identity"])
         self.assertTrue(plan["source_capture_completes_before_quote_capture"])
-        self.assertTrue(plan["source_before_quote_required"])
-        self.assertIs(plan["credit_plan_is_execution"], False)
-        self.assertIs(plan["target_fixture_ids_assumed_preknown_for_credit_math"], True)
-        self.assertIs(plan["target_fixture_schedule_independently_verified"], False)
-        self.assertIs(plan["target_fixture_discovery_credits_included"], False)
-        self.assertEqual(plan["quote_capture_starts_after_source_month"], 2)
+        self.assertNotIn("source_capture_completes_before_fixture_discovery", plan)
+        self.assertFalse(plan["source_before_quote_runtime_verified"])
+        self.assertFalse(plan["target_fixture_schedule_independently_verified"])
+        self.assertFalse(plan["target_fixture_discovery_execution"])
+        self.assertFalse(plan["provider_calls_performed"])
+        self.assertFalse(plan["prospective_evaluation_gate_open"])
 
-    def test_quote_calls_never_start_before_all_source_batches_complete(self):
-        plan = plan_full_capture_budget(self.source_plan, 42)
-        self.assertEqual([b["quote_calls"] for b in plan["monthly_batches"]], [0, 41, 1])
-        self.assertEqual([b["total_credits"] for b in plan["monthly_batches"]], [496, 495, 10])
-        self.assertEqual(plan["total_credits"], 1001)
-        self.assertEqual(plan["months_needed"], 3)
+    def test_preknown_fixture_ids_skip_discovery_but_keep_source_before_quote(self):
+        plan = plan_full_capture_budget(self.source_plan, 7)
+        self.assertFalse(plan["target_fixture_discovery_completes_before_source_capture"])
+        self.assertTrue(plan["source_capture_requires_target_fixture_identity"])
+        self.assertTrue(plan["target_fixture_ids_assumed_preknown_for_credit_math"])
+        self.assertTrue(plan["source_capture_completes_before_quote_capture"])
+        self.assertFalse(plan["source_before_quote_runtime_verified"])
+
+    def test_eight_fixture_batch_is_rejected_when_quotes_would_cross_month_reset(self):
+        source = synthetic_source_plan_for_fixture_count(8)
+        self.assertEqual(source["total_credits"], 456)
+        with self.assertRaisesRegex(ValueError, "exceeds one free monthly allowance"):
+            plan_full_capture_budget(source, 8, target_fixture_discovery_calls=1)
+
+    def test_nine_fixture_source_batch_is_rejected_before_quote_capture(self):
+        source = synthetic_source_plan_for_fixture_count(9)
+        self.assertGreater(source["total_credits"], FREE_MONTHLY_CREDITS)
+        with self.assertRaisesRegex(ValueError, "source capture exceeds one free monthly allowance"):
+            plan_full_capture_budget(source, 9, target_fixture_discovery_calls=1)
+
+    def test_source_fixture_count_must_match_quote_count(self):
+        with self.assertRaisesRegex(ValueError, "fixture_count must equal target_quote_count"):
+            plan_full_capture_budget(self.source_plan, 6, target_fixture_discovery_calls=1)
+
+    def test_multiple_scheduled_fixture_discovery_calls_remain_before_quotes(self):
+        plan = plan_full_capture_budget(
+            self.source_plan, 7, target_fixture_discovery_calls=5
+        )
+        self.assertEqual(plan["target_fixture_discovery_credits"], 10)
+        self.assertEqual(plan["get_line_movement_credits"], 70)
+        self.assertEqual(plan["total_credits"], 486)
+        self.assertEqual(plan["months_needed"], 1)
+        self.assertEqual(plan["monthly_batches"][0]["target_fixture_discovery_calls"], 5)
+        self.assertEqual(plan["monthly_batches"][0]["quote_calls"], 7)
+        self.assertEqual(plan["monthly_batches"][0]["remaining_credits"], 14)
+        self.assertTrue(plan["target_fixture_discovery_before_quote_capture"])
+        self.assertTrue(plan["target_fixture_discovery_completes_before_source_capture"])
+        self.assertTrue(plan["source_capture_requires_target_fixture_identity"])
+
+    def test_target_fixture_discovery_requires_a_quote_cohort(self):
+        with self.assertRaisesRegex(ValueError, "requires at least one target quote"):
+            plan_full_capture_budget(
+                self.zero_source_plan, 0, target_fixture_discovery_calls=1
+            )
+
+    def test_target_fixture_discovery_arguments_fail_closed(self):
+        for value in (True, -1, 1.5, "1"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "non-negative integer"):
+                    plan_full_capture_budget(
+                        self.source_plan, 7, target_fixture_discovery_calls=value
+                    )
+        with self.assertRaisesRegex(ValueError, "list_games_credits must be a positive integer"):
+            plan_full_capture_budget(
+                self.source_plan, 7, target_fixture_discovery_calls=1, list_games_credits=0
+            )
+        with self.assertRaisesRegex(ValueError, "one scheduled fixture discovery call"):
+            plan_full_capture_budget(
+                self.source_plan, 7, target_fixture_discovery_calls=1, list_games_credits=501
+            )
 
     def test_strikerapi_quote_receipts_never_replace_original_market_anchor(self):
-        plan = plan_full_capture_budget(self.source_plan, 30)
+        plan = plan_full_capture_budget(self.source_plan, 7, target_fixture_discovery_calls=1)
         self.assertIs(plan["strikerapi_quote_receipts_are_market_anchor"], False)
         self.assertEqual(plan["market_anchor"], "existing project-saved de-vigged market; active_lambda=0")
         self.assertEqual(plan["shadow_lambda"], 1.0)
         self.assertIs(plan["prospective_evaluation_gate_open"], False)
 
-    def test_zero_quote_calls_do_not_add_a_month(self):
-        plan = plan_full_capture_budget(self.source_plan, 0)
-        self.assertEqual(plan["total_credits"], 581)
-        self.assertEqual(plan["months_needed"], 2)
-        self.assertEqual([b["quote_calls"] for b in plan["monthly_batches"]], [0, 0])
+    def test_zero_quote_calls_do_not_create_a_capture_period(self):
+        plan = plan_full_capture_budget(self.zero_source_plan, 0)
+        self.assertEqual(plan["total_credits"], 0)
+        self.assertEqual(plan["months_needed"], 0)
+        self.assertEqual(plan["monthly_batches"], [])
         self.assertEqual(plan["status"], "NO_QUOTES_REQUIRED")
+        self.assertEqual(plan["schema_version"], 4)
+        self.assertFalse(plan["target_fixture_discovery_completes_before_source_capture"])
+        self.assertFalse(plan["source_capture_requires_target_fixture_identity"])
 
     def test_incomplete_catalog_cannot_claim_a_combined_minimum_budget(self):
-        self.source_plan["history_catalog_complete"] = False
+        source = dict(self.source_plan)
+        source["history_catalog_complete"] = False
         with self.assertRaisesRegex(ValueError, "complete frozen history catalog"):
-            plan_full_capture_budget(self.source_plan, 30)
+            plan_full_capture_budget(source, 7)
 
     def test_metadata_discovery_must_be_included(self):
-        self.source_plan["metadata_discovery_included"] = False
+        source = dict(self.source_plan)
+        source["metadata_discovery_included"] = False
         with self.assertRaisesRegex(ValueError, "metadata discovery"):
-            plan_full_capture_budget(self.source_plan, 30)
+            plan_full_capture_budget(source, 7)
 
     def test_source_month_credits_must_sum_to_source_total(self):
-        self.source_plan["monthly_batches"][1]["credits"] = 84
+        source = dict(self.source_plan)
+        source["monthly_batches"] = [dict(source["monthly_batches"][0])]
+        source["monthly_batches"][0]["credits"] -= 1
         with self.assertRaisesRegex(ValueError, "do not sum"):
-            plan_full_capture_budget(self.source_plan, 30)
+            plan_full_capture_budget(source, 7)
 
     def test_invalid_target_quote_count_fails_closed(self):
-        for value in (True, -1, 1.5, "30"):
+        for value in (True, -1, 1.5, "7"):
             with self.subTest(value=value):
                 with self.assertRaisesRegex(ValueError, "non-negative integer"):
                     plan_full_capture_budget(self.source_plan, value)
 
     def test_monthly_allowance_must_cover_one_quote_call(self):
-        self.source_plan["monthly_credit_allowance"] = 5
-        self.source_plan["monthly_batches"] = [
-            {"month_index": 1, "credits": 0, "match_count": 0, "get_game_calls": 0, "metadata_credits": 0}
-        ]
-        self.source_plan["total_credits"] = 0
+        source = synthetic_source_plan_for_fixture_count(1)
+        source["monthly_credit_allowance"] = 5
         with self.assertRaisesRegex(ValueError, "one get_line_movement quote call"):
-            plan_full_capture_budget(self.source_plan, 1)
+            plan_full_capture_budget(source, 1)
 
     def test_source_batches_must_be_consecutive(self):
-        self.source_plan["monthly_batches"][1]["month_index"] = 3
+        source = dict(self.source_plan)
+        first = dict(source["monthly_batches"][0])
+        second = {
+            "month_index": 3,
+            "credits": 0,
+            "match_count": 0,
+            "get_game_calls": 0,
+            "metadata_credits": 0,
+        }
+        source["monthly_batches"] = [first, second]
         with self.assertRaisesRegex(ValueError, "consecutive"):
-            plan_full_capture_budget(self.source_plan, 30)
+            plan_full_capture_budget(source, 7)
+
+    def test_thirty_event_cohort_uses_independent_fresh_batches(self):
+        source_plans = [
+            synthetic_source_plan_for_fixture_count(7),
+            synthetic_source_plan_for_fixture_count(7),
+            synthetic_source_plan_for_fixture_count(7),
+            synthetic_source_plan_for_fixture_count(7),
+            synthetic_source_plan_for_fixture_count(2),
+        ]
+        plan = plan_cohort_capture_budget(
+            source_plans, target_fixture_discovery_calls_per_batch=1
+        )
+        self.assertEqual(plan["target_event_count"], 30)
+        self.assertEqual(plan["batch_count"], 5)
+        self.assertEqual(plan["total_credits"], 2075)
+        self.assertEqual(plan["months_needed"], 5)
+        self.assertEqual(
+            [month["total_credits"] for month in plan["monthly_batches"]],
+            [478, 478, 478, 478, 163],
+        )
+        self.assertEqual(
+            [month["target_events"] for month in plan["monthly_batches"]],
+            [7, 7, 7, 7, 2],
+        )
+        self.assertEqual(
+            [month["batch_indices"] for month in plan["monthly_batches"]],
+            [[1], [2], [3], [4], [5]],
+        )
+        self.assertTrue(plan["each_batch_fits_one_free_period"])
+        self.assertEqual(plan["source_capture_freshness_window_hours"], 24)
+        self.assertFalse(plan["source_before_quote_runtime_verified"])
+        self.assertFalse(plan["provider_calls_performed"])
+        self.assertFalse(plan["target_outcomes_read"])
+        self.assertFalse(plan["prospective_evaluation_gate_open"])
+
+    def test_cohort_packs_small_independent_batches_without_splitting_them(self):
+        small = synthetic_source_plan_for_fixture_count(2)
+        plan = plan_cohort_capture_budget(
+            [small, small], target_fixture_discovery_calls_per_batch=1
+        )
+        self.assertEqual(plan["target_event_count"], 4)
+        self.assertEqual(plan["batch_count"], 2)
+        self.assertEqual(plan["months_needed"], 1)
+        self.assertEqual(plan["monthly_batches"][0]["batch_indices"], [1, 2])
+        self.assertEqual(plan["monthly_batches"][0]["total_credits"], 326)
+        self.assertEqual(plan["monthly_batches"][0]["remaining_credits"], 174)
+
+
+
+class SourceBeforeQuoteWindowTests(unittest.TestCase):
+    MATCHDAY_17 = [
+        {"fixture_id": "CAG-GEN", "kickoff_utc": "2027-01-02T11:30:00Z"},
+        {"fixture_id": "FIO-LAZ", "kickoff_utc": "2027-01-02T14:00:00Z"},
+        {"fixture_id": "TOR-VEN", "kickoff_utc": "2027-01-02T14:00:00Z"},
+        {"fixture_id": "ROM-FRO", "kickoff_utc": "2027-01-02T17:00:00Z"},
+        {"fixture_id": "MON-MIL", "kickoff_utc": "2027-01-02T19:45:00Z"},
+        {"fixture_id": "INT-SAS", "kickoff_utc": "2027-01-03T11:30:00Z"},
+        {"fixture_id": "COM-LEC", "kickoff_utc": "2027-01-03T14:00:00Z"},
+        {"fixture_id": "UDI-ATA", "kickoff_utc": "2027-01-03T14:00:00Z"},
+        {"fixture_id": "PAR-NAP", "kickoff_utc": "2027-01-03T17:00:00Z"},
+        {"fixture_id": "BOL-JUV", "kickoff_utc": "2027-01-03T19:45:00Z"},
+    ]
+
+    def test_matchday_17_has_a_63h45m_common_four_day_quote_window(self):
+        plan = plan_source_before_quote_window(self.MATCHDAY_17)
+        self.assertEqual(plan["fixture_count"], 10)
+        self.assertEqual(
+            plan["common_quote_window_start_utc"],
+            "2026-12-30T19:45:00+00:00",
+        )
+        self.assertEqual(
+            plan["common_quote_window_end_exclusive_utc"],
+            "2027-01-02T11:30:00+00:00",
+        )
+        self.assertEqual(plan["common_quote_window_duration_seconds"], 229500)
+        self.assertEqual(
+            plan["source_capture_window_start_inclusive_utc"],
+            "2026-12-29T19:45:00+00:00",
+        )
+        self.assertEqual(plan["status"], "PLANNING_ONLY_NO_SOURCE_RECEIPT")
+
+    def test_december_24_source_archive_is_too_old_for_matchday_17(self):
+        plan = plan_source_before_quote_window(
+            self.MATCHDAY_17,
+            source_captured_at_utc="2026-12-24T12:50:59Z",
+        )
+        self.assertIs(plan["source_time_feasible"], False)
+        self.assertEqual(plan["status"], "SOURCE_TOO_OLD_FOR_COMMON_WINDOW")
+        self.assertIsNone(plan["quote_capture_window_start_inclusive_utc"])
+
+    def test_fresh_source_before_common_window_allows_a_24_hour_quote_window(self):
+        plan = plan_source_before_quote_window(
+            self.MATCHDAY_17,
+            source_captured_at_utc="2026-12-30T19:44:00Z",
+        )
+        self.assertIs(plan["source_time_feasible"], True)
+        self.assertEqual(
+            plan["quote_capture_window_start_inclusive_utc"],
+            "2026-12-30T19:45:00+00:00",
+        )
+        self.assertEqual(
+            plan["quote_capture_window_end_inclusive_utc"],
+            "2026-12-31T19:44:00+00:00",
+        )
+
+    def test_source_exactly_24_hours_before_common_window_is_boundary_feasible(self):
+        plan = plan_source_before_quote_window(
+            self.MATCHDAY_17,
+            source_captured_at_utc="2026-12-29T19:45:00Z",
+        )
+        self.assertIs(plan["source_time_feasible"], True)
+        self.assertEqual(
+            plan["quote_capture_window_start_inclusive_utc"],
+            "2026-12-30T19:45:00+00:00",
+        )
+        self.assertEqual(
+            plan["quote_capture_window_end_inclusive_utc"],
+            "2026-12-30T19:45:00+00:00",
+        )
+
+    def test_source_one_microsecond_too_old_fails_closed(self):
+        plan = plan_source_before_quote_window(
+            self.MATCHDAY_17,
+            source_captured_at_utc="2026-12-29T19:44:59.999999Z",
+        )
+        self.assertIs(plan["source_time_feasible"], False)
+        self.assertEqual(plan["status"], "SOURCE_TOO_OLD_FOR_COMMON_WINDOW")
+
+    def test_source_after_earliest_kickoff_fails_closed(self):
+        plan = plan_source_before_quote_window(
+            self.MATCHDAY_17,
+            source_captured_at_utc="2027-01-02T11:30:00Z",
+        )
+        self.assertIs(plan["source_time_feasible"], False)
+        self.assertEqual(plan["status"], "SOURCE_AFTER_EARLIEST_KICKOFF")
+
+    def test_source_too_late_to_leave_any_pre_kickoff_quote_time_fails_closed(self):
+        plan = plan_source_before_quote_window(
+            self.MATCHDAY_17,
+            source_captured_at_utc="2027-01-02T11:29:59.999999Z",
+        )
+        self.assertIs(plan["source_time_feasible"], False)
+        self.assertEqual(plan["status"], "NO_QUOTE_TIME_AFTER_SOURCE")
+
+    def test_fixture_batch_without_common_provider_window_is_rejected(self):
+        fixtures = [
+            {"fixture_id": "early", "kickoff_utc": "2027-01-02T11:30:00Z"},
+            {"fixture_id": "late", "kickoff_utc": "2027-01-07T11:30:00Z"},
+        ]
+        with self.assertRaisesRegex(ValueError, "no common provider quote window"):
+            plan_source_before_quote_window(fixtures)
+
+    def test_duplicate_fixture_id_is_rejected(self):
+        fixtures = [
+            {"fixture_id": "same", "kickoff_utc": "2027-01-02T11:30:00Z"},
+            {"fixture_id": "same", "kickoff_utc": "2027-01-02T12:30:00Z"},
+        ]
+        with self.assertRaisesRegex(ValueError, "duplicate fixture_id"):
+            plan_source_before_quote_window(fixtures)
+
+    def test_naive_kickoff_is_rejected(self):
+        fixtures = [{"fixture_id": "naive", "kickoff_utc": "2027-01-02T11:30:00"}]
+        with self.assertRaisesRegex(ValueError, "explicit UTC offset"):
+            plan_source_before_quote_window(fixtures)
+
+    def test_empty_fixtures_and_invalid_windows_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "non-empty sequence"):
+            plan_source_before_quote_window([])
+        for value in (True, 0, -1, 1.5, "96"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "provider_lookahead_hours"):
+                    plan_source_before_quote_window(
+                        self.MATCHDAY_17, provider_lookahead_hours=value
+                    )
+        with self.assertRaisesRegex(ValueError, "max_source_age_hours"):
+            plan_source_before_quote_window(self.MATCHDAY_17, max_source_age_hours=0)
+
+    def test_planner_never_claims_runtime_sha_or_market_anchor(self):
+        plan = plan_source_before_quote_window(self.MATCHDAY_17)
+        self.assertIs(plan["source_before_quote_runtime_verified"], False)
+        self.assertIs(plan["source_sha_verified"], False)
+        self.assertIs(plan["provider_calls_performed"], False)
+        self.assertIs(plan["target_outcomes_read"], False)
+        self.assertIs(plan["strikerapi_quote_receipts_are_market_anchor"], False)
+        self.assertEqual(
+            plan["market_anchor"],
+            "existing project-saved de-vigged market; active_lambda=0",
+        )
+        self.assertIs(plan["prospective_evaluation_gate_open"], False)
+
+
+if __name__ == "__main__":
+    unittest.main()
