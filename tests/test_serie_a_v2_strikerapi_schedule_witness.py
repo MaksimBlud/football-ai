@@ -777,6 +777,38 @@ class QuoteBundleWitnessTests(unittest.TestCase):
                 expected_author=AUTHOR,
             )
 
+
+    def test_source_or_schedule_comment_edit_after_quote_post_invalidates_final_proof(self):
+        class EditSourceOnQuotePost(FakeGitHubSession):
+            def post(self, url, *, json, **kwargs):
+                self.comments[10]["updated_at"] = "2026-12-02T19:11:00Z"
+                return super().post(url, json=json, **kwargs)
+
+        session = EditSourceOnQuotePost(
+            [source_comment(), schedule_comment()],
+            new_comment_time="2026-12-02T19:10:00Z",
+        )
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "edited"):
+            witness.create_quote_bundle_witness(
+                session,
+                token="test-token",
+                repository=REPOSITORY,
+                issue_number=ISSUE,
+                expected_author=AUTHOR,
+                source_witness_comment_id=10,
+                source_manifest_sha256=MANIFEST_SHA,
+                source_target_fixture=SOURCE_FIXTURE,
+                schedule_witness_comment_id=11,
+                schedule_request_body=request_body(),
+                schedule_response_body=response_body(),
+                schedule_response_received_at_utc=RESPONSE_RECEIVED,
+                target_game_id="740916",
+                quote_manifest_sha256="c" * 64,
+                quote_source_archive_sha256="d" * 64,
+                quote_snapshots=[{"captured_at_utc": "2026-12-02T19:05:00Z"}],
+                kickoff_utc=KICKOFF,
+            )
+
     def test_quote_order_requires_exact_schedule_witness_reference(self):
         quote = quote_witness(self.source, schedule=self.schedule)
         payload = dict(quote["payload"])
