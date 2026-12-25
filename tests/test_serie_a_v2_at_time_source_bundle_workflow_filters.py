@@ -1,7 +1,6 @@
 """Pin exact PR-event branch coverage for the original V2 at-time source-bundle CI."""
 from __future__ import annotations
 
-import re
 import unittest
 from pathlib import Path
 
@@ -15,13 +14,20 @@ CURRENT_HEAD_BRANCH = "research/v2-at-time-quote-bundle-server-witness-20261225-
 
 
 def branch_values(text: str, event: str) -> list[str]:
-    match = re.search(
-        rf"(?ms)^  {re.escape(event)}:\\n    branches:\\n((?:      - [^\\n]+\\n)+)",
-        text,
-    )
-    if match is None:
+    lines = text.splitlines()
+    try:
+        start = lines.index(f"  {event}:")
+    except ValueError as exc:
+        raise AssertionError(f"missing {event} trigger") from exc
+    if start + 1 >= len(lines) or lines[start + 1] != "    branches:":
         raise AssertionError(f"missing explicit {event}.branches filter")
-    return [line.strip()[2:] for line in match.group(1).splitlines()]
+    values = []
+    for line in lines[start + 2:]:
+        if line.startswith("      - "):
+            values.append(line[len("      - "):])
+        elif line.startswith("    "):
+            break
+    return values
 
 
 class AtTimeSourceBundleWorkflowFilterTests(unittest.TestCase):
