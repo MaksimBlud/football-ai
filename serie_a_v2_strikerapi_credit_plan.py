@@ -296,6 +296,8 @@ def project_scheduled_fixture_response(
                 )
 
         metadata = project_game_metadata(row)
+        metadata["home_team_abbrev"] = home["abbrev"].strip()
+        metadata["away_team_abbrev"] = away["abbrev"].strip()
         if metadata["status"] != "scheduled":
             raise ValueError("list_games fixture page must contain scheduled rows only")
         if metadata["stage"] != "regular season":
@@ -947,6 +949,86 @@ def plan_full_capture_budget(
     }
 
 
+
+
+def bind_at_time_quote_fixture_identity(
+    source_fixture: Mapping[str, Any],
+    scheduled_fixture: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Derive at-time quote abbreviations from an outcome-blind fixture projection.
+
+    source_fixture must come from the already re-verified private source receipt.
+    scheduled_fixture must be one row returned by project_scheduled_fixture_response
+    after the caller has authenticated the exact list_games response bytes and
+    their SHA/witness. This pure helper does not authenticate either external
+    bundle, perform network I/O, or make a quote evaluation-eligible.
+    """
+    source_fields = {"game_id", "home_team_id", "away_team_id", "kickoff_utc"}
+    projection_fields = {
+        "game_id", "season", "kickoff_utc", "match_date", "status", "stage",
+        "home_team_id", "away_team_id", "home_team_name", "away_team_name",
+        "home_team_abbrev", "away_team_abbrev",
+    }
+    if not isinstance(source_fixture, Mapping) or set(source_fixture) != source_fields:
+        raise ValueError("verified source fixture must contain exactly the four target identity fields")
+    if not isinstance(scheduled_fixture, Mapping) or set(scheduled_fixture) != projection_fields:
+        raise ValueError("scheduled fixture must be the exact outcome-blind identity projection")
+
+    source_identity = {
+        "game_id": _required_text(source_fixture.get("game_id"), "source game_id"),
+        "home_team_id": _required_text(source_fixture.get("home_team_id"), "source home_team_id"),
+        "away_team_id": _required_text(source_fixture.get("away_team_id"), "source away_team_id"),
+        "kickoff_utc": _parse_utc(source_fixture.get("kickoff_utc"), "source kickoff_utc").isoformat(),
+    }
+    projected_identity = {
+        "game_id": _required_text(scheduled_fixture.get("game_id"), "fixture game_id"),
+        "home_team_id": _required_text(scheduled_fixture.get("home_team_id"), "fixture home_team_id"),
+        "away_team_id": _required_text(scheduled_fixture.get("away_team_id"), "fixture away_team_id"),
+        "kickoff_utc": _parse_utc(scheduled_fixture.get("kickoff_utc"), "fixture kickoff_utc").isoformat(),
+    }
+    if scheduled_fixture.get("status") != "scheduled" or scheduled_fixture.get("stage") != "regular season":
+        raise ValueError("at-time quote identity requires a scheduled regular-season fixture")
+    if source_identity != projected_identity:
+        raise ValueError("verified source target fixture does not match the outcome-blind fixture projection")
+
+    home_name = _required_text(scheduled_fixture.get("home_team_name"), "home_team_name")
+    away_name = _required_text(scheduled_fixture.get("away_team_name"), "away_team_name")
+    home_abbrev = scheduled_fixture.get("home_team_abbrev")
+    away_abbrev = scheduled_fixture.get("away_team_abbrev")
+    if not isinstance(home_abbrev, str) or not home_abbrev.strip():
+        raise ValueError("outcome-blind fixture home abbreviation is missing")
+    if not isinstance(away_abbrev, str) or not away_abbrev.strip():
+        raise ValueError("outcome-blind fixture away abbreviation is missing")
+    home_abbrev = home_abbrev.strip()
+    away_abbrev = away_abbrev.strip()
+    if home_name.casefold() == away_name.casefold() or home_abbrev.casefold() == away_abbrev.casefold():
+        raise ValueError("home and away fixture identities must differ")
+
+    identity_payload = {
+        **projected_identity,
+        "season": _required_text(scheduled_fixture.get("season"), "fixture season"),
+        "match_date": _required_text(scheduled_fixture.get("match_date"), "fixture match_date"),
+        "stage": "regular season",
+        "home_team_name": home_name,
+        "away_team_name": away_name,
+        "home_team_abbrev": home_abbrev,
+        "away_team_abbrev": away_abbrev,
+    }
+    canonical = json.dumps(
+        identity_payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    ).encode("utf-8")
+    return {
+        "game_id": projected_identity["game_id"],
+        "expected_home_abbrev": home_abbrev,
+        "expected_away_abbrev": away_abbrev,
+        "fixture_identity_sha256": hashlib.sha256(canonical).hexdigest(),
+        "fixture_identity_source": "OUTCOME_BLIND_LIST_GAMES_PROJECTION",
+        "quote_receipt_eligible_for_evaluation": False,
+    }
 
 def plan_source_before_quote_window(
     fixtures: Sequence[Mapping[str, Any]],
