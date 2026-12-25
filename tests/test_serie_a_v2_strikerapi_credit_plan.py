@@ -1097,6 +1097,8 @@ class ScheduledFixtureResponseProjectionTests(unittest.TestCase):
         self.assertEqual(bound["expected_away_abbrev"], "AWY")
         self.assertEqual(bound["fixture_identity_source"], "OUTCOME_BLIND_LIST_GAMES_PROJECTION")
         self.assertFalse(bound["quote_receipt_eligible_for_evaluation"])
+        self.assertEqual(bound["fixture_identity_payload"]["home_team_abbrev"], "HOM")
+        self.assertEqual(bound["fixture_identity_payload"]["away_team_abbrev"], "AWY")
         self.assertEqual(len(bound["fixture_identity_sha256"]), 64)
 
     def test_at_time_identity_binding_rejects_swapped_home_away_team_ids(self):
