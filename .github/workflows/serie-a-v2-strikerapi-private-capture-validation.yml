@@ -6,12 +6,20 @@ on:
       - research/v2-strikerapi-private-capture-client-20261223-run11
       - research/v2-private-capture-bounded-verify-20261223-run11
       - research/v2-strikerapi-optional-card-stats-20261223-run11
+      - research/v2-strikerapi-source-history-adapter-integration-20261225-run11
     paths:
       - "serie_a_v2_strikerapi_private_capture.py"
       - "tests/test_serie_a_v2_strikerapi_private_capture.py"
       - "serie_a_v2_strikerapi_prequote_validator.py"
       - "tests/test_serie_a_v2_strikerapi_prequote_validator.py"
       - "research/MARKET_ANCHOR_V2_STRIKERAPI_PRIVATE_CAPTURE_CLIENT.md"
+      - "serie_a_v2_strikerapi_history_adapter.py"
+      - "tests/test_serie_a_v2_strikerapi_history_adapter.py"
+      - "serie_a_v2_asof_feature_manifest.py"
+      - "tests/test_serie_a_v2_asof_feature_manifest.py"
+      - "historical_football_signal_lab.py"
+      - "serie_a_v2_frozen_shadow_preview.py"
+      - "tests/test_serie_a_v2_frozen_shadow_preview.py"
       - ".github/workflows/serie-a-v2-strikerapi-private-capture-validation.yml"
   pull_request:
     paths:
@@ -20,6 +28,13 @@ on:
       - "serie_a_v2_strikerapi_prequote_validator.py"
       - "tests/test_serie_a_v2_strikerapi_prequote_validator.py"
       - "research/MARKET_ANCHOR_V2_STRIKERAPI_PRIVATE_CAPTURE_CLIENT.md"
+      - "serie_a_v2_strikerapi_history_adapter.py"
+      - "tests/test_serie_a_v2_strikerapi_history_adapter.py"
+      - "serie_a_v2_asof_feature_manifest.py"
+      - "tests/test_serie_a_v2_asof_feature_manifest.py"
+      - "historical_football_signal_lab.py"
+      - "serie_a_v2_frozen_shadow_preview.py"
+      - "tests/test_serie_a_v2_frozen_shadow_preview.py"
       - ".github/workflows/serie-a-v2-strikerapi-private-capture-validation.yml"
 
 permissions:
@@ -28,7 +43,7 @@ permissions:
 jobs:
   offline-private-capture-contract:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Checkout exact branch head
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
@@ -39,6 +54,11 @@ jobs:
         uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548
         with:
           python-version: "3.12"
+
+      - name: Install pinned offline V2 integration dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy==1.26.4 pandas==2.2.3 scipy==1.13.1 scikit-learn==1.5.2 requests==2.32.5 pytest==8.3.5
 
       - name: Verify exact checked-out SHA
         env:
@@ -57,7 +77,13 @@ jobs:
             serie_a_v2_strikerapi_prequote_validator.py \
             serie_a_v2_strikerapi_private_capture.py \
             tests/test_serie_a_v2_strikerapi_private_capture.py \
-            tests/test_serie_a_v2_strikerapi_prequote_validator.py
+            tests/test_serie_a_v2_strikerapi_prequote_validator.py \
+            serie_a_v2_strikerapi_history_adapter.py \
+            historical_football_signal_lab.py \
+            serie_a_v2_asof_feature_manifest.py \
+            serie_a_v2_frozen_shadow_preview.py \
+            tests/test_serie_a_v2_strikerapi_history_adapter.py \
+            tests/test_serie_a_v2_asof_feature_manifest.py
 
       - name: Run offline fake-session and private-bundle regressions
         run: |
@@ -71,6 +97,11 @@ jobs:
             -p "test_serie_a_v2_strikerapi_prequote_validator.py" \
             -v
 
+          python -m pytest -q \
+            tests/test_serie_a_v2_strikerapi_history_adapter.py \
+            tests/test_serie_a_v2_asof_feature_manifest.py \
+            tests/test_serie_a_v2_frozen_shadow_preview.py
+
       - name: Enforce no production model artifact changes
         run: |
           git fetch origin main
@@ -78,4 +109,8 @@ jobs:
             echo "FAIL: production model artifact change detected"
             exit 1
           fi
-          echo "PASS: no production .pkl changes"
+          if git diff --name-only origin/main...HEAD | grep -Fx 'research/models/market_anchor_v2_serie_a_frozen_candidate.json'; then
+            echo "FAIL: frozen V2 candidate change detected"
+            exit 1
+          fi
+          echo "PASS: frozen candidate and production model artifacts unchanged"
