@@ -24,7 +24,8 @@ def canonical(value):
 
 
 def receipt(*, captured="2026-12-02T09:00:00Z", game_id="740916",
-            home_id="MNC-ID", away_id="ARS-ID", quote_time=QUOTE_TIME):
+            home_id="MNC-ID", away_id="ARS-ID", quote_time=QUOTE_TIME,
+            provider_updated="2026-12-02T08:55:00Z"):
     return {
         "provider": "StrikerAPI",
         "request_league": "seriea",
@@ -33,7 +34,7 @@ def receipt(*, captured="2026-12-02T09:00:00Z", game_id="740916",
         "target_home_team_id": home_id,
         "target_away_team_id": away_id,
         "raw_response_sha256": "a" * 64,
-        "provider_updated_at_utc": "2026-12-02T08:55:00Z",
+        "provider_updated_at_utc": provider_updated,
         "captured_at_utc": captured,
         "quote_time_utc": quote_time,
         "target_kickoff_utc": KICKOFF,
@@ -128,6 +129,8 @@ class VerifiedSourceBundleAtTimeTests(unittest.TestCase):
         self.assertEqual(result["source_bundle_attestation"]["target_home_team_id"], "MNC-ID")
         self.assertEqual(result["source_bundle_attestation"]["target_away_team_id"], "ARS-ID")
         self.assertTrue(result["source_bundle_attestation"]["source_before_quote_verified"])
+        self.assertEqual(result["source_bundle_attestation"]["source_age_seconds_at_quote"], 36000.0)
+        self.assertEqual(result["source_bundle_attestation"]["max_source_age_seconds"], 86400)
         self.assertNotIn("api_key", result["source_bundle_attestation"])
 
     def test_mixed_target_identity_is_rejected_before_quote(self):
@@ -169,6 +172,35 @@ class VerifiedSourceBundleAtTimeTests(unittest.TestCase):
             "capture_strikerapi_at_time_market_quote",
         ) as capture:
             with self.assertRaisesRegex(source_bundle.AtTimeSourceBundleError, "timestamps are not strictly ordered"):
+                self.call()
+        capture.assert_not_called()
+
+    def test_stale_verified_source_bundle_blocks_quote_before_network(self):
+        self.matches = {
+            "prior-match-001": {
+                "source_receipt": receipt(
+                    captured="2026-12-01T19:59:59Z",
+                    provider_updated="2026-12-01T19:55:00Z",
+                )
+            },
+            "prior-match-002": {
+                "source_receipt": receipt(
+                    captured="2026-12-01T19:59:58Z",
+                    provider_updated="2026-12-01T19:54:00Z",
+                )
+            },
+        }
+        self.validated = canonical({"matches": self.matches})
+        (self.bundle / "validated.json").write_bytes(self.validated)
+        self.digests["validated_projection_sha256"] = hashlib.sha256(self.validated).hexdigest()
+        with patch.object(
+            source_bundle,
+            "capture_strikerapi_at_time_market_quote",
+        ) as capture:
+            with self.assertRaisesRegex(
+                source_bundle.AtTimeSourceBundleError,
+                "24-hour freshness limit",
+            ):
                 self.call()
         capture.assert_not_called()
 

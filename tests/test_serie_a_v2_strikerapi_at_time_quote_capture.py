@@ -155,6 +155,17 @@ class AtTimeQuoteValidatorTests(unittest.TestCase):
         with self.assertRaisesRegex(AtTimeQuoteError, "does not postdate"):
             validate(source_archive_captured_at_utc="2026-12-02T15:00:00Z")
 
+    def test_source_archive_at_exact_24h_boundary_is_accepted(self):
+        result = validate(source_archive_captured_at_utc="2026-12-01T20:00:00Z")
+        self.assertEqual(
+            result["source_receipt"]["source_archive_captured_at_utc"],
+            "2026-12-01T20:00:00+00:00",
+        )
+
+    def test_source_archive_older_than_24h_is_rejected(self):
+        with self.assertRaisesRegex(AtTimeQuoteError, "24-hour freshness limit"):
+            validate(source_archive_captured_at_utc="2026-12-01T19:59:59Z")
+
     def test_at_time_capture_after_requested_time_is_rejected(self):
         response = base_response()
         response["data"]["books"][0]["at_time"]["captured_at"] = "2026-12-02T20:01:00Z"
@@ -401,7 +412,7 @@ class PrivateAtTimeCaptureTests(unittest.TestCase):
         )
         return lambda: next(values)
 
-    def capture(self, session=None):
+    def capture(self, session=None, source_captured=SOURCE_CAPTURED):
         session = session or FakeSession(self.response_body)
         return capture_strikerapi_at_time_market_quote(
             "740916",
@@ -411,7 +422,7 @@ class PrivateAtTimeCaptureTests(unittest.TestCase):
             expected_away_abbrev="ARS",
             source_archive_bytes=SOURCE_ARCHIVE,
             expected_source_archive_sha256=hashlib.sha256(SOURCE_ARCHIVE).hexdigest(),
-            source_archive_captured_at_utc=SOURCE_CAPTURED,
+            source_archive_captured_at_utc=source_captured,
             api_key="test-key-never-persist",
             private_dir=self.private_dir,
             session=session,
@@ -445,6 +456,13 @@ class PrivateAtTimeCaptureTests(unittest.TestCase):
         digests = verify_private_at_time_quote_bundle(bundle)
         self.assertEqual(digests["source_archive_sha256"], result["private_capture"]["source_archive_sha256"])
         self.assertEqual(digests["response_body_sha256"], result["private_capture"]["response_body_sha256"])
+
+    def test_stale_source_archive_is_rejected_before_network(self):
+        session = FakeSession(self.response_body)
+        with self.assertRaisesRegex(AtTimeQuoteError, "24-hour freshness limit"):
+            self.capture(session, source_captured="2026-12-01T19:59:59Z")
+        self.assertEqual(session.calls, [])
+        self.assertFalse(self.private_dir.exists())
 
     def test_wrong_prepared_url_is_rejected_and_bundle_removed(self):
         session = FakeSession(self.response_body, bad_url=True)
