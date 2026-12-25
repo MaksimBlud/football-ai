@@ -686,7 +686,7 @@ class FullCaptureBudgetTests(unittest.TestCase):
     def test_documented_line_movement_price_is_ten_credits_per_call(self):
         self.assertEqual(GET_LINE_MOVEMENT_CREDITS, 10)
 
-    def test_seven_fixture_source_discovery_and_quote_batch_fits_one_free_period(self):
+    def test_seven_fixture_discovery_source_and_quote_batch_fits_one_free_period(self):
         self.assertEqual(self.source_plan["fixture_count"], 7)
         self.assertEqual(self.source_plan["get_game_match_count"], 80)
         self.assertEqual(self.source_plan["total_credits"], 406)
@@ -699,6 +699,7 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["get_line_movement_calls"], 7)
         self.assertEqual(plan["get_line_movement_credits"], 70)
         self.assertEqual(plan["total_credits"], 478)
+        self.assertEqual(plan["schema_version"], 4)
         self.assertEqual(plan["months_needed"], 1)
         self.assertEqual([b["total_credits"] for b in plan["monthly_batches"]], [478])
         self.assertEqual(plan["monthly_batches"][0]["remaining_credits"], 22)
@@ -706,13 +707,23 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["monthly_batches"][0]["quote_calls"], 7)
         self.assertEqual(plan["source_capture_freshness_window_hours"], 24)
         self.assertTrue(plan["source_and_quote_batch_fits_one_free_period"])
-        self.assertTrue(plan["source_capture_completes_before_fixture_discovery"])
+        self.assertTrue(plan["target_fixture_discovery_completes_before_source_capture"])
+        self.assertTrue(plan["source_capture_requires_target_fixture_identity"])
         self.assertTrue(plan["source_capture_completes_before_quote_capture"])
+        self.assertNotIn("source_capture_completes_before_fixture_discovery", plan)
         self.assertFalse(plan["source_before_quote_runtime_verified"])
         self.assertFalse(plan["target_fixture_schedule_independently_verified"])
         self.assertFalse(plan["target_fixture_discovery_execution"])
         self.assertFalse(plan["provider_calls_performed"])
         self.assertFalse(plan["prospective_evaluation_gate_open"])
+
+    def test_preknown_fixture_ids_skip_discovery_but_keep_source_before_quote(self):
+        plan = plan_full_capture_budget(self.source_plan, 7)
+        self.assertFalse(plan["target_fixture_discovery_completes_before_source_capture"])
+        self.assertTrue(plan["source_capture_requires_target_fixture_identity"])
+        self.assertTrue(plan["target_fixture_ids_assumed_preknown_for_credit_math"])
+        self.assertTrue(plan["source_capture_completes_before_quote_capture"])
+        self.assertFalse(plan["source_before_quote_runtime_verified"])
 
     def test_eight_fixture_batch_is_rejected_when_quotes_would_cross_month_reset(self):
         source = synthetic_source_plan_for_fixture_count(8)
@@ -742,6 +753,8 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["monthly_batches"][0]["quote_calls"], 7)
         self.assertEqual(plan["monthly_batches"][0]["remaining_credits"], 14)
         self.assertTrue(plan["target_fixture_discovery_before_quote_capture"])
+        self.assertTrue(plan["target_fixture_discovery_completes_before_source_capture"])
+        self.assertTrue(plan["source_capture_requires_target_fixture_identity"])
 
     def test_target_fixture_discovery_requires_a_quote_cohort(self):
         with self.assertRaisesRegex(ValueError, "requires at least one target quote"):
@@ -778,6 +791,9 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["months_needed"], 0)
         self.assertEqual(plan["monthly_batches"], [])
         self.assertEqual(plan["status"], "NO_QUOTES_REQUIRED")
+        self.assertEqual(plan["schema_version"], 4)
+        self.assertFalse(plan["target_fixture_discovery_completes_before_source_capture"])
+        self.assertFalse(plan["source_capture_requires_target_fixture_identity"])
 
     def test_incomplete_catalog_cannot_claim_a_combined_minimum_budget(self):
         source = dict(self.source_plan)
