@@ -8,6 +8,8 @@ on:
       - research/v2-scheduled-fixture-outcome-blind-projection-20261224-run11
       - research/v2-scheduled-fixture-schema-allowlist-20261224-run11
       - research/v2-scheduled-fixture-schema-restack-20261225-run11
+      - research/v2-scheduled-fixture-schema-restack-20261225-run11
+      - research/v2-at-time-fixture-identity-projection-bridge-20261225-run11
     paths:
       - "serie_a_v2_strikerapi_credit_plan.py"
       - "tests/test_serie_a_v2_strikerapi_credit_plan.py"
