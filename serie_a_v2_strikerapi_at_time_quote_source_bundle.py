@@ -1,7 +1,9 @@
 """Bind the at-time 1X2 capture to a re-verified private StrikerAPI source bundle.
 
 This is a manual-only bridge. It does not call the provider by itself; the only
-network call is the explicit get_line_at_time call inside the low-level client.
+provider call is the explicit get_line_at_time request inside the low-level client.
+When explicitly invoked it also publishes a hash-only QUOTE_BUNDLE GitHub comment;
+no workflow invokes it and it never writes to Supabase.
 """
 from __future__ import annotations
 
