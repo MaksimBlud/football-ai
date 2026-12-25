@@ -9,6 +9,7 @@ on:
       - research/v2-at-time-credit-budget-integration-20261225-run11
       - research/v2-at-time-schedule-witness-binding-20261225-run11
       - research/v2-at-time-schedule-witness-clock-honesty-20261225-run11
+      - research/v2-at-time-quote-bundle-server-witness-20261225-run11
     paths:
       - "serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
@@ -27,6 +28,7 @@ on:
       - "tests/test_serie_a_v2_strikerapi_prequote_validator.py"
       - "tests/test_serie_a_v2_strikerapi_private_capture.py"
       - "research/MARKET_ANCHOR_V2_STRIKERAPI_CREDIT_PLAN.md"
+      - "tests/test_serie_a_v2_at_time_source_bundle_workflow_filters.py"
       - ".github/workflows/serie-a-v2-strikerapi-at-time-source-bundle-exact-head.yml"
   pull_request:
     branches:
@@ -36,6 +38,8 @@ on:
       - research/v2-at-time-fixture-identity-integration-20261225-run11
       - research/v2-at-time-credit-budget-integration-20261225-run11
       - research/v2-at-time-schedule-witness-binding-20261225-run11
+      - research/v2-at-time-schedule-witness-clock-honesty-20261225-run11
+      - research/v2-at-time-quote-bundle-server-witness-20261225-run11
     paths:
       - "serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
@@ -111,6 +115,7 @@ jobs:
           python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_at_time_quote_source_bundle.py" -v
           python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_credit_plan.py" -v
           python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_schedule_witness.py" -v
+          python -m unittest discover -s tests -p "test_serie_a_v2_at_time_source_bundle_workflow_filters.py" -v
 
       - name: Enforce frozen candidate and production artifact immutability
         env:

@@ -1,7 +1,9 @@
 """Bind the at-time 1X2 capture to a re-verified private StrikerAPI source bundle.
 
 This is a manual-only bridge. It does not call the provider by itself; the only
-network call is the explicit get_line_at_time call inside the low-level client.
+provider call is the explicit get_line_at_time request inside the low-level client.
+When explicitly invoked it also publishes a hash-only QUOTE_BUNDLE GitHub comment;
+no workflow invokes it and it never writes to Supabase.
 """
 from __future__ import annotations
 
@@ -16,9 +18,12 @@ from typing import Any, Mapping
 
 import serie_a_v2_strikerapi_target_quote_capture as source_capture
 from serie_a_v2_strikerapi_at_time_quote_capture import (
+    MAX_MANIFEST_BYTES,
     MAX_SOURCE_ARCHIVE_BYTES,
     MAX_SOURCE_AGE_SECONDS,
+    MAX_VALIDATED_PROJECTION_BYTES,
     capture_strikerapi_at_time_market_quote,
+    verify_private_at_time_quote_bundle,
 )
 from serie_a_v2_strikerapi_credit_plan import bind_at_time_quote_fixture_identity
 import serie_a_v2_strikerapi_schedule_witness as schedule_witness
@@ -412,6 +417,99 @@ def capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness
     attestation = result.get("source_bundle_attestation")
     if not isinstance(attestation, dict):
         raise AtTimeSourceBundleError("at-time capture lacks its source-bundle attestation")
+    private_capture = result.get("private_capture")
+    if not isinstance(private_capture, Mapping) or not private_capture.get("bundle_path"):
+        raise AtTimeSourceBundleError("at-time capture lacks its private quote bundle path")
+    quote_bundle_path = Path(str(private_capture["bundle_path"])).expanduser()
+    try:
+        quote_digests = verify_private_at_time_quote_bundle(quote_bundle_path)
+        quote_manifest_bytes = source_capture._read_regular_file(
+            quote_bundle_path / "manifest.json",
+            max_bytes=MAX_MANIFEST_BYTES,
+        )
+        quote_validated_bytes = source_capture._read_regular_file(
+            quote_bundle_path / "validated.json",
+            max_bytes=MAX_VALIDATED_PROJECTION_BYTES,
+        )
+        quote_manifest = json.loads(quote_manifest_bytes.decode("utf-8"))
+        quote_validated = json.loads(quote_validated_bytes.decode("utf-8"))
+    except Exception as exc:
+        raise AtTimeSourceBundleError(
+            "private at-time quote bundle failed exact re-verification after capture"
+        ) from exc
+    if (
+        not isinstance(quote_manifest, dict)
+        or not isinstance(quote_validated, dict)
+        or hashlib.sha256(quote_manifest_bytes).hexdigest() != quote_digests.get("manifest_sha256")
+        or hashlib.sha256(quote_validated_bytes).hexdigest() != quote_digests.get("validated_projection_sha256")
+    ):
+        raise AtTimeSourceBundleError("private quote bundle manifest/projection SHA-256 mismatch")
+    source_archive_sha = str(attestation.get("source_bundle_archive_sha256", "")).strip()
+    if (
+        str(quote_manifest.get("game_id", "")).strip() != fixture["game_id"]
+        or not _same_time(quote_manifest.get("target_kickoff_utc"), kickoff, "quote manifest kickoff")
+        or str(quote_manifest.get("source_archive_sha256", "")).strip() != source_archive_sha
+        or quote_digests.get("source_archive_sha256") != source_archive_sha
+        or str(quote_validated.get("game_id", "")).strip() != fixture["game_id"]
+        or not _same_time(quote_validated.get("target_kickoff_utc"), kickoff, "validated quote kickoff")
+        or quote_validated.get("books") != books
+    ):
+        raise AtTimeSourceBundleError("private quote bundle does not bind the exact source fixture and captured books")
+    identity_binding = quote_manifest.get("fixture_identity_binding")
+    identity_payload = identity_binding.get("fixture_identity_payload") if isinstance(identity_binding, Mapping) else None
+    if (
+        not isinstance(identity_payload, Mapping)
+        or str(identity_payload.get("game_id", "")).strip() != fixture["game_id"]
+        or str(identity_payload.get("home_team_id", "")).strip() != fixture["home_team_id"]
+        or str(identity_payload.get("away_team_id", "")).strip() != fixture["away_team_id"]
+        or not _same_time(identity_payload.get("kickoff_utc"), kickoff, "quote fixture identity kickoff")
+    ):
+        raise AtTimeSourceBundleError("private quote manifest fixture identity differs from the verified source fixture")
+    quote_source_receipt = quote_validated.get("source_receipt")
+    if (
+        not isinstance(quote_source_receipt, Mapping)
+        or quote_source_receipt.get("source_archive_sha256") != source_archive_sha
+        or quote_source_receipt.get("source_before_every_book_capture") is not True
+        or quote_validated.get("target_outcomes_read") is not False
+        or quote_validated.get("evaluation_gate_open") is not False
+        or quote_validated.get("eligible_for_frozen_prospective_cohort") is not False
+        or quote_validated.get("no_bet") is not True
+    ):
+        raise AtTimeSourceBundleError("private quote bundle violates the research-only source/evaluation contract")
+    quote_snapshots = [{"captured_at_utc": row["captured_at_utc"]} for row in books]
+    try:
+        quote_witness = schedule_witness.create_quote_bundle_witness(
+            github_session,
+            token=github_token,
+            repository=repository,
+            issue_number=issue_number,
+            expected_author=expected_author,
+            source_witness_comment_id=source_witness_comment_id,
+            source_manifest_sha256=digests["manifest_sha256"],
+            source_target_fixture=source_fixture,
+            schedule_witness_comment_id=schedule_witness_comment_id,
+            schedule_request_body=schedule_request_body,
+            schedule_response_body=schedule_response_body,
+            schedule_response_received_at_utc=schedule_response_received_at_utc,
+            target_game_id=fixture["game_id"],
+            quote_manifest_sha256=quote_digests["manifest_sha256"],
+            quote_source_archive_sha256=quote_digests["source_archive_sha256"],
+            quote_snapshots=quote_snapshots,
+            kickoff_utc=kickoff.isoformat(),
+        )
+    except Exception as exc:
+        raise AtTimeSourceBundleError(
+            "private quote bundle was retained, but its GitHub server-time witness failed; receipt remains evaluation-ineligible"
+        ) from exc
+    proof = quote_witness.get("proof") if isinstance(quote_witness, Mapping) else None
+    if (
+        not isinstance(proof, Mapping)
+        or proof.get("source_before_schedule_server_time_attested") is not True
+        or proof.get("schedule_before_quote_server_time_attested") is not True
+        or proof.get("quote_receipt_eligible_for_evaluation") is not False
+    ):
+        raise AtTimeSourceBundleError("quote bundle server-time proof is incomplete or evaluation eligibility changed")
+
     schedule_payload = verified_schedule_witness["payload"]
     attestation.update({
         "schedule_witness_authenticated": True,
@@ -426,6 +524,14 @@ def capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness
         "schedule_witness_precedes_all_quote_captures": True,
         "earliest_quote_captured_at_utc": min(captured_times).isoformat(),
         "latest_quote_captured_at_utc": max(captured_times).isoformat(),
+        "quote_witness_authenticated": True,
+        "quote_witness_comment_id": quote_witness["comment_id"],
+        "quote_witness_created_at_utc": quote_witness["created_at_utc"],
+        "quote_witness_payload_sha256": quote_witness["payload_sha256"],
+        "quote_bundle_manifest_sha256": quote_digests["manifest_sha256"],
+        "quote_bundle_source_archive_sha256": quote_digests["source_archive_sha256"],
+        "quote_bundle_server_time_attested": True,
+        "source_schedule_quote_order": dict(proof),
         "quote_receipt_eligible_for_evaluation": False,
         "target_outcomes_read": False,
     })
