@@ -96,7 +96,7 @@ The schedule-witnessed manual capture now completes the third server-time anchor
 
 1. Re-run verify_private_at_time_quote_bundle and recompute the exact quote manifest and validated-projection SHA-256 values.
 2. Check that the quote manifest source-archive SHA is the exact deterministic archive derived from the previously witnessed private source bundle, and that fixture IDs/kickoff match the source and outcome-blind schedule witnesses.
-3. Re-fetch the owner-authored source and schedule comments after capture; reject edits, wrong authors, wrong issues, changed payloads or mismatched comment IDs.
+3. Re-fetch the owner-authored source and schedule comments after capture and again after quote-comment publication; reject edits, wrong authors, wrong issues, changed payloads or mismatched comment IDs.
 4. Publish a QUOTE_BUNDLE comment containing only the quote manifest SHA, source-archive SHA, source/schedule witness IDs and payload digests, and public fixture identity. No prices, source statistics, raw response bytes, API keys or target outcomes are posted.
 5. Re-fetch the quote comment, verify it is unedited and owner-authored, then prove:
    source witness server time < schedule witness server time < every provider at_time.captured_at <= quote witness server time < kickoff.
