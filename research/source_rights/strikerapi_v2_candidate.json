@@ -263,7 +263,18 @@
     "documented_2026_27_match_count_as_of_2026_12_23": 160,
     "documented_2026_27_event_count_as_of_2026_12_23": 14775,
     "documented_2025_26_match_count_as_of_2026_12_23": 380,
-    "documented_2025_26_event_count_as_of_2026_12_23": 29262
+    "documented_2025_26_event_count_as_of_2026_12_23": 29262,
+    "latest_public_page_snapshot_2026_12_25": {
+      "page_updated_date": "2026-12-25",
+      "serie_a_2026_27_matches": 160,
+      "serie_a_2026_27_events": 14775,
+      "serie_a_2025_26_matches": 380,
+      "serie_a_2025_26_events": 29262,
+      "free_plan_history_scope": "latest_two_seasons",
+      "monthly_free_credits": 500,
+      "source": "https://strikerapi.com/serie-a",
+      "evidence_type": "public_page_only_not_api_response"
+    }
   },
   "feature_mapping": {
     "points": {
@@ -405,7 +416,22 @@
     "strict_point_in_time_odds_require_nonnull_captured_at": true,
     "strict_point_in_time_odds_require_minutes_before_scheduled_start_gt_zero": true,
     "null_captured_at_means_post_game_loaded_price_with_unknown_capture_time": true,
-    "correction_log_is_not_a_complete_revision_history": true
+    "correction_log_is_not_a_complete_revision_history": true,
+    "provider_game_updated_at_field_present": true,
+    "provider_game_updated_at_semantics_documented": false,
+    "provider_team_stats_yellow_cards_field_documented": true,
+    "provider_team_stats_red_cards_in_example": true,
+    "provider_team_stats_red_cards_field_documented": false,
+    "provider_game_revisions_team_id_filter_documented": false,
+    "provider_game_revisions_request_scopes_documented": [
+      "game_id_final_score_or_status",
+      "since_cross_game_revisions",
+      "player_id_one_player_counting_stats"
+    ],
+    "provider_game_revisions_response_has_team_scope_stat_changes": true,
+    "provider_team_stat_revision_retrieval_contract_verified": false,
+    "provider_data_timing_guide_mentions_team_counting_stat_changes": true,
+    "provider_team_revision_documentation_gap": true
   },
   "license": {
     "terms_explicitly_allow_research": true,
@@ -450,7 +476,8 @@
     "The Usage Rights page explicitly permits storing pulled data, deriving values, internal research, backtesting and training own models on every plan. Raw data dataset/feed/API redistribution and raw/bulk odds export remain prohibited; no league marks or official affiliation are granted.",
     "get_game documents team_stats yellow_cards and shows red_cards in its example, but red_cards is not enumerated in the documented response-field list. get_events exposes type as a generic string without a documented card enum. Second-yellow counting and equivalence to frozen HY/HR remain unverified.",
     "No account, key, API request, download, free-credit use, private archive, feature calculation, inference, training, odds use, Supabase write or target-outcome read occurred in the 2026-12-23 review.",
-    "OpenAPI checked 2026-12-23: get_game_revisions response schema includes stat_changes[] with scope enum player/team, stat, old_value, new_value, seen_at and changed_between_loads. Request documentation only explains player_id for player stats; no team_id filter or team-scope example is published. Do not treat schema presence as proof of retrievable or complete team-stat revisions."
+    "OpenAPI checked 2026-12-23: get_game_revisions response schema includes stat_changes[] with scope enum player/team, stat, old_value, new_value, seen_at and changed_between_loads. Request documentation only explains player_id for player stats; no team_id filter or team-scope example is published. Do not treat schema presence as proof of retrievable or complete team-stat revisions.",
+    "2026-12-25 public docs review: get_game shows red_cards in the example but does not enumerate it in the team_stats response-field list; game.updated_at is not documented as first-observed time. get_game_revisions has team-scope stat_changes in the response schema but no documented team_id request filter, while the timing guide says team counting-stat changes are recorded. Keep card features and team-stat revision retrieval on HOLD."
   ],
   "operator": "OWSH Unlimited LLC (New York LLC), operator of StrikerAPI",
   "terms": {
@@ -500,5 +527,26 @@
       }
     ],
     "no_provider_request_or_download_performed": true
+  },
+  "latest_public_doc_review_date_utc": "2026-12-25",
+  "provider_doc_review_2026_12_25": {
+    "reviewed_at_utc_date": "2026-12-25",
+    "serie_a_page_updated_date": "2026-12-25",
+    "get_game_page_reviewed": true,
+    "get_game_game_updated_at_field_present": true,
+    "get_game_updated_at_first_observed_semantics_documented": false,
+    "team_stats_yellow_cards_field_documented": true,
+    "team_stats_red_cards_present_in_example": true,
+    "team_stats_red_cards_field_documented": false,
+    "get_game_revisions_page_reviewed": true,
+    "get_game_revisions_team_id_filter_documented": false,
+    "get_game_revisions_team_scope_response_schema_present": true,
+    "get_game_revisions_team_scope_retrieval_contract_documented": false,
+    "data_timing_guide_mentions_team_counting_stat_changes": true,
+    "team_revision_docs_have_unresolved_retrieval_gap": true,
+    "decision": "HOLD_CARD_SEMANTICS_AND_TEAM_REVISION_RETRIEVAL_UNVERIFIED",
+    "provider_calls_performed": 0,
+    "free_credits_spent": 0,
+    "target_outcomes_read": false
   }
 }
