@@ -215,3 +215,22 @@ The same log records a 3 December correction affecting about 1.4 million histori
 **V2 consequence:** keep raw source responses private, hash exact bytes at receipt, preserve the project-side capture time and immutable source artifact, and require source artifact/workflow completion before the saved project market quote. Do not treat the provider's current record as a complete revision history, and do not use its odds payload as the project's `active_lambda=0` market anchor. The published [usage rights](https://strikerapi.com/docs/usage-rights) permit internal storage, research, backtesting and training on the Free plan, but that permission does not establish per-fixture completeness, card semantics, provider first-observed times, or source-before-quote runtime proof.
 
 No API request, key use, download, credit spend, Supabase operation, feature calculation, inference, training, or target-outcome read occurred for this review. The existing HOLD decision and all frozen V2 invariants remain unchanged.
+
+
+## 25 December 2026 — current get_game and revision-contract review (public docs only)
+
+The official Serie A page now says **Data updated Dec 25, 2026**. It still lists 160 matches / 14,775 events for 2026-27 and 380 matches / 29,262 events for 2025-26; the free plan still covers those latest two seasons and provides 500 credits per month. This is a refreshed public-page snapshot, not an API response, per-fixture completeness result, or authorization to capture.
+
+The current [get_game documentation](https://strikerapi.com/docs/get-game) was re-read. Its example includes `game.updated_at` and team-level `yellow_cards` and `red_cards`, but the documented team-stat response-field list enumerates `yellow_cards` and does not enumerate `red_cards`. The documentation does not define `game.updated_at` as a provider first-observed/publication timestamp. Therefore:
+- keep `yellow_cards` as a documented candidate field, but do not claim exact parity with the frozen source;
+- keep `red_cards` unverified even though it appears in the example payload;
+- do not use `game.updated_at` as proof of first publication or source-before-quote timing;
+- keep all four original card-derived V2 features blocked and preserve the frozen median-imputation behavior.
+
+The current [get_game_revisions page](https://strikerapi.com/docs/get-game-revisions) and [OpenAPI operation](https://mcp.strikerapi.com/openapi.json) were also checked. The request contract documents `game_id` for one game's final-score/status revisions, `since` for revisions across games, and `player_id` for one player's changed counting stats. It exposes no `team_id` request filter. The response schema nevertheless includes `stat_changes[].scope = player|team` and a team label. Separately, the [data-timing guide](https://strikerapi.com/docs/timing-and-rights) says changes to player and team counting stats are recorded after a game ends. These pages do not explain how a caller retrieves team-scope changes or how to bind them to a particular game. Treat this as a documentation/retrieval-contract gap, not as a usable team-stat revision feed.
+
+The revision log began in December 2026; `revised_at` / `seen_at` mean when StrikerAPI observed a change between its loads, not when the league made the correction. It is not a complete historical revision log. No live call was made to test the ambiguous team-scope path.
+
+**Decision remains HOLD.** No account/key, API call, free-credit use, download, source capture, feature calculation, inference, training, odds use, Supabase write/DDL, target-outcome read, or model change occurred. No feature, weight, median, scaler, lambda, production artifact, or evaluation gate was changed.
+
+Official references checked 2026-12-25: [Serie A coverage](https://strikerapi.com/serie-a), [get_game](https://strikerapi.com/docs/get-game), [get_game_revisions](https://strikerapi.com/docs/get-game-revisions), [OpenAPI](https://mcp.strikerapi.com/openapi.json), [data timing and rights](https://strikerapi.com/docs/timing-and-rights).
