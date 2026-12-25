@@ -9378,3 +9378,52 @@ All three exact-head checks succeeded; the frozen candidate and production artif
 Football-Data's current [data page](https://football-data.co.uk/data) and [fair-use page](https://football-data.co.uk/contact.php) still limit free use to private/personal or academic research and light automated access (at most twice weekly), excluding commercial/AI training projects using bots/scrapers. The daily main-branch source-capture workflow remains a rights blocker until the owner applies the existing default-deny root hold or obtains appropriate permission. No schedule was changed. StrikerAPI usage rights permit storage, research, training and derived commercial apps on any plan while the account remains open, but raw/bulk odds-feed redistribution remains prohibited.
 
 No Supabase write/DDL, paid The Odds API call, StrikerAPI request/credit spend, target-outcome read, production `.pkl` change, frozen feature/weight/lambda change, bet, promotion, cron change, main mutation, merge or other-agent setting change occurred in this run.
+
+
+## 2026-12-25 15:00 UTC — schedule-witness clock honesty and fresh read-only audit
+
+Fresh `main` remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; no main mutation or merge occurred.
+
+### New schedule-witness evidence correction
+
+[PR #1285](https://github.com/MaksimBlud/football-ai/pull/1285) is a Draft child of #1284, base SHA `3cc485ccfdd2d6b3054a3322e0b0105fd2cf6262`, final exact HEAD `a84ae11072837efff72d8c284ac1c2b68b130bdd`.
+
+Review of #1284 found that `response_received_at_utc` was supplied by the caller but described as part of a server-time ordering claim. That timestamp is not independently authenticated. #1285 labels it `client_observed_at_utc`, explicitly sets `client_observation_is_server_attested=false`, and uses the owner-authored, unedited GitHub comment `created_at` as the trusted server-time bound. The scheduled fixture is re-projected at that GitHub timestamp; a client-supplied earlier clock cannot keep an already-started fixture eligible. The evidence now states the narrower claim accurately: source witness server time < schedule witness server time < provider quote capture < quote witness server time < kickoff. It does not claim that the original HTTP response was first fetched after the source witness.
+
+Final exact-head CI on `a84ae11072837efff72d8c284ac1c2b68b130bdd`:
+- Push offline validation [#51803244288](https://github.com/MaksimBlud/football-ai/actions/runs/51803244288) — SUCCESS.
+- Push exact-head [#51803244423](https://github.com/MaksimBlud/football-ai/actions/runs/51803244423) — SUCCESS.
+- PR exact-head [#51803250891](https://github.com/MaksimBlud/football-ai/actions/runs/51803250891) — SUCCESS.
+- PR offline validation [#51803250902](https://github.com/MaksimBlud/football-ai/actions/runs/51803250902) — SUCCESS.
+
+Each job checked the exact SHA and ran the same 313 offline tests (22 + 24 + 71 + 29 + 41 + 11 + 100 + 15); frozen candidate and production artifact immutability guards passed. An initial run exposed two test expectation mismatches; those were corrected before the final exact-head runs. No live StrikerAPI request or credit spend occurred. #1285 remains Draft and must not be merged independently from #1284/#1283 and their parents.
+
+### Fresh main workflow and source-order audit
+
+The current main file `serie_a_v2_forward_capture.py` still reads saved quotes before discovering and authenticating the source archive. The source-first repair remains [PR #1188](https://github.com/MaksimBlud/football-ai/pull/1188), Draft and stacked on #1120 → #1119; it is not in main. The last confirmed Original Forward main run remains [#51616318761](https://github.com/MaksimBlud/football-ai/actions/runs/51616318761), 2026-12-24 15:36 UTC; no newer Original Forward run appeared in the inspected main workflow-run list. Current-Form source capture [#51786640649](https://github.com/MaksimBlud/football-ai/actions/runs/51786640649) produced 160 prior-day 2026/27 rows, 3,800 historical rows, 11 CSVs and artifact digest `ac57f23454315524a8ca03a347b41415c7fc38b4e12a81d64bbfdf3ef3b00961`. Current-Form Forward [#51786749916](https://github.com/MaksimBlud/football-ai/actions/runs/51786749916) re-verified the source archive but saw 0 saved quotes and captured 0 shadow forecasts. No target outcomes were read.
+
+### Fresh Supabase pre-match-only audit
+
+A read-only `public.odds_snapshots` aggregate at the current run's fixed UTC audit clock returned 3,966 total rows; 3,915 strict source-before-quote rows across 327 events; latest strict snapshot 2026-10-13 14:48:53 UTC; zero strict rows in the last seven days; zero future strict rows/events. The query selected no score, result, settlement or target-outcome fields.
+
+A separate metadata-only grouping of `public.matches` returned 3,960 EPL rows from 2016-08-13 through 2026-12-21 and no Serie A rows in that table. No outcome columns were queried.
+
+The all-schema inventory found a critical public-schema RLS advisory for `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. Owner review SQL (NOT executed):
+
+```sql
+ALTER TABLE "public"."teams" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."predictions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."match_statistics" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."league_prediction_ledger" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."epl_ai_market_pair_ledger" ENABLE ROW LEVEL SECURITY;
+```
+
+Enabling RLS without appropriate policies will block existing client access; determine the required policies before any DDL. No Supabase write or DDL was performed.
+
+### Frozen V2 and rights status
+
+The original candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 frozen features, 3,799 training rows through 2026-06-30, `active_lambda=0`, `shadow_residual_lambda=1`, stability gate FAILED, automatic promotion disabled. The prospective 30-primary-completed-event outcome-read gate remains CLOSED; no Brier/LogLoss evaluation or 2026/27 target-outcome read occurred.
+
+Official StrikerAPI docs checked 2026-12-25 list 500 free credits/month, `list_games` at 2 credits and `get_line_at_time` at 5 credits; no request or credit was used. Football-Data's fair-use page still limits free automated use to light personal/academic research (at most twice weekly) and excludes automated commercial/AI training projects; the existing daily source workflow remains a rights blocker pending owner review. No cron, paid provider, other agent, production artifact, frozen contract, main branch or Supabase setting was changed.
+
+PR #1119 remains open, non-Draft, mergeable, and has eight successful PR workflows plus one successful push workflow on exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`; HUMAN-MERGE only. PRs #657, #659 and #660 remain merged and were not duplicated.
