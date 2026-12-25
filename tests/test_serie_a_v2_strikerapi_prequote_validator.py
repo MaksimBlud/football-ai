@@ -732,3 +732,41 @@ class StrikerApiPrequoteBatchValidatorTests(unittest.TestCase):
 
 
 
+
+
+class StrikerApiHistoryAdapterIntegrationTests(unittest.TestCase):
+    def test_exact_prequote_validator_projection_flows_into_original_history_adapter(self):
+        from serie_a_v2_strikerapi_history_adapter import build_strikerapi_history_frame
+
+        raw = json.dumps(
+            valid_payload(), sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+        quote_time = datetime(2026, 12, 2, 11, 0, tzinfo=UTC)
+        target_kickoff = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
+        validated = validate_strikerapi_prequote_snapshot(
+            raw,
+            expected_sha256=hashlib.sha256(raw).hexdigest(),
+            captured_at_utc=datetime(2026, 12, 2, 10, 0, tzinfo=UTC),
+            quote_time_utc=quote_time,
+            target_kickoff_utc=target_kickoff,
+            expected_game_id="740916",
+            expected_season=2026,
+            expected_match_date="2026-12-01",
+            expected_stage="Regular Season",
+            expected_competition="Italian Serie A",
+            request_league="seriea",
+            expected_home_team_id="382",
+            expected_away_team_id="359",
+        )
+        frame = build_strikerapi_history_frame(
+            [validated],
+            team_names_by_id={"382": "Home FC", "359": "Away FC"},
+            quote_time_utc=quote_time,
+            target_kickoff_utc=target_kickoff,
+        )
+        row = frame.iloc[0]
+        self.assertEqual(row["_v2_raw_response_sha256"], hashlib.sha256(raw).hexdigest())
+        self.assertEqual((row["HomeTeam"], row["AwayTeam"]), ("Home FC", "Away FC"))
+        self.assertEqual((row["FTHG"], row["FTAG"], row["FTR"]), (2, 1, "H"))
+        self.assertEqual((row["HC"], row["AC"]), (6, 4))
+        self.assertTrue(all(row[field] is None for field in ("HY", "AY", "HR", "AR")))
