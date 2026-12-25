@@ -496,6 +496,66 @@ class ScheduleWitnessTests(unittest.TestCase):
 
     def test_witnessed_capture_uses_projected_fixture_and_marks_receipt_ineligible(self):
         github, fixture, receipt, digests, fake_result = self._capture_wrapper_setup()
+        source_archive_sha = "d" * 64
+        fake_result["private_capture"]["bundle_path"] = "/private/quote"
+        fake_result["source_bundle_attestation"] = {
+            "source_bundle_archive_sha256": source_archive_sha,
+        }
+        books = fake_result["books"]
+        manifest = {
+            "game_id": "740916",
+            "target_kickoff_utc": KICKOFF,
+            "source_archive_sha256": source_archive_sha,
+            "fixture_identity_binding": {
+                "fixture_identity_payload": {
+                    "game_id": "740916",
+                    "home_team_id": "MNC-ID",
+                    "away_team_id": "ARS-ID",
+                    "kickoff_utc": KICKOFF,
+                },
+            },
+        }
+        validated = {
+            "game_id": "740916",
+            "target_kickoff_utc": KICKOFF,
+            "books": books,
+            "source_receipt": {
+                "source_archive_sha256": source_archive_sha,
+                "source_before_every_book_capture": True,
+            },
+            "target_outcomes_read": False,
+            "evaluation_gate_open": False,
+            "eligible_for_frozen_prospective_cohort": False,
+            "no_bet": True,
+        }
+        manifest_bytes = json.dumps(
+            manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        ).encode("utf-8")
+        validated_bytes = json.dumps(
+            validated, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        ).encode("utf-8")
+        quote_digests = {
+            "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+            "validated_projection_sha256": hashlib.sha256(validated_bytes).hexdigest(),
+            "source_archive_sha256": source_archive_sha,
+        }
+        quote_witness_result = {
+            "comment_id": 12,
+            "created_at_utc": "2026-12-02T19:10:00+00:00",
+            "payload_sha256": "e" * 64,
+            "proof": {
+                "source_before_schedule_server_time_attested": True,
+                "schedule_before_quote_server_time_attested": True,
+                "quote_receipt_eligible_for_evaluation": False,
+            },
+        }
+
+        def read_quote_file(path, *, max_bytes):
+            return {
+                "manifest.json": manifest_bytes,
+                "validated.json": validated_bytes,
+            }[Path(path).name]
+
         with tempfile.TemporaryDirectory() as temp:
             bundle = Path(temp) / "source"
             destination = Path(temp) / "quotes"
@@ -504,6 +564,9 @@ class ScheduleWitnessTests(unittest.TestCase):
                 patch.object(source_bundle.source_capture, "_load_verified_source_receipt", return_value=(receipt, digests)),
                 patch.object(source_bundle.source_capture, "_target_fixture_from_source", return_value=fixture),
                 patch.object(source_bundle, "capture_strikerapi_at_time_from_verified_source_bundle", return_value=fake_result) as capture,
+                patch.object(source_bundle, "verify_private_at_time_quote_bundle", return_value=quote_digests) as verify_quote,
+                patch.object(source_bundle.source_capture, "_read_regular_file", side_effect=read_quote_file),
+                patch.object(source_bundle.schedule_witness, "create_quote_bundle_witness", return_value=quote_witness_result) as create_quote_witness,
             ):
                 result = source_bundle.capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness(
                     bundle, "prior-match-001",
@@ -521,12 +584,20 @@ class ScheduleWitnessTests(unittest.TestCase):
                     private_dir=destination,
                     session=object(),
                 )
-            args, kwargs = capture.call_args
+            _, kwargs = capture.call_args
             self.assertEqual(kwargs["scheduled_fixture"]["home_team_abbrev"], "MNC")
             self.assertEqual(kwargs["scheduled_fixture"]["away_team_abbrev"], "ARS")
+            verify_quote.assert_called_once_with(Path("/private/quote"))
+            create_quote_witness.assert_called_once()
+            quote_kwargs = create_quote_witness.call_args.kwargs
+            self.assertEqual(quote_kwargs["quote_manifest_sha256"], quote_digests["manifest_sha256"])
+            self.assertEqual(quote_kwargs["quote_source_archive_sha256"], source_archive_sha)
+            self.assertEqual(quote_kwargs["quote_snapshots"], [{"captured_at_utc": books[0]["captured_at_utc"]}])
             self.assertTrue(result["source_bundle_attestation"]["schedule_witness_authenticated"])
             self.assertTrue(result["source_bundle_attestation"]["schedule_witness_precedes_all_quote_captures"])
-            self.assertEqual(result["source_bundle_attestation"]["schedule_witness_comment_id"], 11)
+            self.assertTrue(result["source_bundle_attestation"]["quote_witness_authenticated"])
+            self.assertTrue(result["source_bundle_attestation"]["quote_bundle_server_time_attested"])
+            self.assertEqual(result["source_bundle_attestation"]["quote_witness_comment_id"], 12)
             self.assertFalse(result["source_bundle_attestation"]["quote_receipt_eligible_for_evaluation"])
 
     def test_quote_capture_not_after_schedule_witness_is_rejected(self):
