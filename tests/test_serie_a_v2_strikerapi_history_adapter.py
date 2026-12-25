@@ -21,6 +21,8 @@ def snapshot(
     *,
     match_date="2026-12-01",
     starts_at="2026-12-01T18:00:00Z",
+    stage="Regular Season",
+    competition="Italian Serie A",
     home_id="A",
     away_id="B",
     home_goals=2,
@@ -50,6 +52,8 @@ def snapshot(
             "game_id": game_id,
             "date": match_date,
             "starts_at_utc": starts_at,
+            "stage": stage,
+            "competition": competition,
             "home_team_id": home_id,
             "away_team_id": away_id,
             "home_team_name": home_name or NAMES.get(home_id, f"Provider {home_id}"),
@@ -129,6 +133,36 @@ def test_invalid_receipt_or_chronology_fails_closed(receipt_change, message):
             quote_time_utc=QUOTE,
             target_kickoff_utc=KICKOFF,
         )
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("stage", "Cup", "match.stage"),
+        ("stage", None, "match.stage"),
+        ("competition", "English Premier League", "match.competition"),
+        ("competition", "", "match.competition"),
+    ],
+)
+def test_adapter_rechecks_serie_a_regular_season_scope(field, value, message):
+    item = snapshot(**{field: value})
+    with pytest.raises(StrikerApiHistoryAdapterError, match=message):
+        build_strikerapi_history_frame(
+            [item],
+            team_names_by_id=NAMES,
+            quote_time_utc=QUOTE,
+            target_kickoff_utc=KICKOFF,
+        )
+
+
+def test_adapter_accepts_case_insensitive_provider_stage_and_competition():
+    frame = build_strikerapi_history_frame(
+        [snapshot(stage="regular season", competition="italian serie a")],
+        team_names_by_id=NAMES,
+        quote_time_utc=QUOTE,
+        target_kickoff_utc=KICKOFF,
+    )
+    assert len(frame) == 1
 
 
 def test_same_day_prior_kickoff_is_still_excluded_by_date_only_contract():
