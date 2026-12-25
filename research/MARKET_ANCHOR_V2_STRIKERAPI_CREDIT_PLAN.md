@@ -130,3 +130,11 @@ For the official Lega Serie A 2026/27 Matchday 17 schedule (10 fixtures, 2–3 J
 The 2026-12-24 current-form source artifact (ID 17769705489, created 12:51:00 UTC) is too old for that future common window and must not be reused for Matchday 17. This is a scheduling calculation only: no StrikerAPI request was made, no quote was captured, no source SHA was re-attested for this future cohort, and no target outcome was read. StrikerAPI quote receipts still do **not** replace the original project-saved de-vigged market (active_lambda=0).
 
 Sources: [Lega Serie A official fixtures](https://en.legaseriea.it/serie-a/fixtures-results); [StrikerAPI line-movement documentation](https://strikerapi.com/docs/get-line-movement).
+
+
+## 2026-12-25 — change-feed endpoints do not replace frozen match-level source
+
+- Re-read the current official [get_changes_since documentation](https://strikerapi.com/docs/get-changes-since). It costs 1 credit and supports `scope=watchlist|league` plus event types including `final` and `correction`. Its documented example includes final home/away scores, and its response is a change-event feed rather than the complete per-match `team_stats` projection required by the frozen V2 history builder.
+- A league-wide change-feed poll could expose final scores or corrections for prospective target events before the 30-primary-completed-event evaluation gate. It is therefore not included in the V2 capture plan. A watchlist restricted to historical feature-input matches might be useful for a separate correction audit, but that restriction and its completeness are not yet proven.
+- The official [get_game_revisions documentation](https://strikerapi.com/docs/get-game-revisions) costs 2 credits and returns final-score/status revisions; its log began in December 2026 and explicitly does not contain earlier corrections. It cannot certify that all goals/corners/card statistics in an old source bundle remained unchanged.
+- These endpoints therefore do not replace the exact `get_game` match-level source rows and do not justify reducing the current synthetic 478-credit seven-fixture batch. No change-feed or revision request, API key use, credit spend, target-outcome read or database operation occurred.
