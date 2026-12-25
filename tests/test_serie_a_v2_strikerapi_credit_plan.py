@@ -951,6 +951,35 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertFalse(plan["target_outcomes_read"])
         self.assertFalse(plan["prospective_evaluation_gate_open"])
 
+    def test_thirty_event_at_time_cohort_fits_four_free_periods_with_8_8_8_6_split(self):
+        source_plans = [
+            synthetic_source_plan_for_fixture_count(8),
+            synthetic_source_plan_for_fixture_count(8),
+            synthetic_source_plan_for_fixture_count(8),
+            synthetic_source_plan_for_fixture_count(6),
+        ]
+        self.assertEqual([source["total_credits"] for source in source_plans], [456, 456, 456, 356])
+        plan = plan_at_time_cohort_capture_budget(
+            source_plans, target_fixture_discovery_calls_per_batch=1
+        )
+        self.assertEqual(plan["target_event_count"], 30)
+        self.assertEqual(plan["batch_count"], 4)
+        self.assertEqual(plan["months_needed"], 4)
+        self.assertEqual(
+            [month["total_credits"] for month in plan["monthly_batches"]],
+            [498, 498, 498, 388],
+        )
+        self.assertEqual(
+            [month["target_events"] for month in plan["monthly_batches"]],
+            [8, 8, 8, 6],
+        )
+        self.assertEqual(plan["total_credits"], 1882)
+        self.assertTrue(all(month["total_credits"] <= 500 for month in plan["monthly_batches"]))
+        self.assertFalse(plan["provider_calls_performed"])
+        self.assertFalse(plan["target_outcomes_read"])
+        self.assertFalse(plan["prospective_evaluation_gate_open"])
+
+
     def test_empty_at_time_cohort_is_a_no_op(self):
         plan = plan_at_time_cohort_capture_budget([])
         self.assertEqual(plan["target_event_count"], 0)
