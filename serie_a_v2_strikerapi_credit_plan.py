@@ -992,6 +992,66 @@ def plan_at_time_capture_budget(
     return plan
 
 
+def plan_at_time_cohort_capture_budget(
+    source_plans: Sequence[Mapping[str, Any]],
+    *,
+    target_fixture_discovery_calls_per_batch: int = 1,
+    list_games_credits: int = LIST_GAMES_CREDITS,
+) -> dict[str, Any]:
+    """Pack independent source-first batches using 5-credit at-time quote calls.
+
+    This is the cohort counterpart to plan_at_time_capture_budget. It preserves
+    each batch's source freshness and monthly boundary, but labels the quote
+    endpoint explicitly so movement-feed costs cannot leak into the at-time plan.
+    The function is arithmetic only and never calls a provider.
+    """
+    plan = plan_cohort_capture_budget(
+        source_plans,
+        target_fixture_discovery_calls_per_batch=target_fixture_discovery_calls_per_batch,
+        get_line_movement_credits=GET_LINE_AT_TIME_CREDITS,
+        list_games_credits=list_games_credits,
+    )
+    plan["quote_endpoint"] = "get_line_at_time"
+    plan["quote_method"] = "POST"
+    plan["quote_api_path"] = "/v1/get_line_at_time"
+    plan["quote_credits_per_call"] = GET_LINE_AT_TIME_CREDITS
+    plan["get_line_at_time_calls"] = plan["target_event_count"]
+    plan["get_line_at_time_credits"] = sum(
+        month["quote_credits"] for month in plan.get("monthly_batches", [])
+    )
+    plan["get_line_movement_calls"] = 0
+    plan["get_line_movement_credits"] = 0
+    plan["quote_receipt_eligible_for_evaluation"] = False
+    plan["quote_receipts_are_market_anchor"] = False
+    plan["market_anchor"] = "existing project-saved de-vigged market; active_lambda=0"
+    plan["shadow_lambda"] = 1.0
+    for batch in plan.get("batch_plans", []):
+        if not isinstance(batch, dict):
+            continue
+        batch["quote_endpoint"] = "get_line_at_time"
+        batch["quote_method"] = "POST"
+        batch["quote_api_path"] = "/v1/get_line_at_time"
+        batch["quote_credits_per_call"] = GET_LINE_AT_TIME_CREDITS
+        batch["get_line_at_time_calls"] = batch["fixture_count"]
+        batch["get_line_at_time_credits"] = batch["get_line_movement_credits"]
+        batch["get_line_movement_calls"] = 0
+        batch["get_line_movement_credits"] = 0
+        batch["quote_receipt_eligible_for_evaluation"] = False
+        batch["quote_receipts_are_market_anchor"] = False
+        for month in batch.get("monthly_batches", []):
+            if isinstance(month, dict):
+                month["quote_endpoint"] = "get_line_at_time"
+    for month in plan.get("monthly_batches", []):
+        if not isinstance(month, dict):
+            continue
+        month["quote_endpoint"] = "get_line_at_time"
+        month["get_line_at_time_calls"] = month["quote_calls"]
+        month["get_line_at_time_credits"] = month["quote_credits"]
+        month["get_line_movement_calls"] = 0
+        month["get_line_movement_credits"] = 0
+    return plan
+
+
 
 def bind_at_time_quote_fixture_identity(
     source_fixture: Mapping[str, Any],
