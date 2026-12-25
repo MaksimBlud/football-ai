@@ -153,18 +153,28 @@ def schedule_comment(*, created_at=SCHEDULE_CREATED, payload=None):
     }
 
 
-def quote_witness(source=None, *, created_at="2026-12-02T19:10:00Z"):
+def quote_witness(source=None, schedule=None, *, created_at="2026-12-02T19:10:00Z"):
     source = source or verified_source()
-    payload = {
-        "schema_version": witness.SOURCE_WITNESS_SCHEMA,
-        "kind": "QUOTE_BUNDLE",
-        "repository": REPOSITORY,
-        "issue_number": ISSUE,
-        "bundle_manifest_sha256": "c" * 64,
-        "target_fixture": SOURCE_FIXTURE,
-        "source_witness_comment_id": source["comment_id"],
-        "source_witness_payload_sha256": source["payload_sha256"],
-    }
+    schedule = schedule or witness.verify_schedule_witness_comment(
+        schedule_comment(),
+        request_body(),
+        response_body(),
+        target_game_id="740916",
+        response_received_at_utc=RESPONSE_RECEIVED,
+        source_witness=source,
+        repository=REPOSITORY,
+        issue_number=ISSUE,
+        expected_author=AUTHOR,
+    )
+    payload = witness.build_quote_witness_payload(
+        source_witness=source,
+        schedule_witness=schedule,
+        quote_manifest_sha256="c" * 64,
+        quote_source_archive_sha256="d" * 64,
+        target_fixture=SOURCE_FIXTURE,
+        repository=REPOSITORY,
+        issue_number=ISSUE,
+    )
     return {
         "comment_id": 12,
         "created_at_utc": created_at,
@@ -404,7 +414,7 @@ class ScheduleWitnessTests(unittest.TestCase):
 
     def test_source_schedule_quote_order_passes_only_when_quote_capture_follows_schedule(self):
         schedule = self.verify_schedule()
-        quote = quote_witness(self.source)
+        quote = quote_witness(self.source, schedule=schedule)
         result = witness.verify_source_schedule_quote_order(
             self.source,
             schedule,
@@ -550,6 +560,130 @@ class ScheduleWitnessTests(unittest.TestCase):
                         session=object(),
                     )
             capture.assert_called_once()
+
+
+class QuoteBundleWitnessTests(unittest.TestCase):
+    def setUp(self):
+        self.source = verified_source()
+        self.schedule = witness.verify_schedule_witness_comment(
+            schedule_comment(),
+            request_body(),
+            response_body(),
+            target_game_id="740916",
+            response_received_at_utc=RESPONSE_RECEIVED,
+            source_witness=self.source,
+            repository=REPOSITORY,
+            issue_number=ISSUE,
+            expected_author=AUTHOR,
+        )
+
+    def create(self, *, server_time="2026-12-02T19:10:00Z", snapshots=None):
+        session = FakeGitHubSession(
+            [source_comment(), schedule_comment()],
+            new_comment_time=server_time,
+        )
+        result = witness.create_quote_bundle_witness(
+            session,
+            token="test-token",
+            repository=REPOSITORY,
+            issue_number=ISSUE,
+            expected_author=AUTHOR,
+            source_witness_comment_id=10,
+            source_manifest_sha256=MANIFEST_SHA,
+            source_target_fixture=SOURCE_FIXTURE,
+            schedule_witness_comment_id=11,
+            schedule_request_body=request_body(),
+            schedule_response_body=response_body(),
+            schedule_response_received_at_utc=RESPONSE_RECEIVED,
+            target_game_id="740916",
+            quote_manifest_sha256="c" * 64,
+            quote_source_archive_sha256="d" * 64,
+            quote_snapshots=snapshots or [{"captured_at_utc": "2026-12-02T19:05:00Z"}],
+            kickoff_utc=KICKOFF,
+        )
+        return session, result
+
+    def test_quote_witness_posts_only_manifest_hashes_and_rechecks_full_time_order(self):
+        session, result = self.create()
+        self.assertEqual(result["comment_id"], 12)
+        self.assertTrue(result["proof"]["source_before_schedule_server_time_attested"])
+        self.assertTrue(result["proof"]["schedule_before_quote_server_time_attested"])
+        self.assertFalse(result["proof"]["quote_receipt_eligible_for_evaluation"])
+        body = session.posts[0][1]["body"]
+        self.assertIn("c" * 64, body)
+        self.assertIn("d" * 64, body)
+        self.assertIn('"schedule_witness_comment_id":11', body)
+        self.assertNotIn("test-token", body)
+        self.assertNotIn("prices", body)
+        self.assertNotIn("home_goals", body)
+        self.assertNotIn(response_body().decode("utf-8"), body)
+
+    def test_quote_witness_server_time_must_follow_every_provider_capture(self):
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "outside the schedule-witnessed"):
+            self.create(server_time="2026-12-02T19:04:59Z")
+
+    def test_quote_witness_server_time_must_precede_kickoff(self):
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "source < schedule < quote bundle < kickoff"):
+            self.create(server_time="2026-12-03T20:00:01Z")
+
+    def test_quote_witness_requires_at_least_one_strictly_post_schedule_capture(self):
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "outside the schedule-witnessed"):
+            self.create(snapshots=[{"captured_at_utc": "2026-12-02T18:05:00Z"}])
+
+    def test_quote_witness_comment_rejects_edits_and_wrong_author(self):
+        _, result = self.create()
+        valid = {
+            "id": result["comment_id"],
+            "user": {"login": AUTHOR},
+            "issue_url": f"https://api.github.com/repos/{REPOSITORY}/issues/{ISSUE}",
+            "created_at": result["created_at_utc"],
+            "updated_at": result["created_at_utc"],
+            "body": witness.render_quote_witness_body(result["payload"]),
+        }
+        edited = dict(valid)
+        edited["updated_at"] = "2026-12-02T19:11:00Z"
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "edited"):
+            witness.verify_quote_witness_comment(
+                edited,
+                source_witness=self.source,
+                schedule_witness=self.schedule,
+                quote_manifest_sha256="c" * 64,
+                quote_source_archive_sha256="d" * 64,
+                target_fixture=SOURCE_FIXTURE,
+                repository=REPOSITORY,
+                issue_number=ISSUE,
+                expected_author=AUTHOR,
+            )
+        wrong_author = dict(valid)
+        wrong_author["user"] = {"login": "not-the-owner"}
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "author"):
+            witness.verify_quote_witness_comment(
+                wrong_author,
+                source_witness=self.source,
+                schedule_witness=self.schedule,
+                quote_manifest_sha256="c" * 64,
+                quote_source_archive_sha256="d" * 64,
+                target_fixture=SOURCE_FIXTURE,
+                repository=REPOSITORY,
+                issue_number=ISSUE,
+                expected_author=AUTHOR,
+            )
+
+    def test_quote_order_requires_exact_schedule_witness_reference(self):
+        quote = quote_witness(self.source, schedule=self.schedule)
+        payload = dict(quote["payload"])
+        payload["schedule_witness_comment_id"] = 999
+        quote["payload"] = payload
+        quote["payload_sha256"] = hashlib.sha256(canonical(payload)).hexdigest()
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "exact schedule witness"):
+            witness.verify_source_schedule_quote_order(
+                self.source,
+                self.schedule,
+                quote,
+                [{"captured_at_utc": "2026-12-02T19:05:00Z"}],
+                kickoff_utc=KICKOFF,
+            )
+
 
 
 if __name__ == "__main__":
