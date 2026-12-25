@@ -19,6 +19,7 @@ from serie_a_v2_strikerapi_credit_plan import (
     plan_feature_window_calls,
     project_game_metadata,
     project_scheduled_fixture_response,
+    bind_at_time_quote_fixture_identity,
     verify_original_feature_window_source,
 )
 
@@ -1072,9 +1073,59 @@ class ScheduledFixtureResponseProjectionTests(unittest.TestCase):
         self.assertEqual(rows[0]["game_id"], "scheduled-1")
         self.assertEqual(rows[0]["status"], "scheduled")
         self.assertEqual(rows[0]["home_team_name"], "Home FC")
+        self.assertEqual(rows[0]["home_team_abbrev"], "HOM")
+        self.assertEqual(rows[0]["away_team_abbrev"], "AWY")
         self.assertNotIn("result", rows[0])
         self.assertNotIn("score", str(rows[0]))
         self.assertNotIn("odds", rows[0])
+
+    def source_fixture(self):
+        return {
+            "game_id": "scheduled-1",
+            "home_team_id": "home-1",
+            "away_team_id": "away-1",
+            "kickoff_utc": "2027-01-02T15:00:00Z",
+        }
+
+    def test_at_time_identity_binding_derives_abbreviations_from_fixture_projection(self):
+        projected = project_scheduled_fixture_response(
+            self.payload(), as_of_utc=self.AS_OF
+        )[0]
+        bound = bind_at_time_quote_fixture_identity(self.source_fixture(), projected)
+        self.assertEqual(bound["game_id"], "scheduled-1")
+        self.assertEqual(bound["expected_home_abbrev"], "HOM")
+        self.assertEqual(bound["expected_away_abbrev"], "AWY")
+        self.assertEqual(bound["fixture_identity_source"], "OUTCOME_BLIND_LIST_GAMES_PROJECTION")
+        self.assertFalse(bound["quote_receipt_eligible_for_evaluation"])
+        self.assertEqual(len(bound["fixture_identity_sha256"]), 64)
+
+    def test_at_time_identity_binding_rejects_swapped_home_away_team_ids(self):
+        projected = project_scheduled_fixture_response(
+            self.payload(), as_of_utc=self.AS_OF
+        )[0]
+        source = self.source_fixture()
+        source["home_team_id"], source["away_team_id"] = (
+            source["away_team_id"], source["home_team_id"]
+        )
+        with self.assertRaisesRegex(ValueError, "does not match the outcome-blind fixture projection"):
+            bind_at_time_quote_fixture_identity(source, projected)
+
+    def test_at_time_identity_binding_rejects_kickoff_mismatch(self):
+        projected = project_scheduled_fixture_response(
+            self.payload(), as_of_utc=self.AS_OF
+        )[0]
+        source = self.source_fixture()
+        source["kickoff_utc"] = "2027-01-02T15:01:00Z"
+        with self.assertRaisesRegex(ValueError, "does not match the outcome-blind fixture projection"):
+            bind_at_time_quote_fixture_identity(source, projected)
+
+    def test_at_time_identity_binding_rejects_missing_projected_abbreviation(self):
+        projected = project_scheduled_fixture_response(
+            self.payload(), as_of_utc=self.AS_OF
+        )[0]
+        del projected["home_team_abbrev"]
+        with self.assertRaisesRegex(ValueError, "exact outcome-blind identity projection"):
+            bind_at_time_quote_fixture_identity(self.source_fixture(), projected)
 
     def test_zero_completed_summary_is_accepted(self):
         rows = project_scheduled_fixture_response(

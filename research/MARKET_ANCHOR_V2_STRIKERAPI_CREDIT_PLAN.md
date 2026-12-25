@@ -142,3 +142,12 @@ The current official [OpenAPI document](https://mcp.strikerapi.com/openapi.json)
 The same OpenAPI response example and the [list_games field reference](https://strikerapi.com/docs/list-games) document `neutral_site`, `attendance`, and `shot_coverage` as JSON null for scheduled fixtures, and `home.abbrev` / `away.abbrev` as team identity fields. The projection now requires those explicit placeholders and non-empty abbreviations rather than treating missing keys as equivalent to JSON null. Unknown or non-null values still fail closed.
 
 This is parser-only regression work. No live StrikerAPI request, API key, credit, quote, market odds, target outcome, Supabase write/DDL, model inference, production artifact, frozen feature/weight/lambda or schedule was changed.
+
+
+## 2026-12-25 — preserve outcome-blind fixture abbreviations for at-time identity
+
+The scheduled `list_games` projection already required non-empty home/away abbreviations but discarded them from the returned metadata. That left the separate `get_line_at_time` client dependent on caller-supplied abbreviations even when a strict outcome-blind scheduled fixture projection was available.
+
+The projection now preserves `home_team_abbrev` and `away_team_abbrev` in exact home/away order. The pure `bind_at_time_quote_fixture_identity` helper compares the four target identity fields from a re-verified private source receipt (game ID, home team ID, away team ID, kickoff) with one scheduled projection and derives the expected abbreviations from that projection. It emits a deterministic SHA-256 identity digest and keeps the receipt evaluation-ineligible.
+
+This helper is not a source or schedule witness: the caller must still authenticate the exact raw `list_games` response bytes, their SHA, and the source bundle before using it. It performs no network request and does not change the original V2 candidate, 19 features, weights, medians, scaler, lambda, production artifacts, Supabase, or evaluation gate.
