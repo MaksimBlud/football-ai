@@ -1,0 +1,528 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import serie_a_v2_strikerapi_at_time_quote_source_bundle as source_bundle
+import serie_a_v2_strikerapi_schedule_witness as witness
+
+
+REPOSITORY = "MaksimBlud/football-ai"
+ISSUE = 777
+AUTHOR = "MaksimBlud"
+QUOTE_TIME = "2026-12-02T20:00:00Z"
+KICKOFF = "2026-12-03T20:00:00Z"
+RESPONSE_RECEIVED = "2026-12-02T18:00:00Z"
+SOURCE_CREATED = "2026-12-02T17:00:00Z"
+SCHEDULE_CREATED = "2026-12-02T18:05:00Z"
+MANIFEST_SHA = "b" * 64
+
+SOURCE_FIXTURE = {
+    "game_id": "740916",
+    "home_team_id": "MNC-ID",
+    "away_team_id": "ARS-ID",
+    "kickoff_utc": "2026-12-03T20:00:00+00:00",
+}
+
+REQUEST = {
+    "league": "seriea",
+    "season": 2026,
+    "stage": "league",
+    "status": "scheduled",
+    "limit": 200,
+    "offset": 0,
+}
+
+
+def canonical(value):
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode("utf-8")
+
+
+def request_body():
+    return canonical(REQUEST)
+
+
+def response_data():
+    return {
+        "games": [{
+            "game_id": "740916",
+            "season": 2026,
+            "stage": "Regular Season",
+            "date": "2026-12-03",
+            "starts_at": KICKOFF,
+            "status": "scheduled",
+            "status_detail": "Thu, Dec 3rd at 3:00 PM UTC",
+            "home": {
+                "team_id": "MNC-ID",
+                "abbrev": "MNC",
+                "name": "Manchester City",
+                "score": None,
+            },
+            "away": {
+                "team_id": "ARS-ID",
+                "abbrev": "ARS",
+                "name": "Arsenal",
+                "score": None,
+            },
+            "result": None,
+            "neutral_site": None,
+            "venue": "Etihad Stadium",
+            "city": "Manchester",
+            "attendance": None,
+            "updated_at": "2026-12-02T16:00:00Z",
+            "shot_coverage": None,
+        }],
+        "count": 1,
+        "next_offset": None,
+        "summary": {
+            "scope": "every final match the filters match, not only this page",
+            "games": 0,
+            "goals_per_game": 0,
+            "over_1_5": 0,
+            "over_2_5": 0,
+            "over_3_5": 0,
+            "both_teams_scored": 0,
+            "home_win": 0,
+            "draw": 0,
+            "away_win": 0,
+        },
+    }
+
+
+def response_body(data=None):
+    return canonical({"data": data if data is not None else response_data()})
+
+
+def source_comment():
+    payload = {
+        "schema_version": witness.SOURCE_WITNESS_SCHEMA,
+        "kind": "SOURCE_BUNDLE",
+        "repository": REPOSITORY,
+        "issue_number": ISSUE,
+        "bundle_manifest_sha256": MANIFEST_SHA,
+        "target_fixture": SOURCE_FIXTURE,
+    }
+    return {
+        "id": 10,
+        "user": {"login": AUTHOR},
+        "issue_url": f"https://api.github.com/repos/{REPOSITORY}/issues/{ISSUE}",
+        "created_at": SOURCE_CREATED,
+        "updated_at": SOURCE_CREATED,
+        "body": witness.SOURCE_WITNESS_MARKER + "\n" + canonical(payload).decode("utf-8"),
+    }
+
+
+def verified_source():
+    return witness.verify_source_bundle_witness_comment(
+        source_comment(),
+        repository=REPOSITORY,
+        issue_number=ISSUE,
+        expected_author=AUTHOR,
+        manifest_sha256=MANIFEST_SHA,
+        target_fixture=SOURCE_FIXTURE,
+    )
+
+
+def schedule_payload(source=None):
+    return witness.build_schedule_witness_payload(
+        request_body(),
+        response_body(),
+        target_game_id="740916",
+        response_received_at_utc=RESPONSE_RECEIVED,
+        source_witness=source or verified_source(),
+        repository=REPOSITORY,
+        issue_number=ISSUE,
+    )
+
+
+def schedule_comment(*, created_at=SCHEDULE_CREATED, payload=None):
+    payload = payload or schedule_payload()
+    return {
+        "id": 11,
+        "user": {"login": AUTHOR},
+        "issue_url": f"https://api.github.com/repos/{REPOSITORY}/issues/{ISSUE}",
+        "created_at": created_at,
+        "updated_at": created_at,
+        "body": witness.SCHEDULE_WITNESS_MARKER + "\n" + canonical(payload).decode("utf-8"),
+    }
+
+
+def quote_witness(source=None, *, created_at="2026-12-02T19:10:00Z"):
+    source = source or verified_source()
+    payload = {
+        "schema_version": witness.SOURCE_WITNESS_SCHEMA,
+        "kind": "QUOTE_BUNDLE",
+        "repository": REPOSITORY,
+        "issue_number": ISSUE,
+        "bundle_manifest_sha256": "c" * 64,
+        "target_fixture": SOURCE_FIXTURE,
+        "source_witness_comment_id": source["comment_id"],
+        "source_witness_payload_sha256": source["payload_sha256"],
+    }
+    return {
+        "comment_id": 12,
+        "created_at_utc": created_at,
+        "payload": payload,
+        "payload_sha256": hashlib.sha256(canonical(payload)).hexdigest(),
+    }
+
+
+class FakeResponse:
+    def __init__(self, *, status_code, url, data, headers=None):
+        self.status_code = status_code
+        self.url = url
+        self.history = []
+        self.headers = headers or {"Content-Type": "application/json"}
+        self._data = data
+        self.closed = False
+
+    def json(self):
+        return self._data
+
+    def close(self):
+        self.closed = True
+
+
+class FakeGitHubSession:
+    def __init__(self, comments, *, new_comment_time=SCHEDULE_CREATED):
+        self.comments = {row["id"]: dict(row) for row in comments}
+        self.new_comment_time = new_comment_time
+        self.posts = []
+
+    def get(self, url, **kwargs):
+        comment_id = int(url.rsplit("/", 1)[1])
+        return FakeResponse(
+            status_code=200,
+            url=url,
+            data=self.comments[comment_id],
+        )
+
+    def post(self, url, *, json, **kwargs):
+        self.posts.append((url, json))
+        comment_id = max(self.comments) + 1
+        body = json["body"]
+        comment = {
+            "id": comment_id,
+            "user": {"login": AUTHOR},
+            "issue_url": f"https://api.github.com/repos/{REPOSITORY}/issues/{ISSUE}",
+            "created_at": self.new_comment_time,
+            "updated_at": self.new_comment_time,
+            "body": body,
+        }
+        self.comments[comment_id] = comment
+        return FakeResponse(status_code=201, url=url, data=comment)
+
+
+class ScheduleWitnessTests(unittest.TestCase):
+    def setUp(self):
+        self.source = verified_source()
+        self.request = request_body()
+        self.response = response_body()
+
+    def verify_schedule(self, comment=None, **overrides):
+        args = {
+            "target_game_id": "740916",
+            "response_received_at_utc": RESPONSE_RECEIVED,
+            "source_witness": self.source,
+            "repository": REPOSITORY,
+            "issue_number": ISSUE,
+            "expected_author": AUTHOR,
+        }
+        args.update(overrides)
+        return witness.verify_schedule_witness_comment(
+            comment or schedule_comment(),
+            self.request,
+            self.response,
+            **args,
+        )
+
+    def test_schedule_witness_binds_exact_raw_request_response_and_fixture(self):
+        payload = schedule_payload(self.source)
+        self.assertEqual(payload["request_sha256"], hashlib.sha256(self.request).hexdigest())
+        self.assertEqual(payload["response_sha256"], hashlib.sha256(self.response).hexdigest())
+        self.assertEqual(payload["source_witness_comment_id"], 10)
+        self.assertEqual(payload["target_fixture"]["game_id"], "740916")
+        self.assertEqual(payload["target_fixture"]["home_team_id"], "MNC-ID")
+        self.assertEqual(payload["target_fixture"]["away_team_id"], "ARS-ID")
+        self.assertEqual(payload["target_fixture"]["home_team_abbrev"], "MNC")
+        self.assertEqual(payload["target_fixture"]["away_team_abbrev"], "ARS")
+
+    def test_schedule_response_whitespace_change_changes_sha(self):
+        changed = self.response + b"\n"
+        payload = witness.build_schedule_witness_payload(
+            self.request,
+            changed,
+            target_game_id="740916",
+            response_received_at_utc=RESPONSE_RECEIVED,
+            source_witness=self.source,
+            repository=REPOSITORY,
+            issue_number=ISSUE,
+        )
+        self.assertNotEqual(payload["response_sha256"], hashlib.sha256(self.response).hexdigest())
+
+    def test_duplicate_json_keys_and_non_finite_numbers_are_rejected(self):
+        duplicate_request = b'{"league":"seriea","league":"seriea","season":2026,"stage":"league","status":"scheduled","limit":200,"offset":0}'
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "duplicate JSON key"):
+            witness.build_schedule_witness_payload(
+                duplicate_request, self.response, target_game_id="740916",
+                response_received_at_utc=RESPONSE_RECEIVED, source_witness=self.source,
+                repository=REPOSITORY, issue_number=ISSUE,
+            )
+        nonfinite = self.response[:-1] + b',"unexpected":NaN}'
+        with self.assertRaises(witness.ScheduleWitnessError):
+            witness.build_schedule_witness_payload(
+                self.request, nonfinite, target_game_id="740916",
+                response_received_at_utc=RESPONSE_RECEIVED, source_witness=self.source,
+                repository=REPOSITORY, issue_number=ISSUE,
+            )
+
+    def test_wrong_request_scope_is_rejected(self):
+        wrong = canonical({**REQUEST, "status": "final"})
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "scheduled cohort"):
+            witness.build_schedule_witness_payload(
+                wrong, self.response, target_game_id="740916",
+                response_received_at_utc=RESPONSE_RECEIVED, source_witness=self.source,
+                repository=REPOSITORY, issue_number=ISSUE,
+            )
+
+    def test_outcome_tainted_or_market_tainted_page_is_rejected(self):
+        data = response_data()
+        data["games"][0]["home"]["score"] = 1
+        with self.assertRaises(witness.ScheduleWitnessError):
+            witness.build_schedule_witness_payload(
+                self.request, response_body(data), target_game_id="740916",
+                response_received_at_utc=RESPONSE_RECEIVED, source_witness=self.source,
+                repository=REPOSITORY, issue_number=ISSUE,
+            )
+        data = response_data()
+        data["games"][0]["odds"] = {"home": 1.8}
+        with self.assertRaises(witness.ScheduleWitnessError):
+            witness.build_schedule_witness_payload(
+                self.request, response_body(data), target_game_id="740916",
+                response_received_at_utc=RESPONSE_RECEIVED, source_witness=self.source,
+                repository=REPOSITORY, issue_number=ISSUE,
+            )
+
+    def test_wrong_source_fixture_or_manifest_blocks_schedule_witness(self):
+        wrong_source = dict(self.source)
+        wrong_source["payload"] = dict(self.source["payload"])
+        wrong_source["payload"]["target_fixture"] = {**SOURCE_FIXTURE, "game_id": "other"}
+        wrong_source["payload_sha256"] = hashlib.sha256(canonical(wrong_source["payload"])).hexdigest()
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "identities differ"):
+            witness.build_schedule_witness_payload(
+                self.request, self.response, target_game_id="740916",
+                response_received_at_utc=RESPONSE_RECEIVED, source_witness=wrong_source,
+                repository=REPOSITORY, issue_number=ISSUE,
+            )
+
+    def test_schedule_comment_is_owner_authored_unedited_and_server_timestamped(self):
+        verified = self.verify_schedule()
+        self.assertEqual(verified["comment_id"], 11)
+        self.assertEqual(verified["created_at_utc"], "2026-12-02T18:05:00+00:00")
+        self.assertEqual(verified["payload_sha256"], hashlib.sha256(canonical(verified["payload"])).hexdigest())
+        bad_author = schedule_comment()
+        bad_author["user"] = {"login": "someone-else"}
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "author"):
+            self.verify_schedule(bad_author)
+        edited = schedule_comment()
+        edited["updated_at"] = "2026-12-02T18:06:00Z"
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "edited"):
+            self.verify_schedule(edited)
+        wrong_issue = schedule_comment()
+        wrong_issue["issue_url"] = "https://api.github.com/repos/other/repo/issues/777"
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "another issue"):
+            self.verify_schedule(wrong_issue)
+
+    def test_schedule_server_time_must_follow_source_and_response(self):
+        before_response = schedule_comment(created_at="2026-12-02T17:59:59Z")
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "server-time order"):
+            self.verify_schedule(before_response)
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "strictly ordered"):
+            witness.build_schedule_witness_payload(
+                self.request, self.response, target_game_id="740916",
+                response_received_at_utc="2026-12-02T16:59:59Z",
+                source_witness=self.source, repository=REPOSITORY, issue_number=ISSUE,
+            )
+
+    def test_create_schedule_witness_posts_only_hashes_then_rereads_owner_comment(self):
+        session = FakeGitHubSession([source_comment()])
+        result = witness.create_schedule_witness(
+            session,
+            token="test-token",
+            repository=REPOSITORY,
+            issue_number=ISSUE,
+            expected_author=AUTHOR,
+            source_witness_comment_id=10,
+            source_manifest_sha256=MANIFEST_SHA,
+            source_target_fixture=SOURCE_FIXTURE,
+            request_body=self.request,
+            response_body=self.response,
+            target_game_id="740916",
+            response_received_at_utc=RESPONSE_RECEIVED,
+        )
+        self.assertEqual(result["comment_id"], 11)
+        self.assertEqual(len(session.posts), 1)
+        posted_body = session.posts[0][1]["body"]
+        self.assertIn(hashlib.sha256(self.response).hexdigest(), posted_body)
+        self.assertIn("Manchester City", posted_body)
+        self.assertNotIn("prices", posted_body)
+        self.assertNotIn(self.response.decode("utf-8"), posted_body)
+
+    def test_source_schedule_quote_order_passes_only_when_quote_capture_follows_schedule(self):
+        schedule = self.verify_schedule()
+        quote = quote_witness(self.source)
+        result = witness.verify_source_schedule_quote_order(
+            self.source,
+            schedule,
+            quote,
+            [{"captured_at_utc": "2026-12-02T19:05:00Z"}],
+            kickoff_utc=KICKOFF,
+        )
+        self.assertTrue(result["source_before_schedule_server_time_attested"])
+        self.assertTrue(result["schedule_before_quote_server_time_attested"])
+        self.assertFalse(result["quote_receipt_eligible_for_evaluation"])
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "outside the schedule-witnessed"):
+            witness.verify_source_schedule_quote_order(
+                self.source,
+                schedule,
+                quote,
+                [{"captured_at_utc": "2026-12-02T18:04:59Z"}],
+                kickoff_utc=KICKOFF,
+            )
+
+    def _capture_wrapper_setup(self, *, schedule_created=SCHEDULE_CREATED, captured_at="2026-12-02T19:05:00Z"):
+        source = self.source
+        payload = schedule_payload(source)
+        source_row = source_comment()
+        schedule_row = schedule_comment(created_at=schedule_created, payload=payload)
+        github = FakeGitHubSession([source_row, schedule_row])
+        fixture = {
+            "game_id": "740916",
+            "home_team_id": "MNC-ID",
+            "away_team_id": "ARS-ID",
+            "kickoff_utc": KICKOFF,
+        }
+        receipt = {
+            "game_id": "prior-match-001",
+            "target_game_id": "740916",
+            "target_home_team_id": "MNC-ID",
+            "target_away_team_id": "ARS-ID",
+            "quote_time_utc": QUOTE_TIME,
+            "target_kickoff_utc": KICKOFF,
+        }
+        digests = {"manifest_sha256": MANIFEST_SHA}
+        fake_result = {
+            "books": [{"captured_at_utc": captured_at}],
+            "private_capture": {"bundle_path": "/private/quote"},
+            "source_bundle_attestation": {},
+        }
+        return github, fixture, receipt, digests, fake_result
+
+    def test_schedule_witness_after_requested_quote_time_blocks_before_provider(self):
+        github, fixture, receipt, digests, fake_result = self._capture_wrapper_setup(
+            schedule_created="2026-12-02T20:01:00Z"
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            bundle = Path(temp) / "source"
+            destination = Path(temp) / "quotes"
+            with (
+                patch.object(source_bundle.source_capture, "_reject_quote_directory_inside_source", return_value=(bundle, destination)),
+                patch.object(source_bundle.source_capture, "_load_verified_source_receipt", return_value=(receipt, digests)),
+                patch.object(source_bundle.source_capture, "_target_fixture_from_source", return_value=fixture),
+                patch.object(source_bundle, "capture_strikerapi_at_time_from_verified_source_bundle") as capture,
+            ):
+                with self.assertRaisesRegex(source_bundle.AtTimeSourceBundleError, "must precede the requested quote time"):
+                    source_bundle.capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness(
+                        bundle, "prior-match-001",
+                        schedule_request_body=self.request,
+                        schedule_response_body=self.response,
+                        schedule_response_received_at_utc=RESPONSE_RECEIVED,
+                        source_witness_comment_id=10,
+                        schedule_witness_comment_id=11,
+                        github_token="test-token",
+                        github_session=github,
+                        repository=REPOSITORY,
+                        issue_number=ISSUE,
+                        expected_author=AUTHOR,
+                        api_key="test-key",
+                        private_dir=destination,
+                        session=object(),
+                    )
+            capture.assert_not_called()
+
+    def test_witnessed_capture_uses_projected_fixture_and_marks_receipt_ineligible(self):
+        github, fixture, receipt, digests, fake_result = self._capture_wrapper_setup()
+        with tempfile.TemporaryDirectory() as temp:
+            bundle = Path(temp) / "source"
+            destination = Path(temp) / "quotes"
+            with (
+                patch.object(source_bundle.source_capture, "_reject_quote_directory_inside_source", return_value=(bundle, destination)),
+                patch.object(source_bundle.source_capture, "_load_verified_source_receipt", return_value=(receipt, digests)),
+                patch.object(source_bundle.source_capture, "_target_fixture_from_source", return_value=fixture),
+                patch.object(source_bundle, "capture_strikerapi_at_time_from_verified_source_bundle", return_value=fake_result) as capture,
+            ):
+                result = source_bundle.capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness(
+                    bundle, "prior-match-001",
+                    schedule_request_body=self.request,
+                    schedule_response_body=self.response,
+                    schedule_response_received_at_utc=RESPONSE_RECEIVED,
+                    source_witness_comment_id=10,
+                    schedule_witness_comment_id=11,
+                    github_token="test-token",
+                    github_session=github,
+                    repository=REPOSITORY,
+                    issue_number=ISSUE,
+                    expected_author=AUTHOR,
+                    api_key="test-key",
+                    private_dir=destination,
+                    session=object(),
+                )
+            args, kwargs = capture.call_args
+            self.assertEqual(kwargs["scheduled_fixture"]["home_team_abbrev"], "MNC")
+            self.assertEqual(kwargs["scheduled_fixture"]["away_team_abbrev"], "ARS")
+            self.assertTrue(result["source_bundle_attestation"]["schedule_witness_authenticated"])
+            self.assertTrue(result["source_bundle_attestation"]["schedule_witness_precedes_all_quote_captures"])
+            self.assertEqual(result["source_bundle_attestation"]["schedule_witness_comment_id"], 11)
+            self.assertFalse(result["source_bundle_attestation"]["quote_receipt_eligible_for_evaluation"])
+
+    def test_quote_capture_not_after_schedule_witness_is_rejected(self):
+        github, fixture, receipt, digests, fake_result = self._capture_wrapper_setup(
+            captured_at="2026-12-02T18:04:59Z"
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            bundle = Path(temp) / "source"
+            destination = Path(temp) / "quotes"
+            with (
+                patch.object(source_bundle.source_capture, "_reject_quote_directory_inside_source", return_value=(bundle, destination)),
+                patch.object(source_bundle.source_capture, "_load_verified_source_receipt", return_value=(receipt, digests)),
+                patch.object(source_bundle.source_capture, "_target_fixture_from_source", return_value=fixture),
+                patch.object(source_bundle, "capture_strikerapi_at_time_from_verified_source_bundle", return_value=fake_result) as capture,
+            ):
+                with self.assertRaisesRegex(source_bundle.AtTimeSourceBundleError, "private quote bundle is retained"):
+                    source_bundle.capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness(
+                        bundle, "prior-match-001",
+                        schedule_request_body=self.request,
+                        schedule_response_body=self.response,
+                        schedule_response_received_at_utc=RESPONSE_RECEIVED,
+                        source_witness_comment_id=10,
+                        schedule_witness_comment_id=11,
+                        github_token="test-token",
+                        github_session=github,
+                        repository=REPOSITORY,
+                        issue_number=ISSUE,
+                        expected_author=AUTHOR,
+                        api_key="test-key",
+                        private_dir=destination,
+                        session=object(),
+                    )
+            capture.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()
