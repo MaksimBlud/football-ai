@@ -169,3 +169,10 @@ The at-time quote correction also applies to the separate 30-event cohort planne
 For the existing synthetic split of 7 + 7 + 7 + 7 + 2 target fixtures, the at-time plan is **1,925 credits across five independent monthly batches**: 443, 443, 443, 443 and 153 credits. This is the same synthetic source workload as the previous 10-credit movement plan (2,075 credits), reduced by 150 quote credits. The batching scenario is not an optimized global minimum and is not a measured live provider cohort.
 
 No provider request, key use, credit spend, quote read, target-outcome read, Supabase operation, model inference, production artifact change or frozen V2 contract change occurs. A planned 30 quote receipts do not equal 30 completed eligible prospective forecasts and do not open the separate evaluation gate.
+
+
+## 2026-12-25 — four-period synthetic 30-receipt split
+
+The same deterministic fixture generator also supports a denser `8 + 8 + 8 + 6` target split. The endpoint-accurate at-time cohort planner returns four monthly batches of **498, 498, 498 and 388 credits**, for **1,882 credits total**. Each batch remains wholly inside one 500-credit period and retains its own source-before-quote / 24-hour boundary. This is a more credit-efficient synthetic split than the earlier 7 + 7 + 7 + 7 + 2 scenario, but it is still not a measured live provider union or a proof of global optimality.
+
+This remains a budget for 30 planned quote receipts only. It does not mean 30 completed eligible forecasts, does not open the preregistered evaluation gate, and does not authorize provider requests or credit spend.
