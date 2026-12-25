@@ -364,10 +364,11 @@ def test_schedule_witness_after_preflight_blocks_before_provider_request(monkeyp
 def test_provider_team_name_mismatch_blocks_quote_witness_publication(monkeypatch, tmp_path):
     output, args, kwargs, provider_sent, published, _ = setup_capture(monkeypatch, tmp_path)
     selected_bundle = Path(kwargs["private_dir"]).parent / "private-quote-bundle"
-    monkeypatch.setattr(
-        scheduled, "capture_strikerapi_target_quote",
-        lambda *a, **k: valid_result(selected_bundle, home_name="Inter"),
-    )
+    def mismatched_capture(*a, **k):
+        for _ in range(3):
+            k["clock"]()
+        return valid_result(selected_bundle, home_name="Inter")
+    monkeypatch.setattr(scheduled, "capture_strikerapi_target_quote", mismatched_capture)
     with pytest.raises(scheduled.ScheduledTargetQuoteCaptureError, match="do not match the official schedule"):
         output(*args, **kwargs)
     assert published == []
@@ -376,10 +377,11 @@ def test_provider_team_name_mismatch_blocks_quote_witness_publication(monkeypatc
 def test_quote_snapshot_before_schedule_witness_blocks_quote_witness_publication(monkeypatch, tmp_path):
     output, args, kwargs, provider_sent, published, _ = setup_capture(monkeypatch, tmp_path)
     selected_bundle = Path(kwargs["private_dir"]).parent / "private-quote-bundle"
-    monkeypatch.setattr(
-        scheduled, "capture_strikerapi_target_quote",
-        lambda *a, **k: valid_result(selected_bundle, snapshot_time="2026-12-20T10:00:30Z"),
-    )
+    def early_snapshot_capture(*a, **k):
+        for _ in range(3):
+            k["clock"]()
+        return valid_result(selected_bundle, snapshot_time="2026-12-20T10:00:30Z")
+    monkeypatch.setattr(scheduled, "capture_strikerapi_target_quote", early_snapshot_capture)
     with pytest.raises(scheduled.ScheduledTargetQuoteCaptureError, match="follow the schedule witness"):
         output(*args, **kwargs)
     assert published == []
