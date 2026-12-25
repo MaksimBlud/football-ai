@@ -1016,6 +1016,7 @@ def plan_at_time_cohort_capture_budget(
     plan["quote_api_path"] = "/v1/get_line_at_time"
     plan["quote_credits_per_call"] = GET_LINE_AT_TIME_CREDITS
     plan["get_line_at_time_calls"] = plan["target_event_count"]
+    plan["get_line_at_time_credits_per_call"] = GET_LINE_AT_TIME_CREDITS
     plan["get_line_at_time_credits"] = sum(
         month["quote_credits"] for month in plan.get("monthly_batches", [])
     )
@@ -1034,6 +1035,7 @@ def plan_at_time_cohort_capture_budget(
         batch["quote_api_path"] = "/v1/get_line_at_time"
         batch["quote_credits_per_call"] = GET_LINE_AT_TIME_CREDITS
         batch["get_line_at_time_calls"] = batch["fixture_count"]
+        batch["get_line_at_time_credits_per_call"] = GET_LINE_AT_TIME_CREDITS
         batch["get_line_at_time_credits"] = batch["get_line_movement_credits"]
         batch["get_line_movement_calls"] = 0
         batch["get_line_movement_credits_per_call"] = GET_LINE_MOVEMENT_CREDITS
@@ -1048,6 +1050,7 @@ def plan_at_time_cohort_capture_budget(
             continue
         month["quote_endpoint"] = "get_line_at_time"
         month["get_line_at_time_calls"] = month["quote_calls"]
+        month["get_line_at_time_credits_per_call"] = GET_LINE_AT_TIME_CREDITS
         month["get_line_at_time_credits"] = month["quote_credits"]
         month["get_line_movement_calls"] = 0
         month["get_line_movement_credits"] = 0
