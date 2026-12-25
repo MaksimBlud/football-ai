@@ -1002,13 +1002,42 @@ def create_quote_bundle_witness(
             except Exception:
                 pass
 
+    # Re-read all three owner-authored comments after publication so the returned
+    # proof is based on the exact comments as they exist after the quote witness.
+    final_source_comment = fetch_github_comment(
+        session, token=token, repository=repository,
+        comment_id=source_witness_comment_id,
+    )
+    final_source_witness = verify_source_bundle_witness_comment(
+        final_source_comment,
+        repository=repository,
+        issue_number=issue_number,
+        expected_author=expected_author,
+        manifest_sha256=source_manifest_sha256,
+        target_fixture=source_target_fixture,
+    )
+    final_schedule_comment = fetch_github_comment(
+        session, token=token, repository=repository,
+        comment_id=schedule_witness_comment_id,
+    )
+    final_schedule_witness = verify_schedule_witness_comment(
+        final_schedule_comment,
+        schedule_request_body,
+        schedule_response_body,
+        target_game_id=target_game_id,
+        response_received_at_utc=schedule_response_received_at_utc,
+        source_witness=final_source_witness,
+        repository=repository,
+        issue_number=issue_number,
+        expected_author=expected_author,
+    )
     saved_comment = fetch_github_comment(
         session, token=token, repository=repository, comment_id=comment_id,
     )
     quote_verified = verify_quote_witness_comment(
         saved_comment,
-        source_witness=source_witness,
-        schedule_witness=schedule_verified,
+        source_witness=final_source_witness,
+        schedule_witness=final_schedule_witness,
         quote_manifest_sha256=quote_manifest_sha256,
         quote_source_archive_sha256=quote_source_archive_sha256,
         target_fixture=target,
@@ -1017,8 +1046,8 @@ def create_quote_bundle_witness(
         expected_author=expected_author,
     )
     proof = verify_source_schedule_quote_order(
-        source_witness,
-        schedule_verified,
+        final_source_witness,
+        final_schedule_witness,
         quote_verified,
         quote_snapshots,
         kickoff_utc=kickoff.isoformat(),
