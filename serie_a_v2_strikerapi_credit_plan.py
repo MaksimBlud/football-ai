@@ -1027,6 +1027,7 @@ def bind_at_time_quote_fixture_identity(
         "expected_home_abbrev": home_abbrev,
         "expected_away_abbrev": away_abbrev,
         "fixture_identity_sha256": hashlib.sha256(canonical).hexdigest(),
+        "fixture_identity_payload": identity_payload,
         "fixture_identity_source": "OUTCOME_BLIND_LIST_GAMES_PROJECTION",
         "quote_receipt_eligible_for_evaluation": False,
     }
