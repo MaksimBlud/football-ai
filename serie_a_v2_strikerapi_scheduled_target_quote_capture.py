@@ -299,11 +299,12 @@ def capture_strikerapi_scheduled_target_quote(
             raise ScheduledTargetQuoteCaptureError(
                 "target quote request/response must occur after the schedule witness and before kickoff"
             )
-        source_age = (now - source_capture_time).total_seconds()
-        if source_age < 0 or source_age > MAX_SOURCE_AGE_SECONDS:
+        try:
+            source_age = _source_age_seconds(source_capture_time, now)
+        except ScheduledTargetQuoteCaptureError as exc:
             raise ScheduledTargetQuoteCaptureError(
                 "verified source bundle exceeds the fixed 24-hour freshness limit before quote request/response"
-            )
+            ) from exc
         source_age_samples.append(source_age)
         return now
 
