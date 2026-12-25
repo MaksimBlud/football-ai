@@ -13,6 +13,7 @@ from serie_a_v2_strikerapi_credit_plan import (
     GET_LINE_AT_TIME_CREDITS,
     plan_full_capture_budget,
     plan_at_time_capture_budget,
+    plan_at_time_cohort_capture_budget,
     plan_cohort_capture_budget,
     plan_source_before_quote_window,
     LIST_GAMES_CREDITS,
@@ -905,6 +906,55 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertFalse(plan["provider_calls_performed"])
         self.assertFalse(plan["target_outcomes_read"])
         self.assertFalse(plan["prospective_evaluation_gate_open"])
+
+    def test_thirty_event_at_time_cohort_uses_endpoint_accurate_fresh_batches(self):
+        source_plans = [
+            synthetic_source_plan_for_fixture_count(7),
+            synthetic_source_plan_for_fixture_count(7),
+            synthetic_source_plan_for_fixture_count(7),
+            synthetic_source_plan_for_fixture_count(7),
+            synthetic_source_plan_for_fixture_count(2),
+        ]
+        plan = plan_at_time_cohort_capture_budget(
+            source_plans, target_fixture_discovery_calls_per_batch=1
+        )
+        self.assertEqual(plan["target_event_count"], 30)
+        self.assertEqual(plan["batch_count"], 5)
+        self.assertEqual(plan["quote_endpoint"], "get_line_at_time")
+        self.assertEqual(plan["get_line_at_time_calls"], 30)
+        self.assertEqual(plan["get_line_at_time_credits"], 150)
+        self.assertEqual(plan["get_line_movement_calls"], 0)
+        self.assertEqual(plan["get_line_movement_credits"], 0)
+        self.assertEqual(plan["total_credits"], 1925)
+        self.assertEqual(plan["months_needed"], 5)
+        self.assertEqual(
+            [month["total_credits"] for month in plan["monthly_batches"]],
+            [443, 443, 443, 443, 153],
+        )
+        self.assertEqual(
+            [month["get_line_at_time_credits"] for month in plan["monthly_batches"]],
+            [35, 35, 35, 35, 10],
+        )
+        self.assertEqual(
+            [month["batch_indices"] for month in plan["monthly_batches"]],
+            [[1], [2], [3], [4], [5]],
+        )
+        self.assertTrue(plan["each_batch_fits_one_free_period"])
+        self.assertFalse(plan["quote_receipt_eligible_for_evaluation"])
+        self.assertFalse(plan["quote_receipts_are_market_anchor"])
+        self.assertFalse(plan["provider_calls_performed"])
+        self.assertFalse(plan["target_outcomes_read"])
+        self.assertFalse(plan["prospective_evaluation_gate_open"])
+
+    def test_empty_at_time_cohort_is_a_no_op(self):
+        plan = plan_at_time_cohort_capture_budget([])
+        self.assertEqual(plan["target_event_count"], 0)
+        self.assertEqual(plan["total_credits"], 0)
+        self.assertEqual(plan["get_line_at_time_calls"], 0)
+        self.assertEqual(plan["get_line_at_time_credits"], 0)
+        self.assertEqual(plan["status"], "NO_BATCHES")
+        self.assertFalse(plan["provider_calls_performed"])
+
 
     def test_cohort_packs_small_independent_batches_without_splitting_them(self):
         small = synthetic_source_plan_for_fixture_count(2)
