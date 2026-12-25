@@ -56,3 +56,30 @@ The at-time source-bundle wrapper no longer accepts caller-supplied home/away ab
 The canonical identity payload and its SHA-256 are retained in the private quote manifest and validated projection. Offline bundle verification recomputes the identity payload digest and checks that the bound game, abbreviations and kickoff match the at-time quote. A mismatch fails before the provider request.
 
 This bridge is not a schedule witness: the caller must still authenticate the exact raw `list_games` response bytes, their SHA and a server-time witness. The wrapper reports `schedule_witness_authenticated=false`; the quote remains evaluation-ineligible and cannot count toward the 30-primary-event gate. No API request, key use, credit spend, Supabase operation, outcome read, model inference, training, production artifact, frozen feature/weight/lambda or schedule was changed.
+
+## 2026-12-25 — SHA-bound list_games schedule witness
+
+The at-time capture path now has a second, manual-only entrypoint:
+capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness(...).
+
+Before the quote client can run, this entrypoint:
+
+1. Re-verifies the private source bundle and its exact manifest SHA.
+2. Re-fetches the owner-authored SOURCE_BUNDLE GitHub witness by comment ID and verifies its repository, issue, manifest SHA and target fixture.
+3. Accepts only canonical list_games request bytes for Serie A, season 2026, league stage, scheduled status, and a bounded page/offset.
+4. Strictly parses the exact REST {"data": ...} response bytes, rejects duplicate JSON keys/non-finite values, and passes the page through the existing outcome-blind scheduled-fixture projection.
+5. Requires the source witness target game/team IDs and kickoff to match exactly one projected fixture.
+6. Re-fetches and verifies an owner-authored schedule witness comment that binds request SHA, response SHA, response-received time, fixture identity and the exact source-witness ID/digest.
+7. Requires source witness < schedule response receipt < schedule witness server time < requested quote time < kickoff.
+8. Calls the existing at-time capture wrapper only after those checks. Every returned provider at_time.captured_at must also be strictly after the schedule witness and no later than the requested quote time.
+
+The schedule witness comment contains only hashes, request filters and fixture identity. It does not contain raw response bytes, team statistics, odds, prices, API keys or target outcomes. The raw request/response bytes remain caller-owned/private.
+
+The post-capture order check is deliberately fail-closed. If a provider captured_at does not postdate the schedule witness, the private quote bundle remains retained for audit but the wrapper raises and does not mark the receipt evaluation-eligible.
+
+The generic three-witness verifier can subsequently prove:
+SOURCE_BUNDLE server time < SCHEDULE_RESPONSE server time < every provider quote capture <= QUOTE_BUNDLE server time < kickoff.
+
+This does not open the 30-primary-completed-event gate. The returned receipt remains quote_receipt_eligible_for_evaluation=false, and no target outcome is read.
+
+No live StrikerAPI call, GitHub comment publication, Supabase write/DDL, cron change, frozen-candidate change, production .pkl change, or workflow schedule change is performed by CI.
