@@ -1,0 +1,53 @@
+"""Pin exact PR-event branch coverage for the original V2 at-time source-bundle CI."""
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = (
+    ROOT / ".github/workflows/serie-a-v2-strikerapi-at-time-source-bundle-exact-head.yml",
+    ROOT / ".github/workflows/serie-a-v2-strikerapi-at-time-source-bundle-validation.yml",
+)
+PARENT_BASE_BRANCH = "research/v2-at-time-schedule-witness-clock-honesty-20261225-run11"
+CURRENT_HEAD_BRANCH = "research/v2-at-time-quote-bundle-server-witness-20261225-run11"
+
+
+def branch_values(text: str, event: str) -> list[str]:
+    match = re.search(
+        rf"(?ms)^  {re.escape(event)}:\\n    branches:\\n((?:      - [^\\n]+\\n)+)",
+        text,
+    )
+    if match is None:
+        raise AssertionError(f"missing explicit {event}.branches filter")
+    return [line.strip()[2:] for line in match.group(1).splitlines()]
+
+
+class AtTimeSourceBundleWorkflowFilterTests(unittest.TestCase):
+    def test_exact_head_workflows_cover_current_parent_and_head_for_pr_events(self):
+        for path in WORKFLOWS:
+            with self.subTest(path=path.name):
+                text = path.read_text(encoding="utf-8")
+                pr_branches = branch_values(text, "pull_request")
+                self.assertIn(PARENT_BASE_BRANCH, pr_branches)
+                self.assertIn(CURRENT_HEAD_BRANCH, pr_branches)
+
+    def test_push_filters_are_unique_and_cover_current_head(self):
+        for path in WORKFLOWS:
+            with self.subTest(path=path.name):
+                text = path.read_text(encoding="utf-8")
+                push_branches = branch_values(text, "push")
+                self.assertIn(CURRENT_HEAD_BRANCH, push_branches)
+                self.assertEqual(len(push_branches), len(set(push_branches)))
+
+    def test_pr_filters_are_unique(self):
+        for path in WORKFLOWS:
+            with self.subTest(path=path.name):
+                text = path.read_text(encoding="utf-8")
+                pr_branches = branch_values(text, "pull_request")
+                self.assertEqual(len(pr_branches), len(set(pr_branches)))
+
+
+if __name__ == "__main__":
+    unittest.main()
