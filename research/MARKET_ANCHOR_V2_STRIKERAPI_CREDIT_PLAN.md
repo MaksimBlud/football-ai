@@ -160,3 +160,12 @@ The at-time capture path uses the documented `get_line_at_time` endpoint at **5 
 For the synthetic seven-fixture batch: 406 historical-source credits + 2 scheduled-fixture discovery credits + 35 at-time quote credits = **443 total**, leaving 57 of the 500 monthly free credits. The prior 10-credit line-movement path would cost 478 for the same synthetic batch. An eight-fixture at-time batch is 498 credits (2 remaining); a nine-fixture batch is rejected before quote capture because the source batch alone exceeds the free allowance.
 
 This is deterministic offline arithmetic, not a live entitlement check or a provider call. It does not execute `list_games`, `get_game` or `get_line_at_time`, spend credits, read odds or target outcomes, write Supabase, or make a quote evaluation-eligible. The original project-saved/de-vigged market remains `active_lambda=0`; StrikerAPI quotes remain diagnostic-only with `shadow_lambda=1`.
+
+
+## 2026-12-25 — endpoint-accurate 30-event cohort budget
+
+The at-time quote correction also applies to the separate 30-event cohort planner. `plan_at_time_cohort_capture_budget` reuses the existing source-first monthly batch packing but prices each target receipt at 5 credits via `get_line_at_time`, not 10 credits via `get_line_movement`. It keeps endpoint-specific call/credit fields separate and leaves the prospective evaluation gate closed.
+
+For the existing synthetic split of 7 + 7 + 7 + 7 + 2 target fixtures, the at-time plan is **1,925 credits across five independent monthly batches**: 443, 443, 443, 443 and 153 credits. This is the same synthetic source workload as the previous 10-credit movement plan (2,075 credits), reduced by 150 quote credits. The batching scenario is not an optimized global minimum and is not a measured live provider cohort.
+
+No provider request, key use, credit spend, quote read, target-outcome read, Supabase operation, model inference, production artifact change or frozen V2 contract change occurs. A planned 30 quote receipts do not equal 30 completed eligible prospective forecasts and do not open the separate evaluation gate.
