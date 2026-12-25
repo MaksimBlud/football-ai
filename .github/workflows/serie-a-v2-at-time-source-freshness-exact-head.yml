@@ -72,14 +72,21 @@ jobs:
         run: |
           git fetch origin "$BASE_REF"
           changed="$(git diff --name-only "origin/$BASE_REF...HEAD")"
-          if printf '%s\\n' "$changed" | grep -Fx 'research/models/market_anchor_v2_serie_a_frozen_candidate.json'; then
+          if printf '%s\n' "$changed" | grep -Fx 'research/models/market_anchor_v2_serie_a_frozen_candidate.json'; then
             echo "FAIL: frozen V2 candidate changed"
             exit 1
           fi
-          changed_pkl="$(printf '%s\\n' "$changed" | grep -E '\\.pkl$' || true)"
+          changed_pkl="$(printf '%s\n' "$changed" | grep -E '\.pkl || true)"
           if [[ -n "$changed_pkl" ]]; then
             echo "FAIL: production .pkl changed"
-            printf '%s\\n' "$changed_pkl"
+            printf '%s\n' "$changed_pkl"
+            exit 1
+          fi
+          echo "PASS: frozen candidate and production artifacts unchanged"
+ || true)"
+          if [[ -n "$changed_pkl" ]]; then
+            echo "FAIL: production .pkl changed"
+            printf '%s\n' "$changed_pkl"
             exit 1
           fi
           echo "PASS: frozen candidate and production artifacts unchanged"
