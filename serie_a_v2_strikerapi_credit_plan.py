@@ -537,12 +537,13 @@ def plan_full_capture_budget(
     target_fixture_discovery_calls: int = 0,
     list_games_credits: int = LIST_GAMES_CREDITS,
 ) -> dict[str, Any]:
-    """Plan one source-fresh batch: source, scheduled-ID discovery, then quotes.
+    """Plan one source-fresh batch: scheduled-ID discovery, source, then quotes.
 
-    A source archive must be completed before its quote and be no more than
-    24 hours old at quote time. Therefore source, fixture discovery and quotes
-    for one batch must fit inside one free monthly allowance; this function
-    deliberately refuses to spread a single batch across monthly resets.
+    The private source receipt binds the target provider game and team IDs, so
+    scheduled fixture identity discovery must precede source capture. The
+    source archive must then be completed before its quote and be no more than
+    24 hours old at quote time. All three stages must fit inside one free
+    monthly allowance; a batch is never spread across monthly resets.
     """
     if not isinstance(source_plan, Mapping):
         raise ValueError("source_plan must be a mapping")
@@ -560,7 +561,7 @@ def plan_full_capture_budget(
         # A zero-quote plan is a true no-op: do not price historical catalog
         # discovery or create a source-capture period when no target cohort exists.
         return {
-            "schema_version": 3,
+            "schema_version": 4,
             "fixture_count": 0,
             "source_total_credits": 0,
             "target_fixture_discovery_calls": 0,
@@ -574,6 +575,8 @@ def plan_full_capture_budget(
             "target_fixture_discovery_response_market_fields_used": False,
             "target_fixture_discovery_execution": False,
             "target_fixture_discovery_before_quote_capture": False,
+            "target_fixture_discovery_completes_before_source_capture": False,
+            "source_capture_requires_target_fixture_identity": False,
             "target_quote_count": 0,
             "get_line_movement_calls": 0,
             "get_line_movement_credits_per_call": get_line_movement_credits,
@@ -584,7 +587,6 @@ def plan_full_capture_budget(
             "months_needed": 0,
             "source_capture_freshness_window_hours": 24,
             "source_and_quote_batch_fits_one_free_period": True,
-            "source_capture_completes_before_fixture_discovery": False,
             "source_capture_completes_before_quote_capture": False,
             "quote_capture_starts_after_source_month": None,
             "quote_capture_starts_after_target_discovery_month": None,
@@ -683,7 +685,7 @@ def plan_full_capture_budget(
         })
 
     return {
-        "schema_version": 3,
+        "schema_version": 4,
         "fixture_count": fixture_count,
         "source_total_credits": source_total,
         "target_fixture_discovery_calls": target_fixture_discovery_calls,
@@ -700,6 +702,8 @@ def plan_full_capture_budget(
         "target_fixture_discovery_response_market_fields_used": False,
         "target_fixture_discovery_execution": False,
         "target_fixture_discovery_before_quote_capture": target_fixture_discovery_calls > 0,
+        "target_fixture_discovery_completes_before_source_capture": target_fixture_discovery_calls > 0,
+        "source_capture_requires_target_fixture_identity": target_quote_count > 0,
         "target_quote_count": target_quote_count,
         "get_line_movement_calls": target_quote_count,
         "get_line_movement_credits_per_call": get_line_movement_credits,
@@ -710,7 +714,6 @@ def plan_full_capture_budget(
         "months_needed": 1 if total_credits else 0,
         "source_capture_freshness_window_hours": 24,
         "source_and_quote_batch_fits_one_free_period": total_credits <= allowance,
-        "source_capture_completes_before_fixture_discovery": target_fixture_discovery_calls > 0,
         "source_capture_completes_before_quote_capture": True,
         "quote_capture_starts_after_source_month": 1 if target_quote_count else None,
         "quote_capture_starts_after_target_discovery_month": 1 if target_fixture_discovery_calls else None,
@@ -842,11 +845,13 @@ def plan_cohort_capture_budget(
     get_line_movement_credits: int = GET_LINE_MOVEMENT_CREDITS,
     list_games_credits: int = LIST_GAMES_CREDITS,
 ) -> dict[str, Any]:
-    """Pack independent, <=24-hour source-before-quote batches into free periods.
+    """Pack independent discovery -> source -> quote batches into free periods.
 
     Each source plan must describe exactly the fixtures quoted in that batch.
-    A batch is never split across monthly resets; separate batches may share a
-    free period only when their complete source+discovery+quote costs fit.
+    Target fixture IDs are discovered before source capture; source capture
+    then precedes every target quote and is never carried across a monthly
+    reset. Separate batches may share a free period only when their complete
+    discovery+source+quote costs fit.
     """
     if not isinstance(source_plans, Sequence) or isinstance(source_plans, (str, bytes)):
         raise ValueError("source_plans must be a sequence")
