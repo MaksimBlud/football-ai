@@ -20,6 +20,7 @@ from serie_a_v2_strikerapi_at_time_quote_capture import (
     MAX_SOURCE_AGE_SECONDS,
     capture_strikerapi_at_time_market_quote,
 )
+from serie_a_v2_strikerapi_credit_plan import bind_at_time_quote_fixture_identity
 
 SOURCE_BUNDLE_FILES = frozenset({
     "manifest.json",
@@ -101,19 +102,20 @@ def capture_strikerapi_at_time_from_verified_source_bundle(
     source_bundle_path: str | Path,
     source_game_id: str | int,
     *,
-    expected_home_abbrev: str,
-    expected_away_abbrev: str,
+    scheduled_fixture: Mapping[str, Any],
     api_key: str,
     private_dir: str | Path,
     session: Any,
     clock=lambda: datetime.now(timezone.utc),
 ) -> dict[str, Any]:
-    """Verify source bundle, derive target identity/time, then capture one at-time 1X2 quote.
+    """Verify source bundle, bind one outcome-blind fixture projection, then capture 1X2.
 
-    The target game ID, team IDs, quote time and kickoff are derived from the
-    verified source receipt, never supplied independently by this caller.
-    Team abbreviations remain explicit caller inputs and must be checked against
-    a separate outcome-blind fixture witness before any evaluation use.
+    The source target identity/time comes only from the re-verified private source
+    receipt. Team abbreviations come only from the exact allowlisted scheduled
+    fixture projection returned by project_scheduled_fixture_response(). The
+    caller remains responsible for authenticating the raw list_games response,
+    its SHA and any server-time witness; this helper does not create that witness.
+    The quote remains evaluation-ineligible.
     """
     try:
         bundle, destination = source_capture._reject_quote_directory_inside_source(
@@ -154,6 +156,22 @@ def capture_strikerapi_at_time_from_verified_source_bundle(
     kickoff = _utc(fixture["kickoff_utc"], "source receipt target kickoff")
     if not quote_time < kickoff:
         raise AtTimeSourceBundleError("source receipt quote time must strictly precede target kickoff")
+
+    source_fixture = {
+        "game_id": fixture["game_id"],
+        "home_team_id": fixture["home_team_id"],
+        "away_team_id": fixture["away_team_id"],
+        "kickoff_utc": fixture["kickoff_utc"],
+    }
+    try:
+        fixture_identity_binding = bind_at_time_quote_fixture_identity(
+            source_fixture,
+            scheduled_fixture,
+        )
+    except Exception as exc:
+        raise AtTimeSourceBundleError(
+            "outcome-blind scheduled fixture identity binding failed before quote request"
+        ) from exc
 
     source_capture_times: list[datetime] = []
     for match_id, row in matches.items():
@@ -218,8 +236,9 @@ def capture_strikerapi_at_time_from_verified_source_bundle(
         fixture["game_id"],
         at_utc=quote_time,
         target_kickoff_utc=kickoff,
-        expected_home_abbrev=expected_home_abbrev,
-        expected_away_abbrev=expected_away_abbrev,
+        expected_home_abbrev=fixture_identity_binding["expected_home_abbrev"],
+        expected_away_abbrev=fixture_identity_binding["expected_away_abbrev"],
+        fixture_identity_binding=fixture_identity_binding,
         source_archive_bytes=source_archive_bytes,
         expected_source_archive_sha256=source_archive_sha,
         source_archive_captured_at_utc=latest_source_capture,
@@ -248,5 +267,10 @@ def capture_strikerapi_at_time_from_verified_source_bundle(
         "source_age_seconds_at_quote": source_age_seconds,
         "max_source_age_seconds": MAX_SOURCE_AGE_SECONDS,
         "source_before_quote_verified": True,
+        "fixture_identity_binding": fixture_identity_binding,
+        "fixture_identity_sha256": fixture_identity_binding["fixture_identity_sha256"],
+        "fixture_identity_source": fixture_identity_binding["fixture_identity_source"],
+        "fixture_identity_bound_before_quote": True,
+        "schedule_witness_authenticated": False,
     }
     return result

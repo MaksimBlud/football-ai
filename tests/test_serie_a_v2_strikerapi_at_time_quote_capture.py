@@ -18,6 +18,7 @@ from serie_a_v2_strikerapi_at_time_quote_capture import (
     validate_strikerapi_at_time_market_quote,
     verify_private_at_time_quote_bundle,
 )
+from serie_a_v2_strikerapi_credit_plan import bind_at_time_quote_fixture_identity
 
 
 UTC = timezone.utc
@@ -108,6 +109,30 @@ def base_response() -> dict:
     }
 
 
+def fixture_identity_binding() -> dict:
+    source_fixture = {
+        "game_id": "740916",
+        "home_team_id": "MNC-ID",
+        "away_team_id": "ARS-ID",
+        "kickoff_utc": KICKOFF,
+    }
+    scheduled_fixture = {
+        "game_id": "740916",
+        "season": "2026",
+        "kickoff_utc": KICKOFF,
+        "match_date": "2026-12-03",
+        "status": "scheduled",
+        "stage": "regular season",
+        "home_team_id": "MNC-ID",
+        "away_team_id": "ARS-ID",
+        "home_team_name": "Manchester City",
+        "away_team_name": "Arsenal",
+        "home_team_abbrev": "MNC",
+        "away_team_abbrev": "ARS",
+    }
+    return bind_at_time_quote_fixture_identity(source_fixture, scheduled_fixture)
+
+
 def validate(
     request: dict | None = None,
     response: dict | None = None,
@@ -150,6 +175,28 @@ class AtTimeQuoteValidatorTests(unittest.TestCase):
             self.assertNotIn(f'\"{forbidden}\":', encoded)
         self.assertTrue(result["closing_data_discarded"])
         self.assertTrue(result["closing_derived_fields_discarded"])
+
+    def test_fixture_identity_binding_is_revalidated_in_quote_projection(self):
+        binding = fixture_identity_binding()
+        result = validate(fixture_identity_binding=binding)
+        self.assertEqual(result["fixture_identity_binding"], binding)
+        self.assertEqual(
+            result["fixture_identity_binding"]["fixture_identity_source"],
+            "OUTCOME_BLIND_LIST_GAMES_PROJECTION",
+        )
+        self.assertFalse(result["fixture_identity_binding"]["quote_receipt_eligible_for_evaluation"])
+
+    def test_fixture_identity_payload_sha_mismatch_is_rejected(self):
+        binding = fixture_identity_binding()
+        binding["fixture_identity_payload"]["home_team_id"] = "TAMPERED"
+        with self.assertRaisesRegex(AtTimeQuoteError, "fixture identity payload SHA-256 mismatch"):
+            validate(fixture_identity_binding=binding)
+
+    def test_fixture_identity_abbreviation_mismatch_is_rejected(self):
+        binding = fixture_identity_binding()
+        binding["expected_home_abbrev"] = "CHE"
+        with self.assertRaisesRegex(AtTimeQuoteError, "home abbreviation differs"):
+            validate(fixture_identity_binding=binding)
 
     def test_source_capture_must_precede_every_book_capture(self):
         with self.assertRaisesRegex(AtTimeQuoteError, "does not postdate"):
@@ -420,6 +467,7 @@ class PrivateAtTimeCaptureTests(unittest.TestCase):
             target_kickoff_utc=KICKOFF,
             expected_home_abbrev="MNC",
             expected_away_abbrev="ARS",
+            fixture_identity_binding=fixture_identity_binding(),
             source_archive_bytes=SOURCE_ARCHIVE,
             expected_source_archive_sha256=hashlib.sha256(SOURCE_ARCHIVE).hexdigest(),
             source_archive_captured_at_utc=source_captured,
@@ -450,6 +498,9 @@ class PrivateAtTimeCaptureTests(unittest.TestCase):
             projection["fixture_identity"],
             {"home_abbrev": "MNC", "away_abbrev": "ARS"},
         )
+        self.assertEqual(projection["fixture_identity_binding"], fixture_identity_binding())
+        manifest = json.loads((bundle / "manifest.json").read_text("utf-8"))
+        self.assertEqual(manifest["fixture_identity_binding"], fixture_identity_binding())
         self.assertTrue(session.response.closed)
         self.assertFalse(session.calls[0][1]["allow_redirects"])
         self.assertTrue(session.calls[0][1]["stream"])

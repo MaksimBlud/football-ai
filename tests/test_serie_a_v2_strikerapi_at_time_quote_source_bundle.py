@@ -16,6 +16,21 @@ import serie_a_v2_strikerapi_at_time_quote_source_bundle as source_bundle
 QUOTE_TIME = "2026-12-02T20:00:00Z"
 KICKOFF = "2026-12-03T20:00:00Z"
 
+SCHEDULED_FIXTURE = {
+    "game_id": "740916",
+    "season": "2026",
+    "kickoff_utc": KICKOFF,
+    "match_date": "2026-12-03",
+    "status": "scheduled",
+    "stage": "regular season",
+    "home_team_id": "MNC-ID",
+    "away_team_id": "ARS-ID",
+    "home_team_name": "Manchester City",
+    "away_team_name": "Arsenal",
+    "home_team_abbrev": "MNC",
+    "away_team_abbrev": "ARS",
+}
+
 
 def canonical(value):
     return json.dumps(
@@ -92,8 +107,7 @@ class VerifiedSourceBundleAtTimeTests(unittest.TestCase):
         args = {
             "source_bundle_path": self.bundle,
             "source_game_id": "prior-match-001",
-            "expected_home_abbrev": "MNC",
-            "expected_away_abbrev": "ARS",
+            "scheduled_fixture": dict(SCHEDULED_FIXTURE),
             "api_key": "test-key-never-persist",
             "private_dir": self.root / "private-quotes",
             "session": object(),
@@ -119,6 +133,11 @@ class VerifiedSourceBundleAtTimeTests(unittest.TestCase):
         self.assertEqual(kwargs["source_archive_captured_at_utc"].isoformat(), "2026-12-02T10:00:00+00:00")
         self.assertEqual(kwargs["expected_home_abbrev"], "MNC")
         self.assertEqual(kwargs["expected_away_abbrev"], "ARS")
+        binding = kwargs["fixture_identity_binding"]
+        self.assertEqual(binding["fixture_identity_source"], "OUTCOME_BLIND_LIST_GAMES_PROJECTION")
+        self.assertFalse(binding["quote_receipt_eligible_for_evaluation"])
+        self.assertEqual(binding["fixture_identity_payload"]["home_team_id"], "MNC-ID")
+        self.assertEqual(len(binding["fixture_identity_sha256"]), 64)
         archive_bytes = kwargs["source_archive_bytes"]
         self.assertEqual(kwargs["expected_source_archive_sha256"], hashlib.sha256(archive_bytes).hexdigest())
         with zipfile.ZipFile(io.BytesIO(archive_bytes), "r") as archive:
@@ -132,6 +151,59 @@ class VerifiedSourceBundleAtTimeTests(unittest.TestCase):
         self.assertEqual(result["source_bundle_attestation"]["source_age_seconds_at_quote"], 36000.0)
         self.assertEqual(result["source_bundle_attestation"]["max_source_age_seconds"], 86400)
         self.assertNotIn("api_key", result["source_bundle_attestation"])
+        self.assertTrue(result["source_bundle_attestation"]["fixture_identity_bound_before_quote"])
+        self.assertEqual(
+            result["source_bundle_attestation"]["fixture_identity_sha256"],
+            binding["fixture_identity_sha256"],
+        )
+        self.assertFalse(result["source_bundle_attestation"]["schedule_witness_authenticated"])
+        self.assertFalse(
+            result["source_bundle_attestation"]["fixture_identity_binding"]["quote_receipt_eligible_for_evaluation"]
+        )
+
+    def test_scheduled_fixture_projection_identity_mismatch_blocks_before_quote(self):
+        for field, value in (
+            ("game_id", "different-game"),
+            ("home_team_id", "OTHER-HOME"),
+            ("away_team_id", "OTHER-AWAY"),
+            ("kickoff_utc", "2026-12-03T20:01:00Z"),
+        ):
+            with self.subTest(field=field):
+                fixture = dict(SCHEDULED_FIXTURE)
+                fixture[field] = value
+                with patch.object(
+                    source_bundle,
+                    "capture_strikerapi_at_time_market_quote",
+                ) as capture:
+                    with self.assertRaisesRegex(
+                        source_bundle.AtTimeSourceBundleError,
+                        "identity binding failed before quote request",
+                    ):
+                        self.call(scheduled_fixture=fixture)
+                capture.assert_not_called()
+
+    def test_missing_scheduled_fixture_abbreviation_blocks_before_quote(self):
+        fixture = dict(SCHEDULED_FIXTURE)
+        fixture.pop("home_team_abbrev")
+        with patch.object(
+            source_bundle,
+            "capture_strikerapi_at_time_market_quote",
+        ) as capture:
+            with self.assertRaisesRegex(
+                source_bundle.AtTimeSourceBundleError,
+                "identity binding failed before quote request",
+            ):
+                self.call(scheduled_fixture=fixture)
+        capture.assert_not_called()
+
+    def test_caller_supplied_abbreviations_are_not_accepted_by_verified_bundle_wrapper(self):
+        with patch.object(
+            source_bundle,
+            "capture_strikerapi_at_time_market_quote",
+        ) as capture:
+            with self.assertRaises(TypeError):
+                self.call(expected_home_abbrev="MNC", expected_away_abbrev="ARS")
+        capture.assert_not_called()
 
     def test_mixed_target_identity_is_rejected_before_quote(self):
         altered = receipt(game_id="different-game")
