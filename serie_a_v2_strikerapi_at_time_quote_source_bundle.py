@@ -376,7 +376,7 @@ def capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness
             schedule_request_body,
             schedule_response_body,
             target_game_id=fixture["game_id"],
-            response_received_at_utc=schedule_response_received_at_utc,
+            response_received_at_utc=schedule_time,
         )
     except Exception as exc:
         raise AtTimeSourceBundleError(
@@ -420,6 +420,9 @@ def capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness
         "schedule_witness_payload_sha256": verified_schedule_witness["payload_sha256"],
         "schedule_request_sha256": schedule_payload["request_sha256"],
         "schedule_response_sha256": schedule_payload["response_sha256"],
+        "schedule_response_client_observed_at_utc": schedule_payload["client_observed_at_utc"],
+        "schedule_response_client_clock_server_attested": False,
+        "schedule_response_bytes_attested_present_by_utc": schedule_time.isoformat(),
         "schedule_witness_precedes_all_quote_captures": True,
         "earliest_quote_captured_at_utc": min(captured_times).isoformat(),
         "latest_quote_captured_at_utc": max(captured_times).isoformat(),
