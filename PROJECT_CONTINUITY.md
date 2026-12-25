@@ -1,3 +1,40 @@
+## 2026-12-25 19:48 UTC — fresh main, forward-only runtime and pre-match Supabase audit
+
+Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. The current main `PROJECT_CONTINUITY.md` is still older than this audit; this update is on the existing documentation branch for PR #1225 only. No main mutation or merge occurred.
+
+### Latest main workflow evidence
+
+- Current-Form Source Capture [run #51786640649](https://github.com/MaksimBlud/football-ai/actions/runs/51786640649) completed successfully on main. Its log reports 19 offline tests passed, 3,800 historical rows plus 160 prior-day 2026-2027 feature-input rows, 160 canonical completed primary events after the frozen Atalanta alias, 11 source files, `feature_source_gate_passed=true`, `target_outcomes_scored=false`, `paid_provider_calls=0`, and `supabase_writes=0`.
+- Its public Actions artifact [#17848199336](https://github.com/MaksimBlud/football-ai/actions/runs/51786640649/artifacts/17848199336) is 445,430 bytes, SHA-256 `ac57f23454315524a8ca03a347b41415c7fc38b4e12a81d64bbfdf3ef3b00961`, and expires 2027-03-25. The upload log confirms 12 files. The archive was not downloaded or opened in this audit.
+- Current-Form Forward [run #51809079596](https://github.com/MaksimBlud/football-ai/actions/runs/51809079596) completed successfully on main. It re-verified the source archive, reports 3,960 historical rows / 160 current-season inputs, `fresh_for_new_quote=true`, but `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, and `production_or_supabase_writes=0`.
+- Its public Actions artifact [#17857287962](https://github.com/MaksimBlud/football-ai/actions/runs/51809079596/artifacts/17857287962) is 446,617 bytes, SHA-256 `a2329a41dc112545e654a816cc9117c6700bcd493e7234c4fb6efe68c8efa987`, expires 2027-03-25, and the upload log explicitly includes `artifacts/serie_a_v2_current_form_sources_used/`. The archive was not downloaded or opened.
+- Original Forward [run #51808276703](https://github.com/MaksimBlud/football-ai/actions/runs/51808276703) completed successfully on main: source archive SHA verified, 3,800 historical rows / 10 old-season files, `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `forecasts_created=0`, `paid_provider_calls=0`, and `supabase_writes=0`. Its output artifact [#17857402868](https://github.com/MaksimBlud/football-ai/actions/runs/51808276703/artifacts/17857402868) is only 1,460 bytes; the log says two files were uploaded. The run still uses `actions/checkout@v4`, `setup-python@v5`, and `upload-artifact@v4`, producing the Node 20 deprecation warning.
+
+### Main source-order defect and root hold
+
+- Fresh main `serie_a_v2_forward_capture.py` blob is `5db02cbd1367ed25b994b152acf371421859a014`. In `main()`, `fetch_saved_upcoming_serie_a_quotes(...)` is called before `discover_archives(...)`; source verification is therefore not performed before the quote read. The source-first runtime repair remains Draft PR #1188, stacked on #1186 → #1120 → #1119; it is not in main.
+- [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-Draft, direct-main and mergeable at exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`. GitHub reports **9/9 exact-commit check runs successful**. It sets live access to default-deny across the original forward, current-form capture/forward, free diagnostic and candidate recovery workflows; live credentials are step-scoped and source artifact uploads are held. It does not change the existing schedules. HUMAN-MERGE only; no merge was performed.
+- The two 2026-12-25 current-form artifacts above prove that the default-deny root is not yet on main. The root hold does not retroactively remove already-published artifacts. Do not treat these public artifacts as private source storage.
+
+### Read-only Supabase pre-match metadata
+
+- `public.odds_snapshots`: Serie A 625 rows, 620 strict pre-kickoff rows across 63 event IDs; latest strict snapshot `2026-10-13 14:48:53.042620 UTC`. The aggregate selected only event identity and timestamps, not prices, probabilities or outcomes.
+- `public.league_finished_results`, Serie A season `2026-2027`: 163 raw rows / 163 raw fixture identities; applying the original V2 Atalanta alias produces **160 canonical identities**, latest match date 2026-12-20. This is the lagged feature-input count, not the prospective target-outcome evaluation gate.
+- The separate preregistered evaluation gate remains **0/30**. No target outcomes were read or scored, and no Brier/LogLoss comparison is admissible.
+- Supabase metadata also reports RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. No DDL or policy changes were made.
+
+### Current at-time witness and free-provider status
+
+- [PR #1285](https://github.com/MaksimBlud/football-ai/pull/1285) remains Draft at exact HEAD `a84ae11072837efff72d8c284ac1c2b68b130bdd`; all four exact-head check runs passed. Its server-time schedule witness correctly treats the caller clock as untrusted and requires the provider quote capture after the GitHub schedule witness. The integrated CI log includes 15 schedule-witness tests; the recorded full offline suite is 313 tests. No live StrikerAPI call or credit spend occurred.
+- The generic private source/quote manifest witness is separately implemented in Draft PR #1256 (18 offline tests, exact-head validation successful). It is not an ancestor of the #1285 branch; retain this as an integration/rebase dependency before claiming a complete externally anchored quote-bundle proof.
+- Current official [StrikerAPI get_line_at_time documentation](https://strikerapi.com/docs/get-line-at-time) states 5 credits per call and inclusion in the free plan for the latest two seasons. The official site states 500 free credits per month. [Timing and rights](https://strikerapi.com/docs/timing-and-rights) requires a strict scheduled-start cut using `minutes_before_scheduled_start > 0`; it distinguishes provider-captured timestamps from later closing fields and allows storage/research/training while prohibiting raw/bulk odds-feed redistribution. Use only the validated `at_time` projection; never use closing data as a pre-match snapshot. No API request, key use or credits were spent.
+
+### Frozen V2 and safety
+
+Frozen candidate remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`: 3,799 training rows, original 19 features, original 20×2 weights, `active_lambda=0`, `shadow_lambda=1`, historical stability gate FAILED. No feature, median, scaler, weight, lambda, production `.pkl`, Supabase row, DDL, schedule, cron or other-agent setting changed. No paid The Odds API call, target-outcome read, bet, promotion, main mutation or merge occurred.
+
+---
+
 ## 2026-12-25 — At-time 1X2 market quote capture contract
 
 ### New code PR
