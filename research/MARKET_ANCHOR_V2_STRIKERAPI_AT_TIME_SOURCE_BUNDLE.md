@@ -38,3 +38,12 @@ The ZIP is retained only inside the owner-only private quote bundle. Its SHA is 
 No The Odds API request, no Supabase access/write/DDL, no target-outcome read, no production inference, no cron, no GitHub artifact upload, no API key in files, no candidate/feature/weight/lambda/gate change, and no production \`.pkl\` change. All CI tests use synthetic local bytes and fake capture functions.
 
 HUMAN-MERGE only. This branch is stacked on PR #1252 and must not be merged independently.
+
+
+## 2026-12-25 — enforce the 24-hour source freshness bound
+
+The credit planner's frozen per-batch contract requires the newest historical source capture to be no more than 24 hours old at the requested quote time. The initial at-time client enforced only strict ordering (source before quote) and did not enforce this maximum age. That allowed a stale but chronologically earlier source bundle to reach the quote endpoint.
+
+The source-bundle wrapper now rejects a verified bundle whose latest source capture is older than 24 hours at the requested quote time, before invoking the quote client. The low-level client repeats the same guard before its network request, and the offline response validator repeats it again. Exactly 24 hours is accepted; 24 hours plus one second is rejected. Regression tests cover the boundary, pre-network denial, and stale verified-bundle denial.
+
+This is a fixed source-integrity/freshness contract, not a feature or outcome threshold. It does not change the frozen V2 candidate, 19 features, weights, medians, scaler, lambda settings, production artifacts, evaluation gates, cron, or Supabase. All CI tests use synthetic local bytes and fake capture functions; no provider request or credit is used.
