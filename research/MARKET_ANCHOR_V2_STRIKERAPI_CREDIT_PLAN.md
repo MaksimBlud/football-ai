@@ -142,3 +142,12 @@ The current official [OpenAPI document](https://mcp.strikerapi.com/openapi.json)
 The same OpenAPI response example and the [list_games field reference](https://strikerapi.com/docs/list-games) document `neutral_site`, `attendance`, and `shot_coverage` as JSON null for scheduled fixtures, and `home.abbrev` / `away.abbrev` as team identity fields. The projection now requires those explicit placeholders and non-empty abbreviations rather than treating missing keys as equivalent to JSON null. Unknown or non-null values still fail closed.
 
 This is parser-only regression work. No live StrikerAPI request, API key, credit, quote, market odds, target outcome, Supabase write/DDL, model inference, production artifact, frozen feature/weight/lambda or schedule was changed.
+
+
+## 2026-12-25 — separate 5-credit at-time quote budget
+
+The current official [get_line_at_time documentation](https://strikerapi.com/docs/get-line-at-time) prices the at-time 1X2 endpoint at **5 credits per call**, while the separate [get_line_movement endpoint](https://strikerapi.com/docs/get-line-movement) remains 10 credits per call. The free plan currently includes 500 credits per month. The offline planner now exposes `plan_at_time_capture_budget` so it does not overstate the quote cost of the new at-time capture path or mislabel it as `get_line_movement`.
+
+For the existing synthetic seven-fixture source batch: 406 historical-source credits + 2 scheduled-fixture discovery credits + 35 at-time quote credits = **443 total**, leaving 57 credits in one free monthly period. The old line-movement path would cost 478 for the same synthetic batch. This is a planning comparison only; it does not execute calls, authorize use of an account/key, or prove that a live source bundle is complete or fresh.
+
+The returned plan labels `get_line_at_time` separately, keeps `get_line_movement_calls=0`, preserves the 24-hour source freshness rule, and keeps quote receipts evaluation-ineligible. StrikerAPI quotes remain diagnostic only: the original project-saved/de-vigged market remains `active_lambda=0`; `shadow_lambda=1` remains research-only. No API request, key use, credit spend, Supabase operation, inference, production artifact, frozen feature/weight or target outcome was touched.
