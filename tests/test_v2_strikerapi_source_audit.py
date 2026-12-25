@@ -279,3 +279,30 @@ def test_dec24_corrections_log_preserves_point_in_time_hold():
     assert data["frozen_inference_allowed"] is False
     assert data["project_model_training_allowed"] is False
     assert data["decision"] == "HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UNVERIFIED"
+
+
+
+def test_dec25_public_docs_do_not_upgrade_card_or_team_revision_provenance():
+    data = candidate()
+    review = data["provider_doc_review_2026_12_25"]
+    assert review["reviewed_at_utc_date"] == "2026-12-25"
+    assert review["serie_a_page_updated_date"] == "2026-12-25"
+    assert review["get_game_game_updated_at_field_present"] is True
+    assert review["get_game_updated_at_first_observed_semantics_documented"] is False
+    assert review["team_stats_yellow_cards_field_documented"] is True
+    assert review["team_stats_red_cards_present_in_example"] is True
+    assert review["team_stats_red_cards_field_documented"] is False
+    assert review["get_game_revisions_team_id_filter_documented"] is False
+    assert review["get_game_revisions_team_scope_response_schema_present"] is True
+    assert review["get_game_revisions_team_scope_retrieval_contract_documented"] is False
+    assert review["data_timing_guide_mentions_team_counting_stat_changes"] is True
+    assert review["team_revision_docs_have_unresolved_retrieval_gap"] is True
+    assert review["provider_calls_performed"] == 0
+    assert review["free_credits_spent"] == 0
+    assert review["target_outcomes_read"] is False
+    assert data["source_capture_allowed"] is False
+    assert data["frozen_inference_allowed"] is False
+    assert data["project_model_training_allowed"] is False
+    assert data["decision"] == "HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UNVERIFIED"
+    assert data["feature_mapping"]["cards_rolling"]["status"] == "POTENTIAL_SEMANTICS_UNVERIFIED"
+    assert len(data["feature_names"]) == 19
