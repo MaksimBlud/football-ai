@@ -5,6 +5,7 @@ on:
     branches:
       - research/v2-at-time-verified-source-bundle-20261225-run11
       - research/v2-at-time-fixture-identity-integration-20261225-run11
+      - research/v2-at-time-credit-budget-integration-20261225-run11
     paths:
       - "serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
@@ -24,6 +25,7 @@ on:
     branches:
       - research/v2-private-target-quote-client-20261223-run11
       - research/v2-at-time-source-freshness-guard-20261225-run11
+      - research/v2-at-time-fixture-identity-integration-20261225-run11
     paths:
       - "serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
