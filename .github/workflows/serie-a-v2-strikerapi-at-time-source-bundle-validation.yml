@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/v2-at-time-verified-source-bundle-20261225-run11
+      - research/v2-at-time-fixture-identity-integration-20261225-run11
     paths:
       - "serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
@@ -15,10 +16,14 @@ on:
       - "tests/test_serie_a_v2_strikerapi_target_quote_capture.py"
       - "tests/test_serie_a_v2_strikerapi_quote_receipt.py"
       - "research/MARKET_ANCHOR_V2_STRIKERAPI_AT_TIME_SOURCE_BUNDLE.md"
+      - "serie_a_v2_strikerapi_credit_plan.py"
+      - "tests/test_serie_a_v2_strikerapi_credit_plan.py"
+      - "research/MARKET_ANCHOR_V2_STRIKERAPI_CREDIT_PLAN.md"
       - ".github/workflows/serie-a-v2-strikerapi-at-time-source-bundle-validation.yml"
   pull_request:
     branches:
       - research/v2-private-target-quote-client-20261223-run11
+      - research/v2-at-time-source-freshness-guard-20261225-run11
     paths:
       - "serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
@@ -30,6 +35,9 @@ on:
       - "tests/test_serie_a_v2_strikerapi_target_quote_capture.py"
       - "tests/test_serie_a_v2_strikerapi_quote_receipt.py"
       - "research/MARKET_ANCHOR_V2_STRIKERAPI_AT_TIME_SOURCE_BUNDLE.md"
+      - "serie_a_v2_strikerapi_credit_plan.py"
+      - "tests/test_serie_a_v2_strikerapi_credit_plan.py"
+      - "research/MARKET_ANCHOR_V2_STRIKERAPI_CREDIT_PLAN.md"
       - ".github/workflows/serie-a-v2-strikerapi-at-time-source-bundle-validation.yml"
 
 permissions:
@@ -70,7 +78,8 @@ jobs:
             serie_a_v2_strikerapi_private_capture.py \
             serie_a_v2_strikerapi_target_quote_capture.py \
             serie_a_v2_strikerapi_at_time_quote_capture.py \
-            serie_a_v2_strikerapi_at_time_quote_source_bundle.py
+            serie_a_v2_strikerapi_at_time_quote_source_bundle.py \
+            serie_a_v2_strikerapi_credit_plan.py
 
       - name: Run private source and existing target quote regressions
         run: |
@@ -81,6 +90,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_at_time_quote_capture.py" -v
           python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_at_time_quote_source_bundle.py" -v
+          python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_credit_plan.py" -v
 
       - name: Enforce frozen candidate and production artifact immutability
         env:
