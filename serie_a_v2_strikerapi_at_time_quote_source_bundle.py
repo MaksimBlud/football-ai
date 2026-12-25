@@ -21,6 +21,7 @@ from serie_a_v2_strikerapi_at_time_quote_capture import (
     capture_strikerapi_at_time_market_quote,
 )
 from serie_a_v2_strikerapi_credit_plan import bind_at_time_quote_fixture_identity
+import serie_a_v2_strikerapi_schedule_witness as schedule_witness
 
 SOURCE_BUNDLE_FILES = frozenset({
     "manifest.json",
@@ -273,4 +274,156 @@ def capture_strikerapi_at_time_from_verified_source_bundle(
         "fixture_identity_bound_before_quote": True,
         "schedule_witness_authenticated": False,
     }
+    return result
+
+
+def capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness(
+    source_bundle_path: str | Path,
+    source_game_id: str | int,
+    *,
+    schedule_request_body: bytes,
+    schedule_response_body: bytes,
+    schedule_response_received_at_utc: datetime | str,
+    source_witness_comment_id: int,
+    schedule_witness_comment_id: int,
+    github_token: str,
+    github_session: Any,
+    repository: str,
+    issue_number: int,
+    expected_author: str,
+    api_key: str,
+    private_dir: str | Path,
+    session: Any,
+    clock=lambda: datetime.now(timezone.utc),
+) -> dict[str, Any]:
+    """Capture only after exact source and outcome-blind schedule witnesses are re-read.
+
+    The list_games request/response bytes remain private. GitHub comments contain
+    only their SHA-256 digests, the exact fixture identity and witness references.
+    This is manual-only; no workflow invokes it and it never writes to Supabase.
+    """
+    try:
+        bundle, destination = source_capture._reject_quote_directory_inside_source(
+            private_dir,
+            source_bundle_path,
+        )
+        receipt, digests = source_capture._load_verified_source_receipt(
+            bundle,
+            source_game_id,
+        )
+        fixture = source_capture._target_fixture_from_source(receipt)
+    except Exception as exc:
+        raise AtTimeSourceBundleError(
+            f"private source bundle verification failed before schedule witness: {exc}"
+        ) from exc
+
+    source_fixture = {
+        "game_id": fixture["game_id"],
+        "home_team_id": fixture["home_team_id"],
+        "away_team_id": fixture["away_team_id"],
+        "kickoff_utc": fixture["kickoff_utc"],
+    }
+    try:
+        source_comment = schedule_witness.fetch_github_comment(
+            github_session,
+            token=github_token,
+            repository=repository,
+            comment_id=source_witness_comment_id,
+        )
+        verified_source_witness = schedule_witness.verify_source_bundle_witness_comment(
+            source_comment,
+            repository=repository,
+            issue_number=issue_number,
+            expected_author=expected_author,
+            manifest_sha256=digests["manifest_sha256"],
+            target_fixture=source_fixture,
+        )
+        schedule_comment = schedule_witness.fetch_github_comment(
+            github_session,
+            token=github_token,
+            repository=repository,
+            comment_id=schedule_witness_comment_id,
+        )
+        verified_schedule_witness = schedule_witness.verify_schedule_witness_comment(
+            schedule_comment,
+            schedule_request_body,
+            schedule_response_body,
+            target_game_id=fixture["game_id"],
+            response_received_at_utc=schedule_response_received_at_utc,
+            source_witness=verified_source_witness,
+            repository=repository,
+            issue_number=issue_number,
+            expected_author=expected_author,
+        )
+    except Exception as exc:
+        raise AtTimeSourceBundleError(
+            f"source or schedule server-time witness failed before quote request: {exc}"
+        ) from exc
+
+    quote_time = _utc(receipt.get("quote_time_utc"), "source receipt quote_time_utc")
+    kickoff = _utc(fixture["kickoff_utc"], "source receipt target kickoff")
+    schedule_time = _utc(
+        verified_schedule_witness["created_at_utc"],
+        "schedule witness server time",
+    )
+    if not schedule_time < quote_time < kickoff:
+        raise AtTimeSourceBundleError(
+            "schedule witness must precede the requested quote time and target kickoff"
+        )
+
+    try:
+        scheduled_fixture = schedule_witness.project_scheduled_fixture_from_response_bytes(
+            schedule_request_body,
+            schedule_response_body,
+            target_game_id=fixture["game_id"],
+            response_received_at_utc=schedule_response_received_at_utc,
+        )
+    except Exception as exc:
+        raise AtTimeSourceBundleError(
+            f"raw list_games schedule projection failed before quote request: {exc}"
+        ) from exc
+
+    result = capture_strikerapi_at_time_from_verified_source_bundle(
+        source_bundle_path,
+        source_game_id,
+        scheduled_fixture=scheduled_fixture,
+        api_key=api_key,
+        private_dir=private_dir,
+        session=session,
+        clock=clock,
+    )
+    if not isinstance(result, dict):
+        raise AtTimeSourceBundleError("schedule-witnessed at-time capture returned a malformed result")
+    books = result.get("books")
+    if not isinstance(books, list) or not books:
+        raise AtTimeSourceBundleError("schedule-witnessed at-time capture contains no validated bookmaker rows")
+    captured_times = []
+    for index, row in enumerate(books):
+        if not isinstance(row, Mapping):
+            raise AtTimeSourceBundleError(f"validated bookmaker row {index} is malformed")
+        captured = _utc(row.get("captured_at_utc"), f"bookmaker row {index} captured_at_utc")
+        if not schedule_time < captured <= quote_time or captured >= kickoff:
+            raise AtTimeSourceBundleError(
+                "provider quote was captured outside the schedule-witnessed pre-kickoff window; "
+                "the private quote bundle is retained but remains evaluation-ineligible"
+            )
+        captured_times.append(captured)
+
+    attestation = result.get("source_bundle_attestation")
+    if not isinstance(attestation, dict):
+        raise AtTimeSourceBundleError("at-time capture lacks its source-bundle attestation")
+    schedule_payload = verified_schedule_witness["payload"]
+    attestation.update({
+        "schedule_witness_authenticated": True,
+        "schedule_witness_comment_id": verified_schedule_witness["comment_id"],
+        "schedule_witness_created_at_utc": schedule_time.isoformat(),
+        "schedule_witness_payload_sha256": verified_schedule_witness["payload_sha256"],
+        "schedule_request_sha256": schedule_payload["request_sha256"],
+        "schedule_response_sha256": schedule_payload["response_sha256"],
+        "schedule_witness_precedes_all_quote_captures": True,
+        "earliest_quote_captured_at_utc": min(captured_times).isoformat(),
+        "latest_quote_captured_at_utc": max(captured_times).isoformat(),
+        "quote_receipt_eligible_for_evaluation": False,
+        "target_outcomes_read": False,
+    })
     return result
