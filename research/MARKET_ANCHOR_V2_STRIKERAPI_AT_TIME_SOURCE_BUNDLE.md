@@ -88,3 +88,17 @@ No live StrikerAPI call, GitHub comment publication, Supabase write/DDL, cron ch
 ### Timestamp qualification
 
 The caller-supplied `schedule_response_received_at_utc` is retained only as diagnostic metadata and is explicitly marked `client_observation_is_server_attested=false`. It must not be cited as independent server time. The trusted proof is the owner-authored, unedited GitHub schedule-witness comment's `created_at`, which is checked to be after the source-witness comment and before every provider quote capture and kickoff. The schedule response is re-projected at that trusted GitHub time so a fixture that has already kicked off cannot pass merely because a caller supplied an earlier local timestamp. No claim is made that the HTTP response itself was first fetched after the source witness; the evidence chain proves source witness before the schedule witness and quote capture.
+
+
+## 2026-12-25 — post-capture quote-bundle server-time witness
+
+The schedule-witnessed manual capture now completes the third server-time anchor after the private at-time quote bundle is written:
+
+1. Re-run verify_private_at_time_quote_bundle and recompute the exact quote manifest and validated-projection SHA-256 values.
+2. Check that the quote manifest source-archive SHA is the exact deterministic archive derived from the previously witnessed private source bundle, and that fixture IDs/kickoff match the source and outcome-blind schedule witnesses.
+3. Re-fetch the owner-authored source and schedule comments after capture; reject edits, wrong authors, wrong issues, changed payloads or mismatched comment IDs.
+4. Publish a QUOTE_BUNDLE comment containing only the quote manifest SHA, source-archive SHA, source/schedule witness IDs and payload digests, and public fixture identity. No prices, source statistics, raw response bytes, API keys or target outcomes are posted.
+5. Re-fetch the quote comment, verify it is unedited and owner-authored, then prove:
+   source witness server time < schedule witness server time < every provider at_time.captured_at <= quote witness server time < kickoff.
+
+The private quote bundle is re-verified before the comment is created. If the witness fails, the local bundle is retained for audit but the wrapper raises and the receipt remains evaluation-ineligible. quote_receipt_eligible_for_evaluation remains false even when all three timestamps and hashes pass. CI uses synthetic comments and fake quote bundles only; it creates no real comments, makes no StrikerAPI call, spends no credits and performs no Supabase operation.
