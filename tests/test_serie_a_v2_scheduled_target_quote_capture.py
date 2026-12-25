@@ -215,11 +215,14 @@ def clock_values(*values):
 
 
 def setup_capture(monkeypatch, tmp_path, *, schedule_created="2026-12-20T10:01:00Z",
+                  source_captured_at_utc=SOURCE_RECEIPT["captured_at_utc"],
                   result=None, redirect_ids=()):
     monkeypatch.setattr(binding, "EXPECTED_PDF_SHA256", hashlib.sha256(PDF).hexdigest())
     schedule = schedule_receipt()
     monkeypatch.setattr(scheduled, "build_schedule_receipt", lambda pdf_bytes, target_home, target_away: schedule)
     source = source_comment()
+    source_receipt = dict(SOURCE_RECEIPT)
+    source_receipt["captured_at_utc"] = source_captured_at_utc
     source_verified = verified_source(source)
     schedule_c = schedule_comment(source_verified)
     schedule_c["created_at"] = schedule_created
@@ -240,7 +243,7 @@ def setup_capture(monkeypatch, tmp_path, *, schedule_created="2026-12-20T10:01:0
     }
     monkeypatch.setattr(
         scheduled, "_load_verified_source_receipt",
-        lambda path, game_id: (dict(SOURCE_RECEIPT), dict(digests)),
+        lambda path, game_id: (dict(source_receipt), dict(digests)),
     )
     monkeypatch.setattr(
         scheduled, "verify_private_target_quote_bundle",
@@ -286,6 +289,49 @@ def setup_capture(monkeypatch, tmp_path, *, schedule_created="2026-12-20T10:01:0
     return output, args, kwargs, provider_sent, published, github
 
 
+def test_source_age_guard_accepts_exact_24_hour_boundary():
+    source = scheduled._utc("2026-12-20T10:00:00Z", "source")
+    quote = scheduled._utc("2026-12-21T10:00:00Z", "quote")
+    assert scheduled._source_age_seconds(source, quote) == 24 * 60 * 60
+
+
+def test_source_age_guard_rejects_one_second_over_24_hours():
+    source = scheduled._utc("2026-12-20T10:00:00Z", "source")
+    quote = scheduled._utc("2026-12-21T10:00:01Z", "quote")
+    with pytest.raises(scheduled.ScheduledTargetQuoteCaptureError, match="24-hour freshness limit"):
+        scheduled._source_age_seconds(source, quote)
+
+
+def test_source_age_guard_rejects_clock_before_source_capture():
+    source = scheduled._utc("2026-12-20T10:00:01Z", "source")
+    quote = scheduled._utc("2026-12-20T10:00:00Z", "quote")
+    with pytest.raises(scheduled.ScheduledTargetQuoteCaptureError, match="24-hour freshness limit"):
+        scheduled._source_age_seconds(source, quote)
+
+
+def test_source_older_than_24_hours_blocks_before_provider_request(monkeypatch, tmp_path):
+    output, args, kwargs, provider_sent, published, _ = setup_capture(
+        monkeypatch, tmp_path, source_captured_at_utc="2026-12-19T09:00:00Z",
+    )
+    with pytest.raises(scheduled.ScheduledTargetQuoteCaptureError, match="24-hour freshness limit"):
+        output(*args, **kwargs)
+    assert provider_sent == []
+    assert published == []
+
+
+def test_source_capture_after_server_witness_blocks_before_provider_request(monkeypatch, tmp_path):
+    output, args, kwargs, provider_sent, published, _ = setup_capture(
+        monkeypatch, tmp_path, source_captured_at_utc="2026-12-20T10:00:01Z",
+    )
+    with pytest.raises(
+        scheduled.ScheduledTargetQuoteCaptureError,
+        match="source capture timestamp is after its GitHub server-time witness",
+    ):
+        output(*args, **kwargs)
+    assert provider_sent == []
+    assert published == []
+
+
 def test_manual_capture_requires_verified_source_schedule_quote_identity_and_time_order(monkeypatch, tmp_path):
     output, args, kwargs, provider_sent, published, github = setup_capture(monkeypatch, tmp_path)
     result = output(*args, **kwargs)
@@ -297,6 +343,12 @@ def test_manual_capture_requires_verified_source_schedule_quote_identity_and_tim
     assert result["schedule_source_quote_proof"]["quote_receipt_eligible_for_evaluation"] is False
     assert result["quote_receipt_eligible_for_evaluation"] is False
     assert result["target_outcomes_read"] is False
+    freshness = result["source_freshness_proof"]
+    assert freshness["max_source_age_seconds"] == 24 * 60 * 60
+    assert freshness["source_capture_precedes_source_server_witness"] is True
+    assert freshness["freshness_checked_at_preflight_request_and_response"] is True
+    assert len(freshness["source_age_samples_seconds"]) == 3
+    assert freshness["latest_source_age_seconds_at_quote"] == max(freshness["source_age_samples_seconds"])
 
 
 def test_schedule_witness_after_preflight_blocks_before_provider_request(monkeypatch, tmp_path):
@@ -312,10 +364,11 @@ def test_schedule_witness_after_preflight_blocks_before_provider_request(monkeyp
 def test_provider_team_name_mismatch_blocks_quote_witness_publication(monkeypatch, tmp_path):
     output, args, kwargs, provider_sent, published, _ = setup_capture(monkeypatch, tmp_path)
     selected_bundle = Path(kwargs["private_dir"]).parent / "private-quote-bundle"
-    monkeypatch.setattr(
-        scheduled, "capture_strikerapi_target_quote",
-        lambda *a, **k: valid_result(selected_bundle, home_name="Inter"),
-    )
+    def mismatched_capture(*a, **k):
+        for _ in range(3):
+            k["clock"]()
+        return valid_result(selected_bundle, home_name="Inter")
+    monkeypatch.setattr(scheduled, "capture_strikerapi_target_quote", mismatched_capture)
     with pytest.raises(scheduled.ScheduledTargetQuoteCaptureError, match="do not match the official schedule"):
         output(*args, **kwargs)
     assert published == []
@@ -324,10 +377,11 @@ def test_provider_team_name_mismatch_blocks_quote_witness_publication(monkeypatc
 def test_quote_snapshot_before_schedule_witness_blocks_quote_witness_publication(monkeypatch, tmp_path):
     output, args, kwargs, provider_sent, published, _ = setup_capture(monkeypatch, tmp_path)
     selected_bundle = Path(kwargs["private_dir"]).parent / "private-quote-bundle"
-    monkeypatch.setattr(
-        scheduled, "capture_strikerapi_target_quote",
-        lambda *a, **k: valid_result(selected_bundle, snapshot_time="2026-12-20T10:00:30Z"),
-    )
+    def early_snapshot_capture(*a, **k):
+        for _ in range(3):
+            k["clock"]()
+        return valid_result(selected_bundle, snapshot_time="2026-12-20T10:00:30Z")
+    monkeypatch.setattr(scheduled, "capture_strikerapi_target_quote", early_snapshot_capture)
     with pytest.raises(scheduled.ScheduledTargetQuoteCaptureError, match="follow the schedule witness"):
         output(*args, **kwargs)
     assert published == []
