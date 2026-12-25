@@ -9277,3 +9277,69 @@ No main mutation, merge, Supabase write/DDL, The Odds API request, StrikerAPI re
 - The job log explicitly checked out `refs/remotes/origin/research/v2-root-hold-restack-main-20261206-run11` at that exact SHA, passed **118 offline tests**, and passed the no-production-`.pkl` guard. This is a fresh exact-source-branch push run, not the old PR synthetic merge-ref checks.
 - PR #1119 remains Open, non-Draft, direct-main, mergeable and unmerged. It preserves all existing cron strings and default-denies live V2 fetches, Supabase credentials in job-wide scope, and raw artifact uploads. HUMAN-MERGE only.
 - Next existing main schedules remain 05:50 UTC (Current-Form Source Capture) and 06:13 UTC (Free Real-Quote Diagnostic) on 2026-12-25. If #1119 is not manually merged before those times, main's existing live steps remain active. No schedule was changed and no merge was performed.
+
+
+## 2026-12-25 — verified-source at-time integration and fresh runtime audit
+
+### Frozen original V2 re-check
+
+Fresh main remains \`84c9f61e0750e73d052a600b201c04a912edb5ae\`. The original frozen candidate is unchanged:
+
+- Candidate artifact SHA-256: \`a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6\`
+- Training fingerprint: \`f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098\`
+- Training rows: 3,799, through 2026-06-30 23:59:59 UTC.
+- Frozen features: 19; imputer medians, scaler means and scales each contain 19 values; weight matrix 20×2.
+- \`active_lambda=0\`; \`shadow_residual_lambda=1\`; \`stability_gate_passed=false\`; \`automatic_promotion=false\`; \`opened_2026_27_outcomes_used=false\`.
+- Protocol first-outcome gate: 30 completed primary Serie A events; current gate remains 0/30. No Brier or LogLoss evaluation has been performed.
+
+### New verified-source at-time integration
+
+[PR #1277](https://github.com/MaksimBlud/football-ai/pull/1277) is an open Draft child of #1252, based on exact parent SHA \`bacf98282540d8b07df058022ad1e68c87866de0\`. Its exact tested HEAD is \`f7193c5e17e0c42a7fec07e6fb977619bc15a355\`.
+
+The new supported wrapper re-verifies the private \`get_game\` source bundle, derives target game/team IDs, quote time and kickoff from the verified receipt, checks every source row for the same target identity and timing, uses the latest source capture time, archives the exact four source-bundle members in a deterministic ZIP, hashes that ZIP, and re-verifies the source bundle immediately before the at-time quote client is called.
+
+Exact-head CI on that SHA:
+- [Push exact-head run #51737062702](https://github.com/MaksimBlud/football-ai/actions/runs/51737062702) — SUCCESS.
+- [PR exact-head run #51737067211](https://github.com/MaksimBlud/football-ai/actions/runs/51737067211) — SUCCESS.
+- [Existing source/target-quote regressions #51737067237](https://github.com/MaksimBlud/football-ai/actions/runs/51737067237) — SUCCESS.
+- [At-time/source-bundle regressions #51737067250](https://github.com/MaksimBlud/football-ai/actions/runs/51737067250) — SUCCESS.
+
+The dedicated integration job ran 88 offline tests (22 + 24 + 35 + 7), with exact SHA checkout, compilation, source/quote regressions, frozen-candidate guard and production-\`.pkl\` guard all passing. No live StrikerAPI request or credit spend occurred.
+
+Limitations remain explicit: expected home/away abbreviations and the independent schedule witness are caller-supplied; provider/local clock authenticity is not established; four card-derived features remain blocked; every receipt remains research-only and ineligible for the frozen prospective cohort. The separate outcome-blind fixture schema chain is [#1272](https://github.com/MaksimBlud/football-ai/pull/1272) (exact push #51705438521 and PR #51705444638 SUCCESS) and [#1271](https://github.com/MaksimBlud/football-ai/pull/1271) (exact push #51673924972 and PR #51673930622 SUCCESS); schedule identity has not yet been wired into #1277.
+
+[PR #1276](https://github.com/MaksimBlud/football-ai/pull/1276) independently passes exact push #51731414751 and PR #51731422349 on SHA \`5ca9a05a7cecce5deeabd71c750659819d971c4a\`. Its fixture-team validator is reused by the #1277 low-level at-time client.
+
+### Original Forward source-order blocker and manual root hold
+
+Main's \`serie_a_v2_forward_capture.py\` still reads saved quotes before discovering/verifying the source archive. The existing source-first repair is [PR #1188](https://github.com/MaksimBlud/football-ai/pull/1188), exact push #49633229970 and PR #49633246777 SUCCESS on \`f2d3c8904b6684aa5705648f0a69cbcd8e3956ef\`. It remains Draft, stacked on #1186 → #1120 → #1119; it is not in main.
+
+[PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains the open, non-Draft, mergeable HUMAN-MERGE root hold. Exact-source-head run [#47703292966](https://github.com/MaksimBlud/football-ai/actions/runs/47703292966), attempt 3, passed 118 offline tests on \`2ad94f559a4e43a65379d9857d7c625e6908bf6f\`. It default-denies live V2 source/quote/inference steps, job-wide Supabase credentials and raw artifact uploads while preserving the existing cron expressions. It must not be merged automatically.
+
+As of the 2026-12-25 runtime audit, the latest observed main V2 runs remain 2026-12-24: source capture #51588557579 (12:50 UTC), free diagnostic #51597173529 (13:42 UTC), Original Forward #51616318761 (15:36 UTC), Current-Form Forward #51617232512 (15:42 UTC). No newer V2 run was present in the inspected schedule-run list. Main cron definitions remain 05:50 UTC (source capture), 06:13 UTC (free diagnostic), 08:08 UTC (Original Forward), and 08:18 UTC (Current-Form Forward). No cron or other-agent setting was changed.
+
+### Supabase pre-match-only and security audit
+
+A fresh SELECT restricted to \`snapshot_time_utc < commence_time_utc\` returned 3,915 strict pre-kickoff rows across 327 events, zero future strict rows/events, zero strict rows in the last seven days, and latest strict snapshot 2026-10-13 14:48:53 UTC. No score, settlement or target-outcome columns were queried.
+
+The all-schema metadata inventory found a critical public-schema RLS advisory for five tables: \`public.teams\`, \`public.predictions\`, \`public.match_statistics\`, \`public.league_prediction_ledger\`, and \`public.epl_ai_market_pair_ledger\`. The advisory states these public tables are exposed to anon/authenticated client roles. \`public.odds_snapshots\` has RLS enabled. Additional internal-schema tables also report RLS disabled; their exposure depends on schema grants and API exposure settings and was not inferred from RLS status alone.
+
+Owner review SQL (NOT executed):
+
+\`\`\`sql
+ALTER TABLE "public"."teams" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."predictions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."match_statistics" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."league_prediction_ledger" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."epl_ai_market_pair_ledger" ENABLE ROW LEVEL SECURITY;
+\`\`\`
+
+Enabling RLS without appropriate policies will block existing client access; decide the required policies before running this SQL. No Supabase write or DDL was performed.
+
+### Current source-rights status
+
+The official [StrikerAPI usage-rights page](https://strikerapi.com/docs/usage-rights), checked 2026-12-25, says storing source data, research/model training, derived commercial predictions and showing individual data points/odds in the user's own app are allowed on any plan while the account remains open; raw/bulk dataset/feed/API redistribution is prohibited. The official site lists 500 free credits per month. No request or credit was used in this run.
+
+The official [Football-Data Fair Use page](https://football-data.co.uk/contact.php), updated 2026-12-24, limits free automated use to light personal/academic research (at most twice weekly) and excludes commercial or AI data-training projects using automated bots/scrapers. Keep the existing daily Football-Data path held pending owner review; no new request was made.
+
+No main mutation, PR merge, Supabase write/DDL, provider request/credit spend, paid The Odds API call, target-outcome read, production \`.pkl\` change, frozen feature/weight/lambda/gate change, bet, promotion, cron change or other-agent setting change occurred.
