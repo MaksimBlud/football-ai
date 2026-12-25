@@ -600,6 +600,43 @@ class ScheduleWitnessTests(unittest.TestCase):
             self.assertEqual(result["source_bundle_attestation"]["quote_witness_comment_id"], 12)
             self.assertFalse(result["source_bundle_attestation"]["quote_receipt_eligible_for_evaluation"])
 
+
+    def test_witnessed_capture_fails_closed_before_quote_witness_when_private_bundle_reverification_fails(self):
+        github, fixture, receipt, digests, fake_result = self._capture_wrapper_setup()
+        fake_result["private_capture"]["bundle_path"] = "/private/quote"
+        fake_result["source_bundle_attestation"] = {
+            "source_bundle_archive_sha256": "d" * 64,
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            bundle = Path(temp) / "source"
+            destination = Path(temp) / "quotes"
+            with (
+                patch.object(source_bundle.source_capture, "_reject_quote_directory_inside_source", return_value=(bundle, destination)),
+                patch.object(source_bundle.source_capture, "_load_verified_source_receipt", return_value=(receipt, digests)),
+                patch.object(source_bundle.source_capture, "_target_fixture_from_source", return_value=fixture),
+                patch.object(source_bundle, "capture_strikerapi_at_time_from_verified_source_bundle", return_value=fake_result),
+                patch.object(source_bundle, "verify_private_at_time_quote_bundle", side_effect=ValueError("bad quote bundle")),
+                patch.object(source_bundle.schedule_witness, "create_quote_bundle_witness") as create_quote_witness,
+            ):
+                with self.assertRaisesRegex(source_bundle.AtTimeSourceBundleError, "failed exact re-verification after capture"):
+                    source_bundle.capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness(
+                        bundle, "prior-match-001",
+                        schedule_request_body=self.request,
+                        schedule_response_body=self.response,
+                        schedule_response_received_at_utc=RESPONSE_RECEIVED,
+                        source_witness_comment_id=10,
+                        schedule_witness_comment_id=11,
+                        github_token="test-token",
+                        github_session=github,
+                        repository=REPOSITORY,
+                        issue_number=ISSUE,
+                        expected_author=AUTHOR,
+                        api_key="test-key",
+                        private_dir=destination,
+                        session=object(),
+                    )
+            create_quote_witness.assert_not_called()
+
     def test_quote_capture_not_after_schedule_witness_is_rejected(self):
         github, fixture, receipt, digests, fake_result = self._capture_wrapper_setup(
             captured_at="2026-12-02T18:04:59Z"
