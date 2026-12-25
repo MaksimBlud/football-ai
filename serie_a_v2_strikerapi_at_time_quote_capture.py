@@ -37,6 +37,7 @@ QUOTE_API_PATH = "/v1/get_line_at_time"
 QUOTE_SCHEMA_VERSION = "SERIE_A_V2_STRIKERAPI_AT_TIME_QUOTE_V1"
 CAPTURE_SCHEMA_VERSION = "SERIE_A_V2_STRIKERAPI_AT_TIME_PRIVATE_CAPTURE_V1"
 MAX_SOURCE_ARCHIVE_BYTES = 12_000_000
+MAX_SOURCE_AGE_SECONDS = 24 * 60 * 60
 
 EXPECTED_MANIFEST_FILES = {
     "request": "request.json",
@@ -186,6 +187,8 @@ def validate_strikerapi_at_time_market_quote(
         raise AtTimeQuoteError("requested quote time must be strictly before target kickoff")
     if source_captured >= requested_time:
         raise AtTimeQuoteError("source archive must be captured before the requested quote time")
+    if (requested_time - source_captured).total_seconds() > MAX_SOURCE_AGE_SECONDS:
+        raise AtTimeQuoteError("source archive exceeds the fixed 24-hour freshness limit at requested quote time")
     if request_started < requested_time:
         raise AtTimeQuoteError("request cannot start before its requested at-time")
     if response_received < request_started:
@@ -578,6 +581,8 @@ def capture_strikerapi_at_time_market_quote(
     source_captured = _utc(source_archive_captured_at_utc, "source_archive_captured_at_utc")
     if requested_time >= kickoff or source_captured >= requested_time:
         raise AtTimeQuoteError("source and requested quote times must strictly precede kickoff")
+    if (requested_time - source_captured).total_seconds() > MAX_SOURCE_AGE_SECONDS:
+        raise AtTimeQuoteError("source archive exceeds the fixed 24-hour freshness limit before quote request")
     if not isinstance(source_archive_bytes, (bytes, bytearray)) or not source_archive_bytes:
         raise AtTimeQuoteError("source_archive_bytes must be non-empty bytes")
     if len(source_archive_bytes) > MAX_SOURCE_ARCHIVE_BYTES:
