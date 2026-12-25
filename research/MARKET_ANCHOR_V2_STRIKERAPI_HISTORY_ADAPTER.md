@@ -114,7 +114,7 @@ Supabase operation, model change, or prospective evaluation.
 
 ## 2026-12-25 — Adapter competition/stage recheck
 
-The adapter now independently validates the sanitized `match.stage` and `match.competition` fields before creating original V2 history rows. Only `final` / `Regular Season` / `Italian Serie A` are accepted (case-insensitive); missing values, live/scheduled matches, cup stages and other competitions fail closed. Offline tests cover both rejection and case-insensitive valid values. This does not change the original 19-feature contract, medians, weights, lambda values, or any production artifact. No provider request, quote read, Supabase operation or inference occurred.
+The adapter now independently validates the sanitized `match.stage` and `match.competition` fields before creating original V2 history rows. Only `Regular Season` / `Italian Serie A` are accepted (case-insensitive); missing values, cup stages and other competitions fail closed. Final-status validation is performed upstream before this sanitized projection is emitted. Offline tests cover both rejection and case-insensitive valid values. This does not change the original 19-feature contract, medians, weights, lambda values, or any production artifact. No provider request, quote read, Supabase operation or inference occurred.
 
 
 The upstream prequote validator separately requires `game.status=final` before it emits a sanitized projection. It intentionally does not carry the status field into the adapter projection, so this adapter does not invent or require an absent field; its own independent checks cover the preserved stage and competition values.
