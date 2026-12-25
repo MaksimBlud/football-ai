@@ -23,7 +23,7 @@ The REST response contains both:
 
 Only `bookmaker` and `at_time` are admitted into the validated projection. The raw response is retained only inside the owner-only private bundle. Closing prices, line changes, implied-probability changes and same-capture flags are never copied into the projection.
 
-The endpoint's `at_time.captured_at` is the actual bookmaker quote timestamp. The API request time is not a substitute for that timestamp.
+The endpoint's `at_time.captured_at` is the actual bookmaker quote timestamp. The API request time is not a substitute for that timestamp. The returned home and away abbreviations are checked against the preregistered fixture identity; a swapped or mismatched fixture is rejected.
 
 ## Strict temporal contract
 
@@ -34,14 +34,14 @@ For every included bookmaker:
 3. `source_archive_captured_at_utc < books[].at_time.captured_at`.
 4. `books[].at_time.captured_at <= requested_time < target_kickoff`.
 5. The quote request starts at or after requested time and the response is received before kickoff.
-6. The response's game ID, market, requested time and scheduled kickoff must match the request and preregistered fixture.
+6. The response's game ID, market, requested time, scheduled kickoff, home abbreviation and away abbreviation must match the preregistered fixture in exact home/away order.
 7. The API-reported `minutes_before_time` must agree with the difference between requested time and `at_time.captured_at`, to the documented one-decimal precision.
 
 The source-before-quote test is against each bookmaker's actual `at_time.captured_at`, not merely the time at which the API request was sent. If even one returned book fails the strict contract, the whole response is rejected; no selective bookmaker filtering is performed.
 
 ## Private capture and SHA
 
-`capture_strikerapi_at_time_market_quote` requires the caller to supply an explicit API key, HTTP session, exact source archive bytes, expected source SHA-256, source capture time, target kickoff and private directory. It makes no call unless explicitly invoked.
+`capture_strikerapi_at_time_market_quote` requires the caller to supply an explicit API key, HTTP session, exact source archive bytes, expected source SHA-256, source capture time, target kickoff, expected home/away abbreviations and private directory. It makes no call unless explicitly invoked.
 
 The bundle is stored outside the repository and `GITHUB_WORKSPACE`, owner-only, write-once and read-only after verification. It contains exact request bytes, exact raw response bytes, the exact source archive bytes, the validated projection and a canonical manifest with SHA-256 digests. The API key is not persisted. No raw bundle is uploaded to GitHub Actions artifacts or Supabase.
 
