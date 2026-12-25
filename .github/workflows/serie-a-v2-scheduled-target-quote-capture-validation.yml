@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/v2-scheduled-target-quote-official-identity-20261224-run11
+      # Exact-head offline regressions for the fixed 24-hour source freshness guard.
       - research/v2-scheduled-target-quote-24h-source-freshness-20261225-run11
   pull_request:
     branches:
