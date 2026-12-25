@@ -922,6 +922,7 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["batch_count"], 5)
         self.assertEqual(plan["quote_endpoint"], "get_line_at_time")
         self.assertEqual(plan["get_line_at_time_calls"], 30)
+        self.assertEqual(plan["get_line_at_time_credits_per_call"], 5)
         self.assertEqual(plan["get_line_at_time_credits"], 150)
         self.assertEqual(plan["get_line_movement_calls"], 0)
         self.assertEqual(plan["get_line_movement_credits"], 0)
@@ -930,6 +931,10 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(
             [month["total_credits"] for month in plan["monthly_batches"]],
             [443, 443, 443, 443, 153],
+        )
+        self.assertEqual(
+            [month["get_line_at_time_credits_per_call"] for month in plan["monthly_batches"]],
+            [5, 5, 5, 5, 5],
         )
         self.assertEqual(
             [month["get_line_at_time_credits"] for month in plan["monthly_batches"]],
