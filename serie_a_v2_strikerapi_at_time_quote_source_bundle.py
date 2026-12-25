@@ -17,6 +17,7 @@ from typing import Any, Mapping
 import serie_a_v2_strikerapi_target_quote_capture as source_capture
 from serie_a_v2_strikerapi_at_time_quote_capture import (
     MAX_SOURCE_ARCHIVE_BYTES,
+    MAX_SOURCE_AGE_SECONDS,
     capture_strikerapi_at_time_market_quote,
 )
 
@@ -198,6 +199,11 @@ def capture_strikerapi_at_time_from_verified_source_bundle(
     latest_source_capture = max(source_capture_times)
     if not latest_source_capture < quote_time:
         raise AtTimeSourceBundleError("latest source capture does not precede the quote time")
+    source_age_seconds = (quote_time - latest_source_capture).total_seconds()
+    if source_age_seconds > MAX_SOURCE_AGE_SECONDS:
+        raise AtTimeSourceBundleError(
+            "verified source bundle exceeds the fixed 24-hour freshness limit at quote time"
+        )
 
     source_archive_bytes = _verified_source_bundle_zip(bundle)
     try:
@@ -239,6 +245,8 @@ def capture_strikerapi_at_time_from_verified_source_bundle(
         "quote_time_utc": quote_time.isoformat(),
         "target_kickoff_utc": kickoff.isoformat(),
         "latest_source_capture_at_utc": latest_source_capture.isoformat(),
+        "source_age_seconds_at_quote": source_age_seconds,
+        "max_source_age_seconds": MAX_SOURCE_AGE_SECONDS,
         "source_before_quote_verified": True,
     }
     return result
