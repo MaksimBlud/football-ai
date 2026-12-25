@@ -92,6 +92,66 @@ def _finite_number(value: Any, label: str) -> float:
     return number
 
 
+def _validate_fixture_identity_binding(
+    binding: Mapping[str, Any] | None,
+    *,
+    game_id: str,
+    expected_home_abbrev: str,
+    expected_away_abbrev: str,
+    kickoff: datetime,
+) -> dict[str, Any] | None:
+    """Revalidate the outcome-blind fixture identity payload stored with a quote."""
+    if binding is None:
+        return None
+    if not isinstance(binding, Mapping):
+        raise AtTimeQuoteError("fixture identity binding must be an object")
+    required_binding_fields = {
+        "game_id",
+        "expected_home_abbrev",
+        "expected_away_abbrev",
+        "fixture_identity_sha256",
+        "fixture_identity_payload",
+        "fixture_identity_source",
+        "quote_receipt_eligible_for_evaluation",
+    }
+    if set(binding) != required_binding_fields:
+        raise AtTimeQuoteError("fixture identity binding fields differ from the frozen contract")
+    payload = binding.get("fixture_identity_payload")
+    payload_fields = {
+        "game_id", "home_team_id", "away_team_id", "kickoff_utc",
+        "season", "match_date", "stage", "home_team_name", "away_team_name",
+        "home_team_abbrev", "away_team_abbrev",
+    }
+    if not isinstance(payload, Mapping) or set(payload) != payload_fields:
+        raise AtTimeQuoteError("fixture identity payload fields differ from the outcome-blind projection")
+    payload = dict(payload)
+    try:
+        payload_digest = hashlib.sha256(_canonical_json(payload)).hexdigest()
+    except (TypeError, ValueError) as exc:
+        raise AtTimeQuoteError("fixture identity payload is not canonical JSON") from exc
+    if payload_digest != _sha(binding.get("fixture_identity_sha256"), "fixture_identity_sha256"):
+        raise AtTimeQuoteError("fixture identity payload SHA-256 mismatch")
+    if binding.get("fixture_identity_source") != "OUTCOME_BLIND_LIST_GAMES_PROJECTION":
+        raise AtTimeQuoteError("fixture identity source is not the outcome-blind list_games projection")
+    if binding.get("quote_receipt_eligible_for_evaluation") is not False:
+        raise AtTimeQuoteError("fixture identity binding must remain evaluation-ineligible")
+    if str(binding.get("game_id", "")).strip() != game_id or str(payload.get("game_id", "")).strip() != game_id:
+        raise AtTimeQuoteError("fixture identity game ID differs from the quote target")
+    if _text(binding.get("expected_home_abbrev"), "fixture expected home abbreviation").casefold() != expected_home_abbrev.casefold():
+        raise AtTimeQuoteError("fixture identity home abbreviation differs from the quote target")
+    if _text(binding.get("expected_away_abbrev"), "fixture expected away abbreviation").casefold() != expected_away_abbrev.casefold():
+        raise AtTimeQuoteError("fixture identity away abbreviation differs from the quote target")
+    if _text(payload.get("home_team_abbrev"), "fixture payload home abbreviation").casefold() != expected_home_abbrev.casefold():
+        raise AtTimeQuoteError("fixture payload home abbreviation differs from the quote target")
+    if _text(payload.get("away_team_abbrev"), "fixture payload away abbreviation").casefold() != expected_away_abbrev.casefold():
+        raise AtTimeQuoteError("fixture payload away abbreviation differs from the quote target")
+    if _utc(payload.get("kickoff_utc"), "fixture payload kickoff") != kickoff:
+        raise AtTimeQuoteError("fixture identity kickoff differs from the quote target")
+    if _text(payload.get("home_team_id"), "fixture payload home team ID") == _text(payload.get("away_team_id"), "fixture payload away team ID"):
+        raise AtTimeQuoteError("fixture identity home and away team IDs must differ")
+    return dict(binding)
+
+
 def validate_strikerapi_at_time_market_quote(
     request_body: bytes,
     raw_response: bytes,
@@ -107,6 +167,7 @@ def validate_strikerapi_at_time_market_quote(
     expected_game_id: str | int,
     expected_home_abbrev: str,
     expected_away_abbrev: str,
+    fixture_identity_binding: Mapping[str, Any] | None = None,
     expected_market: str = "moneyline",
 ) -> dict[str, Any]:
     """Validate exact REST bytes and return only the strictly prequote at_time projection.
@@ -183,6 +244,13 @@ def validate_strikerapi_at_time_market_quote(
     request_started = _utc(request_started_at_utc, "request_started_at_utc")
     response_received = _utc(response_received_at_utc, "response_received_at_utc")
     kickoff = _utc(target_kickoff_utc, "target_kickoff_utc")
+    identity_binding = _validate_fixture_identity_binding(
+        fixture_identity_binding,
+        game_id=game_id,
+        expected_home_abbrev=expected_home,
+        expected_away_abbrev=expected_away,
+        kickoff=kickoff,
+    )
     if requested_time >= kickoff:
         raise AtTimeQuoteError("requested quote time must be strictly before target kickoff")
     if source_captured >= requested_time:
@@ -302,6 +370,7 @@ def validate_strikerapi_at_time_market_quote(
             "home_abbrev": response_home,
             "away_abbrev": response_away,
         },
+        "fixture_identity_binding": identity_binding,
         "requested_time_utc": requested_time.isoformat(),
         "target_kickoff_utc": kickoff.isoformat(),
         "source_receipt": {
@@ -532,6 +601,7 @@ def verify_private_at_time_quote_bundle(bundle_path: str | Path) -> dict[str, st
         expected_game_id=manifest.get("game_id"),
         expected_home_abbrev=manifest.get("expected_home_abbrev"),
         expected_away_abbrev=manifest.get("expected_away_abbrev"),
+        fixture_identity_binding=manifest.get("fixture_identity_binding"),
         expected_market=manifest.get("market"),
     )
     if _canonical_json(validated) != validated_bytes:
@@ -552,6 +622,7 @@ def capture_strikerapi_at_time_market_quote(
     target_kickoff_utc: datetime | str,
     expected_home_abbrev: str,
     expected_away_abbrev: str,
+    fixture_identity_binding: Mapping[str, Any] | None = None,
     source_archive_bytes: bytes,
     expected_source_archive_sha256: str,
     source_archive_captured_at_utc: datetime | str,
@@ -648,6 +719,7 @@ def capture_strikerapi_at_time_market_quote(
             expected_game_id=raw_game_id,
             expected_home_abbrev=expected_home,
             expected_away_abbrev=expected_away,
+            fixture_identity_binding=fixture_identity_binding,
             expected_market="moneyline",
         )
         validated_bytes = _canonical_json(validated)
@@ -663,6 +735,7 @@ def capture_strikerapi_at_time_market_quote(
             "market": "moneyline",
             "expected_home_abbrev": expected_home,
             "expected_away_abbrev": expected_away,
+            "fixture_identity_binding": dict(fixture_identity_binding) if fixture_identity_binding is not None else None,
             "target_kickoff_utc": kickoff.isoformat(),
             "source_archive_captured_at_utc": source_captured.isoformat(),
             "request_body_sha256": request_sha,
