@@ -124,7 +124,7 @@ def capture_strikerapi_at_time_from_verified_source_bundle(
             source_game_id,
         )
     except Exception as exc:
-        raise AtTimeSourceBundleError("private source bundle verification failed before quote request") from exc
+        raise AtTimeSourceBundleError(f"private source bundle verification failed before quote request: {exc}") from exc
 
     validated_path = bundle / "validated.json"
     try:
