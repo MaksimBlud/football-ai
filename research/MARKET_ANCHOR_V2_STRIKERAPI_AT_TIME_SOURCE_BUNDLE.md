@@ -47,3 +47,12 @@ The credit planner's frozen per-batch contract requires the newest historical so
 The source-bundle wrapper now rejects a verified bundle whose latest source capture is older than 24 hours at the requested quote time, before invoking the quote client. The low-level client repeats the same guard before its network request, and the offline response validator repeats it again. Exactly 24 hours is accepted; 24 hours plus one second is rejected. Regression tests cover the boundary, pre-network denial, and stale verified-bundle denial.
 
 This is a fixed source-integrity/freshness contract, not a feature or outcome threshold. It does not change the frozen V2 candidate, 19 features, weights, medians, scaler, lambda settings, production artifacts, evaluation gates, cron, or Supabase. All CI tests use synthetic local bytes and fake capture functions; no provider request or credit is used.
+
+
+## 2026-12-25 — outcome-blind fixture identity binding
+
+The at-time source-bundle wrapper no longer accepts caller-supplied home/away abbreviations. It derives the target game ID, team IDs and kickoff from the re-verified private source receipt, then requires one exact fixture projection from `project_scheduled_fixture_response()`. The pure `bind_at_time_quote_fixture_identity()` helper compares game ID, ordered home/away team IDs and kickoff, and derives the abbreviations from the outcome-blind `list_games` projection.
+
+The canonical identity payload and its SHA-256 are retained in the private quote manifest and validated projection. Offline bundle verification recomputes the identity payload digest and checks that the bound game, abbreviations and kickoff match the at-time quote. A mismatch fails before the provider request.
+
+This bridge is not a schedule witness: the caller must still authenticate the exact raw `list_games` response bytes, their SHA and a server-time witness. The wrapper reports `schedule_witness_authenticated=false`; the quote remains evaluation-ineligible and cannot count toward the 30-primary-event gate. No API request, key use, credit spend, Supabase operation, outcome read, model inference, training, production artifact, frozen feature/weight/lambda or schedule was changed.
