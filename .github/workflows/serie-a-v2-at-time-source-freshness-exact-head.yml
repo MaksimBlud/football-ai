@@ -74,7 +74,12 @@ jobs:
             echo "FAIL: frozen V2 candidate changed"
             exit 1
           fi
-          if printf '%s\n' "$changed" | grep -E '\\.pkl$'; then
+          if printf '%s\n' "$changed" | grep -E '\.pkl; then
+            echo "FAIL: production .pkl changed"
+            exit 1
+          fi
+          echo "PASS: frozen candidate and production artifacts unchanged"
+; then
             echo "FAIL: production .pkl changed"
             exit 1
           fi
