@@ -25,7 +25,7 @@ SOURCE_FIXTURE = {
     "game_id": "740916",
     "home_team_id": "MNC-ID",
     "away_team_id": "ARS-ID",
-    "kickoff_utc": KICKOFF,
+    "kickoff_utc": "2026-12-03T20:00:00+00:00",
 }
 
 REQUEST = {
