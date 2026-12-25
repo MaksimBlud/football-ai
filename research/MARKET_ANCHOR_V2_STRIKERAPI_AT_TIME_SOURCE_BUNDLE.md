@@ -69,9 +69,9 @@ Before the quote client can run, this entrypoint:
 3. Accepts only canonical list_games request bytes for Serie A, season 2026, league stage, scheduled status, and a bounded page/offset.
 4. Strictly parses the exact REST {"data": ...} response bytes, rejects duplicate JSON keys/non-finite values, and passes the page through the existing outcome-blind scheduled-fixture projection.
 5. Requires the source witness target game/team IDs and kickoff to match exactly one projected fixture.
-6. Re-fetches and verifies an owner-authored schedule witness comment that binds request SHA, response SHA, response-received time, fixture identity and the exact source-witness ID/digest.
-7. Requires source witness < schedule response receipt < schedule witness server time < requested quote time < kickoff.
-8. Calls the existing at-time capture wrapper only after those checks. Every returned provider at_time.captured_at must also be strictly after the schedule witness and no later than the requested quote time.
+6. Re-fetches and verifies an owner-authored schedule witness comment that binds request SHA, response SHA, caller-observed time explicitly marked as untrusted metadata, fixture identity and the exact source-witness ID/digest.
+7. Uses only GitHub comment server time for the attested order: source witness < schedule witness < requested quote time < kickoff. The comment proves the exact raw schedule bytes were in hand no later than its server-created timestamp; it does not authenticate the caller's claimed response-received clock.
+8. Re-projects the scheduled fixture at the GitHub server timestamp, then calls the existing at-time capture wrapper. Every returned provider at_time.captured_at must be strictly after the schedule witness and no later than the requested quote time.
 
 The schedule witness comment contains only hashes, request filters and fixture identity. It does not contain raw response bytes, team statistics, odds, prices, API keys or target outcomes. The raw request/response bytes remain caller-owned/private.
 
@@ -83,3 +83,8 @@ SOURCE_BUNDLE server time < SCHEDULE_RESPONSE server time < every provider quote
 This does not open the 30-primary-completed-event gate. The returned receipt remains quote_receipt_eligible_for_evaluation=false, and no target outcome is read.
 
 No live StrikerAPI call, GitHub comment publication, Supabase write/DDL, cron change, frozen-candidate change, production .pkl change, or workflow schedule change is performed by CI.
+
+
+### Timestamp qualification
+
+The caller-supplied `schedule_response_received_at_utc` is retained only as diagnostic metadata and is explicitly marked `client_observation_is_server_attested=false`. It must not be cited as independent server time. The trusted proof is the owner-authored, unedited GitHub schedule-witness comment's `created_at`, which is checked to be after the source-witness comment and before every provider quote capture and kickoff. The schedule response is re-projected at that trusted GitHub time so a fixture that has already kicked off cannot pass merely because a caller supplied an earlier local timestamp. No claim is made that the HTTP response itself was first fetched after the source witness; the evidence chain proves source witness before the schedule witness and quote capture.
