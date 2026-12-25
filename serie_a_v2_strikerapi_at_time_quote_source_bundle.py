@@ -1,0 +1,244 @@
+"""Bind the at-time 1X2 capture to a re-verified private StrikerAPI source bundle.
+
+This is a manual-only bridge. It does not call the provider by itself; the only
+network call is the explicit get_line_at_time call inside the low-level client.
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import stat
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Mapping
+
+import serie_a_v2_strikerapi_target_quote_capture as source_capture
+from serie_a_v2_strikerapi_at_time_quote_capture import (
+    MAX_SOURCE_ARCHIVE_BYTES,
+    capture_strikerapi_at_time_market_quote,
+)
+
+SOURCE_BUNDLE_FILES = frozenset({
+    "manifest.json",
+    "request.json",
+    "response.bin",
+    "validated.json",
+})
+SOURCE_FILE_LIMITS = {
+    "manifest.json": source_capture.MAX_MANIFEST_BYTES,
+    "request.json": source_capture.MAX_REQUEST_BYTES,
+    "response.bin": source_capture.MAX_RESPONSE_BYTES,
+    "validated.json": source_capture.MAX_VALIDATED_BYTES,
+}
+
+
+class AtTimeSourceBundleError(ValueError):
+    """Raised when a verified source bundle cannot safely precede an at-time quote."""
+
+
+def _utc(value: Any, label: str) -> datetime:
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str) and value.strip():
+        raw = value.strip()
+        if raw.endswith("Z"):
+            raw = raw[:-1] + "+00:00"
+        try:
+            parsed = datetime.fromisoformat(raw)
+        except ValueError as exc:
+            raise AtTimeSourceBundleError(f"{label} must be ISO-8601") from exc
+    else:
+        raise AtTimeSourceBundleError(f"{label} must be ISO-8601")
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise AtTimeSourceBundleError(f"{label} must include an explicit timezone")
+    return parsed.astimezone(timezone.utc)
+
+
+def _same_time(left: Any, right: Any, label: str) -> bool:
+    return _utc(left, label) == _utc(right, label)
+
+
+def _verified_source_bundle_zip(bundle: Path) -> bytes:
+    try:
+        names = {entry.name for entry in bundle.iterdir()}
+    except OSError as exc:
+        raise AtTimeSourceBundleError("verified source bundle is unreadable") from exc
+    if names != SOURCE_BUNDLE_FILES:
+        raise AtTimeSourceBundleError("source bundle file inventory is incomplete or unexpected")
+
+    payloads: dict[str, bytes] = {}
+    for name in sorted(SOURCE_BUNDLE_FILES):
+        try:
+            payloads[name] = source_capture._read_regular_file(
+                bundle / name,
+                max_bytes=SOURCE_FILE_LIMITS[name],
+            )
+        except Exception as exc:
+            raise AtTimeSourceBundleError(f"source bundle member {name} is not safely readable") from exc
+
+    buffer = io.BytesIO()
+    try:
+        with zipfile.ZipFile(buffer, mode="w", compression=zipfile.ZIP_STORED) as archive:
+            for name in sorted(payloads):
+                info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_STORED
+                info.create_system = 3
+                info.external_attr = (stat.S_IFREG | 0o400) << 16
+                archive.writestr(info, payloads[name])
+    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+        raise AtTimeSourceBundleError("cannot create deterministic private source archive") from exc
+
+    result = buffer.getvalue()
+    if not result or len(result) > MAX_SOURCE_ARCHIVE_BYTES:
+        raise AtTimeSourceBundleError("verified source archive is empty or exceeds the fixed size limit")
+    return result
+
+
+def capture_strikerapi_at_time_from_verified_source_bundle(
+    source_bundle_path: str | Path,
+    source_game_id: str | int,
+    *,
+    expected_home_abbrev: str,
+    expected_away_abbrev: str,
+    api_key: str,
+    private_dir: str | Path,
+    session: Any,
+    clock=lambda: datetime.now(timezone.utc),
+) -> dict[str, Any]:
+    """Verify source bundle, derive target identity/time, then capture one at-time 1X2 quote.
+
+    The target game ID, team IDs, quote time and kickoff are derived from the
+    verified source receipt, never supplied independently by this caller.
+    Team abbreviations remain explicit caller inputs and must be checked against
+    a separate outcome-blind fixture witness before any evaluation use.
+    """
+    try:
+        bundle, destination = source_capture._reject_quote_directory_inside_source(
+            private_dir,
+            source_bundle_path,
+        )
+        receipt, digests = source_capture._load_verified_source_receipt(
+            bundle,
+            source_game_id,
+        )
+    except Exception as exc:
+        raise AtTimeSourceBundleError("private source bundle verification failed before quote request") from exc
+
+    validated_path = bundle / "validated.json"
+    try:
+        validated_bytes = source_capture._read_regular_file(
+            validated_path,
+            max_bytes=source_capture.MAX_VALIDATED_BYTES,
+        )
+    except Exception as exc:
+        raise AtTimeSourceBundleError("verified source projection cannot be re-read safely") from exc
+    if hashlib.sha256(validated_bytes).hexdigest() != digests.get("validated_projection_sha256"):
+        raise AtTimeSourceBundleError("verified source projection changed after validation")
+
+    try:
+        validated = json.loads(validated_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise AtTimeSourceBundleError("verified source projection is not valid UTF-8 JSON") from exc
+    if not isinstance(validated, dict) or not isinstance(validated.get("matches"), dict):
+        raise AtTimeSourceBundleError("verified source projection lacks the matches map")
+
+    matches: Mapping[str, Any] = validated["matches"]
+    if not matches:
+        raise AtTimeSourceBundleError("verified source bundle contains no historical matches")
+
+    fixture = source_capture._target_fixture_from_source(receipt)
+    quote_time = _utc(receipt.get("quote_time_utc"), "source receipt quote_time_utc")
+    kickoff = _utc(fixture["kickoff_utc"], "source receipt target kickoff")
+    if not quote_time < kickoff:
+        raise AtTimeSourceBundleError("source receipt quote time must strictly precede target kickoff")
+
+    source_capture_times: list[datetime] = []
+    for match_id, row in matches.items():
+        if not isinstance(row, dict) or not isinstance(row.get("source_receipt"), dict):
+            raise AtTimeSourceBundleError(f"source match {match_id!r} lacks its validated receipt")
+        source = row["source_receipt"]
+        for field in (
+            "target_game_id",
+            "target_home_team_id",
+            "target_away_team_id",
+            "captured_at_utc",
+            "provider_updated_at_utc",
+            "quote_time_utc",
+            "target_kickoff_utc",
+            "request_league",
+        ):
+            if field not in source:
+                raise AtTimeSourceBundleError(f"source match {match_id!r} lacks {field}")
+        if str(source["target_game_id"]) != fixture["game_id"]:
+            raise AtTimeSourceBundleError("source rows refer to different target game IDs")
+        if str(source["target_home_team_id"]) != fixture["home_team_id"]:
+            raise AtTimeSourceBundleError("source rows refer to different target home-team IDs")
+        if str(source["target_away_team_id"]) != fixture["away_team_id"]:
+            raise AtTimeSourceBundleError("source rows refer to different target away-team IDs")
+        if str(source["request_league"]).casefold() != "seriea":
+            raise AtTimeSourceBundleError("source rows must all be scoped to Serie A")
+        if not _same_time(source["quote_time_utc"], quote_time, "source quote time"):
+            raise AtTimeSourceBundleError("source rows do not share the verified quote time")
+        if not _same_time(source["target_kickoff_utc"], kickoff, "source target kickoff"):
+            raise AtTimeSourceBundleError("source rows do not share the verified target kickoff")
+        if source.get("source_before_quote") is not True:
+            raise AtTimeSourceBundleError("a source row does not prove source-before-quote")
+        if source.get("target_quote_is_pre_match") is not True:
+            raise AtTimeSourceBundleError("a source row does not prove pre-kickoff quote timing")
+        if source.get("provider_updated_before_capture") is not True:
+            raise AtTimeSourceBundleError("a provider update does not precede its source capture")
+        captured_at = _utc(source["captured_at_utc"], "source captured_at_utc")
+        provider_updated = _utc(source["provider_updated_at_utc"], "provider_updated_at_utc")
+        if not provider_updated <= captured_at < quote_time < kickoff:
+            raise AtTimeSourceBundleError("source/provider/quote/kickoff timestamps are not strictly ordered")
+        source_capture_times.append(captured_at)
+
+    latest_source_capture = max(source_capture_times)
+    if not latest_source_capture < quote_time:
+        raise AtTimeSourceBundleError("latest source capture does not precede the quote time")
+
+    source_archive_bytes = _verified_source_bundle_zip(bundle)
+    try:
+        after_digests = source_capture.verify_private_capture_bundle(bundle)
+    except Exception as exc:
+        raise AtTimeSourceBundleError("source bundle changed or failed re-verification before quote") from exc
+    if dict(after_digests) != dict(digests):
+        raise AtTimeSourceBundleError("source bundle digests changed while preparing the quote")
+
+    source_archive_sha = hashlib.sha256(source_archive_bytes).hexdigest()
+    result = capture_strikerapi_at_time_market_quote(
+        fixture["game_id"],
+        at_utc=quote_time,
+        target_kickoff_utc=kickoff,
+        expected_home_abbrev=expected_home_abbrev,
+        expected_away_abbrev=expected_away_abbrev,
+        source_archive_bytes=source_archive_bytes,
+        expected_source_archive_sha256=source_archive_sha,
+        source_archive_captured_at_utc=latest_source_capture,
+        api_key=api_key,
+        private_dir=destination,
+        session=session,
+        clock=clock,
+    )
+    if not isinstance(result, dict):
+        raise AtTimeSourceBundleError("at-time capture returned a malformed result")
+    result = dict(result)
+    result["source_bundle_attestation"] = {
+        "source_game_id": str(source_game_id),
+        "source_match_count": len(matches),
+        "source_bundle_manifest_sha256": str(digests["manifest_sha256"]),
+        "source_bundle_request_body_sha256": str(digests["request_body_sha256"]),
+        "source_bundle_response_body_sha256": str(digests["response_body_sha256"]),
+        "source_bundle_validated_projection_sha256": str(digests["validated_projection_sha256"]),
+        "source_bundle_archive_sha256": source_archive_sha,
+        "target_game_id": fixture["game_id"],
+        "target_home_team_id": fixture["home_team_id"],
+        "target_away_team_id": fixture["away_team_id"],
+        "quote_time_utc": quote_time.isoformat(),
+        "target_kickoff_utc": kickoff.isoformat(),
+        "latest_source_capture_at_utc": latest_source_capture.isoformat(),
+        "source_before_quote_verified": True,
+    }
+    return result
