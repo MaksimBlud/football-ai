@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/v2-strikerapi-history-row-adapter-20261223-run11
+      - research/v2-strikerapi-adapter-stage-guard-20261225-run11
     paths:
       - "serie_a_v2_strikerapi_history_adapter.py"
       - "tests/test_serie_a_v2_strikerapi_history_adapter.py"
@@ -16,6 +17,7 @@ on:
     branches:
       - main
       - research/v2-ignore-unverified-card-stats-20261223-run11
+      - research/v2-strikerapi-history-row-adapter-20261223-run11
     paths:
       - "serie_a_v2_strikerapi_history_adapter.py"
       - "tests/test_serie_a_v2_strikerapi_history_adapter.py"
