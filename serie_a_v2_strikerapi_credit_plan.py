@@ -1020,6 +1020,7 @@ def plan_at_time_cohort_capture_budget(
         month["quote_credits"] for month in plan.get("monthly_batches", [])
     )
     plan["get_line_movement_calls"] = 0
+    plan["get_line_movement_credits_per_call"] = GET_LINE_MOVEMENT_CREDITS
     plan["get_line_movement_credits"] = 0
     plan["quote_receipt_eligible_for_evaluation"] = False
     plan["quote_receipts_are_market_anchor"] = False
@@ -1035,6 +1036,7 @@ def plan_at_time_cohort_capture_budget(
         batch["get_line_at_time_calls"] = batch["fixture_count"]
         batch["get_line_at_time_credits"] = batch["get_line_movement_credits"]
         batch["get_line_movement_calls"] = 0
+        batch["get_line_movement_credits_per_call"] = GET_LINE_MOVEMENT_CREDITS
         batch["get_line_movement_credits"] = 0
         batch["quote_receipt_eligible_for_evaluation"] = False
         batch["quote_receipts_are_market_anchor"] = False
