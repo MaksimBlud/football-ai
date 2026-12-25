@@ -644,6 +644,19 @@ def verify_source_schedule_quote_order(
         raise ScheduleWitnessError("schedule witness does not reference the exact source witness")
     if quote_payload.get("source_witness_comment_id") != source_id or quote_payload.get("source_witness_payload_sha256") != source_digest:
         raise ScheduleWitnessError("quote witness does not reference the exact source witness")
+    if quote_payload.get("schedule_witness_comment_id") != schedule_witness["comment_id"] or quote_payload.get("schedule_witness_payload_sha256") != schedule_witness["payload_sha256"]:
+        raise ScheduleWitnessError("quote witness does not reference the exact schedule witness")
+    expected_quote_fields = {
+        "schema_version", "kind", "repository", "issue_number",
+        "bundle_manifest_sha256", "source_archive_sha256",
+        "source_witness_comment_id", "source_witness_payload_sha256",
+        "schedule_witness_comment_id", "schedule_witness_payload_sha256",
+        "target_fixture",
+    }
+    if set(quote_payload) != expected_quote_fields:
+        raise ScheduleWitnessError("quote witness fields differ from the frozen quote-bundle witness contract")
+    _sha(quote_payload.get("bundle_manifest_sha256"), "quote bundle manifest SHA-256")
+    _sha(quote_payload.get("source_archive_sha256"), "quote source archive SHA-256")
 
     source_target = _source_target(source_payload.get("target_fixture"))
     schedule_target = _schedule_target(schedule_payload.get("target_fixture"))
@@ -693,3 +706,321 @@ def verify_source_schedule_quote_order(
         "target_kickoff_utc": kickoff.isoformat(),
         "quote_receipt_eligible_for_evaluation": False,
     }
+
+
+def build_quote_witness_payload(
+    *,
+    source_witness: Mapping[str, Any],
+    schedule_witness: Mapping[str, Any],
+    quote_manifest_sha256: str,
+    quote_source_archive_sha256: str,
+    target_fixture: Mapping[str, Any],
+    repository: str,
+    issue_number: int,
+) -> dict[str, Any]:
+    """Bind the exact private at-time quote manifest to both earlier witnesses."""
+    _repository_issue(repository, issue_number)
+    source_payload = source_witness.get("payload") if isinstance(source_witness, Mapping) else None
+    schedule_payload = schedule_witness.get("payload") if isinstance(schedule_witness, Mapping) else None
+    if not isinstance(source_payload, Mapping) or not isinstance(schedule_payload, Mapping):
+        raise ScheduleWitnessError("verified source and schedule witnesses are required")
+    if (
+        source_payload.get("schema_version") != SOURCE_WITNESS_SCHEMA
+        or source_payload.get("kind") != "SOURCE_BUNDLE"
+        or set(source_payload) != {
+            "schema_version", "kind", "repository", "issue_number",
+            "bundle_manifest_sha256", "target_fixture",
+        }
+    ):
+        raise ScheduleWitnessError("source witness schema or fields are invalid")
+    expected_schedule_fields = {
+        "schema_version", "kind", "repository", "issue_number", "endpoint_path",
+        "request_sha256", "response_sha256", "request_contract",
+        "client_observed_at_utc", "client_observation_is_server_attested",
+        "source_witness_comment_id", "source_witness_payload_sha256",
+        "target_fixture",
+    }
+    if (
+        schedule_payload.get("schema_version") != SCHEDULE_WITNESS_SCHEMA
+        or schedule_payload.get("kind") != "SCHEDULE_RESPONSE"
+        or set(schedule_payload) != expected_schedule_fields
+        or schedule_payload.get("client_observation_is_server_attested") is not False
+    ):
+        raise ScheduleWitnessError("schedule witness schema or fields are invalid")
+    source_digest = hashlib.sha256(_canonical(dict(source_payload))).hexdigest()
+    schedule_digest = hashlib.sha256(_canonical(dict(schedule_payload))).hexdigest()
+    source_id = source_witness.get("comment_id")
+    schedule_id = schedule_witness.get("comment_id")
+    if (
+        source_digest != source_witness.get("payload_sha256")
+        or schedule_digest != schedule_witness.get("payload_sha256")
+        or type(source_id) is not int or source_id <= 0
+        or type(schedule_id) is not int or schedule_id <= 0
+    ):
+        raise ScheduleWitnessError("source or schedule witness identity/digest is invalid")
+    if (
+        source_payload.get("repository") != repository
+        or schedule_payload.get("repository") != repository
+        or source_payload.get("issue_number") != issue_number
+        or schedule_payload.get("issue_number") != issue_number
+    ):
+        raise ScheduleWitnessError("source and schedule witnesses belong to another repository or issue")
+    if (
+        schedule_payload.get("source_witness_comment_id") != source_id
+        or schedule_payload.get("source_witness_payload_sha256") != source_digest
+    ):
+        raise ScheduleWitnessError("schedule witness does not reference the exact source witness")
+    source_target = _source_target(source_payload.get("target_fixture"))
+    schedule_target = _schedule_target(schedule_payload.get("target_fixture"))
+    quote_target = _source_target(target_fixture)
+    schedule_source_target = {
+        "game_id": schedule_target["game_id"],
+        "home_team_id": schedule_target["home_team_id"],
+        "away_team_id": schedule_target["away_team_id"],
+        "kickoff_utc": schedule_target["kickoff_utc"],
+    }
+    if source_target != schedule_source_target or source_target != quote_target:
+        raise ScheduleWitnessError("source, schedule and quote bundle target fixtures differ")
+    source_time = _utc(source_witness.get("created_at_utc"), "source witness server time")
+    schedule_time = _utc(schedule_witness.get("created_at_utc"), "schedule witness server time")
+    kickoff = _utc(quote_target["kickoff_utc"], "target kickoff")
+    if not source_time < schedule_time < kickoff:
+        raise ScheduleWitnessError("source and schedule server witnesses are not ordered before kickoff")
+    return {
+        "schema_version": SOURCE_WITNESS_SCHEMA,
+        "kind": "QUOTE_BUNDLE",
+        "repository": repository,
+        "issue_number": issue_number,
+        "bundle_manifest_sha256": _sha(quote_manifest_sha256, "quote bundle manifest SHA-256"),
+        "source_archive_sha256": _sha(quote_source_archive_sha256, "quote source archive SHA-256"),
+        "source_witness_comment_id": source_id,
+        "source_witness_payload_sha256": source_digest,
+        "schedule_witness_comment_id": schedule_id,
+        "schedule_witness_payload_sha256": schedule_digest,
+        "target_fixture": quote_target,
+    }
+
+
+def render_quote_witness_body(payload: Mapping[str, Any]) -> str:
+    expected_fields = {
+        "schema_version", "kind", "repository", "issue_number",
+        "bundle_manifest_sha256", "source_archive_sha256",
+        "source_witness_comment_id", "source_witness_payload_sha256",
+        "schedule_witness_comment_id", "schedule_witness_payload_sha256",
+        "target_fixture",
+    }
+    if (
+        not isinstance(payload, Mapping)
+        or set(payload) != expected_fields
+        or payload.get("schema_version") != SOURCE_WITNESS_SCHEMA
+        or payload.get("kind") != "QUOTE_BUNDLE"
+    ):
+        raise ScheduleWitnessError("quote witness payload schema or fields are invalid")
+    return SOURCE_WITNESS_MARKER + "\n" + _canonical(dict(payload)).decode("utf-8")
+
+
+def verify_quote_witness_comment(
+    comment: Mapping[str, Any],
+    *,
+    source_witness: Mapping[str, Any],
+    schedule_witness: Mapping[str, Any],
+    quote_manifest_sha256: str,
+    quote_source_archive_sha256: str,
+    target_fixture: Mapping[str, Any],
+    repository: str,
+    issue_number: int,
+    expected_author: str,
+) -> dict[str, Any]:
+    """Verify an unedited owner comment binding the exact private quote manifest."""
+    _repository_issue(repository, issue_number)
+    owner = repository.split("/", 1)[0]
+    if not isinstance(expected_author, str) or expected_author.casefold() != owner.casefold():
+        raise ScheduleWitnessError("expected author must be the repository owner")
+    if not isinstance(comment, Mapping) or not isinstance(comment.get("user"), Mapping):
+        raise ScheduleWitnessError("quote witness comment is malformed")
+    if comment["user"].get("login") != expected_author:
+        raise ScheduleWitnessError("quote witness comment author is not the repository owner")
+    comment_id = comment.get("id")
+    if type(comment_id) is not int or comment_id <= 0:
+        raise ScheduleWitnessError("quote witness comment ID is invalid")
+    if comment.get("issue_url") != f"{API_BASE}/repos/{repository}/issues/{issue_number}":
+        raise ScheduleWitnessError("quote witness comment belongs to another issue")
+    if comment.get("updated_at") != comment.get("created_at"):
+        raise ScheduleWitnessError("quote witness comment was edited")
+    created = _utc(comment.get("created_at"), "quote witness server time")
+    expected = build_quote_witness_payload(
+        source_witness=source_witness,
+        schedule_witness=schedule_witness,
+        quote_manifest_sha256=quote_manifest_sha256,
+        quote_source_archive_sha256=quote_source_archive_sha256,
+        target_fixture=target_fixture,
+        repository=repository,
+        issue_number=issue_number,
+    )
+    body = comment.get("body")
+    if not isinstance(body, str) or not body.startswith(SOURCE_WITNESS_MARKER + "\n"):
+        raise ScheduleWitnessError("quote witness marker is missing")
+    raw_json = body[len(SOURCE_WITNESS_MARKER) + 1:]
+    actual = _strict_object(raw_json.encode("utf-8"), "quote witness comment", max_bytes=32_768)
+    if actual != expected or _canonical(actual).decode("utf-8") != raw_json:
+        raise ScheduleWitnessError("quote witness comment does not match the exact private bundle and prior witnesses")
+    source_time = _utc(source_witness.get("created_at_utc"), "source witness server time")
+    schedule_time = _utc(schedule_witness.get("created_at_utc"), "schedule witness server time")
+    kickoff = _utc(expected["target_fixture"]["kickoff_utc"], "target kickoff")
+    if not source_time < schedule_time < created < kickoff:
+        raise ScheduleWitnessError("server-time order must be source < schedule < quote bundle < kickoff")
+    return {
+        "comment_id": comment_id,
+        "created_at_utc": created.isoformat(),
+        "payload": expected,
+        "payload_sha256": hashlib.sha256(_canonical(expected)).hexdigest(),
+    }
+
+
+def create_quote_bundle_witness(
+    session: Any,
+    *,
+    token: str,
+    repository: str,
+    issue_number: int,
+    expected_author: str,
+    source_witness_comment_id: int,
+    source_manifest_sha256: str,
+    source_target_fixture: Mapping[str, Any],
+    schedule_witness_comment_id: int,
+    schedule_request_body: bytes,
+    schedule_response_body: bytes,
+    schedule_response_received_at_utc: datetime | str,
+    target_game_id: str | int,
+    quote_manifest_sha256: str,
+    quote_source_archive_sha256: str,
+    quote_snapshots: list[Mapping[str, Any]],
+    kickoff_utc: str,
+) -> dict[str, Any]:
+    """Publish/re-read a hash-only quote witness after the private quote bundle exists.
+
+    The caller must first run verify_private_at_time_quote_bundle and pass the exact
+    manifest/source-archive digests and captured_at projection returned by that
+    verified bundle. This function never receives raw odds or source bytes.
+    """
+    _repository_issue(repository, issue_number)
+    source_comment = fetch_github_comment(
+        session, token=token, repository=repository,
+        comment_id=source_witness_comment_id,
+    )
+    source_witness = verify_source_bundle_witness_comment(
+        source_comment,
+        repository=repository,
+        issue_number=issue_number,
+        expected_author=expected_author,
+        manifest_sha256=source_manifest_sha256,
+        target_fixture=source_target_fixture,
+    )
+    schedule_comment = fetch_github_comment(
+        session, token=token, repository=repository,
+        comment_id=schedule_witness_comment_id,
+    )
+    schedule_verified = verify_schedule_witness_comment(
+        schedule_comment,
+        schedule_request_body,
+        schedule_response_body,
+        target_game_id=target_game_id,
+        response_received_at_utc=schedule_response_received_at_utc,
+        source_witness=source_witness,
+        repository=repository,
+        issue_number=issue_number,
+        expected_author=expected_author,
+    )
+    if not isinstance(quote_snapshots, list) or not quote_snapshots:
+        raise ScheduleWitnessError("at least one verified quote snapshot is required")
+    schedule_time = _utc(schedule_verified.get("created_at_utc"), "schedule witness server time")
+    kickoff = _utc(kickoff_utc, "target kickoff")
+    for index, row in enumerate(quote_snapshots):
+        if not isinstance(row, Mapping):
+            raise ScheduleWitnessError(f"quote snapshot {index} is malformed")
+        captured = _utc(row.get("captured_at_utc"), f"quote snapshot {index} captured_at")
+        if not schedule_time < captured < kickoff:
+            raise ScheduleWitnessError("provider quote capture is outside the schedule-witnessed pre-kickoff window")
+    target = _source_target(source_target_fixture)
+    if _utc(target["kickoff_utc"], "source target kickoff") != kickoff:
+        raise ScheduleWitnessError("quote witness kickoff differs from the verified source fixture")
+    payload = build_quote_witness_payload(
+        source_witness=source_witness,
+        schedule_witness=schedule_verified,
+        quote_manifest_sha256=quote_manifest_sha256,
+        quote_source_archive_sha256=quote_source_archive_sha256,
+        target_fixture=target,
+        repository=repository,
+        issue_number=issue_number,
+    )
+    if not callable(getattr(session, "post", None)):
+        raise ScheduleWitnessError("an explicit GitHub HTTP session with post() is required")
+    create_url = f"{API_BASE}/repos/{repository}/issues/{issue_number}/comments"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    response = None
+    try:
+        response = session.post(
+            create_url,
+            json={"body": render_quote_witness_body(payload)},
+            headers=headers,
+            timeout=(5, 20),
+            allow_redirects=False,
+        )
+        if (
+            getattr(response, "status_code", None) != 201
+            or getattr(response, "history", None)
+            or getattr(response, "url", create_url) != create_url
+        ):
+            raise ScheduleWitnessError("GitHub did not create the quote witness cleanly")
+        headers_map = getattr(response, "headers", None)
+        content_type = ""
+        if isinstance(headers_map, Mapping):
+            for key, value in headers_map.items():
+                if str(key).casefold() == "content-type":
+                    content_type = str(value).split(";", 1)[0].strip().casefold()
+                    break
+        if content_type != "application/json":
+            raise ScheduleWitnessError("GitHub quote witness creation response is not JSON")
+        created = response.json()
+        comment_id = created.get("id") if isinstance(created, Mapping) else None
+        if type(comment_id) is not int or comment_id <= 0:
+            raise ScheduleWitnessError("GitHub returned an invalid quote witness comment ID")
+    except ScheduleWitnessError:
+        raise
+    except Exception as exc:
+        raise ScheduleWitnessError("GitHub quote witness publication failed") from exc
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            try:
+                close()
+            except Exception:
+                pass
+
+    saved_comment = fetch_github_comment(
+        session, token=token, repository=repository, comment_id=comment_id,
+    )
+    quote_verified = verify_quote_witness_comment(
+        saved_comment,
+        source_witness=source_witness,
+        schedule_witness=schedule_verified,
+        quote_manifest_sha256=quote_manifest_sha256,
+        quote_source_archive_sha256=quote_source_archive_sha256,
+        target_fixture=target,
+        repository=repository,
+        issue_number=issue_number,
+        expected_author=expected_author,
+    )
+    proof = verify_source_schedule_quote_order(
+        source_witness,
+        schedule_verified,
+        quote_verified,
+        quote_snapshots,
+        kickoff_utc=kickoff.isoformat(),
+    )
+    return {**quote_verified, "proof": proof}
