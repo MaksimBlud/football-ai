@@ -21,7 +21,6 @@ from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
 V2_HISTORICAL_TEAM_ALIASES = {"Atalanta BC": "Atalanta"}
 EXPECTED_SERIE_A_STAGE = "Regular Season"
 EXPECTED_SERIE_A_COMPETITION = "Italian Serie A"
-EXPECTED_FINAL_STATUS = "final"
 
 
 class StrikerApiHistoryAdapterError(ValueError):
@@ -148,11 +147,6 @@ def _row_from_validated_snapshot(
 
     match_date = _date(match.get("date"), "match.date")
     starts_at = _utc(match.get("starts_at_utc"), "match.starts_at_utc")
-    status = _text(match.get("status"), "match.status")
-    if status.casefold() != EXPECTED_FINAL_STATUS:
-        raise StrikerApiHistoryAdapterError(
-            "match.status must be final for original V2 history"
-        )
     stage = _text(match.get("stage"), "match.stage")
     if stage.casefold() != EXPECTED_SERIE_A_STAGE.casefold():
         raise StrikerApiHistoryAdapterError(
