@@ -33,6 +33,7 @@ from research.serie_a_v2_official_schedule_receipt import build_schedule_receipt
 
 MAX_SCHEDULE_RECEIPT_BYTES = 128_000
 MAX_OFFICIAL_PDF_BYTES = 10_000_000
+MAX_SOURCE_AGE_SECONDS = 24 * 60 * 60
 GITHUB_API_VERSION = "2022-11-28"
 
 
@@ -79,6 +80,16 @@ def _utc(value: Any, label: str) -> datetime:
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise ScheduledTargetQuoteCaptureError(f"{label} must include an explicit UTC offset")
     return parsed.astimezone(timezone.utc)
+
+
+def _source_age_seconds(source_capture_time: datetime, quote_time: datetime) -> float:
+    """Return source age only inside the fixed, inclusive 24-hour window."""
+    age = (quote_time - source_capture_time).total_seconds()
+    if age < 0 or age > MAX_SOURCE_AGE_SECONDS:
+        raise ScheduledTargetQuoteCaptureError(
+            "verified source bundle exceeds the fixed 24-hour freshness limit"
+        )
+    return age
 
 
 def _fetch_issue_comment(
@@ -271,9 +282,16 @@ def capture_strikerapi_scheduled_target_quote(
 
     source_time = _utc(source_witness.get("created_at_utc"), "source witness server time")
     schedule_time = _utc(schedule_witness.get("created_at_utc"), "schedule witness server time")
+    source_capture_time = _utc(source_receipt.get("captured_at_utc"), "source capture time")
     kickoff = _utc(target_fixture["kickoff_utc"], "target kickoff")
+    if source_capture_time > source_time:
+        raise ScheduledTargetQuoteCaptureError(
+            "source capture timestamp is after its GitHub server-time witness"
+        )
     if not source_time < schedule_time < kickoff:
         raise ScheduledTargetQuoteCaptureError("source and schedule server-time witnesses are not ordered before kickoff")
+
+    source_age_samples: list[float] = []
 
     def guarded_clock() -> datetime:
         now = _utc(clock(), "capture clock")
@@ -281,6 +299,12 @@ def capture_strikerapi_scheduled_target_quote(
             raise ScheduledTargetQuoteCaptureError(
                 "target quote request/response must occur after the schedule witness and before kickoff"
             )
+        source_age = (now - source_capture_time).total_seconds()
+        if source_age < 0 or source_age > MAX_SOURCE_AGE_SECONDS:
+            raise ScheduledTargetQuoteCaptureError(
+                "verified source bundle exceeds the fixed 24-hour freshness limit before quote request/response"
+            )
+        source_age_samples.append(source_age)
         return now
 
     capture_kwargs: dict[str, Any] = {
@@ -300,6 +324,10 @@ def capture_strikerapi_scheduled_target_quote(
         raise ScheduledTargetQuoteCaptureError("target quote receipt must not use target outcomes")
     if result.get("quote_receipt_eligible_for_evaluation") is not False:
         raise ScheduledTargetQuoteCaptureError("target quote receipt must remain evaluation-ineligible")
+    if len(source_age_samples) < 3:
+        raise ScheduledTargetQuoteCaptureError(
+            "source freshness was not checked at preflight, request start and response receipt"
+        )
 
     quote_fixture = {
         "game_id": result.get("target_game_id"),
@@ -367,6 +395,14 @@ def capture_strikerapi_scheduled_target_quote(
         **dict(result),
         "provider_quote_fixture_identity": identity_proof,
         "schedule_source_quote_proof": proof,
+        "source_freshness_proof": {
+            "source_capture_at_utc": source_capture_time.isoformat(),
+            "source_age_samples_seconds": source_age_samples,
+            "latest_source_age_seconds_at_quote": max(source_age_samples),
+            "max_source_age_seconds": MAX_SOURCE_AGE_SECONDS,
+            "source_capture_precedes_source_server_witness": True,
+            "freshness_checked_at_preflight_request_and_response": True,
+        },
         "quote_witness": {
             "comment_id": quote_witness["comment_id"],
             "created_at_utc": quote_witness["created_at_utc"],
