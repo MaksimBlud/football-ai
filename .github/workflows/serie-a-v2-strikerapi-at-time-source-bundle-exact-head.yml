@@ -1,0 +1,101 @@
+name: Serie A V2 At-Time Verified Source Bundle Exact Head
+
+on:
+  push:
+    branches:
+      - research/v2-at-time-verified-source-bundle-20261225-run11
+    paths:
+      - "serie_a_v2_strikerapi_at_time_quote_capture.py"
+      - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
+      - "tests/test_serie_a_v2_strikerapi_at_time_quote_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
+      - "serie_a_v2_strikerapi_private_capture.py"
+      - "serie_a_v2_strikerapi_prequote_validator.py"
+      - "serie_a_v2_strikerapi_target_quote_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_target_quote_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_quote_receipt.py"
+      - "research/MARKET_ANCHOR_V2_STRIKERAPI_AT_TIME_SOURCE_BUNDLE.md"
+      - ".github/workflows/serie-a-v2-strikerapi-at-time-source-bundle-exact-head.yml"
+  pull_request:
+    branches:
+      - research/v2-private-target-quote-client-20261223-run11
+    paths:
+      - "serie_a_v2_strikerapi_at_time_quote_capture.py"
+      - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
+      - "tests/test_serie_a_v2_strikerapi_at_time_quote_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
+      - "serie_a_v2_strikerapi_private_capture.py"
+      - "serie_a_v2_strikerapi_prequote_validator.py"
+      - "serie_a_v2_strikerapi_target_quote_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_target_quote_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_quote_receipt.py"
+      - "research/MARKET_ANCHOR_V2_STRIKERAPI_AT_TIME_SOURCE_BUNDLE.md"
+      - ".github/workflows/serie-a-v2-strikerapi-at-time-source-bundle-exact-head.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  exact-head-source-bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout exact branch head
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548
+        with:
+          python-version: "3.12"
+
+      - name: Verify exact checked-out SHA
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          actual="$(git rev-parse HEAD)"
+          if [[ "$actual" != "$EXPECTED_HEAD" ]]; then
+            echo "FAIL_CLOSED: checkout does not match exact PR/push head"
+            exit 1
+          fi
+          echo "PASS: exact HEAD $actual"
+
+      - name: Compile source and quote modules
+        run: |
+          python -m py_compile \
+            serie_a_v2_strikerapi_prequote_validator.py \
+            serie_a_v2_strikerapi_private_capture.py \
+            serie_a_v2_strikerapi_target_quote_capture.py \
+            serie_a_v2_strikerapi_at_time_quote_capture.py \
+            serie_a_v2_strikerapi_at_time_quote_source_bundle.py
+
+      - name: Run existing private source and target quote regressions
+        run: |
+          python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_target_quote_capture.py" -v
+          python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_quote_receipt.py" -v
+
+      - name: Run at-time and source-bundle integration regressions
+        run: |
+          python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_at_time_quote_capture.py" -v
+          python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_at_time_quote_source_bundle.py" -v
+
+      - name: Enforce frozen candidate and production artifact immutability
+        env:
+          BASE_REF: research/v2-private-target-quote-client-20261223-run11
+        run: |
+          git fetch origin "$BASE_REF"
+          changed="$(git diff --name-only "origin/$BASE_REF...HEAD")"
+          if printf '%s\n' "$changed" | grep -Fx 'research/models/market_anchor_v2_serie_a_frozen_candidate.json'; then
+            echo "FAIL: frozen V2 candidate changed"
+            exit 1
+          fi
+          changed_pkl="$(printf '%s\n' "$changed" | grep -E '\.pkl$' || true)"
+          if [[ -n "$changed_pkl" ]]; then
+            echo "FAIL: production .pkl changed"
+            printf '%s\n' "$changed_pkl"
+            exit 1
+          fi
+          echo "PASS: frozen candidate and production artifacts unchanged"
