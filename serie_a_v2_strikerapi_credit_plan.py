@@ -118,6 +118,225 @@ def project_game_metadata(game: Mapping[str, Any]) -> dict[str, str]:
     }
 
 
+
+_SCHEDULED_SUMMARY_FIELDS = frozenset({
+    "scope", "games", "goals_per_game", "over_1_5", "over_2_5", "over_3_5",
+    "both_teams_scored", "home_win", "draw", "away_win",
+})
+_SCHEDULED_SUMMARY_METRICS = frozenset({
+    "goals_per_game", "over_1_5", "over_2_5", "over_3_5",
+    "both_teams_scored", "home_win", "draw", "away_win",
+})
+_SCHEDULED_OUTCOME_KEYS = frozenset({
+    "score", "result", "goals", "home_goals", "away_goals",
+    "home_score", "away_score", "home_score_ft", "away_score_ft",
+    "scoreline", "outcome", "winner", "winning_team",
+})
+_SCHEDULED_MARKET_KEYS = frozenset({
+    "odds", "prices", "bookmakers", "win_prob", "probabilities",
+    "market", "line", "price", "bookmaker", "market_odds",
+    "home_odds", "draw_odds", "away_odds", "home_ml", "draw_ml", "away_ml",
+    "home_price", "draw_price", "away_price", "win_probability",
+    "implied_probability", "implied_probabilities", "fair_probability", "fair_odds",
+})
+_SCHEDULED_NULL_PLACEHOLDER_PATHS = frozenset({
+    "game.result", "game.home.score", "game.away.score",
+})
+_SCHEDULED_GAME_FIELDS = frozenset({
+    "game_id", "season", "stage", "date", "starts_at", "status",
+    "status_detail", "home", "away", "result", "neutral_site", "venue",
+    "city", "attendance", "updated_at", "shot_coverage",
+})
+_SCHEDULED_TEAM_FIELDS = frozenset({"team_id", "abbrev", "name", "score"})
+_SCHEDULED_SUMMARY_SCOPE = "every final match the filters match, not only this page"
+
+
+def project_scheduled_fixture_response(
+    response_data: Mapping[str, Any],
+    *,
+    as_of_utc: datetime | str,
+) -> list[dict[str, str]]:
+    """Project only future fixture identity from an outcome-blind list_games page.
+
+    The provider's list_games response can include an aggregate summary of
+    completed matches even when the requested page is for scheduled fixtures.
+    Before the protected-outcome gate, a page is accepted only if the
+    documented summary is present, has the provider's all-matching-finals scope,
+    and proves that its completed-match count and every outcome metric are zero
+    or null. The response, game-row and team-row schemas are allowlisted against
+    the documented response fields; unknown fields fail closed. Scheduled rows
+    must carry documented JSON-null result/score placeholders and null
+    attendance/shot-coverage. Any non-null outcome or market field fails closed.
+    The function performs no network, persistence, or model operation.
+    """
+    if not isinstance(response_data, Mapping):
+        raise ValueError("list_games response data must be an object")
+    allowed_top_level = {"games", "count", "next_offset", "summary"}
+    unexpected_top_level = set(response_data) - allowed_top_level
+    if unexpected_top_level:
+        raise ValueError(
+            "list_games response contains unexpected top-level fields: "
+            + ", ".join(sorted(str(key) for key in unexpected_top_level))
+        )
+
+    games = response_data.get("games")
+    if not isinstance(games, Sequence) or isinstance(games, (str, bytes)):
+        raise ValueError("list_games response games must be an array")
+    if len(games) > LIST_GAMES_MAX_PAGE_SIZE:
+        raise ValueError("list_games response exceeds the documented maximum page size")
+    count = response_data.get("count")
+    if type(count) is not int or count != len(games):
+        raise ValueError("list_games response count must equal the page length")
+    if "next_offset" in response_data:
+        next_offset = response_data.get("next_offset")
+        # OpenAPI declares next_offset as number|null; null is the terminal page.
+        if next_offset is not None and (type(next_offset) is not int or next_offset < 0):
+            raise ValueError("list_games next_offset must be a non-negative integer or null")
+
+    if "summary" not in response_data:
+        raise ValueError("list_games response is missing its documented completed-match summary")
+    summary = response_data.get("summary")
+    if not isinstance(summary, Mapping):
+        raise ValueError("list_games summary must be an object")
+    if set(summary) != _SCHEDULED_SUMMARY_FIELDS:
+        missing = _SCHEDULED_SUMMARY_FIELDS - set(summary)
+        unexpected = set(summary) - _SCHEDULED_SUMMARY_FIELDS
+        details = []
+        if missing:
+            details.append("missing: " + ", ".join(sorted(missing)))
+        if unexpected:
+            details.append("unexpected: " + ", ".join(sorted(str(key) for key in unexpected)))
+        raise ValueError("list_games summary schema mismatch; unrecognized fields or missing documented fields (" + "; ".join(details) + ")")
+    if summary.get("scope") != _SCHEDULED_SUMMARY_SCOPE:
+        raise ValueError("list_games summary scope does not prove all matching completed fixtures are covered")
+    if type(summary.get("games")) is not int or summary.get("games") != 0:
+        raise ValueError(
+            "list_games summary exposes completed matches; scheduled fixture page is outcome-tainted"
+        )
+    for field in _SCHEDULED_SUMMARY_METRICS:
+        value = summary[field]
+        if value is not None and not (
+            type(value) in (int, float) and value == 0
+        ):
+            raise ValueError(
+                f"list_games summary contains a non-zero outcome metric: {field}"
+            )
+
+    as_of = _parse_utc(as_of_utc, "as_of_utc")
+    projected: list[dict[str, str]] = []
+    seen_game_ids: set[str] = set()
+    seen_fixture_ids: set[tuple[str, str, str]] = set()
+    seen_fixture_name_ids: set[tuple[str, str, str]] = set()
+
+    def reject_outcome_or_market_fields(value: Any, path: str) -> None:
+        if isinstance(value, Mapping):
+            for key, child in value.items():
+                if not isinstance(key, str):
+                    raise ValueError("list_games row contains a non-string field name")
+                normalized = key.strip().casefold()
+                child_path = f"{path}.{key}"
+                if normalized in _SCHEDULED_MARKET_KEYS:
+                    raise ValueError(
+                        f"list_games scheduled page contains forbidden market field: {child_path}"
+                    )
+                if normalized in _SCHEDULED_OUTCOME_KEYS:
+                    if (
+                        child_path in _SCHEDULED_NULL_PLACEHOLDER_PATHS
+                        and child is None
+                    ):
+                        continue
+                    raise ValueError(
+                        f"list_games scheduled page contains forbidden outcome field: {child_path}"
+                    )
+                reject_outcome_or_market_fields(child, child_path)
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                reject_outcome_or_market_fields(child, f"{path}[{index}]")
+
+    for index, row in enumerate(games):
+        if not isinstance(row, Mapping):
+            raise ValueError(f"list_games games[{index}] must be an object")
+        reject_outcome_or_market_fields(row, "game")
+        unexpected_row_fields = set(row) - _SCHEDULED_GAME_FIELDS
+        if unexpected_row_fields:
+            raise ValueError(
+                f"list_games games[{index}] has undocumented fields: "
+                + ", ".join(sorted(str(key) for key in unexpected_row_fields))
+            )
+
+        if "result" not in row or row.get("result") is not None:
+            raise ValueError("scheduled fixture result must be the documented JSON null placeholder")
+        home = row.get("home")
+        away = row.get("away")
+        if not isinstance(home, Mapping) or not isinstance(away, Mapping):
+            raise ValueError("scheduled fixture requires documented home and away team objects")
+        for side, team in (("home", home), ("away", away)):
+            unexpected_team_fields = set(team) - _SCHEDULED_TEAM_FIELDS
+            if unexpected_team_fields:
+                raise ValueError(
+                    f"scheduled fixture {side} team has undocumented fields: "
+                    + ", ".join(sorted(str(key) for key in unexpected_team_fields))
+                )
+            abbreviation = team.get("abbrev")
+            if not isinstance(abbreviation, str) or not abbreviation.strip():
+                raise ValueError(
+                    f"scheduled fixture {side} team abbreviation must be a non-empty string"
+                )
+        if (
+            "score" not in home
+            or "score" not in away
+            or home.get("score") is not None
+            or away.get("score") is not None
+        ):
+            raise ValueError("scheduled fixture home/away scores must be documented JSON null placeholders")
+        for field in ("neutral_site", "attendance", "shot_coverage"):
+            if field not in row or row[field] is not None:
+                raise ValueError(
+                    f"scheduled fixture {field} must be present as a documented JSON null placeholder"
+                )
+
+        metadata = project_game_metadata(row)
+        if metadata["status"] != "scheduled":
+            raise ValueError("list_games fixture page must contain scheduled rows only")
+        if metadata["stage"] != "regular season":
+            raise ValueError("list_games fixture page must contain Serie A regular-season rows only")
+        if not metadata["season"].isdigit():
+            raise ValueError("list_games Serie A season must be a numeric start year")
+        if (
+            metadata["home_team_id"] == metadata["away_team_id"]
+            or metadata["home_team_name"].casefold() == metadata["away_team_name"].casefold()
+        ):
+            raise ValueError("list_games fixture cannot have identical home and away team identities")
+        kickoff = _parse_utc(metadata["kickoff_utc"], "scheduled kickoff")
+        if kickoff <= as_of:
+            raise ValueError("scheduled fixture kickoff must be strictly after the planning clock")
+
+        game_id = metadata["game_id"]
+        fixture_identity = (
+            metadata["match_date"],
+            metadata["home_team_id"],
+            metadata["away_team_id"],
+        )
+        fixture_name_identity = (
+            metadata["match_date"],
+            metadata["home_team_name"].casefold(),
+            metadata["away_team_name"].casefold(),
+        )
+        if game_id in seen_game_ids:
+            raise ValueError("list_games scheduled page contains duplicate game IDs")
+        if fixture_identity in seen_fixture_ids or fixture_name_identity in seen_fixture_name_ids:
+            raise ValueError("list_games scheduled page contains duplicate fixture identities")
+        seen_game_ids.add(game_id)
+        seen_fixture_ids.add(fixture_identity)
+        seen_fixture_name_ids.add(fixture_name_identity)
+        projected.append(metadata)
+
+    return sorted(
+        projected,
+        key=lambda item: (item["kickoff_utc"], item["game_id"]),
+    )
+
+
 def _normalize_rows(
     rows: Sequence[Mapping[str, Any]],
     *,
@@ -537,13 +756,12 @@ def plan_full_capture_budget(
     target_fixture_discovery_calls: int = 0,
     list_games_credits: int = LIST_GAMES_CREDITS,
 ) -> dict[str, Any]:
-    """Plan one source-fresh batch: scheduled-ID discovery, source, then quotes.
+    """Plan one source-fresh batch: source, scheduled-ID discovery, then quotes.
 
-    The private source receipt binds the target provider game and team IDs, so
-    scheduled fixture identity discovery must precede source capture. The
-    source archive must then be completed before its quote and be no more than
-    24 hours old at quote time. All three stages must fit inside one free
-    monthly allowance; a batch is never spread across monthly resets.
+    A source archive must be completed before its quote and be no more than
+    24 hours old at quote time. Therefore source, fixture discovery and quotes
+    for one batch must fit inside one free monthly allowance; this function
+    deliberately refuses to spread a single batch across monthly resets.
     """
     if not isinstance(source_plan, Mapping):
         raise ValueError("source_plan must be a mapping")
@@ -561,7 +779,7 @@ def plan_full_capture_budget(
         # A zero-quote plan is a true no-op: do not price historical catalog
         # discovery or create a source-capture period when no target cohort exists.
         return {
-            "schema_version": 4,
+            "schema_version": 3,
             "fixture_count": 0,
             "source_total_credits": 0,
             "target_fixture_discovery_calls": 0,
@@ -575,8 +793,6 @@ def plan_full_capture_budget(
             "target_fixture_discovery_response_market_fields_used": False,
             "target_fixture_discovery_execution": False,
             "target_fixture_discovery_before_quote_capture": False,
-            "target_fixture_discovery_completes_before_source_capture": False,
-            "source_capture_requires_target_fixture_identity": False,
             "target_quote_count": 0,
             "get_line_movement_calls": 0,
             "get_line_movement_credits_per_call": get_line_movement_credits,
@@ -587,6 +803,7 @@ def plan_full_capture_budget(
             "months_needed": 0,
             "source_capture_freshness_window_hours": 24,
             "source_and_quote_batch_fits_one_free_period": True,
+            "source_capture_completes_before_fixture_discovery": False,
             "source_capture_completes_before_quote_capture": False,
             "quote_capture_starts_after_source_month": None,
             "quote_capture_starts_after_target_discovery_month": None,
@@ -685,7 +902,7 @@ def plan_full_capture_budget(
         })
 
     return {
-        "schema_version": 4,
+        "schema_version": 3,
         "fixture_count": fixture_count,
         "source_total_credits": source_total,
         "target_fixture_discovery_calls": target_fixture_discovery_calls,
@@ -702,8 +919,6 @@ def plan_full_capture_budget(
         "target_fixture_discovery_response_market_fields_used": False,
         "target_fixture_discovery_execution": False,
         "target_fixture_discovery_before_quote_capture": target_fixture_discovery_calls > 0,
-        "target_fixture_discovery_completes_before_source_capture": target_fixture_discovery_calls > 0,
-        "source_capture_requires_target_fixture_identity": target_quote_count > 0,
         "target_quote_count": target_quote_count,
         "get_line_movement_calls": target_quote_count,
         "get_line_movement_credits_per_call": get_line_movement_credits,
@@ -714,6 +929,7 @@ def plan_full_capture_budget(
         "months_needed": 1 if total_credits else 0,
         "source_capture_freshness_window_hours": 24,
         "source_and_quote_batch_fits_one_free_period": total_credits <= allowance,
+        "source_capture_completes_before_fixture_discovery": target_fixture_discovery_calls > 0,
         "source_capture_completes_before_quote_capture": True,
         "quote_capture_starts_after_source_month": 1 if target_quote_count else None,
         "quote_capture_starts_after_target_discovery_month": 1 if target_fixture_discovery_calls else None,
@@ -845,13 +1061,11 @@ def plan_cohort_capture_budget(
     get_line_movement_credits: int = GET_LINE_MOVEMENT_CREDITS,
     list_games_credits: int = LIST_GAMES_CREDITS,
 ) -> dict[str, Any]:
-    """Pack independent discovery -> source -> quote batches into free periods.
+    """Pack independent, <=24-hour source-before-quote batches into free periods.
 
     Each source plan must describe exactly the fixtures quoted in that batch.
-    Target fixture IDs are discovered before source capture; source capture
-    then precedes every target quote and is never carried across a monthly
-    reset. Separate batches may share a free period only when their complete
-    discovery+source+quote costs fit.
+    A batch is never split across monthly resets; separate batches may share a
+    free period only when their complete source+discovery+quote costs fit.
     """
     if not isinstance(source_plans, Sequence) or isinstance(source_plans, (str, bytes)):
         raise ValueError("source_plans must be a sequence")

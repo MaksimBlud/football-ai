@@ -18,6 +18,7 @@ from serie_a_v2_strikerapi_credit_plan import (
     LIST_GAMES_MAX_PAGE_SIZE,
     plan_feature_window_calls,
     project_game_metadata,
+    project_scheduled_fixture_response,
     verify_original_feature_window_source,
 )
 
@@ -686,7 +687,7 @@ class FullCaptureBudgetTests(unittest.TestCase):
     def test_documented_line_movement_price_is_ten_credits_per_call(self):
         self.assertEqual(GET_LINE_MOVEMENT_CREDITS, 10)
 
-    def test_seven_fixture_discovery_source_and_quote_batch_fits_one_free_period(self):
+    def test_seven_fixture_source_discovery_and_quote_batch_fits_one_free_period(self):
         self.assertEqual(self.source_plan["fixture_count"], 7)
         self.assertEqual(self.source_plan["get_game_match_count"], 80)
         self.assertEqual(self.source_plan["total_credits"], 406)
@@ -699,7 +700,6 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["get_line_movement_calls"], 7)
         self.assertEqual(plan["get_line_movement_credits"], 70)
         self.assertEqual(plan["total_credits"], 478)
-        self.assertEqual(plan["schema_version"], 4)
         self.assertEqual(plan["months_needed"], 1)
         self.assertEqual([b["total_credits"] for b in plan["monthly_batches"]], [478])
         self.assertEqual(plan["monthly_batches"][0]["remaining_credits"], 22)
@@ -707,23 +707,13 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["monthly_batches"][0]["quote_calls"], 7)
         self.assertEqual(plan["source_capture_freshness_window_hours"], 24)
         self.assertTrue(plan["source_and_quote_batch_fits_one_free_period"])
-        self.assertTrue(plan["target_fixture_discovery_completes_before_source_capture"])
-        self.assertTrue(plan["source_capture_requires_target_fixture_identity"])
+        self.assertTrue(plan["source_capture_completes_before_fixture_discovery"])
         self.assertTrue(plan["source_capture_completes_before_quote_capture"])
-        self.assertNotIn("source_capture_completes_before_fixture_discovery", plan)
         self.assertFalse(plan["source_before_quote_runtime_verified"])
         self.assertFalse(plan["target_fixture_schedule_independently_verified"])
         self.assertFalse(plan["target_fixture_discovery_execution"])
         self.assertFalse(plan["provider_calls_performed"])
         self.assertFalse(plan["prospective_evaluation_gate_open"])
-
-    def test_preknown_fixture_ids_skip_discovery_but_keep_source_before_quote(self):
-        plan = plan_full_capture_budget(self.source_plan, 7)
-        self.assertFalse(plan["target_fixture_discovery_completes_before_source_capture"])
-        self.assertTrue(plan["source_capture_requires_target_fixture_identity"])
-        self.assertTrue(plan["target_fixture_ids_assumed_preknown_for_credit_math"])
-        self.assertTrue(plan["source_capture_completes_before_quote_capture"])
-        self.assertFalse(plan["source_before_quote_runtime_verified"])
 
     def test_eight_fixture_batch_is_rejected_when_quotes_would_cross_month_reset(self):
         source = synthetic_source_plan_for_fixture_count(8)
@@ -753,8 +743,6 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["monthly_batches"][0]["quote_calls"], 7)
         self.assertEqual(plan["monthly_batches"][0]["remaining_credits"], 14)
         self.assertTrue(plan["target_fixture_discovery_before_quote_capture"])
-        self.assertTrue(plan["target_fixture_discovery_completes_before_source_capture"])
-        self.assertTrue(plan["source_capture_requires_target_fixture_identity"])
 
     def test_target_fixture_discovery_requires_a_quote_cohort(self):
         with self.assertRaisesRegex(ValueError, "requires at least one target quote"):
@@ -791,9 +779,6 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["months_needed"], 0)
         self.assertEqual(plan["monthly_batches"], [])
         self.assertEqual(plan["status"], "NO_QUOTES_REQUIRED")
-        self.assertEqual(plan["schema_version"], 4)
-        self.assertFalse(plan["target_fixture_discovery_completes_before_source_capture"])
-        self.assertFalse(plan["source_capture_requires_target_fixture_identity"])
 
     def test_incomplete_catalog_cannot_claim_a_combined_minimum_budget(self):
         source = dict(self.source_plan)
@@ -1028,6 +1013,301 @@ class SourceBeforeQuoteWindowTests(unittest.TestCase):
             "existing project-saved de-vigged market; active_lambda=0",
         )
         self.assertIs(plan["prospective_evaluation_gate_open"], False)
+
+
+def scheduled_provider_row(
+    game_id="scheduled-1",
+    *,
+    starts_at="2027-01-02T15:00:00Z",
+    status="scheduled",
+):
+    return {
+        "game_id": game_id,
+        "season": 2026,
+        "stage": "Regular Season",
+        "date": "2027-01-02",
+        "starts_at": starts_at,
+        "status": status,
+        "home": {"team_id": "home-1", "abbrev": "HOM", "name": "Home FC", "score": None},
+        "away": {"team_id": "away-1", "abbrev": "AWY", "name": "Away FC", "score": None},
+        "result": None,
+        "neutral_site": None,
+        "venue": "Stadium",
+        "city": "City",
+        "attendance": None,
+        "updated_at": "2026-12-24T10:00:00Z",
+        "shot_coverage": None,
+    }
+
+
+class ScheduledFixtureResponseProjectionTests(unittest.TestCase):
+    AS_OF = datetime(2026, 12, 24, 15, tzinfo=UTC)
+
+    def payload(self, rows=None, summary=None, include_summary=True):
+        rows = [scheduled_provider_row()] if rows is None else rows
+        result = {"games": rows, "count": len(rows), "next_offset": len(rows)}
+        if include_summary:
+            result["summary"] = self.zero_summary() if summary is None else summary
+        return result
+
+    def zero_summary(self):
+        return {
+            "scope": "every final match the filters match, not only this page",
+            "games": 0,
+            "goals_per_game": 0,
+            "over_1_5": 0,
+            "over_2_5": 0,
+            "over_3_5": 0,
+            "both_teams_scored": 0,
+            "home_win": 0,
+            "draw": 0,
+            "away_win": 0,
+        }
+
+    def test_future_scheduled_page_projects_only_identity_and_time(self):
+        rows = project_scheduled_fixture_response(
+            self.payload(), as_of_utc=self.AS_OF
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["game_id"], "scheduled-1")
+        self.assertEqual(rows[0]["status"], "scheduled")
+        self.assertEqual(rows[0]["home_team_name"], "Home FC")
+        self.assertNotIn("result", rows[0])
+        self.assertNotIn("score", str(rows[0]))
+        self.assertNotIn("odds", rows[0])
+
+    def test_zero_completed_summary_is_accepted(self):
+        rows = project_scheduled_fixture_response(
+            self.payload(summary=self.zero_summary()), as_of_utc=self.AS_OF
+        )
+        self.assertEqual([row["game_id"] for row in rows], ["scheduled-1"])
+
+    def test_nullable_terminal_next_offset_is_accepted(self):
+        payload = self.payload()
+        payload["next_offset"] = None
+        rows = project_scheduled_fixture_response(payload, as_of_utc=self.AS_OF)
+        self.assertEqual([row["game_id"] for row in rows], ["scheduled-1"])
+
+    def test_invalid_next_offset_values_are_rejected(self):
+        for value in (True, -1, "1", 1.5):
+            payload = self.payload()
+            payload["next_offset"] = value
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "next_offset must be"):
+                    project_scheduled_fixture_response(payload, as_of_utc=self.AS_OF)
+
+    def test_missing_summary_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "missing its documented completed-match summary"):
+            project_scheduled_fixture_response(
+                self.payload(include_summary=False), as_of_utc=self.AS_OF
+            )
+
+    def test_summary_scope_must_cover_all_matching_finals(self):
+        summary = self.zero_summary()
+        summary["scope"] = "this page only"
+        with self.assertRaisesRegex(ValueError, "summary scope"):
+            project_scheduled_fixture_response(
+                self.payload(summary=summary), as_of_utc=self.AS_OF
+            )
+
+    def test_missing_summary_metric_is_rejected(self):
+        summary = self.zero_summary()
+        del summary["away_win"]
+        with self.assertRaisesRegex(ValueError, "summary schema mismatch"):
+            project_scheduled_fixture_response(
+                self.payload(summary=summary), as_of_utc=self.AS_OF
+            )
+
+    def test_unknown_game_field_is_rejected(self):
+        row = scheduled_provider_row()
+        row["home_score_ht"] = None
+        with self.assertRaisesRegex(ValueError, "undocumented fields"):
+            project_scheduled_fixture_response(
+                self.payload([row]), as_of_utc=self.AS_OF
+            )
+
+    def test_missing_team_abbreviation_is_rejected(self):
+        row = scheduled_provider_row()
+        del row["home"]["abbrev"]
+        with self.assertRaisesRegex(ValueError, "abbreviation must be"):
+            project_scheduled_fixture_response(
+                self.payload([row]), as_of_utc=self.AS_OF
+            )
+
+    def test_missing_or_non_null_documented_null_placeholders_are_rejected(self):
+        for field, value in (("neutral_site", True), ("attendance", 1), ("shot_coverage", "full")):
+            row = scheduled_provider_row()
+            row[field] = value
+            with self.subTest(field=field, value=value):
+                with self.assertRaisesRegex(ValueError, "documented JSON null placeholder"):
+                    project_scheduled_fixture_response(
+                        self.payload([row]), as_of_utc=self.AS_OF
+                    )
+        for field in ("neutral_site", "attendance", "shot_coverage"):
+            row = scheduled_provider_row()
+            del row[field]
+            with self.subTest(missing=field):
+                with self.assertRaisesRegex(ValueError, "documented JSON null placeholder"):
+                    project_scheduled_fixture_response(
+                        self.payload([row]), as_of_utc=self.AS_OF
+                    )
+
+    def test_unknown_nested_team_field_is_rejected(self):
+        row = scheduled_provider_row()
+        row["home"]["score_ht"] = None
+        with self.assertRaisesRegex(ValueError, "undocumented fields"):
+            project_scheduled_fixture_response(
+                self.payload([row]), as_of_utc=self.AS_OF
+            )
+
+    def test_nonzero_completed_summary_is_rejected_before_projection(self):
+        summary = self.zero_summary()
+        summary["games"] = 1
+        summary["home_win"] = 1.0
+        with self.assertRaisesRegex(ValueError, "summary exposes completed matches"):
+            project_scheduled_fixture_response(
+                self.payload(summary=summary), as_of_utc=self.AS_OF
+            )
+
+    def test_nonzero_summary_metric_is_rejected_even_with_zero_game_count(self):
+        summary = self.zero_summary()
+        summary["over_2_5"] = 0.25
+        with self.assertRaisesRegex(ValueError, "non-zero outcome metric"):
+            project_scheduled_fixture_response(
+                self.payload(summary=summary), as_of_utc=self.AS_OF
+            )
+
+    def test_unknown_summary_fields_fail_closed(self):
+        summary = self.zero_summary()
+        summary["recent_results"] = ["H", "D"]
+        with self.assertRaisesRegex(ValueError, "unrecognized fields"):
+            project_scheduled_fixture_response(
+                self.payload(summary=summary), as_of_utc=self.AS_OF
+            )
+
+    def test_non_null_result_or_score_is_rejected(self):
+        for path in ("result", "home.score", "away.score"):
+            row = scheduled_provider_row()
+            if path == "result":
+                row["result"] = "H"
+            elif path == "home.score":
+                row["home"]["score"] = 1
+            else:
+                row["away"]["score"] = 0
+            with self.subTest(path=path):
+                with self.assertRaisesRegex(ValueError, "forbidden outcome field|JSON null placeholder"):
+                    project_scheduled_fixture_response(
+                        self.payload([row]), as_of_utc=self.AS_OF
+                    )
+
+    def test_alternate_outcome_fields_are_rejected(self):
+        row = scheduled_provider_row()
+        row["home_goals"] = 2
+        with self.assertRaisesRegex(ValueError, "forbidden outcome field"):
+            project_scheduled_fixture_response(
+                self.payload([row]), as_of_utc=self.AS_OF
+            )
+
+    def test_market_fields_are_rejected(self):
+        row = scheduled_provider_row()
+        row["bookmakers"] = []
+        with self.assertRaisesRegex(ValueError, "forbidden market field"):
+            project_scheduled_fixture_response(
+                self.payload([row]), as_of_utc=self.AS_OF
+            )
+
+    def test_final_rows_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "scheduled rows only"):
+            project_scheduled_fixture_response(
+                self.payload([scheduled_provider_row(status="final")]),
+                as_of_utc=self.AS_OF,
+            )
+
+    def test_kickoff_at_or_before_planning_clock_is_rejected(self):
+        row = scheduled_provider_row(starts_at="2026-12-24T15:00:00Z")
+        with self.assertRaisesRegex(ValueError, "strictly after"):
+            project_scheduled_fixture_response(
+                self.payload([row]), as_of_utc=self.AS_OF
+            )
+
+    def test_missing_null_placeholder_is_rejected(self):
+        row = scheduled_provider_row()
+        del row["result"]
+        with self.assertRaisesRegex(ValueError, "result must be"):
+            project_scheduled_fixture_response(
+                self.payload([row]), as_of_utc=self.AS_OF
+            )
+
+    def test_page_count_must_match_rows(self):
+        payload = self.payload()
+        payload["count"] = 2
+        with self.assertRaisesRegex(ValueError, "count must equal"):
+            project_scheduled_fixture_response(payload, as_of_utc=self.AS_OF)
+
+    def test_duplicate_game_ids_and_fixture_identity_fail_closed(self):
+        row = scheduled_provider_row()
+        duplicate_id = scheduled_provider_row()
+        with self.assertRaisesRegex(ValueError, "duplicate game IDs"):
+            project_scheduled_fixture_response(
+                self.payload([row, duplicate_id]), as_of_utc=self.AS_OF
+            )
+        different_id_same_fixture = scheduled_provider_row(game_id="scheduled-2")
+        with self.assertRaisesRegex(ValueError, "duplicate fixture identities"):
+            project_scheduled_fixture_response(
+                self.payload([row, different_id_same_fixture]), as_of_utc=self.AS_OF
+            )
+
+    def test_unexpected_top_level_fields_fail_closed(self):
+        payload = self.payload()
+        payload["predictions"] = []
+        with self.assertRaisesRegex(ValueError, "unexpected top-level fields"):
+            project_scheduled_fixture_response(payload, as_of_utc=self.AS_OF)
+
+
+    def test_page_larger_than_documented_maximum_is_rejected(self):
+        rows = [
+            scheduled_provider_row(game_id=f"scheduled-{index}")
+            for index in range(LIST_GAMES_MAX_PAGE_SIZE + 1)
+        ]
+        with self.assertRaisesRegex(ValueError, "maximum page size"):
+            project_scheduled_fixture_response(
+                self.payload(rows), as_of_utc=self.AS_OF
+            )
+
+    def test_singular_market_and_price_fields_are_rejected(self):
+        for key in ("market", "line", "price", "bookmaker", "win_probability"):
+            row = scheduled_provider_row()
+            row[key] = "unexpected"
+            with self.subTest(key=key):
+                with self.assertRaisesRegex(ValueError, "forbidden market field"):
+                    project_scheduled_fixture_response(
+                        self.payload([row]), as_of_utc=self.AS_OF
+                    )
+
+    def test_same_team_ids_and_non_numeric_seasons_are_rejected(self):
+        row = scheduled_provider_row()
+        row["away"]["team_id"] = row["home"]["team_id"]
+        with self.assertRaisesRegex(ValueError, "identical home and away"):
+            project_scheduled_fixture_response(
+                self.payload([row]), as_of_utc=self.AS_OF
+            )
+        row = scheduled_provider_row()
+        row["season"] = "2026/27"
+        with self.assertRaisesRegex(ValueError, "numeric start year"):
+            project_scheduled_fixture_response(
+                self.payload([row]), as_of_utc=self.AS_OF
+            )
+
+
+    def test_duplicate_fixture_names_with_changed_provider_ids_are_rejected(self):
+        first = scheduled_provider_row(game_id="scheduled-a")
+        second = scheduled_provider_row(game_id="scheduled-b")
+        second["home"]["team_id"] = "new-provider-home-id"
+        second["away"]["team_id"] = "new-provider-away-id"
+        with self.assertRaisesRegex(ValueError, "duplicate fixture identities"):
+            project_scheduled_fixture_response(
+                self.payload([first, second]), as_of_utc=self.AS_OF
+            )
 
 
 if __name__ == "__main__":
