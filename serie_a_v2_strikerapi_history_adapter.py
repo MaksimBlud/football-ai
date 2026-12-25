@@ -19,6 +19,8 @@ from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
 
 
 V2_HISTORICAL_TEAM_ALIASES = {"Atalanta BC": "Atalanta"}
+EXPECTED_SERIE_A_STAGE = "Regular Season"
+EXPECTED_SERIE_A_COMPETITION = "Italian Serie A"
 
 
 class StrikerApiHistoryAdapterError(ValueError):
@@ -145,6 +147,16 @@ def _row_from_validated_snapshot(
 
     match_date = _date(match.get("date"), "match.date")
     starts_at = _utc(match.get("starts_at_utc"), "match.starts_at_utc")
+    stage = _text(match.get("stage"), "match.stage")
+    if stage.casefold() != EXPECTED_SERIE_A_STAGE.casefold():
+        raise StrikerApiHistoryAdapterError(
+            "match.stage must be Regular Season for original Serie A V2 history"
+        )
+    competition = _text(match.get("competition"), "match.competition")
+    if competition.casefold() != EXPECTED_SERIE_A_COMPETITION.casefold():
+        raise StrikerApiHistoryAdapterError(
+            "match.competition must be Italian Serie A for original V2 history"
+        )
     if match_date >= quote.date():
         raise StrikerApiHistoryAdapterError(
             "date-only V2 history must be strictly earlier than the UTC quote date"

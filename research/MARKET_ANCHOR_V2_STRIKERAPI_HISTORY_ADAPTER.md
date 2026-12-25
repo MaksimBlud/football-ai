@@ -34,6 +34,11 @@ Input must be the sanitized projection from the offline StrikerAPI prequote
 validator. The adapter checks the receipt provider, Serie A request scope,
 source-before-quote flags, SHA-256 syntax, provider-update/capture/quote/kickoff
 chronology, game identity, and date-only prior-day rule.
+It also independently rechecks the sanitized match `stage` and
+`competition` fields (`Regular Season` and `Italian Serie A`, case-insensitive).
+This prevents
+a later adapter caller or altered projection from silently admitting a cup or
+non-Serie-A row even if it carries otherwise valid receipt metadata.
 
 It does not re-hash the raw HTTP bytes; that remains the upstream validator and
 private capture client's responsibility. A syntactically valid digest is not
@@ -105,3 +110,11 @@ official documentation does not document a Serie A league selector.
 
 Synthetic tests only. No live provider response, API key, credit spend,
 Supabase operation, model change, or prospective evaluation.
+
+
+## 2026-12-25 — Adapter competition/stage recheck
+
+The adapter now independently validates the sanitized `match.stage` and `match.competition` fields before creating original V2 history rows. Only `Regular Season` / `Italian Serie A` are accepted (case-insensitive); missing values, cup stages and other competitions fail closed. Final-status validation is performed upstream before this sanitized projection is emitted. Offline tests cover both rejection and case-insensitive valid values. This does not change the original 19-feature contract, medians, weights, lambda values, or any production artifact. No provider request, quote read, Supabase operation or inference occurred.
+
+
+The upstream prequote validator separately requires `game.status=final` before it emits a sanitized projection. It intentionally does not carry the status field into the adapter projection, so this adapter does not invent or require an absent field; its own independent checks cover the preserved stage and competition values.
