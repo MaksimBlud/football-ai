@@ -9343,3 +9343,38 @@ The official [StrikerAPI usage-rights page](https://strikerapi.com/docs/usage-ri
 The official [Football-Data Fair Use page](https://football-data.co.uk/contact.php), updated 2026-12-24, limits free automated use to light personal/academic research (at most twice weekly) and excludes commercial or AI data-training projects using automated bots/scrapers. Keep the existing daily Football-Data path held pending owner review; no new request was made.
 
 No main mutation, PR merge, Supabase write/DDL, provider request/credit spend, paid The Odds API call, target-outcome read, production \`.pkl\` change, frozen feature/weight/lambda/gate change, bet, promotion, cron change or other-agent setting change occurred.
+
+
+## 2026-12-25 13:03 UTC — current-form source and at-time budget refresh
+
+Fresh main remained `84c9f61e0750e73d052a600b201c04a912edb5ae`; no main mutation or merge occurred.
+
+### Actual current-form source and forward runs
+
+- Source capture [run #51786640649](https://github.com/MaksimBlud/football-ai/actions/runs/51786640649) completed successfully on the exact main SHA and uploaded artifact #17848199336, GitHub digest `sha256:ac57f23454315524a8ca03a347b41415c7fc38b4e12a81d64bbfdf3ef3b00961`.
+- Its manifest records 10 historical Serie A seasons (3,800 rows) plus 160 prior-day 2026/27 rows, 19 features, and a feature-input metadata gate count of 160 at 2026-12-25 12:41:36 UTC. The separate prospective evaluation gate remains closed; target outcomes were not read/scored.
+- The source ZIP's SHA-256 matched the GitHub artifact digest. All 11 internal CSV byte hashes matched the manifest, without parsing 2026/27 score/result columns.
+- Current-Form Forward [run #51786749916](https://github.com/MaksimBlud/football-ai/actions/runs/51786749916) completed successfully and uploaded artifact #17849461234, digest `sha256:60e03b1a4366b9e6d5989eb7fae50c9db286f7b7c2f39b713f76758ee7851bc0`. It re-verified the source artifact (45 seconds old at verification), but found **0 saved quotes and captured 0 shadow forecasts**. The nested source ZIP hash matched the source-capture artifact.
+- A separate read-only Supabase metadata query at 12:55 UTC returned 163 distinct 2026/27 date/home/away fixture identities, versus the 160 metadata identities observed by the source run at 12:41 UTC. Only `match_date, home_team, away_team` were selected; no score/result columns were queried. The 160-row source archive remains a point-in-time capture, not a claim that the later 163-row metadata set was included.
+- A strict pre-match-only `public.odds_snapshots` query returned 3,915 rows with `snapshot_time_utc < commence_time_utc`, zero such rows in the last seven days, zero future strict-pre-match rows, and latest strict snapshot 2026-10-13 14:48:53 UTC. The Original Forward scheduled run remains #51616318761 from 2026-12-24; no newer Original Forward run was present.
+
+### At-time endpoint credit correction
+
+Official StrikerAPI docs currently list `list_games` at 2 credits/call, `get_game` at 5 credits per match (up to 10 IDs per HTTP request, but batching does not reduce per-match credits), and `get_line_at_time` at 5 credits/call. The free allowance is 500 credits/month. See [list_games](https://strikerapi.com/docs/list-games), [get_game](https://strikerapi.com/docs/get-game), [get_line_at_time](https://strikerapi.com/docs/get-line-at-time), and [usage rights](https://strikerapi.com/docs/usage-rights).
+
+New Draft child [PR #1283](https://github.com/MaksimBlud/football-ai/pull/1283), based on #1282, fixes the at-time budget planner to use the 5-credit `get_line_at_time` endpoint rather than the separate 10-credit `get_line_movement` endpoint. Synthetic examples only: seven fixtures = 406 source + 2 discovery + 35 at-time quotes = 443 credits (57 remaining); eight fixtures = 498 (2 remaining). These are deterministic plans, not live API usage or an entitlement check.
+
+Exact final HEAD `0b4792b62540bdf5fa8db6fe7153782573474416` passed:
+- Push validation [#51789211718](https://github.com/MaksimBlud/football-ai/actions/runs/51789211718).
+- PR exact-head [#51789269962](https://github.com/MaksimBlud/football-ai/actions/runs/51789269962).
+- PR source-bundle validation [#51789269888](https://github.com/MaksimBlud/football-ai/actions/runs/51789269888).
+
+All three exact-head checks succeeded; the frozen candidate and production artifact immutability guard passed. No provider request, key use or credits were spent. The PR remains Draft/HUMAN-MERGE and must not be merged separately from #1282 and its parents.
+
+### Rights and merge gate
+
+[PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains the non-Draft, mergeable HUMAN-MERGE root hold, with 9/9 checks successful on exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f` against current main. It default-denies live V2 source/quote/inference access and removes workflow-scoped Supabase credentials while preserving existing cron expressions. It has not been merged.
+
+Football-Data's current [data page](https://football-data.co.uk/data) and [fair-use page](https://football-data.co.uk/contact.php) still limit free use to private/personal or academic research and light automated access (at most twice weekly), excluding commercial/AI training projects using bots/scrapers. The daily main-branch source-capture workflow remains a rights blocker until the owner applies the existing default-deny root hold or obtains appropriate permission. No schedule was changed. StrikerAPI usage rights permit storage, research, training and derived commercial apps on any plan while the account remains open, but raw/bulk odds-feed redistribution remains prohibited.
+
+No Supabase write/DDL, paid The Odds API call, StrikerAPI request/credit spend, target-outcome read, production `.pkl` change, frozen feature/weight/lambda change, bet, promotion, cron change, main mutation, merge or other-agent setting change occurred in this run.
