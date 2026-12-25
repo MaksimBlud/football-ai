@@ -19,6 +19,7 @@ LIST_GAMES_DEFAULT_PAGE_SIZE = 50
 LIST_GAMES_MAX_PAGE_SIZE = 200
 GET_GAME_MAX_IDS_PER_REQUEST = 10
 GET_LINE_MOVEMENT_CREDITS = 10
+GET_LINE_AT_TIME_CREDITS = 5
 FREE_MONTHLY_CREDITS = 500
 FROZEN_HISTORY_WINDOW = 30
 FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA = "401b3a0893371bfa4a488ec92a4a54af2678c8f7"
@@ -840,7 +841,7 @@ def plan_full_capture_budget(
     if type(source_total) is not int or source_total < 0:
         raise ValueError("source plan total_credits must be a non-negative integer")
     if target_quote_count and allowance < get_line_movement_credits:
-        raise ValueError("monthly allowance cannot cover one get_line_movement quote call")
+        raise ValueError("monthly allowance cannot cover one quote call")
     if target_fixture_discovery_calls and allowance < list_games_credits:
         raise ValueError("monthly allowance cannot cover one scheduled fixture discovery call")
 
@@ -949,6 +950,46 @@ def plan_full_capture_budget(
         "status": "NO_QUOTES_REQUIRED" if target_quote_count == 0 else "WITHIN_ONE_FREE_MONTH",
     }
 
+
+
+def plan_at_time_capture_budget(
+    source_plan: Mapping[str, Any],
+    target_quote_count: int,
+    *,
+    target_fixture_discovery_calls: int = 0,
+    list_games_credits: int = LIST_GAMES_CREDITS,
+) -> dict[str, Any]:
+    """Plan one source-fresh batch using the 5-credit get_line_at_time endpoint.
+
+    This reuses the same strict source/catalog/24-hour batch checks as the
+    get_line_movement planner, but keeps endpoint-specific call and credit
+    fields explicit. It is arithmetic only: no provider request or quote read.
+    """
+    plan = plan_full_capture_budget(
+        source_plan,
+        target_quote_count,
+        get_line_movement_credits=GET_LINE_AT_TIME_CREDITS,
+        target_fixture_discovery_calls=target_fixture_discovery_calls,
+        list_games_credits=list_games_credits,
+    )
+    quote_credits = target_quote_count * GET_LINE_AT_TIME_CREDITS
+    plan["quote_endpoint"] = "get_line_at_time"
+    plan["quote_method"] = "POST"
+    plan["quote_api_path"] = "/v1/get_line_at_time"
+    plan["quote_credits_per_call"] = GET_LINE_AT_TIME_CREDITS
+    plan["quote_credits"] = quote_credits
+    plan["get_line_at_time_calls"] = target_quote_count
+    plan["get_line_at_time_credits_per_call"] = GET_LINE_AT_TIME_CREDITS
+    plan["get_line_at_time_credits"] = quote_credits
+    plan["get_line_movement_calls"] = 0
+    plan["get_line_movement_credits_per_call"] = GET_LINE_MOVEMENT_CREDITS
+    plan["get_line_movement_credits"] = 0
+    plan["quote_receipt_eligible_for_evaluation"] = False
+    plan["quote_receipts_are_market_anchor"] = False
+    for batch in plan.get("monthly_batches", []):
+        if isinstance(batch, dict):
+            batch["quote_endpoint"] = "get_line_at_time"
+    return plan
 
 
 
