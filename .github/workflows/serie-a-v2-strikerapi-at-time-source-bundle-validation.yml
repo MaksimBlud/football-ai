@@ -89,7 +89,7 @@ jobs:
             serie_a_v2_strikerapi_target_quote_capture.py \
             serie_a_v2_strikerapi_at_time_quote_capture.py \
             serie_a_v2_strikerapi_at_time_quote_source_bundle.py \
-            serie_a_v2_strikerapi_credit_plan.py
+            serie_a_v2_strikerapi_credit_plan.py \
             serie_a_v2_strikerapi_schedule_witness.py
 
       - name: Run private source and existing target quote regressions
