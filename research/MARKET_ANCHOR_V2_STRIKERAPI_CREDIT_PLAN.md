@@ -151,3 +151,12 @@ The scheduled `list_games` projection already required non-empty home/away abbre
 The projection now preserves `home_team_abbrev` and `away_team_abbrev` in exact home/away order. The pure `bind_at_time_quote_fixture_identity` helper compares the four target identity fields from a re-verified private source receipt (game ID, home team ID, away team ID, kickoff) with one scheduled projection and derives the expected abbreviations from that projection. It emits a deterministic SHA-256 identity digest and keeps the receipt evaluation-ineligible.
 
 This helper is not a source or schedule witness: the caller must still authenticate the exact raw `list_games` response bytes, their SHA, and the source bundle before using it. It performs no network request and does not change the original V2 candidate, 19 features, weights, medians, scaler, lambda, production artifacts, Supabase, or evaluation gate.
+
+
+## 2026-12-25 — endpoint-accurate at-time quote budget
+
+The at-time capture path uses the documented `get_line_at_time` endpoint at **5 credits per call**, not the separate `get_line_movement` endpoint at 10 credits per call. The offline planner now exposes `plan_at_time_capture_budget` and keeps the endpoint, HTTP method, API path, per-call price, call count and credit total separate. It reuses the existing source-catalog completeness, source-before-quote and 24-hour batch guards.
+
+For the synthetic seven-fixture batch: 406 historical-source credits + 2 scheduled-fixture discovery credits + 35 at-time quote credits = **443 total**, leaving 57 of the 500 monthly free credits. The prior 10-credit line-movement path would cost 478 for the same synthetic batch. An eight-fixture at-time batch is 498 credits (2 remaining); a nine-fixture batch is rejected before quote capture because the source batch alone exceeds the free allowance.
+
+This is deterministic offline arithmetic, not a live entitlement check or a provider call. It does not execute `list_games`, `get_game` or `get_line_at_time`, spend credits, read odds or target outcomes, write Supabase, or make a quote evaluation-eligible. The original project-saved/de-vigged market remains `active_lambda=0`; StrikerAPI quotes remain diagnostic-only with `shadow_lambda=1`.
