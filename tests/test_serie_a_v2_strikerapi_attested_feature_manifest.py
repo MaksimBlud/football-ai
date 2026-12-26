@@ -33,6 +33,7 @@ SOURCE_RECEIPT = {
     "target_away_team_id": "ARS-ID",
     "target_kickoff_utc": KICKOFF,
     "quote_time_utc": QUOTE_TIME,
+    "captured_at_utc": "2026-12-02T16:50:00Z",
 }
 DIGESTS = {"manifest_sha256": MANIFEST_SHA}
 
