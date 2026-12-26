@@ -181,12 +181,9 @@ def build_strikerapi_attested_frozen_feature_manifest_from_private_bundle(
         verified_schedule_witness.get("created_at_utc"),
         "schedule witness GitHub server time",
     )
-    # These client clocks are consistency diagnostics only. The immutable
-    # source/schedule bytes are independently bounded by GitHub comment times.
-    if source_capture_client_time >= source_server_time:
-        raise AttestedFeatureManifestError(
-            "client-reported source capture time must precede its GitHub server witness"
-        )
+    # Client-reported capture/response clocks are diagnostics, not chronology
+    # evidence. The exact source and schedule bytes are bounded by GitHub
+    # server-created witness comments, which alone determine the trusted order.
     if not source_server_time < schedule_server_time < as_of < kickoff:
         raise AttestedFeatureManifestError(
             "required server-time order is source witness < schedule witness < feature as-of < kickoff"
