@@ -492,7 +492,7 @@ def test_full_attested_path_builds_real_frozen_manifest_from_verified_private_bu
     assert result["candidate_sha256"] == FROZEN_SHA
     assert result["feature_count"] == 19
     assert len(features) == 19
-    assert all(features[name] is None for name in CARD_FEATURES)
+    assert all(features[name] is None for name in attested.CARD_FEATURES)
     assert (
         result["feature_manifest"]["observed_frozen_feature_count"]
         + result["feature_manifest"]["median_imputed_frozen_feature_count"]
