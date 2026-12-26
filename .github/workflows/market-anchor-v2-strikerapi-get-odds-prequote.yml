@@ -1,0 +1,60 @@
+name: MARKET_ANCHOR V2 StrikerAPI get_odds pregame parser
+
+on:
+  push:
+    branches:
+      - "research/v2-strikerapi-get-odds-pregame-parser-20261226-run11"
+    paths:
+      - "research/market_anchor_v2_strikerapi_get_odds_pregame.py"
+      - "tests/test_market_anchor_v2_strikerapi_get_odds_pregame.py"
+      - "research/MARKET_ANCHOR_V2_STRIKERAPI_GET_ODDS_REVIEW_20261226.md"
+      - ".github/workflows/market-anchor-v2-strikerapi-get-odds-prequote.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "research/market_anchor_v2_strikerapi_get_odds_pregame.py"
+      - "tests/test_market_anchor_v2_strikerapi_get_odds_pregame.py"
+      - "research/MARKET_ANCHOR_V2_STRIKERAPI_GET_ODDS_REVIEW_20261226.md"
+      - ".github/workflows/market-anchor-v2-strikerapi-get-odds-prequote.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  offline-parser-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact branch or PR head
+        uses: actions/checkout@v4
+        with:
+          ref: \${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify exact checked-out SHA
+        shell: bash
+        env:
+          EXPECTED_HEAD: \${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          actual_head="$(git rev-parse HEAD)"
+          printf 'expected=%s\nactual=%s\n' "$EXPECTED_HEAD" "$actual_head"
+          test "$actual_head" = "$EXPECTED_HEAD"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile parser and tests
+        run: |
+          python -m py_compile \
+            research/market_anchor_v2_strikerapi_get_odds_pregame.py \
+            tests/test_market_anchor_v2_strikerapi_get_odds_pregame.py
+
+      - name: Run offline regression tests
+        run: |
+          python -m unittest discover \
+            -s tests \
+            -p "test_market_anchor_v2_strikerapi_get_odds_pregame.py" \
+            -v
