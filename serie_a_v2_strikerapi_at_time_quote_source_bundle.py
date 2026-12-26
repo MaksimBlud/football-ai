@@ -672,9 +672,19 @@ def capture_strikerapi_at_time_and_build_attested_v2_input(
             raise AtTimeSourceBundleError(f"frozen feature manifest does not bind the witnessed {field}")
     if (
         _utc(feature_result.get("feature_as_of_utc"), "feature manifest as-of") != feature_as_of
+        or not feature_as_of < _utc(attestation.get("quote_witness_created_at_utc"), "quote witness server time")
+        < _utc(attestation.get("target_kickoff_utc"), "quote target kickoff")
         or _utc(feature_result.get("target_kickoff_utc"), "feature manifest kickoff")
         != _utc(attestation.get("target_kickoff_utc"), "quote target kickoff")
+        or feature_result.get("target_event_id") != attestation.get("target_game_id")
+        or feature_result.get("source_bundle_verified") is not True
+        or feature_result.get("source_before_quote_verified") is not True
+        or feature_result.get("source_witness_authenticated") is not True
+        or _utc(feature_result.get("source_witness_created_at_utc"), "feature source witness time")
+        != _utc(attestation.get("source_witness_created_at_utc"), "quote source witness time")
         or feature_result.get("schedule_witness_authenticated") is not True
+        or _utc(feature_result.get("schedule_witness_created_at_utc"), "feature schedule witness time")
+        != _utc(attestation.get("schedule_witness_created_at_utc"), "quote schedule witness time")
         or feature_result.get("fixture_identity_authenticated") is not True
         or feature_result.get("target_outcomes_read") is not False
         or feature_result.get("target_outcomes_scored") is not False
