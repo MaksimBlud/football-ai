@@ -404,9 +404,6 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
             self.call_validator(payload)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_target_home_and_away_team_ids_must_differ(self):
         with self.assertRaisesRegex(PrequoteSnapshotError, "target home and away team ids must be different"):
             self.call_validator(
