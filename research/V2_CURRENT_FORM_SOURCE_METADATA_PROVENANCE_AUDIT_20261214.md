@@ -167,3 +167,48 @@ The main source-capture implementation still archives the raw upstream current-s
 The feature-input gate has 160 completed primary events, above its preregistered minimum of 30. This permits only the predeclared strictly prior-day rows as lagged feature inputs. It does **not** open the separate 30-eligible-prospective-forecast target-outcome evaluation gate, which remains closed. No target outcomes were read or scored in this audit.
 
 **Safety:** SELECT-only; no Supabase writes/DDL; no artifact download/open; no protected target-outcome read; no inference, training/refit, threshold tuning, promotion, production `.pkl`, candidate/feature/weight/lambda/protocol change, main update, merge, schedule change, or other-agent change.
+
+
+## 2026-12-26 23:02 UTC — fresh identity, source-clock and access-control recheck
+
+This refresh re-ran the existing six-statement audit SQL through read-only Supabase queries. It selected only fixture identity/source-clock metadata and PostgreSQL catalog/security metadata. It did not select scores, goals, result codes, odds, probabilities or settlement fields, and performed no writes or DDL.
+
+### Current 2026/27 Serie A identity and source-clock metadata
+
+| Field | Current value |
+|---|---:|
+| Raw identity rows | 163 |
+| Distinct raw (date, home, away) identities | 163 |
+| Canonical unique fixture identities | 160 |
+| Alias duplicate rows / groups | 3 / 3 |
+| Canonical identity SHA-256 | `50e789773e7872d9288ab2c205aae9ba70fa0eb6df77cdd660c2fc9b8e23b6da` |
+| First / latest match date | 2026-08-22 / 2026-12-20 |
+| Missing or blank `source` | 152 / 163 |
+| Missing `source_updated_at_utc` | 163 / 163 |
+| First `persisted_at_utc` | 2026-08-29 09:00:44.281441 UTC |
+| Latest `persisted_at_utc` | 2026-12-22 06:31:35.723006 UTC |
+
+The three canonical duplicate groups are the same V2-local alias issue (`Atalanta BC → Atalanta`), on 2026-08-23 vs Sassuolo, 2026-08-31 vs Bologna, and 2026-09-05 against AS Roma. The source-capture gate reports 160 canonical identities, matching the current metadata audit. These are fixture identities only; no result values were selected.
+
+The source metadata remains inadequate as first-observed provenance: 152 rows have missing/blank source name and all 163 lack `source_updated_at_utc`. `persisted_at_utc` is populated by a column default (`timezone('utc', now())`) but there is no non-internal trigger enforcing immutability. It must not be treated as source-first evidence.
+
+### Current access-control result for `public.league_finished_results`
+
+| Control | Result |
+|---|---|
+| RLS enabled | true |
+| RLS forced | false |
+| `anon` table-level privileges | SELECT, INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER, REFERENCES |
+| `authenticated` table-level privileges | SELECT, INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER, REFERENCES |
+| Row policies | service_role INSERT and SELECT only |
+| Non-internal triggers | 0 |
+
+**Security blocker:** table-level TRUNCATE privilege is not governed by row-level policies. The catalog query reports it for both `anon` and `authenticated`; therefore the absence of anon/authenticated row policies does not neutralize the TRUNCATE grant. This is a high-severity access-control finding for the feature-input source table. No grant, policy, RLS or trigger was changed; remediation is explicitly outside this research-only PR.
+
+Supabase Security Advisor separately continues to report five public tables with RLS disabled: `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, and `epl_ai_market_pair_ledger`.
+
+### Gate interpretation
+
+The source-capture workflow reads only `match_date,home_team,away_team` from this table for the 30-primary-completed-event feature-input gate. The fresh canonical metadata count is 160, so that feature-input gate is satisfied. This is not the prospective evaluation gate: there are still 0 eligible completed prospective forecasts, and no target outcomes were read or scored for evaluation. The 160 identities must not be counted as forecasts.
+
+No Supabase write/DDL, API request, provider-credit spend, source-artifact download, protected target-outcome read, inference, training/refit, model/feature/weight change, production `.pkl` change, main update, merge, promotion or bet occurred in this refresh.
