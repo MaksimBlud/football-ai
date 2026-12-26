@@ -407,6 +407,14 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+    def test_target_home_and_away_team_ids_must_differ(self):
+        with self.assertRaisesRegex(PrequoteSnapshotError, "target home and away team ids must be different"):
+            self.call_validator(
+                expected_target_home_team_id="SAME",
+                expected_target_away_team_id="SAME",
+            )
+
+
 class StrikerApiPrequoteBatchValidatorTests(unittest.TestCase):
     def setUp(self):
         self.ids = ["740916", "740917"]
@@ -783,10 +791,3 @@ class StrikerApiHistoryAdapterIntegrationTests(unittest.TestCase):
         self.assertEqual((row["FTHG"], row["FTAG"], row["FTR"]), (2, 1, "H"))
         self.assertEqual((row["HC"], row["AC"]), (6, 4))
         self.assertTrue(all(row[field] is None for field in ("HY", "AY", "HR", "AR")))
-
-    def test_target_home_and_away_team_ids_must_differ(self):
-        with self.assertRaisesRegex(PrequoteSnapshotError, "target home and away team ids must be different"):
-            self.call_validator(
-                expected_target_home_team_id="SAME",
-                expected_target_away_team_id="SAME",
-            )
