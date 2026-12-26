@@ -274,6 +274,15 @@ class AtTimeQuoteValidatorTests(unittest.TestCase):
         with self.assertRaises(AtTimeQuoteError):
             validate(response=response)
 
+    def test_at_time_capture_exactly_at_scheduled_kickoff_is_rejected(self):
+        response = base_response()
+        at_time = response["data"]["books"][0]["at_time"]
+        at_time["captured_at"] = KICKOFF
+        at_time["minutes_before_time"] = -1440.0
+        at_time["is_pregame"] = True
+        with self.assertRaisesRegex(AtTimeQuoteError, "not pre-kickoff"):
+            validate(response=response)
+
     def test_missing_at_time_capture_is_rejected(self):
         response = base_response()
         del response["data"]["books"][0]["at_time"]["captured_at"]
