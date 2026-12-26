@@ -9548,3 +9548,10 @@ Schema metadata reports RLS disabled on public tables teams, predictions, match_
 
 ### Existing root hold
 PR #1119 remains open, not Draft, mergeable, and unmerged at head 2ad94f559a4e43a65379d9857d7c625e6908bf6f. Its 8 pull_request checks plus 1 push check are SUCCESS. It remains the manual root hold for public source/archive and live quote access; previously published artifacts are not retroactively removed.
+
+## 2026-12-26 01:54 UTC — StrikerAPI at-time response schema conflict
+
+- Rechecked the current [get_line_at_time page](https://strikerapi.com/docs/get-line-at-time) and its linked [OpenAPI 3.1 schema](https://mcp.strikerapi.com/openapi.json). The endpoint page lists books[].at_time.prices as a string (response-fields section and example), while the OpenAPI response schema for /v1/get_line_at_time declares the same field as an object with numeric values. These wire shapes conflict.
+- Draft #1275 now contains an explicit regression that rejects the OpenAPI object-shaped response until the provider confirms the canonical shape; the current validator accepts only a non-empty string and preserves it as prices_raw. New branch commit: 93d7b61b00aff09c1d6cc30e1bb358f35b70a53f. Exact-head CI had not yet appeared at the time of this update; do not treat this commit as CI-passed.
+- No price parser or permissive dual-shape fallback was added. Do not infer decimal/American encoding from examples; do not use at_time.prices as a frozen market input until both the canonical shape and price convention are confirmed. Bet365 → Pinnacle → compatible Avg source priority remains separately required.
+- No live StrikerAPI request, API key use, credit spend, Supabase write/DDL, target-outcome read, model inference, feature/weight change, production .pkl change, merge or main mutation occurred.
