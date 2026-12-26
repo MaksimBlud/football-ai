@@ -180,7 +180,8 @@ def base_manifest():
 
 def install_inputs(monkeypatch, *, schedule_created=SCHEDULE_CREATED,
                    manifest_sha=MANIFEST_SHA,
-                   response_received_at_utc=RESPONSE_RECEIVED):
+                   response_received_at_utc=RESPONSE_RECEIVED,
+                   source_captured_at_utc=SOURCE_RECEIPT["captured_at_utc"]):
     source = source_comment()
     source_verified = verified_source()
     payload = schedule_payload(
@@ -189,10 +190,12 @@ def install_inputs(monkeypatch, *, schedule_created=SCHEDULE_CREATED,
     )
     schedule = schedule_comment(created_at=schedule_created, payload=payload)
     comments = {10: source, 11: schedule}
+    source_receipt = dict(SOURCE_RECEIPT)
+    source_receipt["captured_at_utc"] = source_captured_at_utc
     monkeypatch.setattr(
         attested,
         "_load_verified_source_receipt",
-        lambda *args: (dict(SOURCE_RECEIPT), {
+        lambda *args: (dict(source_receipt), {
             "manifest_sha256": manifest_sha,
         }),
     )
@@ -301,6 +304,25 @@ def test_caller_observation_clock_is_not_mistaken_for_server_time_evidence(monke
     assert result["source_capture_time_server_attested"] is False
     assert result["source_witness_server_time_before_schedule_witness"] is True
     assert result["schedule_witness_server_time_before_feature_as_of"] is True
+
+
+def test_source_capture_client_clock_is_diagnostic_not_a_server_time_gate(monkeypatch):
+    install_inputs(monkeypatch, source_captured_at_utc="2026-12-02T17:05:00Z")
+    builder = Mock(return_value=base_manifest())
+    monkeypatch.setattr(
+        attested,
+        "build_strikerapi_frozen_feature_manifest_from_private_bundle",
+        builder,
+    )
+
+    result = call_builder()
+
+    builder.assert_called_once()
+    assert result["source_capture_client_time_utc"] == "2026-12-02T17:05:00+00:00"
+    assert result["source_capture_time_server_attested"] is False
+    assert result["source_witness_created_at_utc"] == "2026-12-02T17:00:00+00:00"
+    assert result["schedule_witness_created_at_utc"] == "2026-12-02T18:05:00+00:00"
+    assert result["source_witness_server_time_before_schedule_witness"] is True
 
 
 def test_schedule_server_witness_must_precede_feature_as_of(monkeypatch):
