@@ -62,3 +62,11 @@ It does not run the 19-feature builder or change `active_lambda=0`, `shadow_resi
 ## CI
 
 The existing workflow `.github/workflows/serie-a-v2-strikerapi-private-capture-validation.yml` also runs this validator's offline tests and exact-head / frozen-artifact guards. It installs pinned Python test dependencies from PyPI, but makes no StrikerAPI/provider API call, uses no API key or secret, and has no schedule.
+
+## 2026-12-26 — OpenAPI response-shape conflict for at_time.prices
+
+- The current endpoint page documents books[].at_time.prices as a string (response-fields section and example): https://strikerapi.com/docs/get-line-at-time
+- The provider's current OpenAPI 3.1 response schema for the same endpoint declares books[].at_time.prices as an object whose values are numeric: https://mcp.strikerapi.com/openapi.json (the /v1/get_line_at_time response schema).
+- These are incompatible wire shapes. The current private validator deliberately accepts only a non-empty string and preserves it as prices_raw; it does not parse, convert or feed these values to the frozen market baseline. An object-shaped response is rejected. A new regression, test_openapi_numeric_object_prices_are_rejected_until_provider_contract_is_resolved, locks in that fail-closed behavior.
+- Do not infer decimal/American encoding from example values, do not add a permissive dual-shape parser, and do not enable live capture until the provider confirms the canonical response shape and the numeric price convention. The source-priority bridge (Bet365 → Pinnacle → compatible Avg) remains a separate unresolved requirement.
+- This is a documentation/schema contract blocker, not evidence that the endpoint is unavailable. No provider request, API key use, credit spend, Supabase operation, target-outcome read, model inference, weight/feature change, or production artifact change occurred.
