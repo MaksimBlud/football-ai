@@ -512,6 +512,10 @@ def capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness
 
     schedule_payload = verified_schedule_witness["payload"]
     attestation.update({
+        "source_witness_authenticated": True,
+        "source_witness_comment_id": verified_source_witness["comment_id"],
+        "source_witness_created_at_utc": verified_source_witness["created_at_utc"],
+        "source_witness_payload_sha256": verified_source_witness["payload_sha256"],
         "schedule_witness_authenticated": True,
         "schedule_witness_comment_id": verified_schedule_witness["comment_id"],
         "schedule_witness_created_at_utc": schedule_time.isoformat(),
@@ -588,6 +592,8 @@ def capture_strikerapi_at_time_and_build_attested_v2_input(
         raise AtTimeSourceBundleError("quote capture lacks its source/schedule/quote attestation")
 
     required_true = (
+        "source_before_quote_verified",
+        "source_witness_authenticated",
         "schedule_witness_authenticated",
         "schedule_witness_precedes_all_quote_captures",
         "quote_witness_authenticated",
