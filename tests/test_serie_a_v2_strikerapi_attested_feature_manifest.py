@@ -318,7 +318,6 @@ def test_full_attested_path_builds_real_frozen_manifest_from_verified_private_bu
     """Exercise the real private-bundle verifier and frozen builder, not mocked stand-ins."""
     import io
     from datetime import datetime, timedelta, timezone
-    from pathlib import Path
     from types import SimpleNamespace
 
     import serie_a_v2_strikerapi_private_capture as private_capture
@@ -521,6 +520,7 @@ def test_full_witnessed_quote_to_real_frozen_features_reverifies_both_private_bu
     """
     import io
     from datetime import datetime, timedelta, timezone
+    from pathlib import Path
     from types import SimpleNamespace
 
     import serie_a_v2_strikerapi_at_time_quote_source_bundle as source_bundle
