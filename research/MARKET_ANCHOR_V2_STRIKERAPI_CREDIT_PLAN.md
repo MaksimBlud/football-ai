@@ -13,7 +13,7 @@ The planner pins four sources: `historical_football_signal_lab.py` Git blob SHA 
 Official pages checked on 2026-12-22:
 
 - [StrikerAPI Serie A coverage](https://strikerapi.com/serie-a): page says data updated Dec 22, 2026; 2026-27 has 160 matches / 14,775 events, 2025-26 has 380 matches, box scores are held from 2007-08, and the free plan covers the latest two seasons.
-- [get_game](https://strikerapi.com/docs/get-game): 5 credits per held match. The current endpoint accepts `game_ids` with up to 10 matches in one HTTP request; each match is still charged at 5 credits. One response groups the per-match result objects and includes team box scores, goals, shots, corners, yellow/red cards, key events and odds. The original V2 input needs team goals, corners, yellow/red cards and points derived from the completed score. `get_events` is not needed for those 19 features and costs 10 credits per call.
+- [get_game](https://strikerapi.com/docs/get-game): 5 credits per held match. The current endpoint accepts `game_ids` with up to 10 matches in one HTTP request; each match is still charged at 5 credits. Its example response includes `team_stats[].yellow_cards` and `red_cards`, but the formal response-field list currently enumerates `yellow_cards` and omits `red_cards`. The adapter therefore keeps all four original card inputs unverified until cross-source equivalence is demonstrated. `get_events(kind=cards)` is a separate 10-credit single-game call; its public schema exposes `events[].type` and `team_id` but does not enumerate card event types or second-yellow semantics.
 - [list_games](https://strikerapi.com/docs/list-games): 2 credits per call, default page size 50, supports `stage=league`, `status=final`, and pagination.
 - [Data timing and rights](https://strikerapi.com/docs/timing-and-rights): box scores/events refresh hourly and daily; records may be overwritten and the provider does not keep per-record revision history. The page says storing, deriving and model training are allowed on every plan, subject to the provider's ability to grant those rights.
 
@@ -206,3 +206,20 @@ It still cannot replace the original V2 history adapter. The documented paramete
 Therefore `get_team_stats` may be considered only as a separate diagnostic cross-check until the provider documents league-stage-only behavior and exact point/card semantics. It must not be used to fill or replace any of the frozen 19 inputs. The existing source plan remains based on `list_games` with `stage=league`, followed by exact selected `get_game` detail rows, and continues to discard the `get_game.odds` field. No credit plan was reduced on the basis of this endpoint update.
 
 Official evidence: [`get_team_stats`](https://strikerapi.com/docs/get-team-stats) (last/venue parameters, 5-credit cost, response fields and mixed-stage method); [`list_games`](https://strikerapi.com/docs/list-games) (explicit `stage=league` filter); [original frozen feature builder](https://github.com/MaksimBlud/football-ai/blob/main/historical_football_signal_lab.py) (19-feature calculation). No provider request, API key use, credit spend, Supabase operation, outcome read, inference, model change or workflow schedule change was performed.
+
+
+## 2026-12-26 — card-field parity and credit-boundary correction
+
+The original source's card semantics are now pinned to the live official Football-Data notes: `HY/AY` are team yellow-card counts and `HR/AR` are team red-card counts. The notes explicitly distinguish second-yellow dismissals: in European games the initial yellow is counted as a yellow **plus** a red; English and Scottish yellow-card totals do not include that initial yellow when a second yellow converts to red. Serie A therefore requires the European mapping, not the English/Scottish mapping. See [official Football-Data notes](https://www.football-data.co.uk/notes.txt).
+
+The current StrikerAPI public documentation does not yet prove that mapping:
+
+- `get_game`'s example includes `yellow_cards` and `red_cards`, but its formal response-field list documents `yellow_cards` and omits `red_cards`.
+- `get_events(kind=cards)` costs 10 credits per call and requires one `game_id`; the public schema returns `events[].type` and `team_id`, but does not enumerate card event types or state how a second-yellow dismissal is represented.
+- Serie A event coverage includes cards from 2011-12, but coverage alone does not establish feature-level equivalence.
+
+No authenticated StrikerAPI response or same-match Football-Data/StrikerAPI reconciliation was available in this run. Therefore the adapter continues to set `HY`, `AY`, `HR`, and `AR` to missing and uses only the frozen candidate's existing median imputer. The honest coverage is **15/19 observed source features plus four frozen-imputed card features**, not 19/19 observed. No feature definition, order, weight, scaler, imputer, candidate hash, or lambda is changed.
+
+The existing **1,882-credit** 8/8/8/6 plan covers the current `get_game` history-detail batches, metadata discovery, and 30 `get_line_at_time` quote receipts; it does **not** include `get_events` card reconciliation. For the separate synthetic 115-unique-history-detail union, one additional `get_events(kind=cards)` call per detail match would add 1,150 credits (10 × 115). This is only an incremental illustration, not a valid 24-hour source-fresh cohort schedule: the 8/8/8/6 batches would have to be recalculated independently, and a batch that exceeds 500 free credits must be split rather than carried across a monthly reset. No paid tier, API call, or credit spend is authorized or used.
+
+**Hold condition:** keep the four card features imputed until an authenticated, privately retained, SHA-verified same-match sample demonstrates the Serie A second-yellow mapping against the original source semantics. Do not claim full 19/19 source coverage before that check.
