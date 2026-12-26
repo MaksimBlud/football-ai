@@ -94,3 +94,10 @@ The offline tests use synthetic scheduled fixtures only. They cover:
 - closed evaluation gate and no inference.
 
 No StrikerAPI request, API key, credit, Supabase write/DDL, The Odds API request, production .pkl change, cron change, main merge or target-outcome read occurred while preparing this parser.
+
+
+## Upstream provenance limitation — rechecked 2026-12-26
+
+The provider's current [usage-rights page](https://strikerapi.com/docs/usage-rights) says it combines public sources and archives but does not publish a source list per dataset; it also describes the data as best-effort, potentially wrong, late, incomplete, duplicated or changed after the fact, with no revision history. Therefore the private SHA/witness chain proves which bytes were captured and when the bundle was attested; it does **not** prove the upstream source identity, completeness or correctness. Keep `source_compatibility_status=UNVERIFIED`, do not equate this provider's Bet365/Pinnacle rows with the original training source, and do not claim model superiority from this parser.
+
+The same page permits storage, research, backtesting, model training and individual odds display in the user's own app/dashboard on every plan, including free, while prohibiting redistribution of raw odds as a bulk feed/export. The project keeps raw captures private regardless. An account must remain active while a product is served from the stored data.
