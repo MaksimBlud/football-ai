@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from math import isfinite
 import re
 from typing import Any, Mapping
@@ -376,6 +376,8 @@ def _parse_strikerapi_get_odds_response_mapping(
     expected_away_team_id: str,
     expected_kickoff_utc: str,
     source_bundle_attestation: Mapping[str, Any],
+    allow_batch: bool = False,
+    response_received_at_utc: str | None = None,
 ) -> StrikerApiPregameQuote:
     """Select a strict pre-kickoff Bet365/Pinnacle quote from a verified response mapping.
 
@@ -388,14 +390,36 @@ def _parse_strikerapi_get_odds_response_mapping(
     if not isinstance(data, Mapping):
         raise QuoteRejected("REST response must contain a data object")
     games = data.get("games")
-    if not isinstance(games, list) or len(games) != 1:
-        raise QuoteRejected("exactly one game is required")
-
-    game = games[0]
-    if not isinstance(game, Mapping):
-        raise QuoteRejected("game row must be a mapping")
-    if game.get("status") != "scheduled":
-        raise QuoteRejected("only scheduled, not-started fixtures are accepted")
+    if not isinstance(games, list) or not games:
+        raise QuoteRejected("games must be a non-empty list")
+    expected_id = _text(expected_game_id, "expected_game_id")
+    if allow_batch:
+        if len(games) > 40:
+            raise QuoteRejected("date-batch response exceeds the documented 40-game page limit")
+        matching: list[Mapping[str, Any]] = []
+        seen_ids: set[str] = set()
+        for index, candidate_game in enumerate(games):
+            if not isinstance(candidate_game, Mapping):
+                raise QuoteRejected(f"game row {index} must be a mapping")
+            candidate_id = _text(candidate_game.get("game_id"), f"game row {index} game_id")
+            if candidate_id in seen_ids:
+                raise QuoteRejected("date-batch response contains duplicate game IDs")
+            seen_ids.add(candidate_id)
+            if candidate_game.get("status") != "scheduled":
+                raise QuoteRejected("date-batch response contains a non-scheduled fixture")
+            if candidate_id == expected_id:
+                matching.append(candidate_game)
+        if len(matching) != 1:
+            raise QuoteRejected("date-batch response must contain the witnessed game exactly once")
+        game = matching[0]
+    else:
+        if len(games) != 1:
+            raise QuoteRejected("exactly one game is required")
+        game = games[0]
+        if not isinstance(game, Mapping):
+            raise QuoteRejected("game row must be a mapping")
+        if game.get("status") != "scheduled":
+            raise QuoteRejected("only scheduled, not-started fixtures are accepted")
     game_id = _text(game.get("game_id"), "game_id")
     if game_id != _text(expected_game_id, "expected_game_id"):
         raise QuoteRejected("game_id does not match the witnessed fixture")
@@ -415,6 +439,15 @@ def _parse_strikerapi_get_odds_response_mapping(
         raise QuoteRejected("response kickoff does not match the witnessed schedule")
 
     attestation = _verified_attestation(source_bundle_attestation, kickoff)
+    response_received = (
+        _utc(response_received_at_utc, "response received time")
+        if response_received_at_utc is not None
+        else None
+    )
+    if response_received is not None and not (
+        attestation["schedule_time"] <= response_received <= attestation["quote_time"] < kickoff
+    ):
+        raise QuoteRejected("response receipt must follow the schedule witness and precede the quote witness/kickoff")
 
     books = game.get("books")
     if not isinstance(books, list):
@@ -437,6 +470,8 @@ def _parse_strikerapi_get_odds_response_mapping(
 
         try:
             captured = _utc(book.get("captured_at"), f"{provider} captured_at")
+            if response_received is not None and captured > response_received:
+                raise QuoteRejected(f"{provider} capture is later than the client response receipt")
             if not attestation["schedule_time"] < captured <= attestation["quote_time"] < kickoff:
                 raise QuoteRejected(
                     f"{provider} capture must follow schedule witness and precede quote witness/kickoff"
@@ -550,8 +585,30 @@ def parse_strikerapi_get_odds_pregame_quote(
     request = _strict_json(request_body, "get_odds request")
     if _canonical_json(dict(request)) != bytes(request_body):
         raise QuoteRejected("get_odds request JSON must be canonical")
-    if set(request) != {"game_id"} or request.get("game_id") != expected_id:
-        raise QuoteRejected("get_odds request must bind exactly the witnessed game_id")
+    request_mode = "single"
+    batch_start: date | None = None
+    batch_end: date | None = None
+    if set(request) == {"game_id"} and request.get("game_id") == expected_id:
+        request_mode = "single"
+    elif set(request) in ({"date", "league", "limit"}, {"date", "end_date", "league", "limit"}):
+        if _text(request.get("league"), "batch league").casefold() != "seriea":
+            raise QuoteRejected("date-batch requests are restricted to the original Serie A cohort")
+        limit = request.get("limit")
+        if type(limit) is not int or limit != 40:
+            raise QuoteRejected("date-batch requests must use the first complete 40-game page")
+        try:
+            batch_start = date.fromisoformat(_text(request.get("date"), "batch date"))
+            batch_end = date.fromisoformat(
+                _text(request.get("end_date"), "batch end_date")
+                if "end_date" in request else request["date"]
+            )
+        except (TypeError, ValueError) as exc:
+            raise QuoteRejected("date-batch range must use YYYY-MM-DD") from exc
+        if batch_end < batch_start or (batch_end - batch_start).days > 6:
+            raise QuoteRejected("date-batch range must span one to seven UTC days")
+        request_mode = "date_batch"
+    else:
+        raise QuoteRejected("get_odds request must bind one game_id or an exact Serie A date-batch request")
 
     manifest = _strict_json(quote_bundle_manifest_body, "get_odds quote manifest")
     if set(manifest) != _GET_ODDS_MANIFEST_FIELDS:
@@ -587,6 +644,14 @@ def parse_strikerapi_get_odds_pregame_quote(
     response_received = _utc(manifest.get("response_received_at_utc"), "manifest response receipt")
     if request_started > response_received:
         raise QuoteRejected("get_odds request/response client timestamps are reversed")
+    if request_mode == "date_batch":
+        assert batch_start is not None and batch_end is not None
+        # A same-day request could contain already-finished fixtures and their outcomes.
+        # Only future UTC dates are eligible for a batch capture.
+        if batch_start <= request_started.date():
+            raise QuoteRejected("date-batch must start after the request UTC date to avoid completed outcomes")
+        if not batch_start <= expected_kickoff.date() <= batch_end:
+            raise QuoteRejected("witnessed kickoff is outside the requested date-batch range")
 
     request_sha = _bytes_sha256(request_body, "get_odds request body")
     response_sha = _bytes_sha256(response_body, "get_odds response body")
@@ -607,6 +672,11 @@ def parse_strikerapi_get_odds_pregame_quote(
         raise QuoteRejected("quote witness does not bind the exact source archive bytes")
 
     verified = _verified_attestation(source_bundle_attestation, expected_kickoff)
+    if not (
+        verified["schedule_time"] <= request_started
+        <= response_received <= verified["quote_time"] < expected_kickoff
+    ):
+        raise QuoteRejected("source/schedule/quote witnesses must enclose the exact request and response times")
     quote_target = verified["quote_witness_payload"].get("target_fixture", {})
     if (
         str(quote_target.get("game_id")) != expected_id
@@ -623,5 +693,7 @@ def parse_strikerapi_get_odds_pregame_quote(
         expected_away_team_id=expected_away,
         expected_kickoff_utc=expected_kickoff_utc,
         source_bundle_attestation=source_bundle_attestation,
+        allow_batch=request_mode == "date_batch",
+        response_received_at_utc=manifest.get("response_received_at_utc"),
     )
 
