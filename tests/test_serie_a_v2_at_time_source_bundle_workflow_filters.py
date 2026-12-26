@@ -47,6 +47,14 @@ class AtTimeSourceBundleWorkflowFilterTests(unittest.TestCase):
                 self.assertIn(CURRENT_HEAD_BRANCH, push_branches)
                 self.assertEqual(len(push_branches), len(set(push_branches)))
 
+    def test_private_capture_pr_validation_pins_the_head_sha_not_the_merge_ref(self):
+        path = ROOT / ".github/workflows/serie-a-v2-strikerapi-private-capture-validation.yml"
+        text = path.read_text(encoding="utf-8")
+        checkout = text.split("      - name: Checkout exact branch head", 1)[1].split("      - name:", 1)[0]
+        self.assertIn("ref: ${{ github.event.pull_request.head.sha || github.sha }}", checkout)
+        self.assertIn("EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}", text)
+        self.assertNotIn("EXPECTED_HEAD: ${{ github.sha }}", text)
+
     def test_pr_filters_are_unique(self):
         for path in WORKFLOWS:
             with self.subTest(path=path.name):

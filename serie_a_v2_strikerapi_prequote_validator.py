@@ -17,7 +17,8 @@ class PrequoteSnapshotError(ValueError):
     """Raised when a source response cannot be proven safe for pre-quote use."""
 
 
-_REQUIRED_TEAM_STATS = ("goals", "corners", "yellow_cards", "red_cards")
+_REQUIRED_TEAM_STATS = ("goals", "corners")
+_UNVERIFIED_CARD_STATS = ("yellow_cards", "red_cards")
 _EXCLUDED_PROVIDER_FIELDS = (
     "odds",
     "players",
@@ -26,6 +27,8 @@ _EXCLUDED_PROVIDER_FIELDS = (
     "game.home.score",
     "game.away.score",
     "game.attendance",
+    "team_stats.yellow_cards",
+    "team_stats.red_cards",
 )
 
 
@@ -201,12 +204,21 @@ def validate_strikerapi_prequote_snapshot(
         raise PrequoteSnapshotError("game.result must be H, D or A for a final match")
     home_team_id = _text(home.get("team_id"), "game.home.team_id")
     away_team_id = _text(away.get("team_id"), "game.away.team_id")
+    home_team_name = _text(home.get("name"), "game.home.name")
+    away_team_name = _text(away.get("name"), "game.away.name")
+    if home_team_name.casefold() == away_team_name.casefold():
+        raise PrequoteSnapshotError("home and away team names must be different")
     expected_home = _text(expected_home_team_id, "expected_home_team_id")
     expected_away = _text(expected_away_team_id, "expected_away_team_id")
     if home_team_id != expected_home or away_team_id != expected_away:
         raise PrequoteSnapshotError("home/away team ids do not match the identity-only list_games row")
     if home_team_id == away_team_id:
         raise PrequoteSnapshotError("home and away team ids must be different")
+    target_game_id = _text(expected_target_game_id, "expected_target_game_id")
+    target_home_team_id = _text(expected_target_home_team_id, "expected_target_home_team_id")
+    target_away_team_id = _text(expected_target_away_team_id, "expected_target_away_team_id")
+    if target_home_team_id == target_away_team_id:
+        raise PrequoteSnapshotError("target home and away team ids must be different")
 
     team_stats = payload.get("team_stats")
     if not isinstance(team_stats, list) or len(team_stats) != 2:
@@ -240,6 +252,16 @@ def validate_strikerapi_prequote_snapshot(
             values[field] = _count_or_none(row[field], f"team_stats.{field} for {role}")
             if values[field] is None:
                 raise PrequoteSnapshotError(f"team_stats.{field} is null/unverified for {role}")
+        # Card totals are deliberately not consumed until their provider
+        # semantics (especially second-yellow handling) are independently
+        # verified against the original HY/AY/HR/AR definitions. Validate a
+        # supplied numeric value, but expose None so the frozen V2 imputer—not
+        # a fabricated zero or an undocumented provider count—handles it.
+        for field in _UNVERIFIED_CARD_STATS:
+            raw_card = row.get(field)
+            if field in row and raw_card is not None:
+                _count_or_none(raw_card, f"team_stats.{field} for {role}")
+            values[field] = None
         normalized_stats[role] = {"team_id": team_id, **values}
 
     home_goals = normalized_stats["home"]["goals"]
@@ -256,12 +278,6 @@ def validate_strikerapi_prequote_snapshot(
     )
     normalized_stats["home"]["points"] = home_points
     normalized_stats["away"]["points"] = away_points
-
-    target_game_id = _text(expected_target_game_id, "expected_target_game_id")
-    target_home_team_id = _text(expected_target_home_team_id, "expected_target_home_team_id")
-    target_away_team_id = _text(expected_target_away_team_id, "expected_target_away_team_id")
-    if target_home_team_id == target_away_team_id:
-        raise PrequoteSnapshotError("target home and away team IDs must differ")
 
     return {
         "source_receipt": {
@@ -280,6 +296,8 @@ def validate_strikerapi_prequote_snapshot(
             "source_before_quote": True,
             "provider_updated_before_capture": True,
             "excluded_provider_fields": list(_EXCLUDED_PROVIDER_FIELDS),
+            "unverified_card_fields_ignored": list(_UNVERIFIED_CARD_STATS),
+            "card_fields_used": False,
             "v2_feature_compatibility": {
                 "eligible_for_frozen_19_feature_builder": False,
                 "status": "BLOCKED_UNVERIFIED_CARD_SEMANTICS",
@@ -304,6 +322,8 @@ def validate_strikerapi_prequote_snapshot(
             "competition": competition,
             "home_team_id": home_team_id,
             "away_team_id": away_team_id,
+            "home_team_name": home_team_name,
+            "away_team_name": away_team_name,
         },
         "team_stats": normalized_stats,
     }
