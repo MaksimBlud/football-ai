@@ -311,3 +311,201 @@ def test_feature_as_of_must_match_verified_source_quote_time(monkeypatch):
         call_builder(feature_as_of="2026-12-02T18:11:00Z")
     fetch.assert_not_called()
     builder.assert_not_called()
+
+
+
+def test_full_attested_path_builds_real_frozen_manifest_from_verified_private_bundle(tmp_path, monkeypatch):
+    """Exercise the real private-bundle verifier and frozen builder, not mocked stand-ins."""
+    import io
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+
+    import serie_a_v2_strikerapi_private_capture as private_capture
+
+    quote_time = datetime.fromisoformat(QUOTE_TIME.replace("Z", "+00:00"))
+    kickoff = datetime.fromisoformat(KICKOFF.replace("Z", "+00:00"))
+    request_started = datetime(2026, 12, 2, 16, 45, tzinfo=timezone.utc)
+    response_received = datetime(2026, 12, 2, 16, 50, tzinfo=timezone.utc)
+    names = {"MNC-ID": "Manchester City", "ARS-ID": "Arsenal"}
+
+    items = []
+    expected_games = {}
+    game_ids = [str(740900 + index) for index in range(10)]
+    first_day = datetime(2026, 11, 20, tzinfo=timezone.utc)
+    for index, game_id in enumerate(game_ids):
+        match_day = (first_day + timedelta(days=index)).date().isoformat()
+        if index % 2 == 0:
+            home_id, away_id = "MNC-ID", "ARS-ID"
+        else:
+            home_id, away_id = "ARS-ID", "MNC-ID"
+        home_goals = index % 3
+        away_goals = (index + 1) % 3
+        result = "H" if home_goals > away_goals else "A" if home_goals < away_goals else "D"
+        item = {
+            "game": {
+                "game_id": game_id,
+                "season": 2026,
+                "date": match_day,
+                "status": "final",
+                "stage": "Regular Season",
+                "competition": "Italian Serie A",
+                "starts_at": f"{match_day}T18:00:00.000Z",
+                "updated_at": "2026-12-02T16:00:00Z",
+                "result": result,
+                "home": {"team_id": home_id, "name": names[home_id], "score": home_goals},
+                "away": {"team_id": away_id, "name": names[away_id], "score": away_goals},
+            },
+            "team_stats": [
+                {
+                    "team_id": home_id,
+                    "home": True,
+                    "goals": home_goals,
+                    "corners": 4 + index % 4,
+                    "yellow_cards": 1,
+                    "red_cards": 0,
+                },
+                {
+                    "team_id": away_id,
+                    "home": False,
+                    "goals": away_goals,
+                    "corners": 2 + index % 3,
+                    "yellow_cards": 2,
+                    "red_cards": 0,
+                },
+            ],
+            "odds": [{"bookmaker": "example", "home": 1.8, "draw": 3.5, "away": 4.2}],
+        }
+        items.append(item)
+        expected_games[game_id] = {
+            "expected_season": 2026,
+            "expected_match_date": match_day,
+            "expected_stage": "Regular Season",
+            "expected_competition": "Italian Serie A",
+            "expected_home_team_id": home_id,
+            "expected_away_team_id": away_id,
+            "expected_target_game_id": "740916",
+            "expected_target_home_team_id": "MNC-ID",
+            "expected_target_away_team_id": "ARS-ID",
+            "quote_time_utc": quote_time,
+            "target_kickoff_utc": kickoff,
+        }
+
+    raw_body = canonical({"data": {"games": items, "game_count": len(items), "not_found": []}})
+
+    class RawBody:
+        def __init__(self, body):
+            self.stream = io.BytesIO(body)
+
+        def read(self, size, decode_content=False):
+            return self.stream.read(size)
+
+    class Response:
+        def __init__(self, body, url):
+            self.status_code = 200
+            self.headers = {
+                "content-type": "application/json; charset=utf-8",
+                "content-length": str(len(body)),
+                "content-encoding": "identity",
+            }
+            self.url = url
+            self.history = []
+            self.raw = RawBody(body)
+            self.request = None
+
+        def close(self):
+            return None
+
+    class Session:
+        def __init__(self):
+            self.calls = []
+
+        def post(self, url, **kwargs):
+            self.calls.append((url, kwargs))
+            response = Response(raw_body, url)
+            response.request = SimpleNamespace(
+                method="POST",
+                url=url,
+                body=kwargs.get("data"),
+                headers=dict(kwargs.get("headers") or {}),
+            )
+            return response
+
+    clock_values = iter((request_started, response_received))
+    session = Session()
+    captured = private_capture.capture_strikerapi_prequote_batch(
+        game_ids,
+        expected_games=expected_games,
+        api_key="synthetic-test-key",
+        private_dir=tmp_path / "private",
+        session=session,
+        clock=lambda: next(clock_values),
+    )
+    bundle_path = captured["private_capture"]["bundle_path"]
+    digests = captured["private_capture"]
+    assert len(session.calls) == 1
+    assert digests["manifest_sha256"]
+
+    source = source_comment(manifest_sha=digests["manifest_sha256"])
+    verified_source = witness.verify_source_bundle_witness_comment(
+        source,
+        repository=REPOSITORY,
+        issue_number=ISSUE,
+        expected_author=AUTHOR,
+        manifest_sha256=digests["manifest_sha256"],
+        target_fixture=SOURCE_FIXTURE,
+    )
+    schedule = schedule_comment(payload=witness.build_schedule_witness_payload(
+        request_body(),
+        response_body(),
+        target_game_id="740916",
+        response_received_at_utc=RESPONSE_RECEIVED,
+        source_witness=verified_source,
+        repository=REPOSITORY,
+        issue_number=ISSUE,
+    ))
+    comments = {10: source, 11: schedule}
+    monkeypatch.setattr(
+        attested.schedule_witness,
+        "fetch_github_comment",
+        lambda session, *, token, repository, comment_id: comments[comment_id],
+    )
+
+    result = attested.build_strikerapi_attested_frozen_feature_manifest_from_private_bundle(
+        bundle_path,
+        game_ids[0],
+        source_witness_comment_id=10,
+        schedule_witness_comment_id=11,
+        schedule_request_body=request_body(),
+        schedule_response_body=response_body(),
+        target_game_id="740916",
+        schedule_response_received_at_utc=RESPONSE_RECEIVED,
+        feature_as_of_utc=QUOTE_TIME,
+        repository=REPOSITORY,
+        issue_number=ISSUE,
+        expected_author=AUTHOR,
+        token="synthetic-github-token",
+        session=object(),
+    )
+
+    features = result["feature_manifest"]["features"]
+    assert result["historical_match_rows"] == 10
+    assert result["candidate_sha256"] == FROZEN_SHA
+    assert result["feature_count"] == 19
+    assert len(features) == 19
+    assert all(features[name] is None for name in CARD_FEATURES)
+    assert (
+        result["feature_manifest"]["observed_frozen_feature_count"]
+        + result["feature_manifest"]["median_imputed_frozen_feature_count"]
+        == 19
+    )
+    assert result["source_bundle_manifest_sha256"] == digests["manifest_sha256"]
+    assert result["source_witness_authenticated"] is True
+    assert result["schedule_witness_authenticated"] is True
+    assert result["fixture_identity_authenticated"] is True
+    assert result["quote_capture_verified"] is False
+    assert result["market_anchor_available"] is False
+    assert result["shadow_inference_executed"] is False
+    assert result["target_outcomes_read"] is False
+    assert result["target_outcomes_scored"] is False
+    assert result["evaluation_gate_open"] is False
+    assert result["no_bet"] is True
