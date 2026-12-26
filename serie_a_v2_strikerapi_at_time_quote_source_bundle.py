@@ -1,9 +1,10 @@
-"""Bind the at-time 1X2 capture to a re-verified private StrikerAPI source bundle.
+"""Bind a pre-match at-time quote to its verified private source and frozen V2 features.
 
-This is a manual-only bridge. It does not call the provider by itself; the only
-provider call is the explicit get_line_at_time request inside the low-level client.
-When explicitly invoked it also publishes a hash-only QUOTE_BUNDLE GitHub comment;
-no workflow invokes it and it never writes to Supabase.
+All capture/composition entry points are manual-only. An explicit capture call
+makes the documented StrikerAPI get_line_at_time request and publishes a hash-only
+QUOTE_BUNDLE GitHub comment. The joined feature-input helper then re-verifies the
+private quote bundle and builds the original 19-feature manifest. No workflow
+invokes these entry points; they never write to Supabase or run model inference.
 """
 from __future__ import annotations
 
