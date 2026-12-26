@@ -96,7 +96,7 @@ class CurrentFormSourceMetadataAuditTests(unittest.TestCase):
             "152 / 163",
             "163 / 163",
             "50e789773e7872d9288ab2c205aae9ba70fa0eb6df77cdd660c2fc9b8e23b6da",
-            "artifact bytes were not downloaded or opened",
+            "its bytes were not downloaded or opened",
             "matching row counts do not prove matching fixture identities",
             "feature-input gate has 160 completed primary events",
             "separate 30-eligible-prospective-forecast target-outcome evaluation gate, which remains closed",
