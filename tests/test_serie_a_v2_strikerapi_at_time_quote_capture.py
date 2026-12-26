@@ -168,6 +168,53 @@ class AtTimeQuoteValidatorTests(unittest.TestCase):
         self.assertFalse(result["target_outcomes_read"])
         self.assertFalse(result["eligible_for_frozen_prospective_cohort"])
 
+    def test_openapi_object_prices_and_optional_timing_fields_are_preserved_opaquely(self):
+        response = base_response()
+        first = response["data"]["books"][0]["at_time"]
+        first["prices"] = {"home": 2.10, "draw": 3.40, "away": 3.60}
+        first["is_pregame"] = True
+        first["minutes_before_start"] = 1494.5
+
+        result = validate(response=response)
+        book = result["books"][0]
+
+        self.assertEqual(book["prices_payload_type"], "object")
+        self.assertEqual(book["prices_raw"], {"home": 2.10, "draw": 3.40, "away": 3.60})
+        self.assertTrue(book["provider_is_pregame"])
+        self.assertEqual(book["provider_minutes_before_start"], 1494.5)
+        self.assertGreater(book["minutes_before_scheduled_start"], 0)
+        self.assertFalse(result["market_anchor_available"])
+
+    def test_openapi_object_prices_reject_non_numeric_values(self):
+        response = base_response()
+        response["data"]["books"][0]["at_time"]["prices"] = {
+            "home": "2.10", "draw": 3.40, "away": 3.60,
+        }
+        with self.assertRaisesRegex(AtTimeQuoteError, "finite number"):
+            validate(response=response)
+
+    def test_false_provider_pregame_flag_is_rejected(self):
+        response = base_response()
+        response["data"]["books"][0]["at_time"]["is_pregame"] = False
+        with self.assertRaisesRegex(AtTimeQuoteError, "not pre-game by provider status"):
+            validate(response=response)
+
+    def test_nonpositive_provider_minutes_before_start_is_rejected(self):
+        response = base_response()
+        response["data"]["books"][0]["at_time"]["minutes_before_start"] = 0
+        with self.assertRaisesRegex(AtTimeQuoteError, "provider-adjusted start"):
+            validate(response=response)
+
+    def test_provider_pregame_true_does_not_override_post_schedule_capture(self):
+        response = base_response()
+        at_time = response["data"]["books"][0]["at_time"]
+        at_time["captured_at"] = "2026-12-03T20:01:00Z"
+        at_time["minutes_before_time"] = -1441.0
+        at_time["is_pregame"] = True
+        at_time["minutes_before_start"] = 1.0
+        with self.assertRaisesRegex(AtTimeQuoteError, "not pre-kickoff"):
+            validate(response=response)
+
     def test_closing_and_future_derived_fields_are_not_projected(self):
         result = validate()
         encoded = json.dumps(result, sort_keys=True)
