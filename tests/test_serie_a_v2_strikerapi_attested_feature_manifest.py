@@ -321,6 +321,7 @@ def test_full_attested_path_builds_real_frozen_manifest_from_verified_private_bu
     from types import SimpleNamespace
 
     import serie_a_v2_strikerapi_private_capture as private_capture
+    from serie_a_v2_strikerapi_frozen_feature_manifest import CARD_FEATURES as FROZEN_CARD_FEATURES
 
     quote_time = datetime.fromisoformat(QUOTE_TIME.replace("Z", "+00:00"))
     kickoff = datetime.fromisoformat(KICKOFF.replace("Z", "+00:00"))
@@ -492,7 +493,7 @@ def test_full_attested_path_builds_real_frozen_manifest_from_verified_private_bu
     assert result["candidate_sha256"] == FROZEN_SHA
     assert result["feature_count"] == 19
     assert len(features) == 19
-    assert all(features[name] is None for name in attested.CARD_FEATURES)
+    assert all(features[name] is None for name in FROZEN_CARD_FEATURES)
     assert (
         result["feature_manifest"]["observed_frozen_feature_count"]
         + result["feature_manifest"]["median_imputed_frozen_feature_count"]
