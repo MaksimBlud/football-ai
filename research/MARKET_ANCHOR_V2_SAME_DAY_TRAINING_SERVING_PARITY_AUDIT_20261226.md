@@ -1,8 +1,8 @@
 # Original MARKET_ANCHOR_1X2_V2 — duplicate-team same-day input hazard audit
 
 **Audit date:** 2026-12-26  
-**Scope:** static review of the pinned original feature builder and the current date-only as-of manifest, plus synthetic-only regression fixtures.  
-**Decision:** treat this as a narrow defensive data-quality hazard, not evidence of leakage on valid Serie A fixtures. Before claiming exact training/serving parity, verify that the frozen training input contains no same-canonical-team, same-date duplicate rows. No model or feature code is changed.
+**Scope:** static review of the pinned original feature builder and current date-only as-of manifest; a one-off audit of the already-existing GitHub Actions historical source artifact; and synthetic regression fixtures. No new Football-Data request was made.  
+**Decision:** the duplicate-team/same-date hazard is a valid defensive guard, but **no same-day leakage was found in the exact ten historical CSV byte streams pinned by the frozen candidate reference**. The 19-feature sequential replay and same-day-batched replay matched on all 3,800 source rows. The candidate training matrix/fingerprint was not recomputed; no model or feature code is changed.
 
 ## Finding
 
@@ -32,10 +32,42 @@ If the same-day Alpha win appears before the target in the date-only source orde
 
 This demonstrates that malformed same-team/same-date rows can make the original builder order-dependent, while the prospective adapter embargoes that date. It is **not** evidence that valid Serie A fixtures leak same-day results, and it does **not** quantify how many real historical rows are affected.
 
+## One-off exact-source archive audit — 2026-12-26
+
+The audit read the already-existing GitHub Actions artifact **17912414078** from run [#51950476876](https://github.com/MaksimBlud/football-ai/actions/runs/51950476876), not the provider directly. The artifact ZIP SHA-256 is `81f314178b9613634697f61e136949db16896ba1019f16169f0322e4f092480c`; it was created on 2026-12-26 at 12:54:08 UTC. Its diagnostic manifest reports 3,800 historical rows, ten old-season CSVs, and explicitly records `2026_27_public_results_downloaded=false`.
+
+All ten CSV SHA-256 values match the ten corresponding entries in the frozen training reference `experiments/market_anchor_v2_saved_cohort_replay_report.json` (Git blob `4e02fe7b970d0ea56227e78737385d5038d07242`). The reference pins the unchanged candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 3,799 training rows and training fingerprint `f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098`.
+
+| Season | Rows | CSV SHA-256 |
+|---|---:|---|
+| 2016-17 | 380 | `39eb2bc1812897e01c280b711b3b8f5c15d3dee111aa09fbdf2e4abd7404bca3` |
+| 2017-18 | 380 | `664a8874d3a33923036120c4162e72f13887e0897b51effe27f89969c79c335d` |
+| 2018-19 | 380 | `2baea8a1fb31096960b5f5797d31dbb6b454eb41b00845e6b0b79feb82a0e3d0` |
+| 2019-20 | 380 | `f33233e0c428ebe4f7cb854c4a504e0b59c4e009ee8b679269486e26afdc575b` |
+| 2020-21 | 380 | `c09196fa18877547442807d375317299947abdd6d51a5e0df044cc6026e13f36` |
+| 2021-22 | 380 | `6a9555d5a90e652a883fd2862a52545c06e264016cd770347c067a6d7c993170` |
+| 2022-23 | 380 | `9960837f37a97ae700f876c87b85a8b7a2f5a5d05a53077830c21b9db8880c45` |
+| 2023-24 | 380 | `343a89db026fe4204ebeabd663cdfee8d02a45457828fc1cb63fa630ca170723` |
+| 2024-25 | 380 | `79d87a5b18771e066ac7419b7876bfd9771a68ca117a9712375d6bc9685abee3` |
+| 2025-26 | 380 | `709ae279617d16af226312bcceac941e71241745ddaf950bdac2b83afad4fcbb` |
+
+Across these exact source bytes:
+
+- 3,800 rows; 380 per season.
+- All required columns are present and non-null: `Date, HomeTeam, AwayTeam, FTHG, FTAG, FTR, HC, AC, HY, AY, HR, AR`.
+- 0 duplicate `(season, date, home, away)` fixture identities.
+- 0 teams appearing in more than one fixture on the same date within a season.
+- A replay of the pinned original builder's 30-match deque / `TeamMatch` / `_snapshot` semantics was compared with a date-batched replay that computes every fixture on a date before appending any result from that date. Across `3,800 × 19 = 72,200` feature cells, **0 mismatches** were observed at absolute tolerance `1e-12`.
+
+Because all ten historical CSV hashes match the frozen reference, the same-day uniqueness audit covers the exact historical source files pinned for the candidate's 3,799-row training input. The raw source contains 3,800 fixtures; this audit does not attempt to explain the one-row difference between raw source count and the candidate's training_rows.
+
+This closes the narrow question raised by this PR: the original stable-sort sequential update cannot leak one same-day fixture into another for these exact training-source files, because no team has two fixtures on one date. The prospective as-of adapter's stricter whole-day embargo is therefore feature-equivalent on these source files for the 19 frozen football features.
+
 ## What is and is not established
 
 - **Established:** the two checked code paths apply different same-day rules; the synthetic test reproduces order dependence in the original sequential builder and same-day invariance in the as-of manifest.
-- **Not established:** whether the frozen candidate's exact 3,799-row training input contains any same-canonical-team/same-date duplicate rows, or whether its feature matrix was generated by this function. This PR does not read the training matrix, historical CSV archives, or any 2026/27 target outcomes.
+- **Established for the exact source inputs:** the ten historical CSV hashes in the current artifact match the frozen candidate reference, and those files contain no same-day team reuse or duplicate fixture identity. The sequential original feature algorithm and a date-batched no-same-day-update replay produce identical 19-feature values for all 3,800 rows.
+- **Still not established:** the candidate's 3,799-row training matrix and fingerprint were not recomputed or re-fitted in this audit. The one-row difference between 3,800 raw fixtures and 3,799 candidate training rows is not explained here. No 2026/27 target outcome was read.
 - **Consequence:** verify the frozen training input's fixture identities and same-team/date uniqueness before making a strict parity claim. If the uniqueness invariant holds, this synthetic edge case does not imply a real-match mismatch. The existing Draft [#1131](https://github.com/MaksimBlud/football-ai/pull/1131) adds a fail-closed same-day team-reuse guard to the prospective adapter; this audit complements that guard by documenting the original builder's behavior. No refit or candidate change is proposed.
 
 ## Required invariant
@@ -46,9 +78,9 @@ The 30-primary-completed-event feature-input gate and the separate 30-eligible-p
 
 ## Safety
 
-- Synthetic fixtures only; no real historical or 2026/27 result rows read.
+- One pre-existing historical artifact was downloaded from GitHub Actions and its ten 2016/17–2025/26 CSVs were read for this one-off audit; no new Football-Data HTTP request was made. No 2026/27 target outcome was read.
 - No Supabase access, writes, or DDL.
-- No provider/API request or credit spend.
+- No provider/API request or credit spend. This audit does not authorize future automated Football-Data capture; the current provider-rights preflight remains fail-closed.
 - No production `.pkl`, candidate, feature, weight, scaler, imputer, lambda, threshold, or protocol change.
 - No training/refit, inference, evaluation, betting, publication, or promotion.
 - No main update, merge, cron change, or other-agent setting change.
