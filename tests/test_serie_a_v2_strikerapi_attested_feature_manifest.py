@@ -318,6 +318,7 @@ def test_full_attested_path_builds_real_frozen_manifest_from_verified_private_bu
     """Exercise the real private-bundle verifier and frozen builder, not mocked stand-ins."""
     import io
     from datetime import datetime, timedelta, timezone
+    from pathlib import Path
     from types import SimpleNamespace
 
     import serie_a_v2_strikerapi_private_capture as private_capture
@@ -646,7 +647,7 @@ def test_full_witnessed_quote_to_real_frozen_features_reverifies_both_private_bu
     )
     source_bundle_path = source_capture["private_capture"]["bundle_path"]
     source_digests = source_capture["private_capture"]
-    source_archive_bytes = source_bundle._verified_source_bundle_zip(source_bundle_path)
+    source_archive_bytes = source_bundle._verified_source_bundle_zip(Path(source_bundle_path))
     source_archive_sha = hashlib.sha256(source_archive_bytes).hexdigest()
     source_receipt, verified_source_digests = source_bundle.source_capture._load_verified_source_receipt(
         source_bundle_path, game_ids[0]
