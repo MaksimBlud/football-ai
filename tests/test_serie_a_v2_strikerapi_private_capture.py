@@ -34,8 +34,8 @@ def valid_item(game_id: str = "740916") -> dict:
             "starts_at": "2026-12-01T18:00:00.000Z",
             "updated_at": "2026-12-01T22:00:00.000Z",
             "result": "H",
-            "home": {"team_id": "382", "score": 2},
-            "away": {"team_id": "359", "score": 1},
+            "home": {"team_id": "382", "name": "Home FC", "score": 2},
+            "away": {"team_id": "359", "name": "Away FC", "score": 1},
         },
         "team_stats": [
             {
