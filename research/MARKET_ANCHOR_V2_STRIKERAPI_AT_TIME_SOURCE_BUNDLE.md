@@ -102,3 +102,12 @@ The schedule-witnessed manual capture now completes the third server-time anchor
    source witness server time < schedule witness server time < every provider at_time.captured_at <= quote witness server time < kickoff.
 
 The private quote bundle is re-verified before the comment is created. If the witness fails, the local bundle is retained for audit but the wrapper raises and the receipt remains evaluation-ineligible. quote_receipt_eligible_for_evaluation remains false even when all three timestamps and hashes pass. CI uses synthetic comments and fake quote bundles only; it creates no real comments, makes no StrikerAPI call, spends no credits and performs no Supabase operation.
+
+
+## 2026-12-26 — one target-bound source bundle for V2 history and quote witness
+
+The server-witness branch is extended with the original V2 history adapter and frozen feature-manifest bridge. The batch source validator records the same target game ID, ordered home/away team IDs and kickoff on every historical source receipt. The feature builder rechecks those target identity fields against the outcome-blind scheduled fixture before constructing the original 19-feature manifest. The at-time quote client reads the same verified private source bundle and independently requires those target identity fields before any quote request.
+
+The offline integration regression passes one synthetic private bundle through both the frozen feature-manifest builder and the existing target-quote source verifier, then compares the derived target fixture identity. The history adapter still uses only prior goals/corners and identity; unverified yellow/red-card semantics remain excluded, leaving the four original frozen card features missing for the original frozen imputer. The 19-feature order, candidate SHA, medians, scaler, weights and lambda values are unchanged.
+
+This closes the bundle-schema mismatch between the feature and quote branches. It does not resolve the provider at_time prices representation/source-priority contract, does not execute a real quote request or inference, and does not open the 30-primary-completed-event evaluation gate. All tests are offline and synthetic. No API calls/credits, GitHub comments, Supabase operations, target-outcome reads, production artifacts, schedules or main changes.
