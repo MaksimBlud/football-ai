@@ -29,16 +29,17 @@ The original V2 candidate, 19-feature order, 20×2 weights, scaler/imputer, trai
 No CSV/source download, API request, provider contact, account/key creation, trial, Supabase write/DDL, target-outcome read, feature calculation, inference, training/refit, production `.pkl` change, model-weight/feature-contract change, schedule change, main mutation or merge occurred.
 
 
-## Addendum — 2026-12-26 fair-use page header
+## Addendum — 2026-12-26 fair-use page re-review
 
-The official contact/fair-use page was re-opened on 2026-12-26T13:57:25Z and displayed the page header `Updated: 24/12/26`. This supersedes the last separately observed header date of 2026-12-21 recorded in the 2026-12-24 review; it does not change the fail-closed rights decision.
+The official contact/fair-use page was re-reviewed on 2026-12-26T14:16:14Z. The retrieved contact-page content repeated the personal/academic-use and manual or light twice-weekly limit and the exclusion of commercial or AI data-training projects involving bots/scrapers, but did not expose a page-header update date. The last separately recorded contact-page header date therefore remains 2026-12-21. A separate help page displayed `Updated: 24/12/26`, but it is not the contact/fair-use page and is not used as its update date.
 
-- Page: https://football-data.co.uk/contact.php
-- New review time: 2026-12-26T13:57:25Z.
+- Contact page: https://football-data.co.uk/contact.php
+- Separate help page (not used as fair-use page date): https://football-data.co.uk/help_footballdata.php
+- Review time: 2026-12-26T14:16:14Z.
 - New local paraphrase note: `research/source_rights/evidence/football_data_contact_fair_use_20261226.md`.
-- New note SHA-256: `51f55d9123f54936fab35bfcd1e4918e99582de0c5cd05537859bb1d3c991ce3`.
-- Manifest `fair_use_policy_page_updated_date`: `2026-12-24`.
-- Manifest `fair_use_policy_checked_at_utc`: `2026-12-26T13:57:25Z`.
-- New rights-manifest Git blob SHA-1: `ed231ec09a0f8aa7d64e10656373484778258b04`.
+- New note SHA-256: `dee7a9c94014eb34b7caad220346b6fd7d137f785187f760558c0ce95a63b6fe`.
+- Manifest `fair_use_policy_page_updated_date` remains `2026-12-21`.
+- Manifest `fair_use_policy_checked_at_utc`: `2026-12-26T14:16:14Z`.
+- New rights-manifest Git blob SHA-1: `8c300afa90112b92502c07e0a5bff49633b2e691`.
 
 The note remains a local paraphrase, not provider page bytes or a licence. The twice-weekly access ceiling remains no authorization for the project's daily collector. Automated capture, frozen inference, AI training, commercial/public-product use remain denied; no source download, provider request, quote read, target-outcome read, feature calculation, inference, training, Supabase operation, model change, schedule change or merge occurred.
