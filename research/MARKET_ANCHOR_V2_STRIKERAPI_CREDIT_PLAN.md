@@ -216,7 +216,7 @@ The current StrikerAPI public documentation does not yet prove that mapping:
 
 - `get_game`'s example includes `yellow_cards` and `red_cards`, but its formal response-field list documents `yellow_cards` and omits `red_cards`.
 - `get_events(kind=cards)` costs 10 credits per call and requires one `game_id`; the public schema returns `events[].type` and `team_id`, but does not enumerate card event types or state how a second-yellow dismissal is represented.
-- Serie A event coverage includes cards from 2011-12, but coverage alone does not establish feature-level equivalence.
+- The `get_events` endpoint accepts `league=seriea` and `kind=cards`, but the public Serie A page publishes only aggregate match-event coverage and does not break card-event coverage out by season. The `2011-12` card-coverage statement in the `get_game` documentation is explicitly for the Premier League and must not be extrapolated to Serie A.
 
 No authenticated StrikerAPI response or same-match Football-Data/StrikerAPI reconciliation was available in this run. Therefore the adapter continues to set `HY`, `AY`, `HR`, and `AR` to missing and uses only the frozen candidate's existing median imputer. The honest coverage is **15/19 observed source features plus four frozen-imputed card features**, not 19/19 observed. No feature definition, order, weight, scaler, imputer, candidate hash, or lambda is changed.
 
