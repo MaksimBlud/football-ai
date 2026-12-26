@@ -114,7 +114,7 @@ The offline parser now accepts either the original single-game request or a targ
 - Request start, response receipt, source/schedule/quote witness times, bookmaker captured_at and kickoff are checked in strict order. The selected bookmaker capture must precede the client response receipt.
 - Each target fixture still needs its own schedule witness, quote witness and target-specific manifest. The same private batch request/response bytes and response SHA may be referenced by each per-fixture bundle; raw bytes remain owner-only and are never uploaded or written to Supabase.
 
-This reduces HTTP request count for a Serie A matchday without assuming that credits are charged per event or per page. The current [get_odds page](https://strikerapi.com/docs/get-odds) is internally ambiguous: its endpoint description says 5 credits for a match or 10 for a day, while the cost table says 5 credits per call. The API's `date` parameter supports up to seven days and 40 matches per page. No cost saving is claimed until the provider's `estimate_only` response is checked before a real request.
+This reduces HTTP request count for a Serie A matchday. The current official OpenAPI (`https://mcp.strikerapi.com/openapi.json`, `paths./v1/get_odds.post.description`) specifies 10 credits per UTC day for `date`/date-range requests, up to seven days and 40 matches per page; it separately specifies 5 credits for one `game_id` and 2 credits per match returned for `season`. Pagination is exposed through `offset`/`next_offset`; the documentation does not clearly state whether extra pages incur another daily charge, so this parser does not claim a page-level saving. The endpoint page's generic cost table still says 5 credits per call, which is less specific than the OpenAPI billing description. `estimate_only` is not a documented property in this endpoint's request schema, despite a generic note on the page; do not send it or assume it works.
 
 ## Free-tier source-statistics limitation — rechecked 2026-12-26
 
@@ -127,15 +127,34 @@ The current [get_team_stats documentation](https://strikerapi.com/docs/get-team-
 Consequently, 500 free credits/month is not yet proven sufficient to obtain both complete, league-only match-level history for the frozen 19 features and independent pre-match odds for 30 prospective events. The source-statistics path remains **BLOCKED / UNVERIFIED** until an exact free-tier credit plan and field-completeness test are demonstrated. No paid top-up, credit use, provider request or source substitution is authorized by this PR.
 
 
-## Current published credit-price conflict — rechecked 2026-12-26
+## Current published credit schedule — rechecked 2026-12-26
 
-The provider's public pricing pages now contain several incompatible statements for `get_odds`; no exact free-credit budget may be inferred from them:
+The current official OpenAPI gives a mode-specific price for `POST /v1/get_odds`:
 
-- The [endpoint page](https://strikerapi.com/docs/get-odds) labels the endpoint 5 credits, says a single match costs 5 and a day costs 10, but its cost table and note say 5 credits per call. The same page documents a date range of up to seven UTC days and 40 matches per page, but does not state whether a range is billed once, per day, or per page.
-- The [pricing page](https://strikerapi.com/pricing) says a regular season of 380 matches costs 760 credits (2 credits per match) in its job calculator, while its historical-odds examples say 380 matches cost 1,900 credits and its endpoint table lists get_odds at 5 credits per call.
-- The endpoint page mentions `estimate_only` generically, but does not list it among the documented `get_odds` parameters. Do not assume that this parameter is accepted by this endpoint without provider confirmation.
-- The free allowance is 500 credits/month. The pricing page says `get_season_file` is unavailable on the free plan; this does not create a free bulk-history route.
+| Request mode | Documented charge | Pagination |
+|---|---:|---|
+| `game_id` | 5 credits for one match | Not applicable |
+| `date` / `date` + `end_date` | 10 credits per UTC day | Up to 7 days; 40 matches per page; `offset` / `next_offset` |
+| `season` (optionally `team`) | 2 credits per match returned | Up to 100 matches per page |
 
-Therefore this PR makes **no** claim that date batching reduces credits, and no per-day, per-page, or per-fixture budget is approved. Before any owner-authorized live request, the provider must confirm the exact billing unit for the chosen `date`/range/offset request and the supported estimate-only mechanism in writing or in an official schema. No request, API key use, or credit spend occurred for this review.
+The endpoint page's prose also says 5 credits for a match or 10 for a day, but its generic “Credits per call: 5” table is ambiguous for batch modes. The OpenAPI operation description is more specific and is the current implementation contract. The pricing page's season calculator agrees with 2 credits per match (380 matches = 760 credits), while the separate historical-odds overview still advertises 1,900 credits for a 380-match season. That season-history discrepancy remains unresolved; it does not change the OpenAPI's explicit future-date request price.
 
-The response example on the endpoint page includes `home.score`, `away.score`, `result`, and `outcome` for completed matches; it also shows a null `captured_at` where a final line was loaded after kickoff. This parser must continue to reject unknown/null capture time and must never treat closing/final data as a prospective pre-match observation. The private response bytes remain owner-only; the parser does not expose these outcome fields in its public witness projection.
+Other relevant published costs and limits:
+
+- `get_game`: 5 credits per match; `game_ids` can carry up to 10 matches in one HTTP request, but each held match is charged separately.
+- `list_games`: 2 credits per request, maximum 200 matches per page.
+- `get_team_stats`: 5 credits per request; `last` and `venue` splits exist, but its documented averages include league and cup matches, so it is not a substitute for the original league-only rolling 19-feature builder.
+- Free allowance: 500 credits per month.
+- `estimate_only` is absent from the documented `get_odds` request properties. The generic endpoint-page note does not prove that this operation accepts it.
+
+The existing offline planner's synthetic balanced-schedule estimate remains 115 unique `get_game` details × 5 credits + three `list_games` metadata pages × 2 = 581 credits. This is a synthetic planning case, not a measured live fixture union. It exceeds one 500-credit month before any target quote capture. A future date-batch quote budget must be calculated from actual distinct UTC dates and pagination metadata; do not assume that one request or one page covers a full round.
+
+The response for completed fixtures can include score, result and outcome fields. The parser must continue to accept only scheduled targets and never access those fields. No API key, request, credit spend, private capture, Supabase operation or inference occurred for this review.
+
+Official references checked on 2026-12-26:
+- [get_odds endpoint](https://strikerapi.com/docs/get-odds)
+- [OpenAPI 3.1 schema](https://mcp.strikerapi.com/openapi.json)
+- [Pricing calculator](https://strikerapi.com/pricing)
+- [get_game](https://strikerapi.com/docs/get-game)
+- [get_team_stats](https://strikerapi.com/docs/get-team-stats)
+- [usage rights](https://strikerapi.com/docs/usage-rights)
