@@ -357,10 +357,10 @@ def validate_strikerapi_at_time_market_quote(
         if set(at_time) - allowed_at_time_keys:
             raise AtTimeQuoteError(f"{label}.at_time contains unexpected fields")
         captured_at = _utc(at_time.get("captured_at"), f"{label}.at_time.captured_at")
-        if captured_at > requested_time:
-            raise AtTimeQuoteError(f"{label}.at_time capture is after the requested time")
         if captured_at >= kickoff:
             raise AtTimeQuoteError(f"{label}.at_time capture is not pre-kickoff")
+        if captured_at > requested_time:
+            raise AtTimeQuoteError(f"{label}.at_time capture is after the requested time")
         # Strict eligibility is derived from captured_at < the independently
         # witnessed scheduled_start. Provider is_pregame alone is looser and
         # may remain true after the scheduled kickoff.
