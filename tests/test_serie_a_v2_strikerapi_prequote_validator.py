@@ -788,3 +788,7 @@ class StrikerApiHistoryAdapterIntegrationTests(unittest.TestCase):
         self.assertEqual((row["FTHG"], row["FTAG"], row["FTR"]), (2, 1, "H"))
         self.assertEqual((row["HC"], row["AC"]), (6, 4))
         self.assertTrue(all(row[field] is None for field in ("HY", "AY", "HR", "AR")))
+
+
+if __name__ == "__main__":
+    unittest.main()
