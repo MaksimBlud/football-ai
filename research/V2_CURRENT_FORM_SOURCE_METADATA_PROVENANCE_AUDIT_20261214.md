@@ -132,3 +132,38 @@ The contemporaneous main source run [#49844662775](https://github.com/MaksimBlud
 The original 2026-12-14 identity reconciliation (140 canonical identities) remains historical evidence for that earlier capture. It must not be silently carried forward as the current count. This follow-up confirms 150 canonical identities on 2026-12-16, while the independent provider/source-clock deficiency remains: 142/153 source names missing and 153/153 source update clocks missing.
 
 **Safety:** SELECT-only; no Supabase writes/DDL; no artifact download; no protected outcomes read; no model inference, training, refit, threshold tuning, or promotion; no production `.pkl`, main, schedule, or agent-setting changes.
+
+
+## 2026-12-26 fresh SELECT-only follow-up
+
+**Scope:** repeat only the current-season fixture-identity and source-clock aggregate on live Supabase. The query selected `match_date`, `home_team`, `away_team`, `source`, `source_updated_at_utc`, and `persisted_at_utc`; it did not select scores, goals, result codes, odds, probabilities, settlement fields, or target outcomes. No source artifact bytes were downloaded or opened.
+
+For `public.league_finished_results`, `league='SERIE_A'`, `season='2026-2027'`:
+
+| Field | 2026-12-26 observation |
+|---|---:|
+| Raw identity rows | 163 |
+| Distinct raw (date, home, away) identities | 163 |
+| Canonical unique fixture identities after the existing V2-local Atalanta alias | 160 |
+| Alias duplicate rows | 3 |
+| Earliest match date | 2026-08-22 |
+| Latest match date | 2026-12-20 |
+| Missing/blank source | 152 / 163 |
+| Missing source_updated_at_utc | 163 / 163 |
+| Earliest persisted_at_utc | 2026-08-29 09:00:44.281441 UTC |
+| Latest persisted_at_utc | 2026-12-22 06:31:35.723006 UTC |
+| SHA-256 of sorted canonical identity payload | `50e789773e7872d9288ab2c205aae9ba70fa0eb6df77cdd660c2fc9b8e23b6da` |
+
+The 160 canonical identity count is a metadata-only count. It is **not** an identity-set parity proof against the current source artifact: matching row counts do not prove matching fixture identities, and the artifact was deliberately not downloaded or opened.
+
+### Contemporaneous main source capture — metadata only
+
+[Current-Form Source Capture run #51944383189](https://github.com/MaksimBlud/football-ai/actions/runs/51944383189) completed successfully on main SHA `84c9f61e0750e73d052a600b201c04a912edb5ae` at 2026-12-26 11:59:19 UTC. Its log reports 160 completed primary events, 160 strictly prior-day current-season rows, `feature_source_gate_passed=true`, 10 historical files, 11 files total, zero paid provider calls, zero Supabase writes, and `target_outcomes_scored=false`.
+
+It uploaded public GitHub Actions artifact `17911081126` (445,438 bytes; created 2026-12-26 11:59:16 UTC; SHA-256 `a4c2b98fb88ff740579a1360b990e791283ec9ac04d24974e557454106c2cfe5`). The artifact metadata was checked, but its bytes were not downloaded or opened. The 160-row count matches the 160 canonical metadata count numerically only; no SHA or identity-set equality is claimed.
+
+The main source-capture implementation still archives the raw upstream current-season response before its in-memory feature filtering. Therefore this public artifact remains quarantined from identity-set reconciliation and model use until the filtered-archive/privacy repair is on the accepted rights chain. The existing Draft filtered-source restack [#1191](https://github.com/MaksimBlud/football-ai/pull/1191) (exact HEAD `dfb15413a07354ec598ddb861789f5f8c2d23f41`) has both exact-head push run [#50445931827](https://github.com/MaksimBlud/football-ai/actions/runs/50445931827) and PR run [#50445934213](https://github.com/MaksimBlud/football-ai/actions/runs/50445934213) successful; it remains Draft and stacked on the rights/source-first chain.
+
+The feature-input gate has 160 completed primary events, above its preregistered minimum of 30. This permits only the predeclared strictly prior-day rows as lagged feature inputs. It does **not** open the separate 30-eligible-prospective-forecast target-outcome evaluation gate, which remains closed. No target outcomes were read or scored in this audit.
+
+**Safety:** SELECT-only; no Supabase writes/DDL; no artifact download/open; no protected target-outcome read; no inference, training/refit, threshold tuning, promotion, production `.pkl`, candidate/feature/weight/lambda/protocol change, main update, merge, schedule change, or other-agent change.
