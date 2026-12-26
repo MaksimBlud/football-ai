@@ -28,7 +28,7 @@ The current get_line_at_time documentation and OpenAPI disagree about the type o
 
 The get_odds endpoint exposes bookmaker-specific numeric American prices and a provider capture timestamp in its OpenAPI contract. The endpoint documentation says captured_at may be null when a line is loaded after the scheduled start; this parser rejects null timestamps and requires a strict pre-kickoff timestamp.
 
-The parser additionally requires minutes_before_scheduled_start > 0 and checks that it agrees with the timestamp-derived interval within 0.25 minutes. If either timestamp field is absent or inconsistent, the row is rejected.
+The parser additionally requires minutes_before_scheduled_start > 0 and checks that it agrees with the timestamp-derived interval within 0.25 minutes. If either timestamp field is absent or inconsistent, the row is rejected. It rejects duplicate JSON keys, non-canonical manifests, mismatched request/response/source SHA values, endpoint substitution, and any quote witness that does not bind the exact manifest bytes.
 
 Official documentation:
 - [get_odds endpoint](https://strikerapi.com/docs)
@@ -52,15 +52,15 @@ The parser requires the existing authenticated source_bundle_attestation from th
 - source archive SHA, witness payload SHAs and quote bundle manifest SHA are valid lowercase SHA-256 digests;
 - evaluation eligibility remains false and target outcomes remain unread.
 
-The parser does not fetch or authenticate GitHub comments and does not hash raw bytes itself. The caller must pass the verified attestation returned by the existing V2 witness verifier and the parsed response from the exact raw response bytes covered by the private quote bundle manifest. The existing bundle writer/verifier remains responsible for hashing and authenticating those bytes.
+The parser does not fetch or authenticate GitHub comments and does not call StrikerAPI. It accepts raw request, response, source-archive and manifest bytes, hashes all four itself, checks the exact `POST /v1/get_odds` endpoint and canonical manifest, and requires the full quote-witness payload whose SHA binds that manifest and source archive. A generic `get_line_at_time` bundle or attestation cannot be reused. The caller must still supply the authenticated source/schedule/quote attestation returned by the existing GitHub witness verifier; the parser independently checks its payload digest and manifest/source bindings.
 
-The public witness projection contains only source IDs, timestamps, SHA values, selected provider and gate metadata. It does not contain raw bookmaker prices, decimal odds, close_prob or outcome fields. Raw response bytes and prices must remain in private storage; do not upload them to public GitHub Actions artifacts or write them to Supabase.
+The public witness projection contains only source IDs, timestamps, SHA values, selected provider and gate metadata. It does not contain raw bookmaker prices, decimal odds, close_prob or outcome fields. Raw request/response bytes, source archive and manifest must remain in private storage; do not upload them to public GitHub Actions artifacts or write them to Supabase. The `get_odds` endpoint also returns outcomes for finished fixtures, so this parser accepts only `status=scheduled` and never accesses score/result/outcome fields.
 
 ## Original market source compatibility
 
 The original historical code uses Bet365, then Pinnacle, then Avg. This parser preserves the first two source priorities and deliberately refuses the Avg fallback because an individual-book response is not equivalent to the original AvgH/AvgD/AvgA fields.
 
-Only home_ml_close, draw_ml_close and away_ml_close are selected. Opening prices and provider-supplied close_prob are ignored. American prices are converted to decimal odds only in the private result for audit. The parser does not de-vig or calculate probabilities.
+Only home_ml_close, draw_ml_close and away_ml_close are selected. Opening prices and provider-supplied close_prob are ignored. American prices are converted to decimal odds only in the private result for audit. The parser does not de-vig or calculate probabilities. No private-bundle writer, live collector or inference integration is added here; without an endpoint-specific bundle and quote witness, the parser fails closed.
 
 Even when Bet365 or Pinnacle is present, the result remains UNVERIFIED. A paired historical source-equivalence audit against the original training market is still required before any quote can be used as the active market baseline. Until then, active_lambda=0 remains the original market implementation and shadow_lambda=1 remains research-only.
 
@@ -88,6 +88,9 @@ The offline tests use synthetic scheduled fixtures only. They cover:
 - American-to-decimal conversion;
 - redaction of raw prices from the public witness;
 - refusal to read result, score or outcome fields;
+- raw response/source archive SHA binding to the canonical get_odds manifest;
+- quote-witness payload binding to the exact manifest SHA;
+- endpoint substitution, duplicate JSON key and request-identity rejection;
 - closed evaluation gate and no inference.
 
 No StrikerAPI request, API key, credit, Supabase write/DDL, The Odds API request, production .pkl change, cron change, main merge or target-outcome read occurred while preparing this parser.
