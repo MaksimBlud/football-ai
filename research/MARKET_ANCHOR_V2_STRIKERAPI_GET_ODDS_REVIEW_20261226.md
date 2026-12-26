@@ -101,3 +101,27 @@ No StrikerAPI request, API key, credit, Supabase write/DDL, The Odds API request
 The provider's current [usage-rights page](https://strikerapi.com/docs/usage-rights) says it combines public sources and archives but does not publish a source list per dataset; it also describes the data as best-effort, potentially wrong, late, incomplete, duplicated or changed after the fact, with no revision history. Therefore the private SHA/witness chain proves which bytes were captured and when the bundle was attested; it does **not** prove the upstream source identity, completeness or correctness. Keep `source_compatibility_status=UNVERIFIED`, do not equate this provider's Bet365/Pinnacle rows with the original training source, and do not claim model superiority from this parser.
 
 The same page permits storage, research, backtesting, model training and individual odds display in the user's own app/dashboard on every plan, including free, while prohibiting redistribution of raw odds as a bulk feed/export. The project keeps raw captures private regardless. An account must remain active while a product is served from the stored data.
+
+
+## Future-only date-batch parser — added 2026-12-26
+
+The offline parser now accepts either the original single-game request or a target-specific manifest over a future-only Serie A date-batch response:
+
+- Request shape: `{"date":"YYYY-MM-DD","end_date":"YYYY-MM-DD","league":"seriea","limit":40}` (end_date may be omitted for one day).
+- The requested range is 1–7 UTC days, starts strictly after the request UTC date, and must contain the witnessed target kickoff. Same-day and historical ranges are rejected so a batch cannot include already-finished fixtures from the request date.
+- Only the first 40-game page is accepted; offsets and other league/request shapes are rejected. Duplicate game IDs, non-scheduled rows, more than 40 rows, a missing target, or a duplicate target fail closed.
+- The parser selects exactly the witnessed game ID. For other rows it reads only game_id/status metadata; it never accesses score, result or outcome fields. Every returned game must be scheduled.
+- Request start, response receipt, source/schedule/quote witness times, bookmaker captured_at and kickoff are checked in strict order. The selected bookmaker capture must precede the client response receipt.
+- Each target fixture still needs its own schedule witness, quote witness and target-specific manifest. The same private batch request/response bytes and response SHA may be referenced by each per-fixture bundle; raw bytes remain owner-only and are never uploaded or written to Supabase.
+
+This reduces HTTP request count for a Serie A matchday without assuming that credits are charged per event or per page. The current [get_odds page](https://strikerapi.com/docs/get-odds) is internally ambiguous: its endpoint description says 5 credits for a match or 10 for a day, while the cost table says 5 credits per call. The API's `date` parameter supports up to seven days and 40 matches per page. No cost saving is claimed until the provider's `estimate_only` response is checked before a real request.
+
+## Free-tier source-statistics limitation — rechecked 2026-12-26
+
+The current [get_game documentation](https://strikerapi.com/docs/get-game) says one request can include up to 10 game IDs, but the cost is 5 credits **per match**, not per HTTP request. Its sample includes match-level goals, corners and yellow/red-card values; its formal response field list does not fully specify red-card semantics. The endpoint is suitable for investigating historical match rows, but a 10-ID batch does not mean 5 credits for 10 games.
+
+The current [get_season_file documentation](https://strikerapi.com/docs/get-season-file) says the quote/estimate call is free but buying/downloading the season file requires a paid plan. It is therefore not a free bulk-history route.
+
+The current [get_team_stats documentation](https://strikerapi.com/docs/get-team-stats) returns per-match averages for all final games in a season, including league and cup stages. It does not expose the original rolling points_5/points_10/venue-points contract, so it cannot replace the frozen 19-feature builder without changing the model inputs.
+
+Consequently, 500 free credits/month is not yet proven sufficient to obtain both complete, league-only match-level history for the frozen 19 features and independent pre-match odds for 30 prospective events. The source-statistics path remains **BLOCKED / UNVERIFIED** until an exact free-tier credit plan and field-completeness test are demonstrated. No paid top-up, credit use, provider request or source substitution is authorized by this PR.
