@@ -106,7 +106,9 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
 
     def build_bundle(self, response, attestation_override=None, manifest_overrides=None, response_body_override=None):
         request_body = self.canonical({"game_id": "g1"})
-        response_body = response_body_override if response_body_override is not None else self.canonical(response)
+        response_body = response_body_override if response_body_override is not None else json.dumps(
+            response, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=True
+        ).encode("utf-8")
         source_archive_bytes = b"synthetic-original-v2-source-archive"
         manifest = {
             "schema_version": "MARKET_ANCHOR_V2_STRIKERAPI_GET_ODDS_PRIVATE_BUNDLE_V1",
