@@ -7,6 +7,7 @@ on:
       - research/v2-private-capture-bounded-verify-20261223-run11
       - research/v2-strikerapi-optional-card-stats-20261223-run11
       - research/v2-strikerapi-at-time-quote-source-first-20261225-run11
+      - research/v2-at-time-quote-fixture-identity-20261225-run11
       - research/v2-strikerapi-source-history-adapter-integration-20261225-run11
     paths:
       - "serie_a_v2_strikerapi_private_capture.py"

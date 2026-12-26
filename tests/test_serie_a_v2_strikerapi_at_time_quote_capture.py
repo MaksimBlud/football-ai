@@ -125,6 +125,8 @@ def validate(
         "response_received_at_utc": RESPONSE_RECEIVED,
         "target_kickoff_utc": KICKOFF,
         "expected_game_id": "740916",
+        "expected_home_abbrev": "MNC",
+        "expected_away_abbrev": "ARS",
         "expected_market": "moneyline",
     }
     args.update(overrides)
@@ -178,6 +180,22 @@ class AtTimeQuoteValidatorTests(unittest.TestCase):
         response["data"]["game"]["game_id"] = "999999"
         with self.assertRaisesRegex(AtTimeQuoteError, "game_id"):
             validate(response=response)
+
+    def test_wrong_home_team_is_rejected(self):
+        response = base_response()
+        response["data"]["game"]["home"] = "CHE"
+        with self.assertRaisesRegex(AtTimeQuoteError, "home team"):
+            validate(response=response)
+
+    def test_wrong_away_team_is_rejected(self):
+        response = base_response()
+        response["data"]["game"]["away"] = "CHE"
+        with self.assertRaisesRegex(AtTimeQuoteError, "away team"):
+            validate(response=response)
+
+    def test_identical_expected_home_and_away_are_rejected(self):
+        with self.assertRaisesRegex(AtTimeQuoteError, "must differ"):
+            validate(expected_away_abbrev="MNC")
 
     def test_wrong_market_is_rejected(self):
         response = base_response()
@@ -267,6 +285,8 @@ class AtTimeQuoteValidatorTests(unittest.TestCase):
                 response_received_at_utc=RESPONSE_RECEIVED,
                 target_kickoff_utc=KICKOFF,
                 expected_game_id="740916",
+                expected_home_abbrev="MNC",
+                expected_away_abbrev="ARS",
             )
 
     def test_naive_timestamp_is_rejected(self):
@@ -400,6 +420,8 @@ class PrivateAtTimeCaptureTests(unittest.TestCase):
             "740916",
             at_utc=REQUESTED,
             target_kickoff_utc=KICKOFF,
+            expected_home_abbrev="MNC",
+            expected_away_abbrev="ARS",
             source_archive_bytes=SOURCE_ARCHIVE,
             expected_source_archive_sha256=hashlib.sha256(SOURCE_ARCHIVE).hexdigest(),
             source_archive_captured_at_utc=SOURCE_CAPTURED,
@@ -426,6 +448,10 @@ class PrivateAtTimeCaptureTests(unittest.TestCase):
         self.assertNotIn('\"closing\":', projection_json)
         self.assertNotIn('1.80', projection_json)
         self.assertTrue(projection["source_receipt"]["source_before_every_book_capture"])
+        self.assertEqual(
+            projection["fixture_identity"],
+            {"home_abbrev": "MNC", "away_abbrev": "ARS"},
+        )
         self.assertTrue(session.response.closed)
         self.assertFalse(session.calls[0][1]["allow_redirects"])
         self.assertTrue(session.calls[0][1]["stream"])
@@ -452,6 +478,8 @@ class PrivateAtTimeCaptureTests(unittest.TestCase):
                 "740916",
                 at_utc=REQUESTED,
                 target_kickoff_utc=KICKOFF,
+                expected_home_abbrev="MNC",
+                expected_away_abbrev="ARS",
                 source_archive_bytes=SOURCE_ARCHIVE,
                 expected_source_archive_sha256=hashlib.sha256(SOURCE_ARCHIVE).hexdigest(),
                 source_archive_captured_at_utc="2026-12-02T20:00:01Z",
@@ -469,6 +497,8 @@ class PrivateAtTimeCaptureTests(unittest.TestCase):
                 "740916",
                 at_utc=REQUESTED,
                 target_kickoff_utc=KICKOFF,
+                expected_home_abbrev="MNC",
+                expected_away_abbrev="ARS",
                 source_archive_bytes=SOURCE_ARCHIVE,
                 expected_source_archive_sha256="0" * 64,
                 source_archive_captured_at_utc=SOURCE_CAPTURED,
@@ -486,6 +516,8 @@ class PrivateAtTimeCaptureTests(unittest.TestCase):
                 "740916",
                 at_utc=REQUESTED,
                 target_kickoff_utc=KICKOFF,
+                expected_home_abbrev="MNC",
+                expected_away_abbrev="ARS",
                 source_archive_bytes=SOURCE_ARCHIVE,
                 expected_source_archive_sha256=hashlib.sha256(SOURCE_ARCHIVE).hexdigest(),
                 source_archive_captured_at_utc=SOURCE_CAPTURED,

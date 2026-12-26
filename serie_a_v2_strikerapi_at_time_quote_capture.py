@@ -104,6 +104,8 @@ def validate_strikerapi_at_time_market_quote(
     response_received_at_utc: datetime | str,
     target_kickoff_utc: datetime | str,
     expected_game_id: str | int,
+    expected_home_abbrev: str,
+    expected_away_abbrev: str,
     expected_market: str = "moneyline",
 ) -> dict[str, Any]:
     """Validate exact REST bytes and return only the strictly prequote at_time projection.
@@ -160,6 +162,10 @@ def validate_strikerapi_at_time_market_quote(
     game_id = str(raw_game_id).strip()
     if not game_id or game_id != str(expected_game_id).strip():
         raise AtTimeQuoteError("request game_id differs from the expected fixture")
+    expected_home = _text(expected_home_abbrev, "expected_home_abbrev").casefold()
+    expected_away = _text(expected_away_abbrev, "expected_away_abbrev").casefold()
+    if expected_home == expected_away:
+        raise AtTimeQuoteError("expected home and away fixture abbreviations must differ")
     market = _text(request.get("market"), "request market").casefold()
     expected_market_value = _text(expected_market, "expected_market").casefold()
     if market != expected_market_value or market != "moneyline":
@@ -210,8 +216,12 @@ def validate_strikerapi_at_time_market_quote(
         raise AtTimeQuoteError("response game metadata contains unexpected fields")
     if str(game.get("game_id", "")).strip() != game_id:
         raise AtTimeQuoteError("response game_id differs from the request")
-    _text(game.get("home"), "response home")
-    _text(game.get("away"), "response away")
+    response_home = _text(game.get("home"), "response home")
+    response_away = _text(game.get("away"), "response away")
+    if response_home.casefold() != expected_home:
+        raise AtTimeQuoteError("response home team differs from the preregistered fixture")
+    if response_away.casefold() != expected_away:
+        raise AtTimeQuoteError("response away team differs from the preregistered fixture")
     response_kickoff = _utc(game.get("scheduled_start"), "response scheduled_start")
     if response_kickoff != kickoff:
         raise AtTimeQuoteError("response scheduled_start differs from the preregistered kickoff")
@@ -285,6 +295,10 @@ def validate_strikerapi_at_time_market_quote(
         "provider": "StrikerAPI",
         "game_id": game_id,
         "market": market,
+        "fixture_identity": {
+            "home_abbrev": response_home,
+            "away_abbrev": response_away,
+        },
         "requested_time_utc": requested_time.isoformat(),
         "target_kickoff_utc": kickoff.isoformat(),
         "source_receipt": {
@@ -513,6 +527,8 @@ def verify_private_at_time_quote_bundle(bundle_path: str | Path) -> dict[str, st
         response_received_at_utc=manifest.get("response_received_at_utc"),
         target_kickoff_utc=manifest.get("target_kickoff_utc"),
         expected_game_id=manifest.get("game_id"),
+        expected_home_abbrev=manifest.get("expected_home_abbrev"),
+        expected_away_abbrev=manifest.get("expected_away_abbrev"),
         expected_market=manifest.get("market"),
     )
     if _canonical_json(validated) != validated_bytes:
@@ -531,6 +547,8 @@ def capture_strikerapi_at_time_market_quote(
     *,
     at_utc: datetime | str,
     target_kickoff_utc: datetime | str,
+    expected_home_abbrev: str,
+    expected_away_abbrev: str,
     source_archive_bytes: bytes,
     expected_source_archive_sha256: str,
     source_archive_captured_at_utc: datetime | str,
@@ -553,6 +571,10 @@ def capture_strikerapi_at_time_market_quote(
         raise AtTimeQuoteError("game_id must be non-empty")
     requested_time = _utc(at_utc, "at_utc")
     kickoff = _utc(target_kickoff_utc, "target_kickoff_utc")
+    expected_home = _text(expected_home_abbrev, "expected_home_abbrev")
+    expected_away = _text(expected_away_abbrev, "expected_away_abbrev")
+    if expected_home.casefold() == expected_away.casefold():
+        raise AtTimeQuoteError("expected home and away fixture abbreviations must differ")
     source_captured = _utc(source_archive_captured_at_utc, "source_archive_captured_at_utc")
     if requested_time >= kickoff or source_captured >= requested_time:
         raise AtTimeQuoteError("source and requested quote times must strictly precede kickoff")
@@ -619,6 +641,8 @@ def capture_strikerapi_at_time_market_quote(
             response_received_at_utc=response_received,
             target_kickoff_utc=kickoff,
             expected_game_id=raw_game_id,
+            expected_home_abbrev=expected_home,
+            expected_away_abbrev=expected_away,
             expected_market="moneyline",
         )
         validated_bytes = _canonical_json(validated)
@@ -632,6 +656,8 @@ def capture_strikerapi_at_time_market_quote(
             "response_received_at_utc": response_received.isoformat(),
             "game_id": raw_game_id,
             "market": "moneyline",
+            "expected_home_abbrev": expected_home,
+            "expected_away_abbrev": expected_away,
             "target_kickoff_utc": kickoff.isoformat(),
             "source_archive_captured_at_utc": source_captured.isoformat(),
             "request_body_sha256": request_sha,
