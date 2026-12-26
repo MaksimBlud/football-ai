@@ -92,7 +92,7 @@ class CurrentFormSourceMetadataAuditTests(unittest.TestCase):
         for phrase in (
             "2026-12-26 fresh select-only follow-up",
             "163",
-            "160 canonical unique fixture identities",
+            "canonical unique fixture identities after the existing v2-local atalanta alias | 160",
             "152 / 163",
             "163 / 163",
             "50e789773e7872d9288ab2c205aae9ba70fa0eb6df77cdd660c2fc9b8e23b6da",
