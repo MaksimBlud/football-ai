@@ -293,6 +293,19 @@ class AtTimeQuoteValidatorTests(unittest.TestCase):
         with self.assertRaisesRegex(AtTimeQuoteError, "Serie A"):
             validate(request=request)
 
+    def test_openapi_numeric_object_prices_are_rejected_until_provider_contract_is_resolved(self):
+        response = base_response()
+        response["data"]["books"][0]["at_time"]["prices"] = {
+            "home": 2.10,
+            "draw": 3.40,
+            "away": 3.60,
+        }
+        with self.assertRaisesRegex(
+            AtTimeQuoteError,
+            r"prices must be a non-empty string",
+        ):
+            validate(response=response)
+
 
 class FakeRaw:
     def __init__(self, body: bytes):
