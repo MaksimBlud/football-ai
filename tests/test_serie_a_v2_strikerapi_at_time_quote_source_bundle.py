@@ -309,3 +309,184 @@ class VerifiedSourceBundleAtTimeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class JoinedFrozenFeatureQuoteInputTests(unittest.TestCase):
+    SOURCE_MANIFEST_SHA = "a" * 64
+    SOURCE_ARCHIVE_SHA = "b" * 64
+    QUOTE_MANIFEST_SHA = "c" * 64
+    SCHEDULE_REQUEST_SHA = "d" * 64
+    SCHEDULE_RESPONSE_SHA = "e" * 64
+    QUOTE_WITNESS_SHA = "f" * 64
+    FROZEN_SHA = "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6"
+
+    def _fixtures(self, *, quote_witness_authenticated=True):
+        attestation = {
+            "source_bundle_manifest_sha256": self.SOURCE_MANIFEST_SHA,
+            "source_bundle_archive_sha256": self.SOURCE_ARCHIVE_SHA,
+            "source_before_quote_verified": True,
+            "source_witness_comment_id": 10,
+            "source_witness_created_at_utc": "2026-12-02T17:00:00Z",
+            "schedule_witness_authenticated": True,
+            "schedule_witness_comment_id": 11,
+            "schedule_witness_created_at_utc": "2026-12-02T18:05:00Z",
+            "schedule_request_sha256": self.SCHEDULE_REQUEST_SHA,
+            "schedule_response_sha256": self.SCHEDULE_RESPONSE_SHA,
+            "schedule_witness_precedes_all_quote_captures": True,
+            "quote_witness_authenticated": quote_witness_authenticated,
+            "quote_witness_comment_id": 12,
+            "quote_witness_created_at_utc": "2026-12-02T20:00:30Z",
+            "quote_witness_payload_sha256": self.QUOTE_WITNESS_SHA,
+            "quote_bundle_manifest_sha256": self.QUOTE_MANIFEST_SHA,
+            "quote_bundle_source_archive_sha256": self.SOURCE_ARCHIVE_SHA,
+            "quote_bundle_server_time_attested": True,
+            "source_schedule_quote_order": {
+                "source_before_schedule_server_time_attested": True,
+                "schedule_before_quote_server_time_attested": True,
+                "quote_receipt_eligible_for_evaluation": False,
+            },
+            "target_game_id": "740916",
+            "target_kickoff_utc": KICKOFF,
+            "earliest_quote_captured_at_utc": "2026-12-02T19:59:30Z",
+            "latest_quote_captured_at_utc": "2026-12-02T19:59:30Z",
+            "quote_receipt_eligible_for_evaluation": False,
+            "target_outcomes_read": False,
+        }
+        capture = {
+            "source_bundle_attestation": attestation,
+            "private_capture": {"bundle_path": "/private/quote-bundle"},
+            "books": [{
+                "bookmaker": "Bet365",
+                "captured_at_utc": "2026-12-02T19:59:30Z",
+                "prices_raw": "PRIVATE_RAW_PRICE_MUST_NOT_LEAK",
+            }],
+        }
+        feature_result = {
+            "candidate_sha256": self.FROZEN_SHA,
+            "feature_as_of_utc": "2026-12-02T20:00:00+00:00",
+            "target_event_id": "740916",
+            "target_kickoff_utc": "2026-12-03T20:00:00+00:00",
+            "target_home_team": "Manchester City",
+            "target_away_team": "Arsenal",
+            "historical_match_rows": 10,
+            "feature_count": 19,
+            "feature_manifest": {
+                "features": {f"f{index}": float(index) for index in range(19)},
+            },
+            "card_stats_policy": {"unverified_card_features": "original_frozen_median"},
+            "source_bundle_manifest_sha256": self.SOURCE_MANIFEST_SHA,
+            "source_bundle_verified": True,
+            "source_before_quote_verified": True,
+            "source_witness_authenticated": True,
+            "source_witness_comment_id": 10,
+            "source_witness_created_at_utc": "2026-12-02T17:00:00+00:00",
+            "schedule_witness_authenticated": True,
+            "schedule_witness_comment_id": 11,
+            "schedule_witness_created_at_utc": "2026-12-02T18:05:00+00:00",
+            "fixture_identity_authenticated": True,
+            "schedule_request_sha256": self.SCHEDULE_REQUEST_SHA,
+            "schedule_response_sha256": self.SCHEDULE_RESPONSE_SHA,
+            "target_outcomes_read": False,
+            "target_outcomes_scored": False,
+            "evaluation_gate_open": False,
+            "eligible_for_frozen_prospective_cohort": False,
+            "eligible_for_product_publication": False,
+            "no_bet": True,
+        }
+        quote_digests = {
+            "manifest_sha256": self.QUOTE_MANIFEST_SHA,
+            "source_archive_sha256": self.SOURCE_ARCHIVE_SHA,
+            "request_body_sha256": "1" * 64,
+            "response_body_sha256": "2" * 64,
+            "validated_projection_sha256": "3" * 64,
+        }
+        return attestation, capture, feature_result, quote_digests
+
+    def _call(self, attestation, capture, feature_result, quote_digests):
+        capture = dict(capture)
+        capture["source_bundle_attestation"] = attestation
+        with (
+            patch.object(
+                source_bundle,
+                "capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness",
+                return_value=capture,
+            ) as capture_call,
+            patch.object(
+                source_bundle,
+                "verify_private_at_time_quote_bundle",
+                return_value=quote_digests,
+            ) as quote_verify,
+            patch.object(
+                source_bundle.source_capture,
+                "_load_verified_source_receipt",
+                return_value=(receipt(), {"manifest_sha256": self.SOURCE_MANIFEST_SHA}),
+            ) as source_verify,
+            patch(
+                "serie_a_v2_strikerapi_attested_feature_manifest.build_strikerapi_attested_frozen_feature_manifest_from_private_bundle",
+                return_value=feature_result,
+            ) as feature_builder,
+        ):
+            result = source_bundle.capture_strikerapi_at_time_and_build_attested_v2_input(
+                "/private/source-bundle",
+                "prior-match-001",
+                schedule_request_body=b"exact-schedule-request",
+                schedule_response_body=b"exact-schedule-response",
+                schedule_response_received_at_utc="2026-12-02T18:00:00Z",
+                source_witness_comment_id=10,
+                schedule_witness_comment_id=11,
+                github_token="synthetic-github-token",
+                github_session=object(),
+                repository="MaksimBlud/football-ai",
+                issue_number=777,
+                expected_author="MaksimBlud",
+                api_key="synthetic-strikerapi-key",
+                private_dir="/private",
+                session=object(),
+            )
+            return result, capture_call, quote_verify, source_verify, feature_builder
+
+    def test_witnessed_quote_and_same_source_frozen_19_features_join_without_inference(self):
+        attestation, capture, feature_result, quote_digests = self._fixtures()
+        result, capture_call, quote_verify, source_verify, feature_builder = self._call(
+            attestation, capture, feature_result, quote_digests
+        )
+
+        self.assertEqual(result["schema_version"], "SERIE_A_V2_STRIKERAPI_WITNESSED_QUOTE_FEATURE_INPUT_V1")
+        self.assertEqual(result["candidate_sha256"], self.FROZEN_SHA)
+        self.assertEqual(result["feature_count"], 19)
+        self.assertEqual(len(result["feature_manifest"]["features"]), 19)
+        self.assertEqual(result["historical_match_rows"], 10)
+        self.assertEqual(result["source_bundle_manifest_sha256"], self.SOURCE_MANIFEST_SHA)
+        self.assertEqual(result["quote_bundle_manifest_sha256"], self.QUOTE_MANIFEST_SHA)
+        self.assertEqual(result["bookmaker_captures"], [{
+            "bookmaker": "Bet365",
+            "captured_at_utc": "2026-12-02T19:59:30+00:00",
+        }])
+        self.assertTrue(result["source_before_quote_verified"])
+        self.assertTrue(result["schedule_witness_authenticated"])
+        self.assertTrue(result["quote_capture_verified"])
+        self.assertTrue(result["feature_manifest_verified"])
+        self.assertFalse(result["market_anchor_available"])
+        self.assertFalse(result["shadow_inference_executed"])
+        self.assertFalse(result["target_outcomes_read"])
+        self.assertFalse(result["target_outcomes_scored"])
+        self.assertFalse(result["evaluation_gate_open"])
+        self.assertFalse(result["eligible_for_frozen_prospective_cohort"])
+        self.assertTrue(result["no_bet"])
+        self.assertEqual(result["the_odds_api_calls"], 0)
+        self.assertEqual(result["supabase_writes"], 0)
+        self.assertNotIn("PRIVATE_RAW_PRICE_MUST_NOT_LEAK", repr(result))
+        self.assertNotIn("prices_raw", result)
+        self.assertEqual(
+            feature_builder.call_args.kwargs["feature_as_of_utc"],
+            "2026-12-02T20:00:00+00:00",
+        )
+        self.assertEqual(capture_call.call_count, 1)
+        self.assertEqual(quote_verify.call_count, 1)
+        self.assertEqual(source_verify.call_count, 1)
+
+    def test_missing_quote_server_witness_fails_before_feature_build(self):
+        attestation, capture, feature_result, quote_digests = self._fixtures(
+            quote_witness_authenticated=False
+        )
+        with self.assertRaises(source_bundle.AtTimeSourceBundleError):
+            self._call(attestation, capture, feature_result, quote_digests)
