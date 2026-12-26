@@ -351,8 +351,8 @@ class ScheduleWitnessTests(unittest.TestCase):
 
     def test_schedule_server_time_is_authoritative_not_caller_response_clock(self):
         before_client_observation = schedule_comment(created_at="2026-12-02T17:59:59Z")
-        with self.assertRaisesRegex(witness.ScheduleWitnessError, "cannot be later than the GitHub server witness"):
-            self.verify_schedule(before_client_observation)
+        verified_before = self.verify_schedule(before_client_observation)
+        self.assertEqual(verified_before["created_at_utc"], "2026-12-02T17:59:59+00:00")
 
         # A caller-supplied observation clock can predate the source witness;
         # it is explicitly not treated as server-time evidence.
@@ -375,18 +375,20 @@ class ScheduleWitnessTests(unittest.TestCase):
         with self.assertRaises(witness.ScheduleWitnessError):
             self.verify_schedule(after_kickoff)
 
-    def test_caller_observation_after_schedule_server_time_is_rejected(self):
-        caller_time_after_comment = "2026-12-02T18:06:00Z"
+    def test_caller_observation_after_kickoff_is_diagnostic_only(self):
+        caller_time_after_kickoff = "2026-12-03T20:00:01Z"
         payload = witness.build_schedule_witness_payload(
             self.request, self.response, target_game_id="740916",
-            response_received_at_utc=caller_time_after_comment,
+            response_received_at_utc=caller_time_after_kickoff,
             source_witness=self.source, repository=REPOSITORY, issue_number=ISSUE,
         )
-        with self.assertRaisesRegex(witness.ScheduleWitnessError, "cannot be later than the GitHub server witness"):
-            self.verify_schedule(
-                schedule_comment(payload=payload),
-                response_received_at_utc=caller_time_after_comment,
-            )
+        self.assertEqual(payload["client_observed_at_utc"], "2026-12-03T20:00:01+00:00")
+        self.assertIs(payload["client_observation_is_server_attested"], False)
+        verified = self.verify_schedule(
+            schedule_comment(payload=payload),
+            response_received_at_utc=caller_time_after_kickoff,
+        )
+        self.assertEqual(verified["created_at_utc"], "2026-12-02T18:05:00+00:00")
 
     def test_create_schedule_witness_posts_only_hashes_then_rereads_owner_comment(self):
         session = FakeGitHubSession([source_comment()])
@@ -413,7 +415,16 @@ class ScheduleWitnessTests(unittest.TestCase):
         self.assertNotIn(self.response.decode("utf-8"), posted_body)
 
     def test_source_schedule_quote_order_passes_only_when_quote_capture_follows_schedule(self):
-        schedule = self.verify_schedule()
+        caller_time_after_kickoff = "2026-12-03T20:00:01Z"
+        payload = witness.build_schedule_witness_payload(
+            self.request, self.response, target_game_id="740916",
+            response_received_at_utc=caller_time_after_kickoff,
+            source_witness=self.source, repository=REPOSITORY, issue_number=ISSUE,
+        )
+        schedule = self.verify_schedule(
+            schedule_comment(payload=payload),
+            response_received_at_utc=caller_time_after_kickoff,
+        )
         quote = quote_witness(self.source, schedule=schedule)
         result = witness.verify_source_schedule_quote_order(
             self.source,
