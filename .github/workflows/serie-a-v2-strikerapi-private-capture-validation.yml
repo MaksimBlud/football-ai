@@ -6,6 +6,7 @@ on:
       - research/v2-strikerapi-private-capture-client-20261223-run11
       - research/v2-private-capture-bounded-verify-20261223-run11
       - research/v2-strikerapi-optional-card-stats-20261223-run11
+      - research/v2-strikerapi-at-time-quote-source-first-20261225-run11
       - research/v2-strikerapi-source-history-adapter-integration-20261225-run11
     paths:
       - "serie_a_v2_strikerapi_private_capture.py"
@@ -20,6 +21,9 @@ on:
       - "historical_football_signal_lab.py"
       - "serie_a_v2_frozen_shadow_preview.py"
       - "tests/test_serie_a_v2_frozen_shadow_preview.py"
+      - "serie_a_v2_strikerapi_at_time_quote_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_at_time_quote_capture.py"
+      - "research/MARKET_ANCHOR_V2_STRIKERAPI_AT_TIME_QUOTE.md"
       - ".github/workflows/serie-a-v2-strikerapi-private-capture-validation.yml"
   pull_request:
     paths:
@@ -35,6 +39,9 @@ on:
       - "historical_football_signal_lab.py"
       - "serie_a_v2_frozen_shadow_preview.py"
       - "tests/test_serie_a_v2_frozen_shadow_preview.py"
+      - "serie_a_v2_strikerapi_at_time_quote_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_at_time_quote_capture.py"
+      - "research/MARKET_ANCHOR_V2_STRIKERAPI_AT_TIME_QUOTE.md"
       - ".github/workflows/serie-a-v2-strikerapi-private-capture-validation.yml"
 
 permissions:
@@ -85,7 +92,9 @@ jobs:
             serie_a_v2_asof_feature_manifest.py \
             serie_a_v2_frozen_shadow_preview.py \
             tests/test_serie_a_v2_strikerapi_history_adapter.py \
-            tests/test_serie_a_v2_asof_feature_manifest.py
+            tests/test_serie_a_v2_asof_feature_manifest.py \
+            serie_a_v2_strikerapi_at_time_quote_capture.py \
+            tests/test_serie_a_v2_strikerapi_at_time_quote_capture.py
 
       - name: Run offline fake-session and private-bundle regressions
         run: |
@@ -103,6 +112,11 @@ jobs:
             tests/test_serie_a_v2_strikerapi_history_adapter.py \
             tests/test_serie_a_v2_asof_feature_manifest.py \
             tests/test_serie_a_v2_frozen_shadow_preview.py
+
+          python -m unittest discover \
+            -s tests \
+            -p "test_serie_a_v2_strikerapi_at_time_quote_capture.py" \
+            -v
 
       - name: Enforce no production model artifact changes
         run: |
