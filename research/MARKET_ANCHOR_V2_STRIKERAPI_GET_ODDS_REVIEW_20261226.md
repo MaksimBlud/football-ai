@@ -125,3 +125,17 @@ The current [get_season_file documentation](https://strikerapi.com/docs/get-seas
 The current [get_team_stats documentation](https://strikerapi.com/docs/get-team-stats) returns per-match averages for all final games in a season, including league and cup stages. It does not expose the original rolling points_5/points_10/venue-points contract, so it cannot replace the frozen 19-feature builder without changing the model inputs.
 
 Consequently, 500 free credits/month is not yet proven sufficient to obtain both complete, league-only match-level history for the frozen 19 features and independent pre-match odds for 30 prospective events. The source-statistics path remains **BLOCKED / UNVERIFIED** until an exact free-tier credit plan and field-completeness test are demonstrated. No paid top-up, credit use, provider request or source substitution is authorized by this PR.
+
+
+## Current published credit-price conflict — rechecked 2026-12-26
+
+The provider's public pricing pages now contain several incompatible statements for `get_odds`; no exact free-credit budget may be inferred from them:
+
+- The [endpoint page](https://strikerapi.com/docs/get-odds) labels the endpoint 5 credits, says a single match costs 5 and a day costs 10, but its cost table and note say 5 credits per call. The same page documents a date range of up to seven UTC days and 40 matches per page, but does not state whether a range is billed once, per day, or per page.
+- The [pricing page](https://strikerapi.com/pricing) says a regular season of 380 matches costs 760 credits (2 credits per match) in its job calculator, while its historical-odds examples say 380 matches cost 1,900 credits and its endpoint table lists get_odds at 5 credits per call.
+- The endpoint page mentions `estimate_only` generically, but does not list it among the documented `get_odds` parameters. Do not assume that this parameter is accepted by this endpoint without provider confirmation.
+- The free allowance is 500 credits/month. The pricing page says `get_season_file` is unavailable on the free plan; this does not create a free bulk-history route.
+
+Therefore this PR makes **no** claim that date batching reduces credits, and no per-day, per-page, or per-fixture budget is approved. Before any owner-authorized live request, the provider must confirm the exact billing unit for the chosen `date`/range/offset request and the supported estimate-only mechanism in writing or in an official schema. No request, API key use, or credit spend occurred for this review.
+
+The response example on the endpoint page includes `home.score`, `away.score`, `result`, and `outcome` for completed matches; it also shows a null `captured_at` where a final line was loaded after kickoff. This parser must continue to reject unknown/null capture time and must never treat closing/final data as a prospective pre-match observation. The private response bytes remain owner-only; the parser does not expose these outcome fields in its public witness projection.
