@@ -1,9 +1,8 @@
 # Football-Data.co.uk fair-use/contact policy evidence — 2026-12-26
 
 - Official fair-use/contact page: https://football-data.co.uk/contact.php
-- Retrieved and reviewed: 2026-12-26T14:16:14Z.
-- The contact-page content retrieved in this review did not expose a page-header update date. The last separately recorded contact-page header date therefore remains 2026-12-21; this review does not advance it.
-- A separate help page, https://football-data.co.uk/help_footballdata.php, showed `Updated: 24/12/26` in search results. That is not the contact/fair-use page and is not used as its update date.
+- Retrieved and reviewed: 2026-12-26T19:54:09Z.
+- The contact/fair-use page itself displays `Updated: 24/12/26` in its header (2026-12-24). This was visible in the retrieved page header; it is not inferred from a separate help page.
 - Evidence type: local paraphrase of the official contact page, not provider page bytes or a licence.
 - Review scope: published intended-use and fair-use wording only. No CSV download, API request, provider contact, or match-data access occurred.
 
@@ -15,4 +14,4 @@ The twice-weekly ceiling is a maximum frequency, not authorization for a daily G
 
 ## Project control
 
-This is a local paraphrase of the public page, not a provider-issued licence. Keep the rights manifest fail-closed: automated source capture, frozen inference, AI training, commercial use and public-product use remain denied pending applicable provider-issued authorization and private artifact storage. Do not treat the separate help page's update date or the contact page's download-frequency ceiling as permission. This is not a legal conclusion about every possible form of manual personal or academic research.
+This is a local paraphrase of the public page, not a provider-issued licence. Keep the rights manifest fail-closed: automated source capture, frozen inference, AI training, commercial use and public-product use remain denied pending applicable provider-issued authorization and private artifact storage. The contact page's 2026-12-24 update date does not change these restrictions or grant permission. This is not a legal conclusion about every possible form of manual personal or academic research.
