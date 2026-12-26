@@ -133,12 +133,12 @@ def verified_source():
     )
 
 
-def schedule_payload(source=None):
+def schedule_payload(source=None, *, response_received_at_utc=RESPONSE_RECEIVED):
     return witness.build_schedule_witness_payload(
         request_body(),
         response_body(),
         target_game_id="740916",
-        response_received_at_utc=RESPONSE_RECEIVED,
+        response_received_at_utc=response_received_at_utc,
         source_witness=source or verified_source(),
         repository=REPOSITORY,
         issue_number=ISSUE,
@@ -179,10 +179,14 @@ def base_manifest():
 
 
 def install_inputs(monkeypatch, *, schedule_created=SCHEDULE_CREATED,
-                   manifest_sha=MANIFEST_SHA):
+                   manifest_sha=MANIFEST_SHA,
+                   response_received_at_utc=RESPONSE_RECEIVED):
     source = source_comment()
     source_verified = verified_source()
-    payload = schedule_payload(source_verified)
+    payload = schedule_payload(
+        source_verified,
+        response_received_at_utc=response_received_at_utc,
+    )
     schedule = schedule_comment(created_at=schedule_created, payload=payload)
     comments = {10: source, 11: schedule}
     monkeypatch.setattr(
@@ -199,7 +203,8 @@ def install_inputs(monkeypatch, *, schedule_created=SCHEDULE_CREATED,
     )
 
 
-def call_builder(*, feature_as_of=QUOTE_TIME, response_override=None):
+def call_builder(*, feature_as_of=QUOTE_TIME, response_override=None,
+                 response_received_at_utc=RESPONSE_RECEIVED):
     return attested.build_strikerapi_attested_frozen_feature_manifest_from_private_bundle(
         "/private/source",
         "history-1",
@@ -208,7 +213,7 @@ def call_builder(*, feature_as_of=QUOTE_TIME, response_override=None):
         schedule_request_body=request_body(),
         schedule_response_body=response_override or response_body(),
         target_game_id="740916",
-        schedule_response_received_at_utc=RESPONSE_RECEIVED,
+        schedule_response_received_at_utc=response_received_at_utc,
         feature_as_of_utc=feature_as_of,
         repository=REPOSITORY,
         issue_number=ISSUE,
@@ -239,6 +244,9 @@ def test_feature_builder_runs_only_after_real_source_and_schedule_witness_valida
     assert result["schedule_witness_authenticated"] is True
     assert result["fixture_identity_authenticated"] is True
     assert result["schedule_witness_server_time_before_feature_as_of"] is True
+    assert result["schedule_response_time_server_attested"] is False
+    assert result["source_capture_time_server_attested"] is False
+    assert result["source_witness_server_time_before_schedule_witness"] is True
     assert result["source_witness_comment_id"] == 10
     assert result["schedule_witness_comment_id"] == 11
     assert result["schedule_request_sha256"] == hashlib.sha256(request_body()).hexdigest()
@@ -269,6 +277,30 @@ def test_modified_schedule_response_bytes_are_rejected_before_feature_build(monk
     with pytest.raises(attested.AttestedFeatureManifestError, match="witnesses must verify"):
         call_builder(response_override=response_body() + b"\n")
     builder.assert_not_called()
+
+
+def test_caller_observation_clock_is_not_mistaken_for_server_time_evidence(monkeypatch):
+    # The client clock can be earlier than the source witness. The exact
+    # schedule response is independently bounded by the later GitHub witness.
+    client_observed = "2026-12-02T16:55:00Z"
+    install_inputs(monkeypatch, response_received_at_utc=client_observed)
+    builder = Mock(return_value=base_manifest())
+    monkeypatch.setattr(
+        attested,
+        "build_strikerapi_frozen_feature_manifest_from_private_bundle",
+        builder,
+    )
+
+    result = call_builder(response_received_at_utc=client_observed)
+
+    builder.assert_called_once()
+    assert result["source_witness_created_at_utc"] == "2026-12-02T17:00:00+00:00"
+    assert result["schedule_witness_created_at_utc"] == "2026-12-02T18:05:00+00:00"
+    assert result["schedule_response_received_at_utc"] == "2026-12-02T16:55:00+00:00"
+    assert result["schedule_response_time_server_attested"] is False
+    assert result["source_capture_time_server_attested"] is False
+    assert result["source_witness_server_time_before_schedule_witness"] is True
+    assert result["schedule_witness_server_time_before_feature_as_of"] is True
 
 
 def test_schedule_server_witness_must_precede_feature_as_of(monkeypatch):

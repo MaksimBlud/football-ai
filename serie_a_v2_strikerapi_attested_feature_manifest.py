@@ -81,8 +81,9 @@ def build_strikerapi_attested_frozen_feature_manifest_from_private_bundle(
     The GitHub comments are fetched through the supplied explicit HTTP session.
     The schedule fixture is projected only from the exact request/response bytes
     bound by the owner-authored schedule witness. No caller-supplied fixture is
-    accepted. The schedule server timestamp must precede the frozen feature
-    as-of time, which must equal the source receipt's planned quote time.
+    accepted. The GitHub server timestamps on the source and schedule witnesses
+    bound when those exact bytes existed. Caller-reported capture/response clocks
+    remain diagnostic only and are never treated as server-attested chronology.
     """
     source_comment_id = _positive_id(source_witness_comment_id, "source_witness_comment_id")
     schedule_comment_id = _positive_id(schedule_witness_comment_id, "schedule_witness_comment_id")
@@ -164,25 +165,31 @@ def build_strikerapi_attested_frozen_feature_manifest_from_private_bundle(
             "owner-authored source and schedule witnesses must verify against exact bytes"
         ) from exc
 
-    source_capture_time = _utc(
+    source_capture_client_time = _utc(
         source_receipt.get("captured_at_utc"),
-        "source receipt captured_at_utc",
+        "source receipt client-reported captured_at_utc",
     )
     source_server_time = _utc(
         verified_source_witness.get("created_at_utc"),
         "source witness GitHub server time",
     )
-    schedule_response_time = _utc(
+    schedule_response_client_time = _utc(
         schedule_response_received_at_utc,
-        "schedule response received time",
+        "schedule response client-observed time",
     )
     schedule_server_time = _utc(
         verified_schedule_witness.get("created_at_utc"),
         "schedule witness GitHub server time",
     )
-    if not source_capture_time < source_server_time < schedule_response_time < schedule_server_time < as_of < kickoff:
+    # These client clocks are consistency diagnostics only. The immutable
+    # source/schedule bytes are independently bounded by GitHub comment times.
+    if source_capture_client_time >= source_server_time:
         raise AttestedFeatureManifestError(
-            "required server-time order is source capture < source witness < schedule response < schedule witness < feature as-of < kickoff"
+            "client-reported source capture time must precede its GitHub server witness"
+        )
+    if not source_server_time < schedule_server_time < as_of < kickoff:
+        raise AttestedFeatureManifestError(
+            "required server-time order is source witness < schedule witness < feature as-of < kickoff"
         )
 
     schedule_payload = verified_schedule_witness.get("payload")
@@ -227,7 +234,11 @@ def build_strikerapi_attested_frozen_feature_manifest_from_private_bundle(
         "source_witness_comment_id": verified_source_witness["comment_id"],
         "source_witness_payload_sha256": verified_source_witness["payload_sha256"],
         "source_witness_created_at_utc": source_server_time.isoformat(),
-        "schedule_response_received_at_utc": schedule_response_time.isoformat(),
+        "source_capture_client_time_utc": source_capture_client_time.isoformat(),
+        "source_capture_time_server_attested": False,
+        "schedule_response_received_at_utc": schedule_response_client_time.isoformat(),
+        "schedule_response_time_server_attested": False,
+        "source_witness_server_time_before_schedule_witness": True,
         "schedule_witness_comment_id": verified_schedule_witness["comment_id"],
         "schedule_witness_payload_sha256": verified_schedule_witness["payload_sha256"],
         "schedule_witness_created_at_utc": schedule_server_time.isoformat(),
