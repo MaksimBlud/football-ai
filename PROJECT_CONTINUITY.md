@@ -1,3 +1,16 @@
+## 2026-12-26 04:04 UTC — witnessed source bundle integrated with original V2 history features
+
+- Draft [PR #1288](https://github.com/MaksimBlud/football-ai/pull/1288), exact HEAD `0f2c007d47efa3dda2c03b14a87a0e917a7883c3`, is a child of Draft #1286 at exact base `46cd0822095b54d9b01e18a520486295be76b9d6`. It ports the existing #1274 history adapter and #1287 frozen feature-manifest bridge onto the #1286 server-witness chain, and carries the explicit card-median behavior from #1248.
+- The shared private capture receipt now binds each historical source row to one target game ID and ordered home/away team IDs. The frozen feature builder rechecks those IDs against the outcome-blind schedule fixture; the existing target-quote source verifier independently reads the same bundle and derives the same fixture identity. A cross-module synthetic regression proves both consumers accept the same validated receipt and manifest digest.
+- The validator retains provider team names needed by the original rolling feature builder, records card fields as unused, and leaves the four original card-difference features missing for the original frozen imputer. The original 19-feature order, candidate SHA, medians, scaler, weights and lambda values are unchanged.
+- Exact-head push and pull-request workflows both pass on the same SHA: [push exact-head #51894039883](https://github.com/MaksimBlud/football-ai/actions/runs/51894039883), [push source-bundle validation #51894039908](https://github.com/MaksimBlud/football-ai/actions/runs/51894039908), [PR exact-head #51894042968](https://github.com/MaksimBlud/football-ai/actions/runs/51894042968), [PR source-bundle validation #51894042923](https://github.com/MaksimBlud/football-ai/actions/runs/51894042923). Each exact-head job ran 327 unittest tests plus 69 pytest tests; the frozen candidate and production artifact guard passed. This is offline/synthetic evidence only.
+- #1288 supersedes the separate #1287 feature branch for integrated review; do not merge #1287 independently if #1288 is accepted. It also contains the #1248 card-median policy changes; coordinate those sibling PRs before any merge/rebase.
+- Remaining blockers: no live StrikerAPI capture or credit spend; the provider at-time price representation is still inconsistent between the endpoint page (string) and OpenAPI schema (object); no decimal odds parser or proven Bet365 → Pinnacle → Avg source-priority bridge; no real inference. The 30-primary-completed-event evaluation gate remains 0/30. No protected target outcomes were read or scored.
+
+Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. This is a documentation-branch update only: no main mutation, merge, provider request, Supabase write/DDL, production artifact change, paid API call, schedule change or other-agent change.
+
+---
+
 ## 2026-12-26 00:47 UTC — recheck of original V2, at-time witness and provider provenance
 
 Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; this update is confined to the existing documentation branch for PR #1225. No main mutation or merge occurred.
