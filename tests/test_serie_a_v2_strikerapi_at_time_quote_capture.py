@@ -183,7 +183,7 @@ class AtTimeQuoteValidatorTests(unittest.TestCase):
         self.assertTrue(book["provider_is_pregame"])
         self.assertEqual(book["provider_minutes_before_start"], 1494.5)
         self.assertGreater(book["minutes_before_scheduled_start"], 0)
-        self.assertFalse(result["market_anchor_available"])
+        self.assertFalse(result["eligible_for_frozen_prospective_cohort"])
 
     def test_openapi_object_prices_reject_non_numeric_values(self):
         response = base_response()
