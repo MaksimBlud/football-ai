@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from unittest.mock import patch
+from unittest.mock import Mock
 
 import pytest
 
@@ -177,40 +177,29 @@ def base_manifest():
     }
 
 
-def run_builder(monkeypatch, *, schedule_created=SCHEDULE_CREATED,
-                response_override=None, manifest_sha=MANIFEST_SHA,
-                feature_as_of=QUOTE_TIME):
-    source = source_comment(manifest_sha=manifest_sha)
-    source_verified = witness.verify_source_bundle_witness_comment(
-        source,
-        repository=REPOSITORY,
-        issue_number=ISSUE,
-        expected_author=AUTHOR,
-        manifest_sha256=manifest_sha,
-        target_fixture=SOURCE_FIXTURE,
-    )
+def install_inputs(monkeypatch, *, schedule_created=SCHEDULE_CREATED,
+                   manifest_sha=MANIFEST_SHA):
+    source = source_comment()
+    source_verified = verified_source()
     payload = schedule_payload(source_verified)
-    schedule = schedule_comment(
-        created_at=schedule_created,
-        payload=payload,
-    )
+    schedule = schedule_comment(created_at=schedule_created, payload=payload)
     comments = {10: source, 11: schedule}
     monkeypatch.setattr(
         attested,
         "_load_verified_source_receipt",
-        lambda *args: (dict(SOURCE_RECEIPT), dict(DIGESTS)),
+        lambda *args: (dict(SOURCE_RECEIPT), {
+            "manifest_sha256": manifest_sha,
+        }),
     )
     monkeypatch.setattr(
         attested.schedule_witness,
         "fetch_github_comment",
         lambda session, *, token, repository, comment_id: comments[comment_id],
     )
-    feature_builder = monkeypatch.setattr(
-        attested,
-        "build_strikerapi_frozen_feature_manifest_from_private_bundle",
-        lambda *args, **kwargs: base_manifest(),
-    )
-    result = attested.build_strikerapi_attested_frozen_feature_manifest_from_private_bundle(
+
+
+def call_builder(*, feature_as_of=QUOTE_TIME, response_override=None):
+    return attested.build_strikerapi_attested_frozen_feature_manifest_from_private_bundle(
         "/private/source",
         "history-1",
         source_witness_comment_id=10,
@@ -226,17 +215,23 @@ def run_builder(monkeypatch, *, schedule_created=SCHEDULE_CREATED,
         token="test-token",
         session=object(),
     )
-    return result
 
 
 def test_feature_builder_runs_only_after_real_source_and_schedule_witness_validation(monkeypatch):
-    with patch.object(
+    install_inputs(monkeypatch)
+    builder = Mock(return_value=base_manifest())
+    monkeypatch.setattr(
         attested,
         "build_strikerapi_frozen_feature_manifest_from_private_bundle",
-        wraps=attested.build_strikerapi_frozen_feature_manifest_from_private_bundle,
-    ) as unused:
-        pass
-    result = run_builder(monkeypatch)
+        builder,
+    )
+    result = call_builder()
+
+    builder.assert_called_once()
+    _, kwargs = builder.call_args
+    assert kwargs["scheduled_fixture"] == schedule_payload()["target_fixture"]
+    assert kwargs["feature_as_of_utc"] == "2026-12-02T18:10:00+00:00"
+
     assert result["candidate_sha256"] == FROZEN_SHA
     assert result["feature_count"] == 19
     assert result["source_witness_authenticated"] is True
@@ -263,113 +258,55 @@ def test_feature_builder_runs_only_after_real_source_and_schedule_witness_valida
 
 
 def test_modified_schedule_response_bytes_are_rejected_before_feature_build(monkeypatch):
-    source = source_comment()
-    source_verified = verified_source()
-    payload = schedule_payload(source_verified)
-    schedule = schedule_comment(payload=payload)
-    comments = {10: source, 11: schedule}
+    install_inputs(monkeypatch)
+    builder = Mock(return_value=base_manifest())
     monkeypatch.setattr(
         attested,
-        "_load_verified_source_receipt",
-        lambda *args: (dict(SOURCE_RECEIPT), dict(DIGESTS)),
+        "build_strikerapi_frozen_feature_manifest_from_private_bundle",
+        builder,
     )
-    monkeypatch.setattr(
-        attested.schedule_witness,
-        "fetch_github_comment",
-        lambda session, *, token, repository, comment_id: comments[comment_id],
-    )
-    builder = monkeypatch.spy(attested, "build_strikerapi_frozen_feature_manifest_from_private_bundle")
     with pytest.raises(attested.AttestedFeatureManifestError, match="witnesses must verify"):
-        attested.build_strikerapi_attested_frozen_feature_manifest_from_private_bundle(
-            "/private/source", "history-1",
-            source_witness_comment_id=10, schedule_witness_comment_id=11,
-            schedule_request_body=request_body(),
-            schedule_response_body=response_body() + b"\n",
-            target_game_id="740916",
-            schedule_response_received_at_utc=RESPONSE_RECEIVED,
-            feature_as_of_utc=QUOTE_TIME,
-            repository=REPOSITORY, issue_number=ISSUE,
-            expected_author=AUTHOR, token="test-token", session=object(),
-        )
+        call_builder(response_override=response_body() + b"\n")
     builder.assert_not_called()
 
 
 def test_schedule_server_witness_must_precede_feature_as_of(monkeypatch):
-    source = source_comment()
-    source_verified = verified_source()
-    payload = schedule_payload(source_verified)
-    schedule = schedule_comment(created_at="2026-12-02T18:11:00Z", payload=payload)
-    comments = {10: source, 11: schedule}
+    install_inputs(monkeypatch, schedule_created="2026-12-02T18:11:00Z")
+    builder = Mock(return_value=base_manifest())
     monkeypatch.setattr(
         attested,
-        "_load_verified_source_receipt",
-        lambda *args: (dict(SOURCE_RECEIPT), dict(DIGESTS)),
+        "build_strikerapi_frozen_feature_manifest_from_private_bundle",
+        builder,
     )
-    monkeypatch.setattr(
-        attested.schedule_witness,
-        "fetch_github_comment",
-        lambda session, *, token, repository, comment_id: comments[comment_id],
-    )
-    builder = monkeypatch.spy(attested, "build_strikerapi_frozen_feature_manifest_from_private_bundle")
     with pytest.raises(attested.AttestedFeatureManifestError, match="server-time order"):
-        attested.build_strikerapi_attested_frozen_feature_manifest_from_private_bundle(
-            "/private/source", "history-1",
-            source_witness_comment_id=10, schedule_witness_comment_id=11,
-            schedule_request_body=request_body(), schedule_response_body=response_body(),
-            target_game_id="740916",
-            schedule_response_received_at_utc=RESPONSE_RECEIVED,
-            feature_as_of_utc=QUOTE_TIME,
-            repository=REPOSITORY, issue_number=ISSUE,
-            expected_author=AUTHOR, token="test-token", session=object(),
-        )
+        call_builder()
     builder.assert_not_called()
 
 
 def test_source_witness_manifest_sha_must_match_reverified_private_bundle(monkeypatch):
-    source = source_comment()
-    schedule = schedule_comment()
-    comments = {10: source, 11: schedule}
+    install_inputs(monkeypatch, manifest_sha="e" * 64)
+    builder = Mock(return_value=base_manifest())
     monkeypatch.setattr(
         attested,
-        "_load_verified_source_receipt",
-        lambda *args: (dict(SOURCE_RECEIPT), {"manifest_sha256": "e" * 64}),
+        "build_strikerapi_frozen_feature_manifest_from_private_bundle",
+        builder,
     )
-    monkeypatch.setattr(
-        attested.schedule_witness,
-        "fetch_github_comment",
-        lambda session, *, token, repository, comment_id: comments[comment_id],
-    )
-    builder = monkeypatch.spy(attested, "build_strikerapi_frozen_feature_manifest_from_private_bundle")
     with pytest.raises(attested.AttestedFeatureManifestError, match="witnesses must verify"):
-        attested.build_strikerapi_attested_frozen_feature_manifest_from_private_bundle(
-            "/private/source", "history-1",
-            source_witness_comment_id=10, schedule_witness_comment_id=11,
-            schedule_request_body=request_body(), schedule_response_body=response_body(),
-            target_game_id="740916",
-            schedule_response_received_at_utc=RESPONSE_RECEIVED,
-            feature_as_of_utc=QUOTE_TIME,
-            repository=REPOSITORY, issue_number=ISSUE,
-            expected_author=AUTHOR, token="test-token", session=object(),
-        )
+        call_builder()
     builder.assert_not_called()
 
 
 def test_feature_as_of_must_match_verified_source_quote_time(monkeypatch):
+    install_inputs(monkeypatch)
+    fetch = Mock()
+    monkeypatch.setattr(attested.schedule_witness, "fetch_github_comment", fetch)
+    builder = Mock(return_value=base_manifest())
     monkeypatch.setattr(
         attested,
-        "_load_verified_source_receipt",
-        lambda *args: (dict(SOURCE_RECEIPT), dict(DIGESTS)),
+        "build_strikerapi_frozen_feature_manifest_from_private_bundle",
+        builder,
     )
-    fetch = monkeypatch.spy(attested.schedule_witness, "fetch_github_comment")
     with pytest.raises(attested.AttestedFeatureManifestError, match="equal the verified source receipt"):
-        attested.build_strikerapi_attested_frozen_feature_manifest_from_private_bundle(
-            "/private/source", "history-1",
-            source_witness_comment_id=10, schedule_witness_comment_id=11,
-            schedule_request_body=request_body(), schedule_response_body=response_body(),
-            target_game_id="740916",
-            schedule_response_received_at_utc=RESPONSE_RECEIVED,
-            feature_as_of_utc="2026-12-02T18:11:00Z",
-            repository=REPOSITORY, issue_number=ISSUE,
-            expected_author=AUTHOR, token="test-token", session=object(),
-        )
+        call_builder(feature_as_of="2026-12-02T18:11:00Z")
     fetch.assert_not_called()
+    builder.assert_not_called()
