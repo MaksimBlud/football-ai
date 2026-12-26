@@ -1,8 +1,11 @@
+import hashlib
+import json
 import unittest
 
 from research.market_anchor_v2_strikerapi_get_odds_pregame import (
     QuoteRejected,
     american_to_decimal,
+    _parse_strikerapi_get_odds_response_mapping,
     parse_strikerapi_get_odds_pregame_quote,
 )
 
@@ -53,9 +56,6 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
             "quote_witness_authenticated": True,
             "quote_witness_comment_id": 12,
             "quote_witness_created_at_utc": "2026-12-26T10:10:00Z",
-            "quote_witness_payload_sha256": "d" * 64,
-            "quote_bundle_manifest_sha256": "e" * 64,
-            "quote_bundle_source_archive_sha256": "b" * 64,
             "quote_bundle_server_time_attested": True,
             "quote_receipt_eligible_for_evaluation": False,
             "target_outcomes_read": False,
@@ -94,17 +94,108 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
             game.update(game_overrides)
         return {"data": {"games": [game]}}
 
+    @staticmethod
+    def canonical(value):
+        return json.dumps(
+            value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        ).encode("utf-8")
+
+    @staticmethod
+    def sha(value):
+        return hashlib.sha256(value).hexdigest()
+
+    def build_bundle(self, response, attestation_override=None, manifest_overrides=None, response_body_override=None):
+        request_body = self.canonical({"game_id": "g1"})
+        response_body = response_body_override if response_body_override is not None else self.canonical(response)
+        source_archive_bytes = b"synthetic-original-v2-source-archive"
+        manifest = {
+            "schema_version": "MARKET_ANCHOR_V2_STRIKERAPI_GET_ODDS_PRIVATE_BUNDLE_V1",
+            "provider": "StrikerAPI",
+            "endpoint": "https://mcp.strikerapi.com/v1/get_odds",
+            "request_method": "POST",
+            "request_path": "/v1/get_odds",
+            "game_id": "g1",
+            "target_kickoff_utc": "2026-12-26T12:00:00Z",
+            "request_started_at_utc": "2026-12-26T10:05:30Z",
+            "response_received_at_utc": "2026-12-26T10:06:30Z",
+            "request_body_sha256": self.sha(request_body),
+            "response_body_sha256": self.sha(response_body),
+            "source_archive_sha256": self.sha(source_archive_bytes),
+            "files": {
+                "request": "request.json",
+                "response": "response.bin",
+                "source_archive": "source_archive.zip",
+                "manifest": "manifest.json",
+            },
+            "privacy": {
+                "visibility": "owner-only-local-directory",
+                "raw_response_retained": True,
+                "raw_response_uploaded": False,
+                "source_archive_uploaded": False,
+                "api_key_persisted": False,
+                "raw_odds_public": False,
+                "target_outcomes_read": False,
+                "product_publishable": False,
+            },
+        }
+        if manifest_overrides:
+            manifest.update(manifest_overrides)
+        manifest["manifest_payload_sha256"] = self.sha(self.canonical(manifest))
+        manifest_body = self.canonical(manifest)
+        manifest_sha = self.sha(manifest_body)
+        source_sha = self.sha(source_archive_bytes)
+
+        attestation = dict(self.attestation)
+        if attestation_override:
+            attestation.update(attestation_override)
+        if "quote_bundle_manifest_sha256" not in attestation:
+            attestation["quote_bundle_manifest_sha256"] = manifest_sha
+        if "quote_bundle_source_archive_sha256" not in attestation:
+            attestation["quote_bundle_source_archive_sha256"] = source_sha
+        if "quote_witness_payload" not in attestation:
+            attestation["quote_witness_payload"] = {
+                "schema_version": "MARKET_ANCHOR_V2_GITHUB_TIME_WITNESS_V1",
+                "kind": "QUOTE_BUNDLE",
+                "repository": "MaksimBlud/football-ai",
+                "issue_number": 1291,
+                "bundle_manifest_sha256": manifest_sha,
+                "source_archive_sha256": source_sha,
+                "source_witness_comment_id": 10,
+                "source_witness_payload_sha256": "a" * 64,
+                "schedule_witness_comment_id": 11,
+                "schedule_witness_payload_sha256": "c" * 64,
+                "target_fixture": {
+                    "game_id": "g1",
+                    "home_team_id": "h1",
+                    "away_team_id": "a1",
+                    "kickoff_utc": "2026-12-26T12:00:00Z",
+                },
+            }
+        if "quote_witness_payload_sha256" not in attestation:
+            attestation["quote_witness_payload_sha256"] = self.sha(
+                self.canonical(attestation["quote_witness_payload"])
+            )
+        return request_body, response_body, source_archive_bytes, manifest_body, attestation
+
     def parse(self, response=None, **overrides):
         kwargs = {
             "expected_game_id": "g1",
             "expected_home_team_id": "h1",
             "expected_away_team_id": "a1",
             "expected_kickoff_utc": "2026-12-26T12:00:00Z",
-            "source_bundle_attestation": self.attestation,
         }
-        kwargs.update(overrides)
+        kwargs.update({key: value for key, value in overrides.items() if key != "source_bundle_attestation"})
+        request_body, response_body, source_archive_bytes, manifest_body, attestation = self.build_bundle(
+            response if response is not None else self.response(),
+            attestation_override=overrides.get("source_bundle_attestation"),
+        )
         return parse_strikerapi_get_odds_pregame_quote(
-            response if response is not None else self.response(), **kwargs
+            request_body,
+            response_body,
+            source_archive_bytes,
+            manifest_body,
+            source_bundle_attestation=attestation,
+            **kwargs,
         )
 
     def test_bet365_has_original_first_priority(self):
@@ -260,8 +351,16 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
             "outcome": {"result": "H"},
             "books": [],
         })
+        _, _, _, _, attestation = self.build_bundle(self.response())
         with self.assertRaisesRegex(QuoteRejected, "only scheduled"):
-            self.parse({"data": {"games": [game]}})
+            _parse_strikerapi_get_odds_response_mapping(
+                {"data": {"games": [game]}},
+                expected_game_id="g1",
+                expected_home_team_id="h1",
+                expected_away_team_id="a1",
+                expected_kickoff_utc="2026-12-26T12:00:00Z",
+                source_bundle_attestation=attestation,
+            )
 
     def test_scheduled_response_does_not_read_outcome_fields(self):
         game = GuardedDict({
@@ -274,8 +373,116 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
             "outcome": None,
             "books": [self.book()],
         })
-        result = self.parse({"data": {"games": [game]}})
+        _, _, _, _, attestation = self.build_bundle(self.response())
+        result = _parse_strikerapi_get_odds_response_mapping(
+            {"data": {"games": [game]}},
+            expected_game_id="g1",
+            expected_home_team_id="h1",
+            expected_away_team_id="a1",
+            expected_kickoff_utc="2026-12-26T12:00:00Z",
+            source_bundle_attestation=attestation,
+        )
         self.assertEqual(result.selected_provider, "bet365")
+
+
+    def test_rejects_response_bytes_not_bound_to_manifest_sha(self):
+        request, response, source, manifest, attestation = self.build_bundle(self.response())
+        with self.assertRaisesRegex(QuoteRejected, "response body SHA-256 mismatch"):
+            parse_strikerapi_get_odds_pregame_quote(
+                request, response + b" ", source, manifest,
+                expected_game_id="g1", expected_home_team_id="h1",
+                expected_away_team_id="a1", expected_kickoff_utc="2026-12-26T12:00:00Z",
+                source_bundle_attestation=attestation,
+            )
+
+    def test_rejects_source_archive_bytes_not_bound_to_manifest_sha(self):
+        request, response, source, manifest, attestation = self.build_bundle(self.response())
+        with self.assertRaisesRegex(QuoteRejected, "source archive SHA-256 mismatch"):
+            parse_strikerapi_get_odds_pregame_quote(
+                request, response, source + b"-tampered", manifest,
+                expected_game_id="g1", expected_home_team_id="h1",
+                expected_away_team_id="a1", expected_kickoff_utc="2026-12-26T12:00:00Z",
+                source_bundle_attestation=attestation,
+            )
+
+    def test_rejects_manifest_not_bound_to_quote_witness(self):
+        request, response, source, manifest, attestation = self.build_bundle(
+            self.response(),
+            attestation_override={"quote_bundle_manifest_sha256": "f" * 64},
+        )
+        with self.assertRaisesRegex(QuoteRejected, "does not bind"):
+            parse_strikerapi_get_odds_pregame_quote(
+                request, response, source, manifest,
+                expected_game_id="g1", expected_home_team_id="h1",
+                expected_away_team_id="a1", expected_kickoff_utc="2026-12-26T12:00:00Z",
+                source_bundle_attestation=attestation,
+            )
+
+    def test_rejects_quote_witness_payload_digest_tampering(self):
+        request, response, source, manifest, attestation = self.build_bundle(
+            self.response(),
+            attestation_override={"quote_witness_payload_sha256": "f" * 64},
+        )
+        with self.assertRaisesRegex(QuoteRejected, "quote-witness payload SHA-256 mismatch"):
+            parse_strikerapi_get_odds_pregame_quote(
+                request, response, source, manifest,
+                expected_game_id="g1", expected_home_team_id="h1",
+                expected_away_team_id="a1", expected_kickoff_utc="2026-12-26T12:00:00Z",
+                source_bundle_attestation=attestation,
+            )
+
+    def test_rejects_get_line_at_time_manifest_reuse(self):
+        request, response, source, manifest, attestation = self.build_bundle(
+            self.response(),
+            manifest_overrides={"endpoint": "https://mcp.strikerapi.com/v1/get_line_at_time"},
+        )
+        manifest_sha = self.sha(manifest)
+        attestation["quote_bundle_manifest_sha256"] = manifest_sha
+        attestation["quote_witness_payload"]["bundle_manifest_sha256"] = manifest_sha
+        attestation["quote_witness_payload_sha256"] = self.sha(
+            self.canonical(attestation["quote_witness_payload"])
+        )
+        with self.assertRaisesRegex(QuoteRejected, "not for the exact StrikerAPI get_odds endpoint"):
+            parse_strikerapi_get_odds_pregame_quote(
+                request, response, source, manifest,
+                expected_game_id="g1", expected_home_team_id="h1",
+                expected_away_team_id="a1", expected_kickoff_utc="2026-12-26T12:00:00Z",
+                source_bundle_attestation=attestation,
+            )
+
+    def test_rejects_request_body_for_another_game(self):
+        request, response, source, manifest, attestation = self.build_bundle(self.response())
+        other_request = self.canonical({"game_id": "other"})
+        with self.assertRaises(QuoteRejected):
+            parse_strikerapi_get_odds_pregame_quote(
+                other_request, response, source, manifest,
+                expected_game_id="g1", expected_home_team_id="h1",
+                expected_away_team_id="a1", expected_kickoff_utc="2026-12-26T12:00:00Z",
+                source_bundle_attestation=attestation,
+            )
+
+    def test_rejects_duplicate_json_keys_in_raw_response(self):
+        duplicate_response = b'{"data":{"games":[],"games":[]}}'
+        request, response, source, manifest, attestation = self.build_bundle(
+            self.response(), response_body_override=duplicate_response
+        )
+        with self.assertRaisesRegex(QuoteRejected, "duplicate JSON key"):
+            parse_strikerapi_get_odds_pregame_quote(
+                request, response, source, manifest,
+                expected_game_id="g1", expected_home_team_id="h1",
+                expected_away_team_id="a1", expected_kickoff_utc="2026-12-26T12:00:00Z",
+                source_bundle_attestation=attestation,
+            )
+
+    def test_rejects_noncanonical_manifest_bytes(self):
+        request, response, source, manifest, attestation = self.build_bundle(self.response())
+        with self.assertRaisesRegex(QuoteRejected, "manifest must be canonical"):
+            parse_strikerapi_get_odds_pregame_quote(
+                request, response, source, manifest + b" ",
+                expected_game_id="g1", expected_home_team_id="h1",
+                expected_away_team_id="a1", expected_kickoff_utc="2026-12-26T12:00:00Z",
+                source_bundle_attestation=attestation,
+            )
 
     def test_requires_exactly_one_game(self):
         response = self.response()
