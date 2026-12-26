@@ -193,6 +193,15 @@ class AtTimeQuoteValidatorTests(unittest.TestCase):
         with self.assertRaisesRegex(AtTimeQuoteError, "finite number"):
             validate(response=response)
 
+    def test_openapi_object_prices_reject_boolean_values(self):
+        # bool is a subclass of int in Python, but it is not a valid odds value.
+        response = base_response()
+        response["data"]["books"][0]["at_time"]["prices"] = {
+            "home": True, "draw": 3.40, "away": 3.60,
+        }
+        with self.assertRaisesRegex(AtTimeQuoteError, "finite number"):
+            validate(response=response)
+
     def test_false_provider_pregame_flag_is_rejected(self):
         response = base_response()
         response["data"]["books"][0]["at_time"]["is_pregame"] = False
