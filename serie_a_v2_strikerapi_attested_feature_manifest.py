@@ -182,7 +182,7 @@ def build_strikerapi_attested_frozen_feature_manifest_from_private_bundle(
     )
     if not source_capture_time < source_server_time < schedule_response_time < schedule_server_time < as_of < kickoff:
         raise AttestedFeatureManifestError(
-            "required time order is source capture < source witness < schedule response < schedule witness < feature as-of < kickoff"
+            "required server-time order is source capture < source witness < schedule response < schedule witness < feature as-of < kickoff"
         )
 
     schedule_payload = verified_schedule_witness.get("payload")
