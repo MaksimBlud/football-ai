@@ -7,6 +7,8 @@ The public witness projection contains hashes and chronology metadata only.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
+import json
 from datetime import datetime, timezone
 from math import isfinite
 import re
@@ -19,6 +21,38 @@ class QuoteRejected(ValueError):
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _ORIGINAL_PRIORITY = ("bet365", "pinnacle", "avg")
+_GET_ODDS_ENDPOINT_URL = "https://mcp.strikerapi.com/v1/get_odds"
+_GET_ODDS_ENDPOINT_PATH = "/v1/get_odds"
+_GET_ODDS_MANIFEST_SCHEMA = "MARKET_ANCHOR_V2_STRIKERAPI_GET_ODDS_PRIVATE_BUNDLE_V1"
+_GET_ODDS_MANIFEST_FIELDS = frozenset({
+    "schema_version", "provider", "endpoint", "request_method", "request_path",
+    "game_id", "target_kickoff_utc", "request_started_at_utc",
+    "response_received_at_utc", "request_body_sha256", "response_body_sha256",
+    "source_archive_sha256", "files", "privacy", "manifest_payload_sha256",
+})
+_GET_ODDS_MANIFEST_FILES = {
+    "request": "request.json",
+    "response": "response.bin",
+    "source_archive": "source_archive.zip",
+    "manifest": "manifest.json",
+}
+_GET_ODDS_PRIVACY = {
+    "visibility": "owner-only-local-directory",
+    "raw_response_retained": True,
+    "raw_response_uploaded": False,
+    "source_archive_uploaded": False,
+    "api_key_persisted": False,
+    "raw_odds_public": False,
+    "target_outcomes_read": False,
+    "product_publishable": False,
+}
+_QUOTE_WITNESS_FIELDS = frozenset({
+    "schema_version", "kind", "repository", "issue_number",
+    "bundle_manifest_sha256", "source_archive_sha256",
+    "source_witness_comment_id", "source_witness_payload_sha256",
+    "schedule_witness_comment_id", "schedule_witness_payload_sha256",
+    "target_fixture",
+})
 
 
 def _text(value: Any, label: str) -> str:
@@ -43,6 +77,55 @@ def _sha256(value: Any, label: str) -> str:
     if not _SHA256.fullmatch(raw):
         raise QuoteRejected(f"{label} must be a lowercase SHA-256 hex digest")
     return raw
+
+
+def _canonical_json(value: Any) -> bytes:
+    try:
+        return json.dumps(
+            value,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        ).encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise QuoteRejected("private bundle values must be finite canonical JSON") from exc
+
+
+def _strict_json(raw: bytes, label: str) -> Mapping[str, Any]:
+    if not isinstance(raw, (bytes, bytearray)) or not raw:
+        raise QuoteRejected(f"{label} must be non-empty bytes")
+
+    def unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise QuoteRejected(f"{label} contains a duplicate JSON key: {key}")
+            result[key] = value
+        return result
+
+    def reject_constant(value: str) -> None:
+        raise QuoteRejected(f"{label} contains a non-finite JSON constant: {value}")
+
+    try:
+        parsed = json.loads(
+            bytes(raw).decode("utf-8"),
+            object_pairs_hook=unique_pairs,
+            parse_constant=reject_constant,
+        )
+    except QuoteRejected:
+        raise
+    except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as exc:
+        raise QuoteRejected(f"{label} is not strict UTF-8 JSON") from exc
+    if not isinstance(parsed, Mapping):
+        raise QuoteRejected(f"{label} must contain a JSON object")
+    return parsed
+
+
+def _bytes_sha256(raw: bytes, label: str) -> str:
+    if not isinstance(raw, (bytes, bytearray)) or not raw:
+        raise QuoteRejected(f"{label} must be non-empty bytes")
+    return hashlib.sha256(bytes(raw)).hexdigest()
 
 
 def _positive_id(value: Any, label: str) -> str:
@@ -209,40 +292,83 @@ def _verified_attestation(attestation: Mapping[str, Any], kickoff: datetime) -> 
     if not schedule_time < earliest <= latest <= quote_time < kickoff:
         raise QuoteRejected("attested quote-capture range is outside the strict pre-kickoff window")
 
+    source_comment_id = _positive_id(
+        attestation.get("source_witness_comment_id"), "source witness comment ID"
+    )
+    schedule_comment_id = _positive_id(
+        attestation.get("schedule_witness_comment_id"), "schedule witness comment ID"
+    )
+    quote_comment_id = _positive_id(
+        attestation.get("quote_witness_comment_id"), "quote witness comment ID"
+    )
+    source_payload_sha = _sha256(
+        attestation.get("source_witness_payload_sha256"), "source witness payload SHA-256"
+    )
+    schedule_payload_sha = _sha256(
+        attestation.get("schedule_witness_payload_sha256"), "schedule witness payload SHA-256"
+    )
+    quote_payload_sha = _sha256(
+        attestation.get("quote_witness_payload_sha256"), "quote witness payload SHA-256"
+    )
+    quote_manifest_sha = _sha256(
+        attestation.get("quote_bundle_manifest_sha256"), "quote bundle manifest SHA-256"
+    )
+    source_archive_sha = _sha256(
+        attestation.get("quote_bundle_source_archive_sha256"), "quote source archive SHA-256"
+    )
+    quote_payload = attestation.get("quote_witness_payload")
+    if not isinstance(quote_payload, Mapping) or set(quote_payload) != _QUOTE_WITNESS_FIELDS:
+        raise QuoteRejected("full verified quote-witness payload is required")
+    if (
+        quote_payload.get("schema_version") != "MARKET_ANCHOR_V2_GITHUB_TIME_WITNESS_V1"
+        or quote_payload.get("kind") != "QUOTE_BUNDLE"
+        or quote_payload.get("repository") != "MaksimBlud/football-ai"
+        or type(quote_payload.get("issue_number")) is not int
+        or quote_payload.get("issue_number") <= 0
+    ):
+        raise QuoteRejected("quote-witness payload schema or repository binding is invalid")
+    if (
+        quote_payload.get("bundle_manifest_sha256") != quote_manifest_sha
+        or quote_payload.get("source_archive_sha256") != source_archive_sha
+        or _positive_id(quote_payload.get("source_witness_comment_id"), "quote payload source witness ID")
+        != source_comment_id
+        or _positive_id(quote_payload.get("schedule_witness_comment_id"), "quote payload schedule witness ID")
+        != schedule_comment_id
+        or _sha256(quote_payload.get("source_witness_payload_sha256"), "quote payload source witness SHA")
+        != source_payload_sha
+        or _sha256(quote_payload.get("schedule_witness_payload_sha256"), "quote payload schedule witness SHA")
+        != schedule_payload_sha
+    ):
+        raise QuoteRejected("quote-witness payload does not bind the exact manifest/source/prior witnesses")
+    if hashlib.sha256(_canonical_json(dict(quote_payload))).hexdigest() != quote_payload_sha:
+        raise QuoteRejected("quote-witness payload SHA-256 mismatch")
+    target_fixture = quote_payload.get("target_fixture")
+    if (
+        not isinstance(target_fixture, Mapping)
+        or set(target_fixture) != {"game_id", "home_team_id", "away_team_id", "kickoff_utc"}
+        or _utc(target_fixture.get("kickoff_utc"), "quote witness target kickoff") != kickoff
+    ):
+        raise QuoteRejected("quote-witness payload target fixture is invalid")
+
     return {
         "source_time": source_time,
         "schedule_time": schedule_time,
         "quote_time": quote_time,
         "earliest": earliest,
         "latest": latest,
-        "source_comment_id": _positive_id(
-            attestation.get("source_witness_comment_id"), "source witness comment ID"
-        ),
-        "schedule_comment_id": _positive_id(
-            attestation.get("schedule_witness_comment_id"), "schedule witness comment ID"
-        ),
-        "quote_comment_id": _positive_id(
-            attestation.get("quote_witness_comment_id"), "quote witness comment ID"
-        ),
-        "source_payload_sha": _sha256(
-            attestation.get("source_witness_payload_sha256"), "source witness payload SHA-256"
-        ),
-        "schedule_payload_sha": _sha256(
-            attestation.get("schedule_witness_payload_sha256"), "schedule witness payload SHA-256"
-        ),
-        "quote_payload_sha": _sha256(
-            attestation.get("quote_witness_payload_sha256"), "quote witness payload SHA-256"
-        ),
-        "quote_manifest_sha": _sha256(
-            attestation.get("quote_bundle_manifest_sha256"), "quote bundle manifest SHA-256"
-        ),
-        "source_archive_sha": _sha256(
-            attestation.get("quote_bundle_source_archive_sha256"), "quote source archive SHA-256"
-        ),
+        "source_comment_id": source_comment_id,
+        "schedule_comment_id": schedule_comment_id,
+        "quote_comment_id": quote_comment_id,
+        "source_payload_sha": source_payload_sha,
+        "schedule_payload_sha": schedule_payload_sha,
+        "quote_payload_sha": quote_payload_sha,
+        "quote_manifest_sha": quote_manifest_sha,
+        "source_archive_sha": source_archive_sha,
+        "quote_witness_payload": dict(quote_payload),
     }
 
 
-def parse_strikerapi_get_odds_pregame_quote(
+def _parse_strikerapi_get_odds_response_mapping(
     response: Mapping[str, Any],
     *,
     expected_game_id: str,
@@ -251,11 +377,10 @@ def parse_strikerapi_get_odds_pregame_quote(
     expected_kickoff_utc: str,
     source_bundle_attestation: Mapping[str, Any],
 ) -> StrikerApiPregameQuote:
-    """Select a strict pre-kickoff Bet365/Pinnacle quote from a verified bundle.
+    """Select a strict pre-kickoff Bet365/Pinnacle quote from a verified response mapping.
 
-    source_bundle_attestation must be the authenticated result produced by the
-    existing V2 source/schedule/quote witness verifier. This parser does not fetch
-    comments, hash raw bytes, call StrikerAPI, or write data.
+    This internal parser is called only after the endpoint-specific raw bundle
+    verifier has bound request/response/source bytes to the quote witness.
     """
     if not isinstance(response, Mapping):
         raise QuoteRejected("response must be a mapping")
@@ -378,3 +503,125 @@ def parse_strikerapi_get_odds_pregame_quote(
         detail = "; ".join(f"{provider}: {reason}" for provider, reason in sorted(rejected.items()))
         raise QuoteRejected("no valid original-priority bookmaker quote; " + detail)
     raise QuoteRejected("no documented Bet365 or Pinnacle quote; Avg equivalence is unsupported")
+
+def parse_strikerapi_get_odds_pregame_quote(
+    request_body: bytes,
+    response_body: bytes,
+    source_archive_bytes: bytes,
+    quote_bundle_manifest_body: bytes,
+    *,
+    expected_game_id: str,
+    expected_home_team_id: str,
+    expected_away_team_id: str,
+    expected_kickoff_utc: str,
+    source_bundle_attestation: Mapping[str, Any],
+) -> StrikerApiPregameQuote:
+    """Verify exact private get_odds bytes and their quote witness before parsing.
+
+    The caller must supply the raw request/response bytes, exact source archive
+    bytes, canonical endpoint-specific manifest bytes, and the authenticated
+    source/schedule/quote attestation returned by the existing witness verifier.
+    This function performs no network, GitHub, Supabase, filesystem or provider
+    operation. It never accepts a generic get_line_at_time attestation as proof
+    for a get_odds response.
+    """
+    for raw, label in (
+        (request_body, "get_odds request body"),
+        (response_body, "get_odds response body"),
+        (source_archive_bytes, "source archive"),
+        (quote_bundle_manifest_body, "get_odds quote manifest"),
+    ):
+        if not isinstance(raw, (bytes, bytearray)) or not raw:
+            raise QuoteRejected(f"{label} must be non-empty bytes")
+    if len(request_body) > 16_384:
+        raise QuoteRejected("get_odds request body exceeds the fixed size limit")
+    if len(response_body) > 2_000_000:
+        raise QuoteRejected("get_odds response body exceeds the fixed size limit")
+    if len(source_archive_bytes) > 50_000_000:
+        raise QuoteRejected("source archive exceeds the fixed size limit")
+    if len(quote_bundle_manifest_body) > 65_536:
+        raise QuoteRejected("get_odds quote manifest exceeds the fixed size limit")
+
+    expected_id = _text(expected_game_id, "expected_game_id")
+    expected_home = _text(expected_home_team_id, "expected_home_team_id")
+    expected_away = _text(expected_away_team_id, "expected_away_team_id")
+    expected_kickoff = _utc(expected_kickoff_utc, "expected_kickoff_utc")
+
+    request = _strict_json(request_body, "get_odds request")
+    if _canonical_json(dict(request)) != bytes(request_body):
+        raise QuoteRejected("get_odds request JSON must be canonical")
+    if set(request) != {"game_id"} or request.get("game_id") != expected_id:
+        raise QuoteRejected("get_odds request must bind exactly the witnessed game_id")
+
+    manifest = _strict_json(quote_bundle_manifest_body, "get_odds quote manifest")
+    if set(manifest) != _GET_ODDS_MANIFEST_FIELDS:
+        raise QuoteRejected("get_odds quote manifest fields differ from the frozen contract")
+    if _canonical_json(dict(manifest)) != bytes(quote_bundle_manifest_body):
+        raise QuoteRejected("get_odds quote manifest must be canonical JSON")
+    manifest_without_hash = dict(manifest)
+    recorded_manifest_payload_sha = _sha256(
+        manifest_without_hash.pop("manifest_payload_sha256", None),
+        "get_odds manifest payload SHA-256",
+    )
+    if hashlib.sha256(_canonical_json(manifest_without_hash)).hexdigest() != recorded_manifest_payload_sha:
+        raise QuoteRejected("get_odds manifest payload SHA-256 mismatch")
+
+    if (
+        manifest.get("schema_version") != _GET_ODDS_MANIFEST_SCHEMA
+        or manifest.get("provider") != "StrikerAPI"
+        or manifest.get("endpoint") != _GET_ODDS_ENDPOINT_URL
+        or manifest.get("request_method") != "POST"
+        or manifest.get("request_path") != _GET_ODDS_ENDPOINT_PATH
+    ):
+        raise QuoteRejected("private quote manifest is not for the exact StrikerAPI get_odds endpoint")
+    if manifest.get("files") != _GET_ODDS_MANIFEST_FILES:
+        raise QuoteRejected("get_odds private bundle file inventory is not exact")
+    if manifest.get("privacy") != _GET_ODDS_PRIVACY:
+        raise QuoteRejected("get_odds private bundle privacy contract is invalid")
+    if manifest.get("game_id") != expected_id:
+        raise QuoteRejected("get_odds manifest game_id differs from the witnessed fixture")
+    if _utc(manifest.get("target_kickoff_utc"), "manifest target kickoff") != expected_kickoff:
+        raise QuoteRejected("get_odds manifest kickoff differs from the witnessed schedule")
+
+    request_started = _utc(manifest.get("request_started_at_utc"), "manifest request start")
+    response_received = _utc(manifest.get("response_received_at_utc"), "manifest response receipt")
+    if request_started > response_received:
+        raise QuoteRejected("get_odds request/response client timestamps are reversed")
+
+    request_sha = _bytes_sha256(request_body, "get_odds request body")
+    response_sha = _bytes_sha256(response_body, "get_odds response body")
+    source_sha = _bytes_sha256(source_archive_bytes, "source archive")
+    if _sha256(manifest.get("request_body_sha256"), "manifest request SHA") != request_sha:
+        raise QuoteRejected("get_odds request body SHA-256 mismatch")
+    if _sha256(manifest.get("response_body_sha256"), "manifest response SHA") != response_sha:
+        raise QuoteRejected("get_odds response body SHA-256 mismatch")
+    if _sha256(manifest.get("source_archive_sha256"), "manifest source archive SHA") != source_sha:
+        raise QuoteRejected("get_odds source archive SHA-256 mismatch")
+
+    manifest_sha = _bytes_sha256(quote_bundle_manifest_body, "get_odds quote manifest")
+    if not isinstance(source_bundle_attestation, Mapping):
+        raise QuoteRejected("authenticated source/schedule/quote attestation is required")
+    if source_bundle_attestation.get("quote_bundle_manifest_sha256") != manifest_sha:
+        raise QuoteRejected("quote witness does not bind the exact get_odds manifest bytes")
+    if source_bundle_attestation.get("quote_bundle_source_archive_sha256") != source_sha:
+        raise QuoteRejected("quote witness does not bind the exact source archive bytes")
+
+    verified = _verified_attestation(source_bundle_attestation, expected_kickoff)
+    quote_target = verified["quote_witness_payload"].get("target_fixture", {})
+    if (
+        str(quote_target.get("game_id")) != expected_id
+        or str(quote_target.get("home_team_id")) != expected_home
+        or str(quote_target.get("away_team_id")) != expected_away
+    ):
+        raise QuoteRejected("quote witness target fixture differs from the expected game/team identity")
+
+    response = _strict_json(response_body, "get_odds response")
+    return _parse_strikerapi_get_odds_response_mapping(
+        response,
+        expected_game_id=expected_id,
+        expected_home_team_id=expected_home,
+        expected_away_team_id=expected_away,
+        expected_kickoff_utc=expected_kickoff_utc,
+        source_bundle_attestation=source_bundle_attestation,
+    )
+
