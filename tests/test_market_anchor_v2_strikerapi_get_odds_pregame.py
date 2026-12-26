@@ -580,7 +580,14 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
         self.assertEqual(result.game_id, "g1")
 
     def test_batch_rejects_duplicate_game_ids(self):
-        target = self.response()["data"]["games"][0]
+        kickoff = "2026-12-27T12:00:00Z"
+        target = self.response(
+            books=[self.book(
+                captured_at="2026-12-26T10:06:00Z",
+                minutes_before_scheduled_start=1554.0,
+            )],
+            game_overrides={"starts_at": kickoff},
+        )["data"]["games"][0]
         request = self.canonical({
             "date": "2026-12-27",
             "end_date": "2027-01-02",
@@ -591,6 +598,7 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
             self.parse(
                 {"data": {"games": [target, target]}},
                 request_body_override=request,
+                expected_kickoff_utc=kickoff,
             )
 
     def test_batch_rejects_missing_witnessed_game(self):
@@ -604,6 +612,7 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
             self.parse(
                 {"data": {"games": [{"game_id": "g2", "status": "scheduled"}]}},
                 request_body_override=request,
+                expected_kickoff_utc="2026-12-27T12:00:00Z",
             )
 
     def test_batch_rejects_more_than_forty_games(self):
@@ -618,6 +627,7 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
             self.parse(
                 {"data": {"games": games}},
                 request_body_override=request,
+                expected_kickoff_utc="2026-12-27T12:00:00Z",
             )
 
     def test_batch_rejects_non_seriea_and_non_first_page_requests(self):
