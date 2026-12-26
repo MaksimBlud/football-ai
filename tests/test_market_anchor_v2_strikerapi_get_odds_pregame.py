@@ -104,8 +104,16 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
     def sha(value):
         return hashlib.sha256(value).hexdigest()
 
-    def build_bundle(self, response, attestation_override=None, manifest_overrides=None, response_body_override=None):
-        request_body = self.canonical({"game_id": "g1"})
+    def build_bundle(
+        self, response, attestation_override=None, manifest_overrides=None,
+        response_body_override=None, request_body_override=None,
+        target_kickoff_utc="2026-12-26T12:00:00Z",
+    ):
+        request_body = (
+            request_body_override
+            if request_body_override is not None
+            else self.canonical({"game_id": "g1"})
+        )
         response_body = response_body_override if response_body_override is not None else json.dumps(
             response, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=True
         ).encode("utf-8")
@@ -117,7 +125,7 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
             "request_method": "POST",
             "request_path": "/v1/get_odds",
             "game_id": "g1",
-            "target_kickoff_utc": "2026-12-26T12:00:00Z",
+            "target_kickoff_utc": target_kickoff_utc,
             "request_started_at_utc": "2026-12-26T10:05:30Z",
             "response_received_at_utc": "2026-12-26T10:06:30Z",
             "request_body_sha256": self.sha(request_body),
@@ -148,6 +156,9 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
         source_sha = self.sha(source_archive_bytes)
 
         attestation = dict(self.attestation)
+        proof = dict(attestation["source_schedule_quote_order"])
+        proof["target_kickoff_utc"] = target_kickoff_utc
+        attestation["source_schedule_quote_order"] = proof
         if attestation_override:
             attestation.update(attestation_override)
         if "quote_bundle_manifest_sha256" not in attestation:
@@ -170,7 +181,7 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
                     "game_id": "g1",
                     "home_team_id": "h1",
                     "away_team_id": "a1",
-                    "kickoff_utc": "2026-12-26T12:00:00Z",
+                    "kickoff_utc": target_kickoff_utc,
                 },
             }
         if "quote_witness_payload_sha256" not in attestation:
@@ -179,7 +190,7 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
             )
         return request_body, response_body, source_archive_bytes, manifest_body, attestation
 
-    def parse(self, response=None, **overrides):
+    def parse(self, response=None, request_body_override=None, manifest_overrides=None, **overrides):
         kwargs = {
             "expected_game_id": "g1",
             "expected_home_team_id": "h1",
@@ -190,6 +201,9 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
         request_body, response_body, source_archive_bytes, manifest_body, attestation = self.build_bundle(
             response if response is not None else self.response(),
             attestation_override=overrides.get("source_bundle_attestation"),
+            manifest_overrides=manifest_overrides,
+            request_body_override=request_body_override,
+            target_kickoff_utc=kwargs["expected_kickoff_utc"],
         )
         return parse_strikerapi_get_odds_pregame_quote(
             request_body,
@@ -496,6 +510,173 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
         with self.assertRaises(QuoteRejected):
             self.parse({"games": [self.response()["data"]["games"][0]]})
 
+
+    def test_batch_date_range_request_selects_the_witnessed_scheduled_fixture(self):
+        kickoff = "2026-12-27T12:00:00Z"
+        target = self.response(
+            books=[self.book(
+                captured_at="2026-12-26T10:06:00Z",
+                minutes_before_scheduled_start=1554.0,
+            )],
+            game_overrides={"starts_at": kickoff},
+        )["data"]["games"][0]
+        other = {
+            "game_id": "g2",
+            "status": "scheduled",
+            "starts_at": "2026-12-28T12:00:00Z",
+        }
+        request = self.canonical({
+            "date": "2026-12-27",
+            "end_date": "2027-01-02",
+            "league": "seriea",
+            "limit": 40,
+        })
+        result = self.parse(
+            {"data": {"games": [other, target]}},
+            request_body_override=request,
+            expected_kickoff_utc=kickoff,
+        )
+        self.assertEqual(result.game_id, "g1")
+        self.assertEqual(result.scheduled_start_utc, kickoff)
+        self.assertFalse(result.market_anchor_available)
+
+    def test_batch_parser_never_reads_non_target_outcome_fields(self):
+        kickoff = "2026-12-27T12:00:00Z"
+        target = self.response(
+            books=[self.book(
+                captured_at="2026-12-26T10:06:00Z",
+                minutes_before_scheduled_start=1554.0,
+            )],
+            game_overrides={"starts_at": kickoff},
+        )["data"]["games"][0]
+        non_target = GuardedDict({
+            "game_id": "g2",
+            "status": "scheduled",
+            "result": "H",
+            "score": 2,
+            "outcome": {"result": "H"},
+        })
+        request = self.canonical({
+            "date": "2026-12-27",
+            "end_date": "2027-01-02",
+            "league": "seriea",
+            "limit": 40,
+        })
+        _, _, _, _, attestation = self.build_bundle(
+            target,
+            request_body_override=request,
+            target_kickoff_utc=kickoff,
+        )
+        result = _parse_strikerapi_get_odds_response_mapping(
+            {"data": {"games": [non_target, target]}},
+            expected_game_id="g1",
+            expected_home_team_id="h1",
+            expected_away_team_id="a1",
+            expected_kickoff_utc=kickoff,
+            source_bundle_attestation=attestation,
+            allow_batch=True,
+            response_received_at_utc="2026-12-26T10:06:30Z",
+        )
+        self.assertEqual(result.game_id, "g1")
+
+    def test_batch_rejects_duplicate_game_ids(self):
+        target = self.response()["data"]["games"][0]
+        request = self.canonical({
+            "date": "2026-12-27",
+            "end_date": "2027-01-02",
+            "league": "seriea",
+            "limit": 40,
+        })
+        with self.assertRaisesRegex(QuoteRejected, "duplicate game IDs"):
+            self.parse(
+                {"data": {"games": [target, target]}},
+                request_body_override=request,
+            )
+
+    def test_batch_rejects_missing_witnessed_game(self):
+        request = self.canonical({
+            "date": "2026-12-27",
+            "end_date": "2027-01-02",
+            "league": "seriea",
+            "limit": 40,
+        })
+        with self.assertRaisesRegex(QuoteRejected, "witnessed game"):
+            self.parse(
+                {"data": {"games": [{"game_id": "g2", "status": "scheduled"}]}},
+                request_body_override=request,
+            )
+
+    def test_batch_rejects_more_than_forty_games(self):
+        games = [{"game_id": f"g{i}", "status": "scheduled"} for i in range(41)]
+        request = self.canonical({
+            "date": "2026-12-27",
+            "end_date": "2027-01-02",
+            "league": "seriea",
+            "limit": 40,
+        })
+        with self.assertRaisesRegex(QuoteRejected, "40-game page limit"):
+            self.parse(
+                {"data": {"games": games}},
+                request_body_override=request,
+            )
+
+    def test_batch_rejects_non_seriea_and_non_first_page_requests(self):
+        with self.assertRaisesRegex(QuoteRejected, "original Serie A cohort"):
+            self.parse(
+                request_body_override=self.canonical({
+                    "date": "2026-12-27", "end_date": "2027-01-02",
+                    "league": "soccer", "limit": 40,
+                })
+            )
+        with self.assertRaisesRegex(QuoteRejected, "40-game page"):
+            self.parse(
+                request_body_override=self.canonical({
+                    "date": "2026-12-27", "end_date": "2027-01-02",
+                    "league": "seriea", "limit": 41,
+                })
+            )
+        with self.assertRaises(QuoteRejected):
+            self.parse(
+                request_body_override=self.canonical({
+                    "date": "2026-12-27", "end_date": "2027-01-02",
+                    "league": "seriea", "limit": 40, "offset": 40,
+                })
+            )
+
+    def test_batch_rejects_past_or_overlong_date_ranges(self):
+        with self.assertRaisesRegex(QuoteRejected, "start after the request UTC date"):
+            self.parse(
+                request_body_override=self.canonical({
+                    "date": "2026-12-25", "end_date": "2026-12-26",
+                    "league": "seriea", "limit": 40,
+                })
+            )
+        with self.assertRaisesRegex(QuoteRejected, "one to seven UTC days"):
+            self.parse(
+                request_body_override=self.canonical({
+                    "date": "2026-12-27", "end_date": "2027-01-03",
+                    "league": "seriea", "limit": 40,
+                })
+            )
+
+    def test_batch_rejects_target_kickoff_outside_requested_range(self):
+        with self.assertRaisesRegex(QuoteRejected, "outside the requested date-batch range"):
+            self.parse(
+                request_body_override=self.canonical({
+                    "date": "2026-12-28", "end_date": "2027-01-03",
+                    "league": "seriea", "limit": 40,
+                })
+            )
+
+    def test_request_and_response_must_be_inside_schedule_quote_witness_window(self):
+        with self.assertRaisesRegex(QuoteRejected, "enclose the exact request and response times"):
+            self.parse(
+                manifest_overrides={"request_started_at_utc": "2026-12-26T10:04:00Z"}
+            )
+        with self.assertRaisesRegex(QuoteRejected, "enclose the exact request and response times"):
+            self.parse(
+                manifest_overrides={"response_received_at_utc": "2026-12-26T10:11:00Z"}
+            )
 
 if __name__ == "__main__":
     unittest.main()
