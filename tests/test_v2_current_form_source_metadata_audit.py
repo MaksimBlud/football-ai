@@ -87,6 +87,22 @@ class CurrentFormSourceMetadataAuditTests(unittest.TestCase):
         ):
             self.assertIn(phrase, report)
 
+    def test_2026_12_26_followup_is_identity_only_and_keeps_gates_separate(self):
+        report = REPORT_PATH.read_text(encoding="utf-8").lower()
+        for phrase in (
+            "2026-12-26 fresh select-only follow-up",
+            "163",
+            "160 canonical unique fixture identities",
+            "152 / 163",
+            "163 / 163",
+            "50e789773e7872d9288ab2c205aae9ba70fa0eb6df77cdd660c2fc9b8e23b6da",
+            "artifact bytes were not downloaded or opened",
+            "matching row counts do not prove matching fixture identities",
+            "feature-input gate has 160 completed primary events",
+            "separate 30-eligible-prospective-forecast target-outcome evaluation gate, which remains closed",
+        ):
+            self.assertIn(phrase, report)
+
     def test_existing_research_validation_runs_the_audit_offline(self):
         workflow = WORKFLOW_PATH.read_text(encoding="utf-8").lower()
         self.assertIn("pull_request:", workflow)
