@@ -324,6 +324,7 @@ class JoinedFrozenFeatureQuoteInputTests(unittest.TestCase):
             "source_bundle_manifest_sha256": self.SOURCE_MANIFEST_SHA,
             "source_bundle_archive_sha256": self.SOURCE_ARCHIVE_SHA,
             "source_before_quote_verified": True,
+            "source_witness_authenticated": True,
             "source_witness_comment_id": 10,
             "source_witness_created_at_utc": "2026-12-02T17:00:00Z",
             "schedule_witness_authenticated": True,
