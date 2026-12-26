@@ -632,6 +632,7 @@ def capture_strikerapi_at_time_and_build_attested_v2_input(
     feature_as_of = _utc(source_receipt.get("quote_time_utc"), "source receipt quote_time_utc")
 
     from serie_a_v2_strikerapi_attested_feature_manifest import (
+        FROZEN_SHA,
         build_strikerapi_attested_frozen_feature_manifest_from_private_bundle,
     )
 
@@ -658,7 +659,7 @@ def capture_strikerapi_at_time_and_build_attested_v2_input(
         raise AtTimeSourceBundleError("attested frozen feature builder returned malformed output")
 
     expected_feature_bindings = {
-        "candidate_sha256": FROZEN_CANDIDATE_SHA256,
+        "candidate_sha256": FROZEN_SHA,
         "feature_count": 19,
         "source_bundle_manifest_sha256": attestation.get("source_bundle_manifest_sha256"),
         "source_witness_comment_id": attestation.get("source_witness_comment_id"),
@@ -706,7 +707,8 @@ def capture_strikerapi_at_time_and_build_attested_v2_input(
         })
 
     feature_manifest = feature_result.get("feature_manifest")
-    if not isinstance(feature_manifest, Mapping) or len(feature_manifest.get("features", {})) != 19:
+    feature_values = feature_manifest.get("features") if isinstance(feature_manifest, Mapping) else None
+    if not isinstance(feature_values, Mapping) or len(feature_values) != 19:
         raise AtTimeSourceBundleError("original frozen feature manifest does not contain exactly 19 features")
 
     return {
