@@ -77,7 +77,7 @@ def _original_target_features(training_rows):
 
 
 class TestSameDayTrainingServingParityAudit(unittest.TestCase):
-    def test_original_builder_can_consume_same_day_result_before_target_row(self):
+    def test_original_builder_can_consume_result_from_duplicate_team_day_row(self):
         target = _original_target_features(_training_target(same_day_first=True))
         self.assertEqual(target["home_prior_matches"], 1.0)
         self.assertEqual(target["home_points_5"], 3.0)
@@ -93,7 +93,7 @@ class TestSameDayTrainingServingParityAudit(unittest.TestCase):
         )
         self.assertIsNone(row["features"]["diff_points_5"])
 
-    def test_original_builder_result_depends_on_equal_date_source_order(self):
+    def test_duplicate_team_day_order_changes_original_builder_output(self):
         first_order = _original_target_features(_training_target(same_day_first=True))
         second_order = _original_target_features(_training_target(same_day_first=False))
 
