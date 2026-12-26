@@ -110,6 +110,7 @@ jobs:
           python -m pytest -q tests/test_historical_cross_bookmaker_validation.py
           python -m pytest -q tests/test_historical_paired_bookmaker_validation.py
           python -m pytest -q tests/test_la_liga_market_candidate_spec.py
+          python -m pytest -q tests/test_market_anchor_v2_same_day_training_serving_parity_audit.py
 
       - name: Run current public results source tests
         run: python -m pytest -q tests/test_football_data_current_results.py
