@@ -76,7 +76,7 @@ def _original_target_features(training_rows):
     return add_difference_features(built).loc[target.name]
 
 
-class SameDayTrainingServingParityAuditTests(unittest.TestCase):
+class TestSameDayTrainingServingParityAudit(unittest.TestCase):
     def test_original_builder_can_consume_same_day_result_before_target_row(self):
         target = _original_target_features(_training_target(same_day_first=True))
         self.assertEqual(target["home_prior_matches"], 1.0)
