@@ -485,6 +485,20 @@ class JoinedFrozenFeatureQuoteInputTests(unittest.TestCase):
         self.assertEqual(quote_verify.call_count, 1)
         self.assertEqual(source_verify.call_count, 1)
 
+    def test_openapi_object_prices_remain_private_and_never_enable_market_anchor(self):
+        attestation, capture, feature_result, quote_digests = self._fixtures()
+        capture["books"][0]["prices_raw"] = {
+            "home": 2.10,
+            "draw": 3.40,
+            "away": 3.60,
+        }
+
+        result, *_ = self._call(attestation, capture, feature_result, quote_digests)
+
+        self.assertFalse(result["market_anchor_available"])
+        self.assertNotIn("prices_raw", result)
+        self.assertNotIn("2.1", repr(result))
+
     def test_missing_quote_server_witness_fails_before_feature_build(self):
         attestation, capture, feature_result, quote_digests = self._fixtures(
             quote_witness_authenticated=False
