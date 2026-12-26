@@ -9645,3 +9645,8 @@ Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae` (last commit 2026-12-06)
 ### Safety state
 
 No main mutation or merge; no production `.pkl` changes; no original feature/weight/median/scaler/lambda changes; no Supabase writes/DDL; no paid The Odds API calls; no StrikerAPI requests/credits; no 2026/27 target-outcome reads or scoring; no betting or promotion; no cron or other-agent setting changes. The feature-input gate has 160 canonical completed fixtures, but the prospective evaluation gate remains 0/30; Brier/LogLoss superiority is not established.
+
+
+### Gate terminology clarification — 2026-12-26
+
+The 30-primary **feature-input** gate and the 30-primary **prospective evaluation/outcome-read** gate are distinct. The current-form source-capture run #51944383189 reports 160 completed prior-day 2026/27 rows used as lagged feature inputs after the feature-input gate was met. Those 160 rows are not prospective forecasts and do not count toward the evaluation gate. The prospective evaluation gate remains 0/30; no target-match outcome labels were opened for scoring, no Brier/LogLoss evaluation was run, and no V2 superiority claim is made.
