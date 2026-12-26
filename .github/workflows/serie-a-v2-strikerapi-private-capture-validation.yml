@@ -97,7 +97,7 @@ jobs:
             tests/test_serie_a_v2_strikerapi_history_adapter.py \
             tests/test_serie_a_v2_asof_feature_manifest.py \
             serie_a_v2_strikerapi_at_time_quote_capture.py \
-            tests/test_serie_a_v2_strikerapi_at_time_quote_capture.py
+            tests/test_serie_a_v2_strikerapi_at_time_quote_capture.py \
             serie_a_v2_strikerapi_frozen_feature_manifest.py \
             tests/test_serie_a_v2_strikerapi_frozen_feature_manifest.py
 
@@ -116,7 +116,7 @@ jobs:
           python -m pytest -q \
             tests/test_serie_a_v2_strikerapi_history_adapter.py \
             tests/test_serie_a_v2_asof_feature_manifest.py \
-            tests/test_serie_a_v2_frozen_shadow_preview.py
+            tests/test_serie_a_v2_frozen_shadow_preview.py \
             tests/test_serie_a_v2_strikerapi_frozen_feature_manifest.py
 
           python -m unittest discover \
