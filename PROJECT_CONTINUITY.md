@@ -9568,3 +9568,39 @@ PR #1119 remains open, not Draft, mergeable, and unmerged at head 2ad94f559a4e43
 - Draft #1275 now contains an explicit regression that rejects the OpenAPI object-shaped response until the provider confirms the canonical shape; the current validator accepts only a non-empty string and preserves it as prices_raw. New branch commit: 93d7b61b00aff09c1d6cc30e1bb358f35b70a53f. Exact-head CI had not yet appeared at the time of this update; do not treat this commit as CI-passed.
 - No price parser or permissive dual-shape fallback was added. Do not infer decimal/American encoding from examples; do not use at_time.prices as a frozen market input until both the canonical shape and price convention are confirmed. Bet365 → Pinnacle → compatible Avg source priority remains separately required.
 - No live StrikerAPI request, API key use, credit spend, Supabase write/DDL, target-outcome read, model inference, feature/weight change, production .pkl change, merge or main mutation occurred.
+
+
+## 2026-12-26 12:00 UTC — server-witness chronology correction and fresh main runtime
+
+### New exact-head correction in PR #1288
+
+- Review of `serie_a_v2_strikerapi_attested_feature_manifest.py` found it treated caller-supplied `schedule_response_received_at_utc` as part of server-time chronology, requiring source-witness server time < client response time < schedule-witness server time. The schedule-witness contract explicitly says the client observation is not server-attested; the exact response bytes are independently re-projected at the GitHub comment's server-created time.
+- PR #1288 now uses only trusted GitHub server timestamps for the attested order: source-witness created_at < schedule-witness created_at < feature as-of < scheduled kickoff. Client-reported source capture and schedule response times remain diagnostics and are explicitly marked `server_attested=false`. A regression sets the client observation before the source witness while retaining the later server witness for the exact response bytes.
+- Exact PR #1288 HEAD: `11468d9474a2a5705e477d4e32680b5f98addd28`, Draft child of #1286. All five exact-head workflows passed: push exact-head #51944501041, push source-bundle #51944501043, PR exact-head #51944506836, PR source-bundle #51944506760, PR private-capture #51944506860. Both exact-head/source-bundle logs printed the expected SHA, passed 77 tests, and confirmed frozen-candidate / production-artifact immutability. Synthetic/offline only; no live provider call, credits, Supabase operation, outcome read, inference, promotion, merge or main change.
+- Sibling #1287 still has a competing implementation of the frozen feature manifest; #1288 binds the full target fixture identity and remains the stricter candidate. Do not merge the siblings independently.
+
+### Fresh main runtime — 2026-12-26
+
+Current main remains `84c9f61e0750e73d052a600b201c04a912edb5ae` (last commit 2026-12-06). The main `PROJECT_CONTINUITY.md` still ends with its 2026-10-10 entry; this continuity-refresh PR remains the unmerged working update.
+
+- [Current-Form Source Capture #51944383189](https://github.com/MaksimBlud/football-ai/actions/runs/51944383189) — scheduled on main, completed 2026-12-26 11:59:19 UTC, SUCCESS. The log reports 160 completed prior-day 2026/27 feature-source rows, 10 old-season files, 11 total source files, original candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, zero paid calls, zero Supabase writes and `target_outcomes_scored=false`. It uploaded public artifact #17911081126 (445,438 bytes, SHA-256 `a4c2b98fb88ff740579a1360b990e791283ec9ac04d24974e557454106c2cfe5`, expires 2027-03-26 11:58:19 UTC). Artifact bytes were not downloaded or opened.
+- [Current-Form Forward-Only #51944486751](https://github.com/MaksimBlud/football-ai/actions/runs/51944486751) — workflow_run triggered by that source capture, completed 2026-12-26 12:00:08 UTC, SUCCESS. It verified artifact #17911081126 / SHA above, age 46 seconds, 3,960 historical rows including 160 current-season rows, 11 source files, and the original candidate SHA. It still reports `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, zero paid calls and zero production/Supabase writes. It uploaded public artifact #17910409114 (446,633 bytes, SHA-256 `ed63af6a449bc0ce8e9cc8a9f5c4041e70907b815c97c3c3e0d1bb3d5a3e31a1`, expires 2027-03-26 11:59:21 UTC). Artifact bytes were not downloaded or opened.
+- [Original Forward-Only #51808276703](https://github.com/MaksimBlud/football-ai/actions/runs/51808276703), last found on main, completed 2026-12-25 15:38 UTC, SUCCESS. It verified the 3,800-row / 10-file historical source ZIP and SHA, but `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `forecasts_created=0`, zero paid calls and zero writes. No newer Original Forward scheduled run appeared in the current main schedule-run list as of 2026-12-26 12:00 UTC.
+- Both 2026-12-26 current-form workflows ran on main while root hold #1119 remained unmerged. The source artifact is public because the repository is public; metadata only was inspected. The root hold gates future source capture and artifact uploads but does not remove existing artifacts. Owner review of artifacts #17911081126 and #17910409114 is separate; no deletion was performed.
+
+### Fresh pre-match-only Supabase aggregate
+
+A read-only aggregate queried only `public.odds_snapshots`; no prices, score/result tables or protected outcomes were selected. It returned 3,966 rows across 327 events, 3,915 rows with `snapshot_time_utc < commence_time_utc`, zero future events with strict pre-match rows, zero strict rows in the last seven days, and latest strict capture 2026-10-13 14:48:53 UTC. The table still lacks per-bookmaker source identity and source SHA, so it cannot reconstruct Bet365 → Pinnacle → Avg.
+
+Supabase security advisor still reports RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. `public.odds_snapshots` has RLS enabled. No DDL or policy changes were made; do not enable RLS without designing the intended policies.
+
+### Root hold and provider constraints
+
+- [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-Draft and mergeable at exact HEAD `2ad94f559a4e43a65379d9857d7c625e6908bf6f`, base main above. Its eight PR checks and one push check are still the 2026-12-06 runs; they are exact to that unchanged head but not fresh. Its own description requires a fresh exact-head push/PR validation before manual merge. HUMAN-MERGE only; no merge or schedule change.
+- Current StrikerAPI usage-rights documentation says free-plan storage, research, backtesting, own-model training and derived commercial outputs are allowed; raw/bulk feed, file, dataset or API redistribution is prohibited. It says it does not publish a source list per dataset and does not keep per-record revision history. The strict odds cut remains `minutes_before_scheduled_start > 0`; `is_pregame` alone is not sufficient. The endpoint page and OpenAPI schema still disagree on the `at_time.prices` container; the canonical wire shape and price convention remain unconfirmed. No StrikerAPI request or credit spend occurred.
+
+### Safety state
+
+- Original candidate SHA and 19-feature/weight contract unchanged; `active_lambda=0`, `shadow_lambda=1` research-only.
+- No production `.pkl` changes, no Supabase writes/DDL, no paid The Odds API calls, no target-outcome reads/scoring, no model inference, no betting, no promotion, no main change, no cron or other-agent changes.
+- The 160 current-season source rows are lagged feature inputs, not 160 eligible prospective forecasts and not evaluation-gate events. The 30-primary-completed-forecast gate remains closed.
