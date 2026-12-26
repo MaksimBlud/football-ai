@@ -91,6 +91,29 @@ def _finite_number(value: Any, label: str) -> float:
         raise AtTimeQuoteError(f"{label} must be a finite number")
     return number
 
+def _validate_prices_payload(value: Any, label: str) -> tuple[str | dict[str, Any], str]:
+    """Preserve either currently published prices shape without interpreting odds.
+
+    The rendered endpoint page says string while the OpenAPI 3.1 response schema
+    says object<string, number|null>. The exact REST response bytes are retained
+    separately; this projection accepts either documented container and never
+    converts prices to decimal odds, probabilities, or a market anchor.
+    """
+    if isinstance(value, str):
+        return _text(value, label), "string"
+    if isinstance(value, dict):
+        if not value:
+            raise AtTimeQuoteError(f"{label} object must not be empty")
+        preserved: dict[str, Any] = {}
+        for key, price in value.items():
+            if not isinstance(key, str) or not key.strip():
+                raise AtTimeQuoteError(f"{label} object keys must be non-empty strings")
+            if price is not None:
+                _finite_number(price, f"{label}.{key}")
+            preserved[key] = price
+        return preserved, "object"
+    raise AtTimeQuoteError(f"{label} must match a documented string or object payload")
+
 
 def _validate_fixture_identity_binding(
     binding: Mapping[str, Any] | None,
@@ -327,7 +350,10 @@ def validate_strikerapi_at_time_market_quote(
         at_time = book.get("at_time")
         if not isinstance(at_time, dict):
             raise AtTimeQuoteError(f"{label}.at_time is missing")
-        allowed_at_time_keys = {"captured_at", "minutes_before_time", "line", "prices"}
+        allowed_at_time_keys = {
+            "captured_at", "minutes_before_time", "is_pregame",
+            "minutes_before_start", "line", "prices",
+        }
         if set(at_time) - allowed_at_time_keys:
             raise AtTimeQuoteError(f"{label}.at_time contains unexpected fields")
         captured_at = _utc(at_time.get("captured_at"), f"{label}.at_time.captured_at")
@@ -335,6 +361,29 @@ def validate_strikerapi_at_time_market_quote(
             raise AtTimeQuoteError(f"{label}.at_time capture is after the requested time")
         if captured_at >= kickoff:
             raise AtTimeQuoteError(f"{label}.at_time capture is not pre-kickoff")
+        # Strict eligibility is derived from captured_at < the independently
+        # witnessed scheduled_start. Provider is_pregame alone is looser and
+        # may remain true after the scheduled kickoff.
+        provider_is_pregame = at_time.get("is_pregame")
+        if provider_is_pregame is not None and type(provider_is_pregame) is not bool:
+            raise AtTimeQuoteError(f"{label}.at_time.is_pregame must be boolean or null")
+        if provider_is_pregame is False:
+            raise AtTimeQuoteError(f"{label}.at_time is not pre-game by provider status")
+        provider_minutes_before_start = at_time.get("minutes_before_start")
+        if provider_minutes_before_start is not None:
+            provider_minutes_before_start = _finite_number(
+                provider_minutes_before_start,
+                f"{label}.at_time.minutes_before_start",
+            )
+            if provider_minutes_before_start <= 0:
+                raise AtTimeQuoteError(
+                    f"{label}.at_time is not before the provider-adjusted start"
+                )
+        minutes_before_scheduled_start = (
+            kickoff - captured_at
+        ).total_seconds() / 60.0
+        if minutes_before_scheduled_start <= 0:
+            raise AtTimeQuoteError(f"{label}.at_time is not strictly before scheduled kickoff")
         if source_captured >= captured_at:
             raise AtTimeQuoteError(
                 f"{label}.at_time capture does not postdate the verified source archive"
@@ -348,12 +397,21 @@ def validate_strikerapi_at_time_market_quote(
         line = at_time.get("line")
         if line is not None:
             raise AtTimeQuoteError("moneyline at_time line must be null")
-        prices = _text(at_time.get("prices"), f"{label}.at_time.prices")
+        prices, prices_payload_type = _validate_prices_payload(
+            at_time.get("prices"), f"{label}.at_time.prices"
+        )
         books_out.append(
             {
                 "bookmaker": bookmaker,
                 "captured_at_utc": captured_at.isoformat(),
                 "minutes_before_requested_time": round(minutes_before, 1),
+                "minutes_before_scheduled_start": round(minutes_before_scheduled_start, 1),
+                "provider_is_pregame": provider_is_pregame,
+                "provider_minutes_before_start": (
+                    None if provider_minutes_before_start is None
+                    else round(provider_minutes_before_start, 1)
+                ),
+                "prices_payload_type": prices_payload_type,
                 "prices_raw": prices,
             }
         )
