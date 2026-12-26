@@ -70,8 +70,8 @@ def test_current_repository_manifest_keeps_frozen_inference_closed():
     manifest = json.loads(DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
     assert manifest["policy_page_updated_date"] == "2026-12-24"
     assert manifest["policy_checked_at_utc"] == "2026-12-24T22:52:25Z"
-    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-21"
-    assert manifest["fair_use_policy_checked_at_utc"] == "2026-12-26T14:16:14Z"
+    assert manifest["fair_use_policy_page_updated_date"] == "2026-12-24"
+    assert manifest["fair_use_policy_checked_at_utc"] == "2026-12-26T19:54:09Z"
     assert manifest["policy_evidence_file"].endswith("football_data_data_page_20261224.md")
     assert manifest["fair_use_policy_evidence_file"].endswith("football_data_contact_fair_use_20261226.md")
     assert manifest["research_source_capture_permitted"] is False
