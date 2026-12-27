@@ -85,7 +85,8 @@ The offline tests use synthetic scheduled fixtures only. They cover:
 - exact fixture identity;
 - duplicate provider rejection;
 - missing, non-finite, zero or incomplete prices;
-- American-to-decimal conversion;
+- American-to-decimal conversion, with non-American magnitudes below 100 rejected;
+- explicit `league=seriea` scope on single-game requests as well as date batches;
 - redaction of raw prices from the public witness;
 - refusal to read result, score or outcome fields;
 - raw response/source archive SHA binding to the canonical get_odds manifest;
@@ -180,3 +181,16 @@ Official references:
 - [get_schedule](https://strikerapi.com/docs/get-schedule)
 - [get_game](https://strikerapi.com/docs/get-game)
 - [get_team_stats](https://strikerapi.com/docs/get-team-stats)
+
+
+## Exact market-input scope hardening — 2026-12-27
+
+A single-game `get_odds` request must now explicitly include `league: "seriea"`; a bare `game_id` or another league value is rejected. This keeps the original Serie A candidate's quote parser from accepting a cross-league request shape. The exact request bytes remain SHA-bound by the private manifest.
+
+The official endpoint guide demonstrates American moneyline values and the American implied-probability conversion. The private converter now rejects absolute price magnitudes below 100, which are not valid standard American moneyline prices, rather than converting malformed decimal-like values into extreme implied prices. It still does not calculate probabilities or create a market anchor.
+
+References checked 2026-12-27:
+- https://strikerapi.com/docs/get-odds
+- https://strikerapi.com/guides/soccer-three-way-odds-to-probabilities-python
+
+No live provider request, key use, credit spend, Supabase operation, inference, target-outcome read, production change or merge occurred.
