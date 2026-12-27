@@ -161,6 +161,13 @@ def _number(value: Any, label: str) -> float:
     return number
 
 
+def _nonnegative_integer(value: Any, label: str) -> int:
+    number = _number(value, label)
+    if number < 0 or not number.is_integer():
+        raise QuoteRejected(f"{label} must be a non-negative integer")
+    return int(number)
+
+
 def american_to_decimal(value: Any) -> float:
     """Convert one American price to decimal odds; no probability is calculated."""
     american = _number(value, "American odds")
@@ -408,6 +415,7 @@ def _parse_strikerapi_get_odds_response_mapping(
             raise QuoteRejected("date-batch response exceeds the documented 40-game page limit")
         matching: list[Mapping[str, Any]] = []
         seen_ids: set[str] = set()
+        total_book_rows = 0
         for index, candidate_game in enumerate(games):
             if not isinstance(candidate_game, Mapping):
                 raise QuoteRejected(f"game row {index} must be a mapping")
@@ -417,8 +425,22 @@ def _parse_strikerapi_get_odds_response_mapping(
             seen_ids.add(candidate_id)
             if candidate_game.get("status") != "scheduled":
                 raise QuoteRejected("date-batch response contains a non-scheduled fixture")
+            candidate_books = candidate_game.get("books")
+            if not isinstance(candidate_books, list):
+                raise QuoteRejected(
+                    f"game row {index} books must be a list for complete date-batch validation"
+                )
+            total_book_rows += len(candidate_books)
             if candidate_id == expected_id:
                 matching.append(candidate_game)
+        if "count" not in data or "book_rows" not in data:
+            raise QuoteRejected("date-batch response lacks required count/book_rows completeness metadata")
+        reported_count = _nonnegative_integer(data.get("count"), "date-batch count")
+        reported_book_rows = _nonnegative_integer(data.get("book_rows"), "date-batch book_rows")
+        if reported_count != reported_book_rows:
+            raise QuoteRejected("date-batch count and book_rows must agree")
+        if reported_count != total_book_rows:
+            raise QuoteRejected("date-batch book-row count does not match the returned games[].books arrays")
         if len(matching) != 1:
             raise QuoteRejected("date-batch response must contain the witnessed game exactly once")
         game = matching[0]

@@ -211,3 +211,14 @@ Official contract: [StrikerAPI get_odds OpenAPI](https://mcp.strikerapi.com/open
 ### Completeness follow-up — 2026-12-27
 
 The OpenAPI response schema exposes `game_count` but does not mark it required. For a future-only date batch, absence of that count leaves no independent way to compare the returned page against the number of matches represented by the response. The parser now requires an integer `game_count` equal to `len(games)`; otherwise it rejects the batch before reading any non-target field beyond fixture ID/status. The `next_offset` field remains optional in the schema: if present it must be null, while a non-null value rejects the page. A new offline regression pins the missing-`game_count` denial. No live request, credits, Supabase operation, outcome read, inference, or model change.
+
+
+## 2026-12-27 — validate date-batch sportsbook-row completeness
+
+The current official `get_odds` endpoint documentation defines `count` as the number of sportsbook line rows across the returned matches, says `book_rows` is the same count, and defines `game_count` as the number of matches. The parser previously checked `game_count` and `next_offset`, but did not reconcile the reported sportsbook-row counts with the `books[]` arrays. A syntactically valid but truncated/omitted `books[]` list could therefore pass the batch completeness gate and make the Bet365-before-Pinnacle source-priority selection depend on an incomplete page.
+
+The date-batch path now requires non-negative integer-valued `count` and `book_rows`, requires them to agree, requires every scheduled game row to expose a `books[]` list, and checks that the reported count equals the sum of those list lengths. For non-target fixtures it reads only the `books` list length, fixture ID and scheduled status; it does not inspect any bookmaker values, score, result or outcome fields. The single-game path is unchanged. Regression tests cover missing metadata, mismatched counts, truncated arrays, and a valid batch whose non-target rows contribute to the total without reading their outcome fields.
+
+This is offline response-integrity hardening only. No provider request, API key, credit spend, Supabase operation, source/quote capture, target-outcome read, inference, production artifact change or main update occurred.
+
+Official contract checked 2026-12-27: [StrikerAPI get_odds](https://strikerapi.com/docs/get-odds) and [OpenAPI 3.1](https://mcp.strikerapi.com/openapi.json).
