@@ -192,3 +192,26 @@ def test_v2_code_does_not_reference_production_pickle_paths():
     assert "football_model_xgboost_elo.pkl" not in text
     assert "joblib.dump" not in text
     assert "--production" not in text
+
+
+def test_durable_candidate_matches_exact_frozen_19_feature_contract():
+    candidate = json.loads(
+        (ROOT / "research/models/market_anchor_v2_serie_a_frozen_candidate.json").read_text()
+    )
+
+    # Validate the persisted research artifact against the live original V2 recipe,
+    # including the exact ordered feature list, 20x2 weights, medians and scaler.
+    v2.validate_candidate_artifact(candidate)
+
+    assert candidate["artifact_sha256"] == (
+        "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6"
+    )
+    assert candidate["training_fingerprint_sha256"] == (
+        "f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098"
+    )
+    assert candidate["training_rows"] == 3799
+    assert candidate["features"] == list(v2.FEATURE_SETS[v2.FEATURE_VARIANT])
+    assert len(candidate["features"]) == 19
+    assert candidate["active_lambda"] == 0.0
+    assert candidate["shadow_residual_lambda"] == 1.0
+    assert candidate["stability_gate_passed"] is False
