@@ -146,3 +146,10 @@ The same provider page says `captured_at` is the actual line capture time; openi
 Football-Data's current fair-use policy remains limited to personal betting/academic research with manual or light automation no more than twice weekly, and explicitly excludes AI data-training projects using automated bots/scrapers. The existing daily Football-Data workflow therefore remains behind the unmerged default-deny root hold; no new automated Football-Data capture is authorized by this report.
 
 Sources checked 2026-12-27: [StrikerAPI usage rights](https://strikerapi.com/docs/usage-rights), [StrikerAPI timing and rights](https://strikerapi.com/docs/timing-and-rights), [StrikerAPI coverage/pricing](https://strikerapi.com/), [Football-Data fair-use policy](https://football-data.co.uk/contact.php).
+
+
+## 2026-12-27 safety correction — free-plan cap and unknown prior usage
+
+All offline source and quote budget entrypoints now reject a caller-supplied monthly allowance above the documented 500-credit Free plan. A larger allowance would silently plan against paid credits, which is not permitted for this V2 recovery task. Lower test/planning caps remain supported.
+
+Budget outputs explicitly state that prior account-wide StrikerAPI usage is not included, the actual remaining balance is not verified, a provider-dashboard quota preflight is required, and no provider calls are authorized. Any `remaining_credits` field is nominal headroom before prior account usage, not proof of available credits. No API call or credit was spent.
