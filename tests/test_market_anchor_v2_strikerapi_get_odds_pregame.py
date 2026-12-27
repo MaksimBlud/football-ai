@@ -641,6 +641,28 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
                         expected_kickoff_utc=kickoff,
                     )
 
+    def test_batch_rejects_missing_game_count_completeness_metadata(self):
+        kickoff = "2026-12-27T12:00:00Z"
+        target = self.response(
+            books=[self.book(
+                captured_at="2026-12-26T10:06:00Z",
+                minutes_before_scheduled_start=1554.0,
+            )],
+            game_overrides={"starts_at": kickoff},
+        )["data"]["games"][0]
+        request = self.canonical({
+            "date": "2026-12-27",
+            "end_date": "2027-01-02",
+            "league": "seriea",
+            "limit": 40,
+        })
+        with self.assertRaisesRegex(QuoteRejected, "lacks required game_count"):
+            self.parse(
+                {"data": {"games": [target], "next_offset": None}},
+                request_body_override=request,
+                expected_kickoff_utc=kickoff,
+            )
+
     def test_batch_rejects_duplicate_game_ids(self):
         kickoff = "2026-12-27T12:00:00Z"
         target = self.response(
