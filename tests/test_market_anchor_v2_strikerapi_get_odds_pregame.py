@@ -838,5 +838,26 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
                 ):
                     self.parse(source_bundle_attestation=attestation)
 
+
+    def test_witness_comment_ids_must_be_positive_numeric_ids(self):
+        _, _, _, _, base_attestation = self.build_bundle(self.response())
+        for field in (
+            "source_witness_comment_id",
+            "schedule_witness_comment_id",
+            "quote_witness_comment_id",
+        ):
+            for invalid in ("not-a-number", "-1", "0", True):
+                with self.subTest(field=field, invalid=invalid):
+                    attestation = dict(base_attestation)
+                    proof = dict(attestation["source_schedule_quote_order"])
+                    attestation[field] = invalid
+                    proof[field] = invalid
+                    attestation["source_schedule_quote_order"] = proof
+                    with self.assertRaisesRegex(
+                        QuoteRejected,
+                        f"{field} must be a positive numeric ID",
+                    ):
+                        self.parse(source_bundle_attestation=attestation)
+
 if __name__ == "__main__":
     unittest.main()
