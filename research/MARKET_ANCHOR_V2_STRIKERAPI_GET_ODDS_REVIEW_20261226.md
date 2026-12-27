@@ -194,3 +194,13 @@ References checked 2026-12-27:
 - https://strikerapi.com/guides/soccer-three-way-odds-to-probabilities-python
 
 No live provider request, key use, credit spend, Supabase operation, inference, target-outcome read, production change or merge occurred.
+
+## 2026-12-27 — reject incomplete get_odds date-batch pages
+
+The current official OpenAPI contract for `POST /v1/get_odds` documents date batches as up to 40 matches per page, with `offset` for further pages; the response exposes `game_count` and `next_offset`. The parser previously limited the returned `games[]` array to 40 and rejected non-first-page requests, but did not reject a first-page response whose `next_offset` showed that more rows remained. A target present on that partial page could therefore be accepted while the request was incorrectly treated as a complete date batch.
+
+The parser now fails closed for date-batch responses when `next_offset` is non-null. If `game_count` is present, it must be an integer exactly equal to the returned `games[]` length. Missing optional `game_count` remains accepted; single-game requests are unchanged. Regression tests cover a target present on a paginated first page, inconsistent counts, non-integer counts, and a valid complete page. The non-target outcome-guard test still confirms that only fixture IDs and scheduled status are read for other rows.
+
+This is pagination-integrity validation only. It does not read scores, results, outcome fields, prices beyond the selected target quote, or settlement; it does not create a market anchor or run inference. No provider request, API key, credit spend, Supabase operation, source/quote capture, target-outcome read, production artifact change, main update or merge occurred.
+
+Official contract: [StrikerAPI get_odds OpenAPI](https://mcp.strikerapi.com/openapi.json), checked 2026-12-27.
