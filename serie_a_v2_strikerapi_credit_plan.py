@@ -297,6 +297,8 @@ def plan_feature_window_calls(
     ):
         if type(value) is not int or value <= 0:
             raise ValueError(f"{name} must be a positive integer")
+    if monthly_credit_allowance > FREE_MONTHLY_CREDITS:
+        raise ValueError("monthly_credit_allowance cannot exceed the 500-credit Free plan; paid-credit planning is forbidden")
     if list_games_page_size > LIST_GAMES_MAX_PAGE_SIZE:
         raise ValueError(f"list_games_page_size cannot exceed {LIST_GAMES_MAX_PAGE_SIZE}")
     normalized_catalog_counts: dict[str, int] | None = None
@@ -564,6 +566,8 @@ def plan_full_capture_budget(
     source_total = source_plan.get("total_credits")
     if type(allowance) is not int or allowance <= 0:
         raise ValueError("source plan monthly_credit_allowance must be a positive integer")
+    if allowance > FREE_MONTHLY_CREDITS:
+        raise ValueError("source plan monthly_credit_allowance cannot exceed the 500-credit Free plan; paid-credit planning is forbidden")
     if type(source_total) is not int or source_total < 0:
         raise ValueError("source plan total_credits must be a non-negative integer")
     if target_quote_count and allowance < get_line_movement_credits:
@@ -634,6 +638,7 @@ def plan_full_capture_budget(
             **batch,
             "total_credits": total,
             "remaining_credits": allowance - total,
+            "remaining_credits_is_nominal_only": True,
         })
 
     quote_credits = target_quote_count * get_line_movement_credits
@@ -647,6 +652,10 @@ def plan_full_capture_budget(
         "get_line_movement_credits": quote_credits,
         "total_credits": source_total + quote_credits,
         "monthly_credit_allowance": allowance,
+        "prior_account_usage_included": False,
+        "actual_remaining_credit_balance_verified": False,
+        "provider_quota_preflight_required": True,
+        "provider_calls_authorized": False,
         "monthly_batches": combined_batches,
         "months_needed": total_months,
         "quote_capture_starts_after_source_month": len(source_batches),
@@ -872,6 +881,8 @@ def plan_full_capture_budget_with_get_odds(
     source_total = source_plan.get("total_credits")
     if type(allowance) is not int or allowance <= 0:
         raise ValueError("source plan monthly_credit_allowance must be a positive integer")
+    if allowance > FREE_MONTHLY_CREDITS:
+        raise ValueError("source plan monthly_credit_allowance cannot exceed the 500-credit Free plan; paid-credit planning is forbidden")
     if type(source_total) is not int or source_total < 0:
         raise ValueError("source plan total_credits must be a non-negative integer")
     if schedule_discovery_pages and allowance < LIST_GAMES_CREDITS:
@@ -1036,6 +1047,7 @@ def plan_full_capture_budget_with_get_odds(
             **batch,
             "total_credits": total,
             "remaining_credits": allowance - total,
+            "remaining_credits_is_nominal_only": True,
         })
 
     total_months = len(combined_batches)
@@ -1053,6 +1065,10 @@ def plan_full_capture_budget_with_get_odds(
         "get_odds_quote_credits": quote_credits,
         "total_credits": source_total + schedule_discovery_credits + quote_credits,
         "monthly_credit_allowance": allowance,
+        "prior_account_usage_included": False,
+        "actual_remaining_credit_balance_verified": False,
+        "provider_quota_preflight_required": True,
+        "provider_calls_authorized": False,
         "monthly_batches": combined_batches,
         "months_needed": total_months,
         "source_capture_completes_before_schedule_and_quote_capture": True,
