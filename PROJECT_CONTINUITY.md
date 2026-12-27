@@ -9881,3 +9881,40 @@ Football-Data's policy page checked 2026-12-27 still limits free CSV use to pers
 Original `MARKET_ANCHOR_1X2_V2` candidate remains unchanged: artifact SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 frozen features, original weights, `active_lambda=0`, `shadow_lambda=1`, stability gate failed, automatic promotion false. No new prospective quote or shadow inference exists. The independent 30-primary-event evaluation cohort remains 0/30; Brier/LogLoss versus the market are not available. Do not claim V2 superiority.
 
 No main change, merge, production `.pkl` modification, frozen contract/weight/lambda change, Supabase write/DDL, paid Odds API call, StrikerAPI call/credit spend, cron change, training/refit, promotion, bet, or protected prospective outcome read occurred in this run.
+
+
+## 2026-12-27 15:07 UTC — follow-up on free-credit cap and original-forward scheduling
+
+### Exact-head update to PR #1241
+
+[PR #1241](https://github.com/MaksimBlud/football-ai/pull/1241) now has exact HEAD `a41e0fd3758a845d72cf747122eed67101f5de19`, still Draft/open and based on main `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+
+Beyond the target-date/request-clock binding recorded above, the offline planners now fail closed if any source or quote budget entrypoint is asked to use a monthly allowance above the documented 500-credit Free plan. Lower caps remain supported. Output explicitly marks remaining credits as nominal only, prior account-wide usage as not included, actual balance as unverified, provider-dashboard preflight as required, and provider calls as unauthorized. This prevents a caller from raising the planner allowance to a paid tier or treating nominal headroom as an actual available balance.
+
+- [Exact-head offline workflow #52127444729](https://github.com/MaksimBlud/football-ai/actions/runs/52127444729): SUCCESS, 59 tests PASS, exact checkout SHA verified, frozen source Git blobs verified, frozen candidate and production `.pkl` unchanged.
+- Exact-head repository PR validation: 7/7 SUCCESS on `a41e0fd3758a845d72cf747122eed67101f5de19`.
+- No StrikerAPI call, credit spend, Supabase operation, outcome read, model inference, training, promotion, or main change.
+
+### Original Forward and Current-Form workflow audit
+
+Fresh main workflow files were read directly:
+
+- `.github/workflows/serie-a-v2-forward-preview.yml` is active and contains schedule `8 8 * * *`, plus `workflow_dispatch` and a `workflow_run` trigger restricted to a successful main `Serie A Odds Snapshots` workflow_dispatch. The workflow has job-level `SUPABASE_URL` and `SUPABASE_KEY` secrets. It does not subscribe to the Current-Form Source Capture workflow.
+- No Original Forward scheduled run for 2026-12-27 appears in the latest 100 main scheduled Actions runs. The latest previously identified Original Forward run remains #51963701775 from 2026-12-26 14:50 UTC; it produced zero quotes and zero V2 diagnostic previews. Do not infer a 2026-12-27 Original Forward run from Current-Form success.
+- The main `serie_a_v2_forward_capture.py` still calls `fetch_saved_upcoming_serie_a_quotes` before `discover_archives`, so source-before-quote is still violated in main. #1188 remains the unmerged stacked fix.
+- Main `serie_a_v2_current_form_source_capture.py` still parses the full current-season CSV with `pd.read_csv` before filtering by date and result. The outcome-blind prior-day parser exists in #1191, but that PR remains Draft/stacked. The current-form source artifact was not opened in this run.
+- Current-Form Source Capture #52106400419 and Forward Preview #52106516608 succeeded on 2026-12-27, but the forward output still had zero quotes and zero shadow captures. Its `target_outcomes_read=false` and `target_outcomes_scored=false` attest only that target evaluation outcomes were not read/scored; they do not prove the main CSV parser is outcome-blind.
+
+### Root-hold reconciliation and manual action
+
+#1119 (HEAD `8473282a7d35c2058c526e2fce02b54a19c39ffe`) and #1130 (HEAD `ba572ac97708513fd0aadd67d379635975206520`) both target the same main SHA and each has 8/8 exact-head PR workflows SUCCESS. They overlap on the Original Forward and Current-Form live-access workflows. #1119 includes additional recovery/frozen-shadow workflow protection; #1130 adds a dedicated access-hold validation workflow. They must not both be merged blindly; reconcile overlapping edits first. HUMAN-MERGE remains mandatory. Neither was merged.
+
+### Supabase pre-match check
+
+The latest read-only scalar query (2026-12-27 14:50 UTC) over only future rows in `public.odds_snapshots` returned:
+- future snapshot rows: 0;
+- unique future events: 0;
+- strictly pre-kickoff future rows: 0;
+- newest future snapshot and earliest future kickoff: null.
+
+No odds prices, result fields, target outcomes, or non-pre-match records were selected. A real V2 quote/inference run remains blocked by absence of future pre-match market rows.
