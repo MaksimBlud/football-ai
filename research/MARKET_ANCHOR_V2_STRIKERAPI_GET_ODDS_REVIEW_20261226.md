@@ -211,3 +211,19 @@ Official contract: [StrikerAPI get_odds OpenAPI](https://mcp.strikerapi.com/open
 ### Completeness follow-up — 2026-12-27
 
 The OpenAPI response schema exposes `game_count` but does not mark it required. For a future-only date batch, absence of that count leaves no independent way to compare the returned page against the number of matches represented by the response. The parser now requires an integer `game_count` equal to `len(games)`; otherwise it rejects the batch before reading any non-target field beyond fixture ID/status. The `next_offset` field remains optional in the schema: if present it must be null, while a non-null value rejects the page. A new offline regression pins the missing-`game_count` denial. No live request, credits, Supabase operation, outcome read, inference, or model change.
+
+
+## 2026-12-27 — validate date-batch row-count metadata without assuming example-array completeness
+
+The current official `get_odds` OpenAPI description defines `count` as the number of sportsbook line rows across the returned matches and says `book_rows` is the same number. It separately defines `game_count` as the number of matches. The documentation's own example reports `count=16` and `book_rows=16`, while the rendered example shows only two `books[]` objects. Therefore the example does not support an assertion that the reported total must equal the number of visible `books[]` objects; the rendered example may be abbreviated. The parser must not reject the provider's own documented response shape by assuming that equality.
+
+The date-batch path now requires `count` and `book_rows` to be present, non-negative integer-valued metadata and requires the two reported totals to agree. Existing `game_count == len(games)` and `next_offset is null` checks remain the actual match-page completeness guards. The parser deliberately does not compare the provider's row total with the length of the rendered example arrays and does not inspect non-target bookmaker values or any score/result/outcome fields. The single-game path is unchanged. Regression tests cover missing metadata, mismatched/non-integer/negative counts, and acceptance of the documented pattern where the provider's row total exceeds the visible example array length.
+
+This is offline response-integrity hardening only. It validates metadata consistency but does not claim independent proof that every bookmaker row is present. No provider request, API key, credit spend, Supabase operation, source/quote capture, target-outcome read, inference, production artifact change or main update occurred.
+
+Official contract checked 2026-12-27: [StrikerAPI get_odds](https://strikerapi.com/docs/get-odds) and [OpenAPI 3.1](https://mcp.strikerapi.com/openapi.json).
+
+
+### OpenAPI numeric game_count compatibility — 2026-12-27
+
+The same OpenAPI response schema types `game_count` as JSON `number`, not `integer`. The parser previously required a Python `int` and rejected an integral numeric representation such as `1.0`, even though the value is a valid whole-match count under the published schema. The date-batch path now uses the same non-negative integer-valued number validator for `game_count`, `count` and `book_rows`: integral numeric values are accepted; booleans, negative values, fractional numbers and strings are rejected. The parsed count must still equal `len(games)`. A regression pins acceptance of `game_count=1.0` and rejection of malformed values. This does not relax pagination, fixture, source-witness, pre-kickoff or outcome-blind checks.

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "research/v2-strikerapi-get-odds-pregame-parser-20261226-run11"
+      - "research/v2-get-odds-book-row-completeness-20261227-run11"
     paths:
       - "research/market_anchor_v2_strikerapi_get_odds_pregame.py"
       - "tests/test_market_anchor_v2_strikerapi_get_odds_pregame.py"

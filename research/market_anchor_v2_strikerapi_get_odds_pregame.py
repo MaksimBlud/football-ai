@@ -161,6 +161,13 @@ def _number(value: Any, label: str) -> float:
     return number
 
 
+def _nonnegative_integer(value: Any, label: str) -> int:
+    number = _number(value, label)
+    if number < 0 or not number.is_integer():
+        raise QuoteRejected(f"{label} must be a non-negative integer")
+    return int(number)
+
+
 def american_to_decimal(value: Any) -> float:
     """Convert one American price to decimal odds; no probability is calculated."""
     american = _number(value, "American odds")
@@ -396,13 +403,14 @@ def _parse_strikerapi_get_odds_response_mapping(
     if not isinstance(games, list) or not games:
         raise QuoteRejected("games must be a non-empty list")
     expected_id = _text(expected_game_id, "expected_game_id")
+    reported_count: int | None = None
     if allow_batch:
         if data.get("next_offset") is not None:
             raise QuoteRejected("date-batch response is incomplete; next_offset must be null")
         if "game_count" not in data:
             raise QuoteRejected("date-batch response lacks required game_count completeness metadata")
-        game_count = data.get("game_count")
-        if type(game_count) is not int or game_count != len(games):
+        game_count = _nonnegative_integer(data.get("game_count"), "date-batch game_count")
+        if game_count != len(games):
             raise QuoteRejected("date-batch game_count must equal the returned game page length")
         if len(games) > 40:
             raise QuoteRejected("date-batch response exceeds the documented 40-game page limit")
@@ -419,6 +427,12 @@ def _parse_strikerapi_get_odds_response_mapping(
                 raise QuoteRejected("date-batch response contains a non-scheduled fixture")
             if candidate_id == expected_id:
                 matching.append(candidate_game)
+        if "count" not in data or "book_rows" not in data:
+            raise QuoteRejected("date-batch response lacks required count/book_rows completeness metadata")
+        reported_count = _nonnegative_integer(data.get("count"), "date-batch count")
+        reported_book_rows = _nonnegative_integer(data.get("book_rows"), "date-batch book_rows")
+        if reported_count != reported_book_rows:
+            raise QuoteRejected("date-batch count and book_rows must agree")
         if len(matching) != 1:
             raise QuoteRejected("date-batch response must contain the witnessed game exactly once")
         game = matching[0]
@@ -462,6 +476,8 @@ def _parse_strikerapi_get_odds_response_mapping(
     books = game.get("books")
     if not isinstance(books, list):
         raise QuoteRejected("books must be a list")
+    if allow_batch and reported_count is not None and reported_count < len(books):
+        raise QuoteRejected("date-batch count cannot be smaller than visible target book rows")
 
     seen: set[str] = set()
     candidates: dict[str, dict[str, Any]] = {}
