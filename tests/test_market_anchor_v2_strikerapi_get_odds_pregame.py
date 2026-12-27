@@ -548,7 +548,7 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
             "limit": 40,
         })
         result = self.parse(
-            {"data": {"games": [other, target]}},
+            {"data": {"games": [other, target], "game_count": 2, "next_offset": None}},
             request_body_override=request,
             expected_kickoff_utc=kickoff,
         )
@@ -680,7 +680,7 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
         })
         with self.assertRaisesRegex(QuoteRejected, "duplicate game IDs"):
             self.parse(
-                {"data": {"games": [target, target]}},
+                {"data": {"games": [target, target], "game_count": 2, "next_offset": None}},
                 request_body_override=request,
                 expected_kickoff_utc=kickoff,
             )
@@ -694,7 +694,7 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
         })
         with self.assertRaisesRegex(QuoteRejected, "witnessed game"):
             self.parse(
-                {"data": {"games": [{"game_id": "g2", "status": "scheduled"}]}},
+                {"data": {"games": [{"game_id": "g2", "status": "scheduled"}], "game_count": 1, "next_offset": None}},
                 request_body_override=request,
                 expected_kickoff_utc="2026-12-27T12:00:00Z",
             )
@@ -709,7 +709,7 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
         })
         with self.assertRaisesRegex(QuoteRejected, "40-game page limit"):
             self.parse(
-                {"data": {"games": games}},
+                {"data": {"games": games, "game_count": len(games), "next_offset": None}},
                 request_body_override=request,
                 expected_kickoff_utc="2026-12-27T12:00:00Z",
             )
