@@ -814,5 +814,29 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
                 manifest_overrides={"response_received_at_utc": "2026-12-26T10:11:00Z"}
             )
 
+
+    def test_quote_witness_target_fixture_identity_must_match_expected_fixture(self):
+        _, _, _, _, base_attestation = self.build_bundle(self.response())
+        for field, wrong_value in (
+            ("game_id", "another-game"),
+            ("home_team_id", "another-home"),
+            ("away_team_id", "another-away"),
+        ):
+            with self.subTest(field=field):
+                attestation = dict(base_attestation)
+                payload = dict(attestation["quote_witness_payload"])
+                target_fixture = dict(payload["target_fixture"])
+                target_fixture[field] = wrong_value
+                payload["target_fixture"] = target_fixture
+                attestation["quote_witness_payload"] = payload
+                # Recompute the digest so the test reaches the fixture-binding
+                # check rather than failing earlier on a stale witness hash.
+                attestation["quote_witness_payload_sha256"] = self.sha(self.canonical(payload))
+                with self.assertRaisesRegex(
+                    QuoteRejected,
+                    "quote witness target fixture differs from the expected game/team identity",
+                ):
+                    self.parse(source_bundle_attestation=attestation)
+
 if __name__ == "__main__":
     unittest.main()
