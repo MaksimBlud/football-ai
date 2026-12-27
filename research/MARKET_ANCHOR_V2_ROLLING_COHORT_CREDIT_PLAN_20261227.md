@@ -47,3 +47,14 @@ Added offline regressions for a mismatched single-game date, quote-clock mismatc
 The rolling cohort combiner now rejects `monthly_credit_allowance > 500`; the underlying per-window source and combined source/quote planners enforce the same cap. This prevents a caller from raising the planner allowance to a paid tier and receiving a misleading within-limit plan. Lower allowances remain valid.
 
 The reported `remaining_credits` is only nominal headroom before any prior account-wide StrikerAPI usage. The planner does not read the account dashboard or verify the live balance. Outputs now explicitly set `prior_account_usage_included=false`, `actual_remaining_credit_balance_verified=false`, `provider_quota_preflight_required=true`, and `provider_calls_authorized=false`. A nominal plan is not authorization to call the provider.
+
+
+## 2026-12-27 freshness alignment and dedicated CI coverage
+
+The rolling-cohort combiner now applies the same fixed 24-hour source freshness ceiling used by the private at-time source-bundle verifier. For each window, the planning input `source_capture_completed_at_utc` must precede `quote_capture_started_at_utc` by no more than 86,400 seconds. The exact 24-hour boundary is accepted; 24 hours plus one second fails closed.
+
+This is a planning check only: source and quote timestamps remain caller-supplied, `source_freshness_verified=false`, and the combiner does not replace the per-match source receipts, SHA verification, GitHub server-time witness, or owner-authored witness required by the runtime bundle.
+
+The dedicated offline CI now compiles and executes both the single-window credit planner tests and the rolling-cohort planner tests. The Research PR Validation workflow does not run these V2-specific test files, so they must be included explicitly in the dedicated workflow path filters and commands.
+
+No provider request, API key, credit spend, Supabase operation, outcome read, feature calculation, inference, training, production artifact change, main update, merge, or schedule change.

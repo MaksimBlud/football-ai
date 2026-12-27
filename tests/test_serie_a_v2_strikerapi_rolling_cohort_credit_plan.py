@@ -6,6 +6,7 @@ from datetime import date
 from serie_a_v2_strikerapi_rolling_cohort_credit_plan import (
     CohortPlanError,
     FROZEN_SOURCE_BLOBS,
+    MAX_SOURCE_AGE_SECONDS,
     plan_rolling_cohort_credit_budget,
 )
 
@@ -177,6 +178,25 @@ class RollingCohortCreditPlanTests(unittest.TestCase):
                       "2026-12-01T10:00:00Z", ids("a", 30), "2026-12-01T09:59:59Z")]
         with self.assertRaisesRegex(CohortPlanError, "quote must precede"):
             plan_rolling_cohort_credit_budget(bad)
+
+    def test_source_archive_must_be_fresh_at_quote_time(self):
+        exact_boundary = [window(
+            1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-01T10:00:00Z",
+            "2026-12-02T10:00:00Z", ids("a", 30), "2026-12-03T18:00:00Z",
+        )]
+        plan = plan_rolling_cohort_credit_budget(exact_boundary)
+        self.assertEqual(MAX_SOURCE_AGE_SECONDS, 24 * 60 * 60)
+        self.assertEqual(plan["source_freshness_limit_seconds"], MAX_SOURCE_AGE_SECONDS)
+        self.assertEqual(plan["windows"][0]["source_age_seconds_at_quote"], MAX_SOURCE_AGE_SECONDS)
+        self.assertTrue(plan["source_freshness_planned"])
+        self.assertFalse(plan["source_freshness_verified"])
+
+        stale = [window(
+            1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-01T09:59:59Z",
+            "2026-12-02T10:00:00Z", ids("a", 30), "2026-12-03T18:00:00Z",
+        )]
+        with self.assertRaisesRegex(CohortPlanError, "24-hour freshness limit"):
+            plan_rolling_cohort_credit_budget(stale)
 
     def test_target_outcome_read_or_model_inference_is_rejected(self):
         w = window(1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z",

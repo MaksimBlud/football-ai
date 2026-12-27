@@ -11,6 +11,7 @@ import re
 from typing import Any
 
 FREE_MONTHLY_CREDITS = 500
+MAX_SOURCE_AGE_SECONDS = 24 * 60 * 60
 FROZEN_SOURCE_BLOBS = {
     "feature_builder_git_blob_sha": "401b3a0893371bfa4a488ec92a4a54af2678c8f7",
     "asof_manifest_git_blob_sha": "06393c494e454149e679b2a0826c194de94ed3f5",
@@ -302,6 +303,11 @@ def plan_rolling_cohort_credit_budget(
         quote_time = _utc(window.get("quote_capture_started_at_utc"), f"{wid}.quote start")
         if source_start > source_end or source_end >= quote_time:
             raise CohortPlanError(f"{wid}: source must complete before quote capture")
+        source_age_seconds = (quote_time - source_end).total_seconds()
+        if source_age_seconds > MAX_SOURCE_AGE_SECONDS:
+            raise CohortPlanError(
+                f"{wid}: source capture exceeds the fixed 24-hour freshness limit at quote time"
+            )
         if previous_quote is not None and quote_time <= previous_quote:
             raise CohortPlanError("cohort quote windows must be strictly chronological")
         previous_quote = quote_time
@@ -357,6 +363,7 @@ def plan_rolling_cohort_credit_budget(
             "window_id": wid, "target_quote_count": len(target_ids),
             "source_credits": source_total, "source_months": source_months,
             "source_completion_month_utc": f"{source_complete_month[0]:04d}-{source_complete_month[1]:02d}",
+            "source_age_seconds_at_quote": source_age_seconds,
             "schedule_discovery_pages": pages, "schedule_discovery_credits": schedule_credits,
             "quote_credits": quote_credits, "quote_month_utc": qmonth,
         })
@@ -395,6 +402,9 @@ def plan_rolling_cohort_credit_budget(
         "months_needed": len(usage),
         "cross_window_source_cache_assumed": False,
         "source_recapture_is_conservative": True,
+        "source_freshness_limit_seconds": MAX_SOURCE_AGE_SECONDS,
+        "source_freshness_planned": True,
+        "source_freshness_verified": False,
         "source_before_quote_order_planned": True,
         "quote_capture_precedes_every_target_kickoff": True,
         "timestamps_are_planning_inputs": True,
