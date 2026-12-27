@@ -1,9 +1,6 @@
 name: Serie A Frozen V2 Shadow Tests
 
 on:
-  push:
-    branches:
-      - research/v2-original-forward-live-access-default-deny-20261207-run11
   pull_request:
     branches:
       - main
