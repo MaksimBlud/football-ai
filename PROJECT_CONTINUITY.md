@@ -9809,3 +9809,32 @@ This note supersedes any earlier wording in this document that described the cur
 - **PR #1293:** branch push [#52119430490](https://github.com/MaksimBlud/football-ai/actions/runs/52119430490) explicitly checked out exact HEAD `19fc0e6aff1980e5d5174dd73ffa3feea1d2ab1d`; 60 offline tests passed. No PR-event run was returned for its stacked base.
 
 No workflow dispatch, provider request, credit spend, Supabase write/DDL, model inference, merge, or main update was used to produce these CI checks.
+
+
+---
+
+## 2026-12-27 — exact-source validation completed for root hold; final PR state
+
+### Root hold #1119 — updated source HEAD
+
+- [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains Open, non-Draft, mergeable, directly based on main `84c9f61e0750e73d052a600b201c04a912edb5ae`. Updated exact source HEAD: `8473282a7d35c2058c526e2fce02b54a19c39ffe`.
+- The V2-specific PR workflows now explicitly checkout `github.event.pull_request.head.sha` and assert it equals `git rev-parse HEAD`:
+  - [Frozen V2 Shadow Tests #52120959431](https://github.com/MaksimBlud/football-ai/actions/runs/52120959431): SUCCESS, exact source SHA confirmed, **118 tests passed**, and no production `.pkl` changes relative to main.
+  - [Frozen Candidate Recovery #52120959452](https://github.com/MaksimBlud/football-ai/actions/runs/52120959452): SUCCESS, exact source SHA confirmed, **64 tests passed**, frozen candidate recovery checks and production `.pkl` guard passed.
+- All eight PR-event workflows on the new head completed SUCCESS. The two V2-specific checks above test the exact source head; the general repository PR validation workflows still use GitHub's synthetic merge ref. No branch-push run was returned, but the critical V2 shadow/recovery checks are now exact-source validated during the PR event.
+- This remains HUMAN-MERGE only. The root hold gates live source/quote access and source/report artifact uploads while preserving existing cron expressions. No main change or merge occurred.
+
+### Documentation PR #1225 — latest CI provenance
+
+- Updated documentation HEAD: `324101736cec4e35aa6b29744e7e1d67eec0028f`.
+- All seven PR validations completed SUCCESS. The inspected Research validation [#52120547106](https://github.com/MaksimBlud/football-ai/actions/runs/52120547106) checked out synthetic merge ref `eaef74aa6078a39d478514bc1e691145f6ac0631`, merging the documentation HEAD into main `84c9f61e0750e73d052a600b201c04a912edb5ae`. Record this as **7/7 merge-ref PR validations**, not a direct branch-push exact-head run.
+
+### Credit plan and remaining 30-event cost gap
+
+- Draft [PR #1241](https://github.com/MaksimBlud/football-ai/pull/1241) remains offline-only at HEAD `f15d180b6437859b8179af77a5a3fff84c5da758`. Its dedicated workflow [push #52055304147](https://github.com/MaksimBlud/football-ai/actions/runs/52055304147) and [PR #52055308183](https://github.com/MaksimBlud/football-ai/actions/runs/52055308183) both checked out and asserted that exact source SHA; **56 tests passed** in each.
+- Its current conservative `get_odds` planner uses at most four days per quote batch (provider refresh horizon), at most 40 scheduled matches per page, 5 credits per single-game request and 10 credits per UTC date in a batch. A synthetic 12-target/4-day example costs 40 quote credits plus 2 schedule-discovery credits; together with the 581-credit historical source plan this is 623 credits across two free periods.
+- A full 30-primary-event cohort spread across multiple rolling windows is still **not fully budgeted**: later windows need refreshed schedule/history metadata and incremental completed-game detail captures before their own quotes. The current combined planner explicitly does not claim that its one-window 623-credit example is the full 30-event cohort cost. No live request or credit spend occurred.
+
+### Evaluation status
+
+The candidate remains frozen and unchanged. The feature-input identity count remains 160 after original alias canonicalization; this is not 160 forecasts. The preregistered prospective evaluation gate remains **0/30 eligible completed forecasts**. No protected target outcome was read or scored, so no Brier/LogLoss comparison or superiority claim is available.
