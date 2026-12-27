@@ -415,7 +415,6 @@ def _parse_strikerapi_get_odds_response_mapping(
             raise QuoteRejected("date-batch response exceeds the documented 40-game page limit")
         matching: list[Mapping[str, Any]] = []
         seen_ids: set[str] = set()
-        total_book_rows = 0
         for index, candidate_game in enumerate(games):
             if not isinstance(candidate_game, Mapping):
                 raise QuoteRejected(f"game row {index} must be a mapping")
@@ -425,12 +424,6 @@ def _parse_strikerapi_get_odds_response_mapping(
             seen_ids.add(candidate_id)
             if candidate_game.get("status") != "scheduled":
                 raise QuoteRejected("date-batch response contains a non-scheduled fixture")
-            candidate_books = candidate_game.get("books")
-            if not isinstance(candidate_books, list):
-                raise QuoteRejected(
-                    f"game row {index} books must be a list for complete date-batch validation"
-                )
-            total_book_rows += len(candidate_books)
             if candidate_id == expected_id:
                 matching.append(candidate_game)
         if "count" not in data or "book_rows" not in data:
@@ -439,8 +432,6 @@ def _parse_strikerapi_get_odds_response_mapping(
         reported_book_rows = _nonnegative_integer(data.get("book_rows"), "date-batch book_rows")
         if reported_count != reported_book_rows:
             raise QuoteRejected("date-batch count and book_rows must agree")
-        if reported_count != total_book_rows:
-            raise QuoteRejected("date-batch book-row count does not match the returned games[].books arrays")
         if len(matching) != 1:
             raise QuoteRejected("date-batch response must contain the witnessed game exactly once")
         game = matching[0]
