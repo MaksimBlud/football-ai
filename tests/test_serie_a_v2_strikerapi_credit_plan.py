@@ -640,6 +640,17 @@ class FeatureWindowPlannerTests(unittest.TestCase):
                 monthly_credit_allowance=4,
             )
 
+    def test_monthly_allowance_above_free_plan_fails_closed(self):
+        history = [game("past", 1, "A", "X")]
+        target = upcoming("target", 2, "A", "B")
+        with self.assertRaisesRegex(ValueError, "cannot exceed the 500-credit Free plan"):
+            plan_feature_window_calls(
+                history,
+                [target],
+                as_of_utc=datetime(2026, 11, 2, 9, tzinfo=UTC),
+                monthly_credit_allowance=501,
+            )
+
 
 class FullCaptureBudgetTests(unittest.TestCase):
     def setUp(self):
@@ -727,6 +738,11 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.source_plan["total_credits"] = 0
         with self.assertRaisesRegex(ValueError, "one get_line_movement quote call"):
             plan_full_capture_budget(self.source_plan, 1)
+
+    def test_source_plan_allowance_above_free_plan_is_rejected(self):
+        self.source_plan["monthly_credit_allowance"] = 501
+        with self.assertRaisesRegex(ValueError, "cannot exceed the 500-credit Free plan"):
+            plan_full_capture_budget(self.source_plan, 30)
 
     def test_source_batches_must_be_consecutive(self):
         self.source_plan["monthly_batches"][1]["month_index"] = 3
@@ -903,6 +919,10 @@ class GetOddsQuotePlannerTests(unittest.TestCase):
             quote_plan,
             schedule_discovery_pages=1,
         )
+        self.assertFalse(combined["prior_account_usage_included"])
+        self.assertFalse(combined["actual_remaining_credit_balance_verified"])
+        self.assertTrue(combined["provider_quota_preflight_required"])
+        self.assertFalse(combined["provider_calls_authorized"])
         self.assertEqual(combined["source_total_credits"], 581)
         self.assertEqual(combined["schedule_discovery_credits"], 2)
         self.assertEqual(combined["get_odds_quote_credits"], 40)
@@ -944,6 +964,16 @@ class GetOddsQuotePlannerTests(unittest.TestCase):
         self.assertEqual(combined["months_needed"], 3)
         self.assertEqual(combined["monthly_batches"][1]["get_odds_quote_credits"], 410)
         self.assertEqual(combined["monthly_batches"][2]["get_odds_quote_credits"], 40)
+
+    def test_combined_get_odds_budget_rejects_source_allowance_above_free_plan(self):
+        source = self.source_plan()
+        source["monthly_credit_allowance"] = 501
+        quote_plan = plan_get_odds_quote_requests(
+            [],
+            request_started_at_utc="2026-12-27T09:00:00Z",
+        )
+        with self.assertRaisesRegex(ValueError, "cannot exceed the 500-credit Free plan"):
+            plan_full_capture_budget_with_get_odds(source, quote_plan)
 
     def test_combined_budget_rejects_bad_schedule_page_count(self):
         quote_plan = plan_get_odds_quote_requests(
