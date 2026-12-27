@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from datetime import date
 
 from serie_a_v2_strikerapi_rolling_cohort_credit_plan import (
     CohortPlanError,
@@ -45,13 +46,41 @@ def source_plan(details=40, metadata=0, *, batches=None, fixtures=None, quote_ti
     }
 
 
-def quote_plan(target_ids, quote_time):
-    requests = [{"request_mode": "single_game", "target_game_ids": [x], "credits": 5} for x in target_ids]
+def quote_plan(target_fixtures, quote_time):
+    requests = []
+    target_dates = [x["kickoff_utc"][:10] for x in target_fixtures]
+    for fixture in target_fixtures:
+        game_id = fixture["game_id"]
+        requests.append({
+            "request_mode": "single_game",
+            "date": fixture["kickoff_utc"][:10],
+            "target_game_ids": [game_id],
+            "provider_match_count": None,
+            "day_count": 0,
+            "credits": 5,
+            "request_body": {"game_id": game_id, "league": "seriea"},
+        })
+    same_day_count = sum(day == quote_time[:10] for day in target_dates)
     return {
-        "endpoint": "POST /v1/get_odds", "request_utc_date": quote_time[:10],
-        "target_quote_count": len(target_ids), "quote_credits": len(target_ids) * 5,
-        "quote_requests": requests, "provider_calls_performed": False,
-        "target_outcomes_read": False, "model_inference_performed": False,
+        "endpoint": "POST /v1/get_odds",
+        "request_started_at_utc": quote_time,
+        "request_utc_date": quote_time[:10],
+        "target_quote_count": len(target_fixtures),
+        "target_quote_days": len(set(target_dates)),
+        "same_day_target_count": same_day_count,
+        "future_target_count": len(target_fixtures) - same_day_count,
+        "single_game_calls": len(requests),
+        "date_batch_calls": 0,
+        "date_batch_days": 0,
+        "quote_http_calls": len(requests),
+        "quote_credits": len(target_fixtures) * 5,
+        "scheduled_match_counts_supplied": False,
+        "schedule_counts_attested": False,
+        "target_fixture_schedule_independently_verified": False,
+        "quote_requests": requests,
+        "provider_calls_performed": False,
+        "target_outcomes_read": False,
+        "model_inference_performed": False,
         "market_anchor_available": False,
     }
 
@@ -71,7 +100,7 @@ def window(i, month, start, complete, quote, target_ids, kickoff, source=None, p
         "window_id": f"w{i}", "source_start_month_utc": month,
         "source_capture_started_at_utc": start, "source_capture_completed_at_utc": complete,
         "quote_capture_started_at_utc": quote, "target_fixtures": fixtures,
-        "source_plan": source_value, "quote_plan": quote_plan(target_ids, quote),
+        "source_plan": source_value, "quote_plan": quote_plan(fixtures, quote),
         "schedule_discovery_pages": pages, "schedule_discovery_completed_at_utc": start,
     }
 
@@ -168,20 +197,71 @@ class RollingCohortCreditPlanTests(unittest.TestCase):
         with self.assertRaisesRegex(CohortPlanError, "detail IDs"):
             plan_rolling_cohort_credit_budget([w])
 
+    def _set_date_batch_plan(self, w, start_day, end_day):
+        target_ids = [x["game_id"] for x in w["target_fixtures"]]
+        days = (date.fromisoformat(end_day) - date.fromisoformat(start_day)).days + 1
+        request_body = {"date": start_day, "league": "seriea", "limit": 40}
+        if end_day != start_day:
+            request_body["end_date"] = end_day
+        w["quote_plan"].update({
+            "target_quote_count": len(target_ids),
+            "target_quote_days": 1,
+            "same_day_target_count": 0,
+            "future_target_count": len(target_ids),
+            "single_game_calls": 0,
+            "date_batch_calls": 1,
+            "date_batch_days": days,
+            "quote_http_calls": 1,
+            "quote_credits": 10 * days,
+            "scheduled_match_counts_supplied": True,
+            "schedule_counts_attested": False,
+            "target_fixture_schedule_independently_verified": False,
+            "quote_requests": [{
+                "request_mode": "date_batch", "date": start_day, "end_date": end_day,
+                "target_game_ids": target_ids, "day_count": days,
+                "provider_match_count": len(target_ids), "credits": 10 * days,
+                "request_body": request_body,
+            }],
+        })
+
     def test_date_batch_needs_schedule_discovery_and_quote_horizon_is_four_days(self):
         w = window(1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z",
                    "2026-12-01T10:00:00Z", ids("a", 30), "2026-12-02T18:00:00Z")
-        w["quote_plan"]["quote_requests"] = [{
-            "request_mode": "date_batch", "target_game_ids": ids("a", 30),
-            "day_count": 1, "provider_match_count": 30, "credits": 10,
-        }]
-        w["quote_plan"]["quote_credits"] = 10
+        self._set_date_batch_plan(w, "2026-12-02", "2026-12-02")
         with self.assertRaisesRegex(CohortPlanError, "require schedule discovery"):
             plan_rolling_cohort_credit_budget([w])
         w = window(1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z",
                    "2026-12-01T10:00:00Z", ids("a", 30), "2026-12-06T10:00:01Z")
         with self.assertRaisesRegex(CohortPlanError, "four-day quote horizon"):
             plan_rolling_cohort_credit_budget([w])
+
+    def test_single_game_quote_request_date_must_match_target_kickoff(self):
+        w = window(1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z",
+                   "2026-12-01T10:00:00Z", ids("a", 30), "2026-12-02T18:00:00Z")
+        w["quote_plan"]["quote_requests"][0]["date"] = "2026-12-01"
+        with self.assertRaisesRegex(CohortPlanError, "single-game request date differs"):
+            plan_rolling_cohort_credit_budget([w])
+
+    def test_quote_plan_request_clock_must_match_window_quote_time(self):
+        w = window(1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z",
+                   "2026-12-01T10:00:00Z", ids("a", 30), "2026-12-02T18:00:00Z")
+        w["quote_plan"]["request_started_at_utc"] = "2026-12-01T09:59:59Z"
+        with self.assertRaisesRegex(CohortPlanError, "request clock differs"):
+            plan_rolling_cohort_credit_budget([w])
+
+    def test_date_batch_must_cover_target_kickoff_dates_and_exact_request_body(self):
+        w = window(1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z",
+                   "2026-12-01T10:00:00Z", ids("a", 30), "2026-12-03T18:00:00Z", pages=1)
+        self._set_date_batch_plan(w, "2026-12-02", "2026-12-02")
+        with self.assertRaisesRegex(CohortPlanError, "invalid date-batch date coverage"):
+            plan_rolling_cohort_credit_budget([w])
+        self._set_date_batch_plan(w, "2026-12-03", "2026-12-03")
+        w["quote_plan"]["quote_requests"][0]["request_body"]["date"] = "2026-12-02"
+        with self.assertRaisesRegex(CohortPlanError, "request body differs"):
+            plan_rolling_cohort_credit_budget([w])
+        self._set_date_batch_plan(w, "2026-12-03", "2026-12-03")
+        plan = plan_rolling_cohort_credit_budget([w])
+        self.assertEqual(plan["total_quote_credits"], 10)
 
     def test_source_month_allocation_and_quote_plan_totals_are_checked(self):
         w = window(1, "2026-12", "2026-12-01T08:00:00Z", "2027-02-02T09:00:00Z",
