@@ -103,3 +103,34 @@ A second direct read of the current [OpenAPI document](https://mcp.strikerapi.co
 The earlier claim that OpenAPI did not define `game_ids` was a misread and is withdrawn. The planner is restored to the supported maximum of 10 IDs per request. For the synthetic 115-detail fixture, this means 12 HTTP requests (10 + 2) and the same 581 credits across two free periods; batching reduces HTTP request count, not credits.
 
 The response schema types grouped per-match objects generically. The #1242 validator now applies the single-match statistical/identity validator to each grouped `data.games[]` item and proves every requested ID is present exactly once, with no `not_found`, duplicate or unexpected IDs; the parent transport bytes are SHA-bound. This remains an offline code proof only; no live grouped response has been retrieved. No API request, key use, download or credit spend occurred.
+
+## 2026-12-27 — free get_odds request planner aligned to the official endpoint contract
+
+The earlier `plan_full_capture_budget` remains a conservative plan for one `get_line_movement` call per target. The original V2 source-first quote path now has a separate offline planner for `POST /v1/get_odds`, using the official OpenAPI rules checked 2026-12-27:
+
+- one `game_id`: 5 credits per match;
+- `date` / `date` + `end_date`: 10 credits per UTC day, up to 7 days and 40 matches per page;
+- the parser rejects same-UTC-day date batches to avoid responses that could contain completed fixtures, so same-day targets are planned as single-game calls;
+- future date batches are used only when at least two target fixtures share a day and a caller-supplied complete schedule count shows the whole range fits the first 40-game page;
+- absent schedule counts or counts above 40 fall back to per-game requests; a count smaller than the target count fails closed;
+- contiguous date-batch days are grouped only while the range is at most 7 days and the summed provider schedule count is at most 40.
+
+The planner exposes the exact request bodies, target IDs, request mode, provider-match count, day count and credit cost. It does not call the provider, read odds/outcomes, run inference or assert that caller-supplied schedule counts are attested. A future capture wrapper must bind the exact `list_games` schedule bytes and SHA to a server witness, then create a target-specific quote manifest/witness for each target in a shared `get_odds` response.
+
+### Synthetic budget example — not live provider data
+
+For 30 target fixtures arranged as 3 targets per day over 10 consecutive future UTC dates, with a witnessed schedule count of 10 Serie A matches per date:
+
+- the 40-match page limit splits the range into 4 + 4 + 2 days;
+- 3 `get_odds` date-range HTTP requests cover the 30 target fixtures;
+- quote cost is 10 credits per day × 10 days = **100 credits**;
+- one `list_games` schedule-discovery page adds 2 credits;
+- the existing 115-match historical source plan remains 581 credits across two free periods (496 + 85);
+- after the source archive is complete, the 2-credit schedule discovery and 100-credit quote capture fit into the second period: 85 + 2 + 100 = 187;
+- combined source + schedule + quote cost is **683 credits across two 500-credit periods**, assuming the source/quote chronology and schedule counts are later proven by exact witnesses.
+
+For 30 target fixtures on 30 distinct UTC dates, the cheaper single-game mode costs 150 quote credits; with one schedule page the combined estimate is 733 credits across two periods. These are deterministic arithmetic scenarios, not measured provider coverage or a promise that 30 valid forecasts can be produced.
+
+The planner keeps `active_lambda=0` as the existing market and `shadow_lambda=1` as research only. StrikerAPI quotes remain chronology evidence, not the original market anchor. `market_anchor_available=false`, `target_outcomes_read=false`, `provider_calls_performed=false`, and the prospective evaluation gate remains closed.
+
+No StrikerAPI request, API key use, credit spend, Supabase operation, outcome read, model inference, training/refit, production artifact change, cron change, main update or merge occurred.
