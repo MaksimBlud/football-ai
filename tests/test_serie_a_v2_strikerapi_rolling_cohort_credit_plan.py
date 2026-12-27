@@ -130,6 +130,11 @@ class RollingCohortCreditPlanTests(unittest.TestCase):
         self.assertEqual(plan["active_lambda"], 0)
         self.assertEqual(plan["shadow_lambda"], 1)
         self.assertFalse(plan["server_time_witness_verified"])
+        self.assertFalse(plan["prior_account_usage_included"])
+        self.assertFalse(plan["actual_remaining_credit_balance_verified"])
+        self.assertTrue(plan["provider_quota_preflight_required"])
+        self.assertFalse(plan["provider_calls_authorized"])
+        self.assertTrue(plan["monthly_usage"][0]["remaining_credits_is_nominal_only"])
 
     def test_repeated_history_is_conservatively_charged_again_in_each_window(self):
         source = source_plan(40)
@@ -142,6 +147,12 @@ class RollingCohortCreditPlanTests(unittest.TestCase):
         plan = plan_rolling_cohort_credit_budget(windows)
         self.assertEqual(plan["total_source_credits"], 400)
         self.assertEqual(plan["monthly_usage"][0]["source_credits"], 400)
+
+    def test_monthly_allowance_cannot_be_raised_above_free_plan(self):
+        w = window(1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z",
+                   "2026-12-01T10:00:00Z", ids("a", 30), "2026-12-02T18:00:00Z")
+        with self.assertRaisesRegex(CohortPlanError, "cannot exceed the 500-credit Free plan"):
+            plan_rolling_cohort_credit_budget([w], monthly_credit_allowance=501)
 
     def test_month_overage_is_reported_instead_of_hidden(self):
         windows = [
