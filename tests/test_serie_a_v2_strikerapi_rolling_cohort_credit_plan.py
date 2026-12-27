@@ -100,6 +100,7 @@ def window(i, month, start, complete, quote, target_ids, kickoff, source=None, p
     return {
         "window_id": f"w{i}", "source_start_month_utc": month,
         "source_capture_started_at_utc": start, "source_capture_completed_at_utc": complete,
+        "latest_source_capture_at_utc": complete,
         "quote_capture_started_at_utc": quote, "target_fixtures": fixtures,
         "source_plan": source_value, "quote_plan": quote_plan(fixtures, quote),
         "schedule_discovery_pages": pages, "schedule_discovery_completed_at_utc": start,
@@ -192,11 +193,20 @@ class RollingCohortCreditPlanTests(unittest.TestCase):
         self.assertFalse(plan["source_freshness_verified"])
 
         stale = [window(
-            1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-01T09:59:59Z",
+            1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-02T09:00:00Z",
             "2026-12-02T10:00:00Z", ids("a", 30), "2026-12-03T18:00:00Z",
         )]
+        stale[0]["latest_source_capture_at_utc"] = "2026-12-01T09:59:59Z"
         with self.assertRaisesRegex(CohortPlanError, "24-hour freshness limit"):
             plan_rolling_cohort_credit_budget(stale)
+
+        outside_window = [window(
+            1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z",
+            "2026-12-01T10:00:00Z", ids("b", 30), "2026-12-02T18:00:00Z",
+        )]
+        outside_window[0]["latest_source_capture_at_utc"] = "2026-12-01T07:59:59Z"
+        with self.assertRaisesRegex(CohortPlanError, "latest source capture must fall within"):
+            plan_rolling_cohort_credit_budget(outside_window)
 
     def test_target_outcome_read_or_model_inference_is_rejected(self):
         w = window(1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z",

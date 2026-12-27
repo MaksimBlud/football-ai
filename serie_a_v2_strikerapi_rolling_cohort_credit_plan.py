@@ -303,7 +303,15 @@ def plan_rolling_cohort_credit_budget(
         quote_time = _utc(window.get("quote_capture_started_at_utc"), f"{wid}.quote start")
         if source_start > source_end or source_end >= quote_time:
             raise CohortPlanError(f"{wid}: source must complete before quote capture")
-        source_age_seconds = (quote_time - source_end).total_seconds()
+        latest_source_capture = _utc(
+            window.get("latest_source_capture_at_utc"),
+            f"{wid}.latest source capture",
+        )
+        if not source_start <= latest_source_capture <= source_end:
+            raise CohortPlanError(
+                f"{wid}: latest source capture must fall within the source capture window"
+            )
+        source_age_seconds = (quote_time - latest_source_capture).total_seconds()
         if source_age_seconds > MAX_SOURCE_AGE_SECONDS:
             raise CohortPlanError(
                 f"{wid}: source capture exceeds the fixed 24-hour freshness limit at quote time"
@@ -363,6 +371,7 @@ def plan_rolling_cohort_credit_budget(
             "window_id": wid, "target_quote_count": len(target_ids),
             "source_credits": source_total, "source_months": source_months,
             "source_completion_month_utc": f"{source_complete_month[0]:04d}-{source_complete_month[1]:02d}",
+            "latest_source_capture_at_utc": latest_source_capture.isoformat(),
             "source_age_seconds_at_quote": source_age_seconds,
             "schedule_discovery_pages": pages, "schedule_discovery_credits": schedule_credits,
             "quote_credits": quote_credits, "quote_month_utc": qmonth,

@@ -51,10 +51,14 @@ The reported `remaining_credits` is only nominal headroom before any prior accou
 
 ## 2026-12-27 freshness alignment and dedicated CI coverage
 
-The rolling-cohort combiner now applies the same fixed 24-hour source freshness ceiling used by the private at-time source-bundle verifier. For each window, the planning input `source_capture_completed_at_utc` must precede `quote_capture_started_at_utc` by no more than 86,400 seconds. The exact 24-hour boundary is accepted; 24 hours plus one second fails closed.
+The rolling-cohort combiner now matches the private at-time source-bundle verifier's freshness rule using the **latest per-match source capture**, not merely the archive-completion timestamp. Each window must supply `latest_source_capture_at_utc` and satisfy:
 
-This is a planning check only: source and quote timestamps remain caller-supplied, `source_freshness_verified=false`, and the combiner does not replace the per-match source receipts, SHA verification, GitHub server-time witness, or owner-authored witness required by the runtime bundle.
+`source_capture_started_at_utc <= latest_source_capture_at_utc <= source_capture_completed_at_utc < quote_capture_started_at_utc`.
 
-The dedicated offline CI now compiles and executes both the single-window credit planner tests and the rolling-cohort planner tests. The Research PR Validation workflow does not run these V2-specific test files, so they must be included explicitly in the dedicated workflow path filters and commands.
+The latest source capture must be no more than 86,400 seconds before the quote request. The exact 24-hour boundary is accepted; 24 hours plus one second fails closed. This avoids treating a recently completed archive as fresh when its last actual source response was older.
+
+This is a planning check only: timestamps remain caller-supplied, `source_freshness_planned=true`, and `source_freshness_verified=false`. The combiner does not replace per-match source receipts, raw-response SHA verification, GitHub server-time witness, or owner-authored witness required by the runtime bundle.
+
+The dedicated offline CI now compiles and executes both the single-window credit planner tests and the rolling-cohort planner tests. The Research PR Validation workflow does not run these V2-specific test files, so they are included explicitly in the dedicated workflow path filters and commands.
 
 No provider request, API key, credit spend, Supabase operation, outcome read, feature calculation, inference, training, production artifact change, main update, merge, or schedule change.
