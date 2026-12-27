@@ -25,3 +25,18 @@ The planner is a budget calculator, not a capture workflow. Its timestamps and s
 The synthetic unit-test example divides 30 target events into three ten-event windows and yields 254, 302 and 202 credits in three different months. These numbers are test fixtures only; they are not an estimate of the real Serie A cohort. A real budget remains unknown until actual per-window source plans and eligible fixture schedules exist.
 
 The original V2 contract is untouched: active_lambda=0 remains the market, shadow_lambda=1 remains research-only. The prospective evaluation gate stays closed.
+
+
+## 2026-12-27 follow-up — bind quote plans to exact target dates
+
+A review of the rolling-cohort combiner against the per-window `plan_get_odds_quote_requests` contract found that the combiner checked quote IDs and aggregate credits, but did not independently verify that each request's declared UTC date/range actually contained the kickoff dates of those target IDs. It also did not require the quote planner's request clock to equal the window quote clock.
+
+The combiner now fails closed unless:
+- the quote plan's exact `request_started_at_utc` equals the window quote timestamp;
+- every single-game request's date and canonical request body bind the exact target ID and `league=seriea`;
+- every date-batch request is future-day only, has an exact inclusive date span matching `day_count`, stays within the four-day refresh horizon, contains every target kickoff date, and has the exact `date/end_date/league/limit=40` request body;
+- date-batch schedule counts remain caller-supplied and explicitly unattested;
+- quote request count, single/batch call counts, batch days, target-day counts, same-day/future counts and credit totals reconcile with the exact target fixtures.
+
+Added offline regressions for a mismatched single-game date, quote-clock mismatch, out-of-range date batch, malformed request body, and a valid one-day date batch. No provider request, credit spend, Supabase operation, outcome read, feature calculation, inference, training, production artifact change or main update.
+
