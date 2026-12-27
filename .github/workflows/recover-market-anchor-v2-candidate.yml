@@ -1,9 +1,6 @@
 name: Recover Frozen Market Anchor V2 Candidate
 
 on:
-  push:
-    branches:
-      - research/v2-original-forward-live-access-default-deny-20261207-run11
   workflow_dispatch:
   pull_request:
     branches:
