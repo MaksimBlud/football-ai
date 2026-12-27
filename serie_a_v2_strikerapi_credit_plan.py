@@ -1,11 +1,11 @@
 """Offline minimum-call planner for the frozen MARKET_ANCHOR_1X2_V2 inputs.
 
-This module only projects fixture identity metadata and plans get_game calls.
+This module only projects fixture identity metadata and plans get_game/get_odds calls.
 It performs no network, provider, odds, database, or model operation.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from math import ceil
 from collections.abc import Mapping, Sequence
 import hashlib
@@ -18,6 +18,10 @@ LIST_GAMES_DEFAULT_PAGE_SIZE = 50
 LIST_GAMES_MAX_PAGE_SIZE = 200
 GET_GAME_MAX_IDS_PER_REQUEST = 10
 GET_LINE_MOVEMENT_CREDITS = 10
+GET_ODDS_SINGLE_GAME_CREDITS = 5
+GET_ODDS_DAY_CREDITS = 10
+GET_ODDS_MAX_DAYS_PER_RANGE = 7
+GET_ODDS_MAX_MATCHES_PER_PAGE = 40
 FREE_MONTHLY_CREDITS = 500
 FROZEN_HISTORY_WINDOW = 30
 FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA = "401b3a0893371bfa4a488ec92a4a54af2678c8f7"
@@ -657,6 +661,413 @@ def plan_full_capture_budget(
         "provider_calls_performed": False,
         "status": (
             "NO_QUOTES_REQUIRED" if target_quote_count == 0
+            else "WITHIN_ONE_FREE_MONTH" if total_months <= 1
+            else "REQUIRES_MULTIPLE_FREE_MONTHS"
+        ),
+    }
+
+def plan_get_odds_quote_requests(
+    target_fixtures: Sequence[Mapping[str, Any]],
+    *,
+    request_started_at_utc: datetime | str,
+    scheduled_match_counts_by_utc_date: Mapping[str, int] | None = None,
+) -> dict[str, Any]:
+    """Plan outcome-blind get_odds requests without calling the provider.
+
+    A same-UTC-day fixture is always planned as a game_id request because the
+    V2 parser deliberately rejects same-day date batches. A future UTC day can
+    use one date batch only when multiple target fixtures share that day and a
+    caller-supplied complete schedule count proves the whole day fits the
+    documented 40-game first page. Counts are planning inputs, not attestations.
+    """
+    if not isinstance(target_fixtures, Sequence) or isinstance(target_fixtures, (str, bytes)):
+        raise ValueError("target_fixtures must be a sequence")
+    request_time = _parse_utc(request_started_at_utc, "request_started_at_utc")
+    request_date = request_time.date()
+
+    schedule_counts: dict[date, int] = {}
+    if scheduled_match_counts_by_utc_date is not None:
+        if not isinstance(scheduled_match_counts_by_utc_date, Mapping):
+            raise ValueError("scheduled_match_counts_by_utc_date must be a mapping")
+        for raw_day, count in scheduled_match_counts_by_utc_date.items():
+            day = _parse_date(raw_day, "scheduled_match_counts_by_utc_date key")
+            if type(count) is not int or count < 0:
+                raise ValueError("scheduled match counts must be non-negative integers")
+            schedule_counts[day] = count
+
+    by_day: dict[date, list[dict[str, str]]] = {}
+    seen_ids: set[str] = set()
+    for index, fixture in enumerate(target_fixtures):
+        if not isinstance(fixture, Mapping):
+            raise ValueError(f"target fixture {index} must be an object")
+        game_id = _required_text(fixture.get("game_id"), f"target fixture {index} game_id")
+        if game_id in seen_ids:
+            raise ValueError("target fixtures contain duplicate game IDs")
+        seen_ids.add(game_id)
+        kickoff = _parse_utc(fixture.get("kickoff_utc"), f"target fixture {index} kickoff_utc")
+        if kickoff <= request_time:
+            raise ValueError("every target kickoff must be strictly after the request clock")
+        by_day.setdefault(kickoff.date(), []).append({
+            "game_id": game_id,
+            "kickoff_utc": kickoff.isoformat().replace("+00:00", "Z"),
+        })
+
+    single_requests: list[dict[str, Any]] = []
+    date_batch_days: list[dict[str, Any]] = []
+    for day in sorted(by_day):
+        targets = sorted(by_day[day], key=lambda row: row["game_id"])
+        provider_count = schedule_counts.get(day)
+        if provider_count is not None and provider_count < len(targets):
+            raise ValueError("scheduled match count is smaller than the target fixture count")
+        can_batch = (
+            day > request_date
+            and len(targets) >= 2
+            and provider_count is not None
+            and 1 <= provider_count <= GET_ODDS_MAX_MATCHES_PER_PAGE
+        )
+        if can_batch:
+            date_batch_days.append({
+                "date": day,
+                "target_game_ids": [row["game_id"] for row in targets],
+                "provider_match_count": provider_count,
+            })
+        else:
+            for target in targets:
+                single_requests.append({
+                    "request_mode": "single_game",
+                    "date": day.isoformat(),
+                    "target_game_ids": [target["game_id"]],
+                    "provider_match_count": None,
+                    "day_count": 0,
+                    "credits": GET_ODDS_SINGLE_GAME_CREDITS,
+                    "request_body": {
+                        "game_id": target["game_id"],
+                        "league": "seriea",
+                    },
+                })
+
+    date_requests: list[dict[str, Any]] = []
+    index = 0
+    while index < len(date_batch_days):
+        group = [date_batch_days[index]]
+        provider_count = date_batch_days[index]["provider_match_count"]
+        next_index = index + 1
+        while next_index < len(date_batch_days):
+            candidate = date_batch_days[next_index]
+            previous = group[-1]
+            consecutive = candidate["date"] == previous["date"] + timedelta(days=1)
+            within_days = len(group) < GET_ODDS_MAX_DAYS_PER_RANGE
+            within_page = provider_count + candidate["provider_match_count"] <= GET_ODDS_MAX_MATCHES_PER_PAGE
+            if not (consecutive and within_days and within_page):
+                break
+            group.append(candidate)
+            provider_count += candidate["provider_match_count"]
+            next_index += 1
+        start_day = group[0]["date"]
+        end_day = group[-1]["date"]
+        request_body: dict[str, Any] = {
+            "date": start_day.isoformat(),
+            "league": "seriea",
+            "limit": GET_ODDS_MAX_MATCHES_PER_PAGE,
+        }
+        if end_day != start_day:
+            request_body["end_date"] = end_day.isoformat()
+        target_ids = [
+            game_id
+            for day_group in group
+            for game_id in day_group["target_game_ids"]
+        ]
+        date_requests.append({
+            "request_mode": "date_batch",
+            "date": start_day.isoformat(),
+            "end_date": end_day.isoformat(),
+            "target_game_ids": target_ids,
+            "provider_match_count": provider_count,
+            "day_count": len(group),
+            "credits": GET_ODDS_DAY_CREDITS * len(group),
+            "request_body": request_body,
+        })
+        index = next_index
+
+    requests = single_requests + date_requests
+    requests.sort(key=lambda row: (
+        row["date"],
+        0 if row["request_mode"] == "date_batch" else 1,
+        row["target_game_ids"][0],
+    ))
+    single_calls = sum(row["request_mode"] == "single_game" for row in requests)
+    batch_calls = sum(row["request_mode"] == "date_batch" for row in requests)
+    batch_days = sum(row["day_count"] for row in date_requests)
+    quote_credits = sum(row["credits"] for row in requests)
+    target_count = len(seen_ids)
+    target_days = len(by_day)
+    same_day_count = len(by_day.get(request_date, []))
+
+    return {
+        "schema_version": 1,
+        "endpoint": "POST /v1/get_odds",
+        "request_started_at_utc": request_time.isoformat().replace("+00:00", "Z"),
+        "request_utc_date": request_date.isoformat(),
+        "target_quote_count": target_count,
+        "target_quote_days": target_days,
+        "same_day_target_count": same_day_count,
+        "future_target_count": target_count - same_day_count,
+        "single_game_calls": single_calls,
+        "date_batch_calls": batch_calls,
+        "date_batch_days": batch_days,
+        "quote_http_calls": len(requests),
+        "quote_credits": quote_credits,
+        "single_game_credits_per_match": GET_ODDS_SINGLE_GAME_CREDITS,
+        "date_batch_credits_per_utc_day": GET_ODDS_DAY_CREDITS,
+        "date_batch_max_days_per_range": GET_ODDS_MAX_DAYS_PER_RANGE,
+        "date_batch_max_matches_per_page": GET_ODDS_MAX_MATCHES_PER_PAGE,
+        "scheduled_match_counts_supplied": scheduled_match_counts_by_utc_date is not None,
+        "schedule_counts_attested": False,
+        "schedule_count_evidence_required": (
+            "exact list_games request/response bytes and server witness"
+            if scheduled_match_counts_by_utc_date is not None
+            else "not supplied; date-batch requests are disabled"
+        ),
+        "target_fixture_schedule_independently_verified": False,
+        "quote_requests": requests,
+        "provider_calls_performed": False,
+        "target_outcomes_read": False,
+        "model_inference_performed": False,
+        "market_anchor_available": False,
+        "status": "NO_QUOTES_REQUIRED" if target_count == 0 else "PLANNED_OFFLINE",
+    }
+
+
+def plan_full_capture_budget_with_get_odds(
+    source_plan: Mapping[str, Any],
+    quote_plan: Mapping[str, Any],
+    *,
+    schedule_discovery_pages: int = 0,
+) -> dict[str, Any]:
+    """Allocate source, schedule-discovery and get_odds credits in chronology order."""
+    if not isinstance(source_plan, Mapping):
+        raise ValueError("source_plan must be a mapping")
+    if not isinstance(quote_plan, Mapping) or quote_plan.get("endpoint") != "POST /v1/get_odds":
+        raise ValueError("quote_plan must be an offline get_odds quote plan")
+    if quote_plan.get("provider_calls_performed") is not False:
+        raise ValueError("offline get_odds planner must not perform provider calls")
+    if type(schedule_discovery_pages) is not int or schedule_discovery_pages < 0:
+        raise ValueError("schedule_discovery_pages must be a non-negative integer")
+    if source_plan.get("metadata_discovery_included") is not True:
+        raise ValueError("combined budget requires complete list_games metadata discovery")
+    if source_plan.get("history_catalog_complete") is not True:
+        raise ValueError("combined budget requires a complete frozen history catalog")
+    if source_plan.get("provider_calls_performed") is not False:
+        raise ValueError("offline budget planner must not perform provider calls")
+
+    allowance = source_plan.get("monthly_credit_allowance")
+    source_total = source_plan.get("total_credits")
+    if type(allowance) is not int or allowance <= 0:
+        raise ValueError("source plan monthly_credit_allowance must be a positive integer")
+    if type(source_total) is not int or source_total < 0:
+        raise ValueError("source plan total_credits must be a non-negative integer")
+    if schedule_discovery_pages and allowance < LIST_GAMES_CREDITS:
+        raise ValueError("monthly allowance cannot cover one list_games schedule page")
+
+    source_batches = source_plan.get("monthly_batches")
+    if not isinstance(source_batches, Sequence) or isinstance(source_batches, (str, bytes)):
+        raise ValueError("source plan monthly_batches must be a sequence")
+    monthly: list[dict[str, Any]] = []
+    source_credit_sum = 0
+    for expected_month, batch in enumerate(source_batches, start=1):
+        if not isinstance(batch, Mapping):
+            raise ValueError("source month batch must be an object")
+        if batch.get("month_index") != expected_month:
+            raise ValueError("source month indexes must be consecutive from one")
+        credits = batch.get("credits")
+        if type(credits) is not int or credits < 0 or credits > allowance:
+            raise ValueError("source month credits must fit the monthly allowance")
+        detail_matches = batch.get("match_count", batch.get("detail_matches", 0))
+        metadata_credits = batch.get("metadata_credits", 0)
+        get_game_calls = batch.get("get_game_calls", 0)
+        if any(type(value) is not int or value < 0 for value in (detail_matches, metadata_credits, get_game_calls)):
+            raise ValueError("source month counters must be non-negative integers")
+        source_credit_sum += credits
+        monthly.append({
+            "month_index": expected_month,
+            "source_credits": credits,
+            "source_detail_matches": detail_matches,
+            "source_get_game_calls": get_game_calls,
+            "source_metadata_credits": metadata_credits,
+            "schedule_discovery_calls": 0,
+            "schedule_discovery_credits": 0,
+            "get_odds_calls": 0,
+            "get_odds_single_game_calls": 0,
+            "get_odds_date_batch_calls": 0,
+            "get_odds_target_quotes": 0,
+            "get_odds_quote_credits": 0,
+            "quote_requests": [],
+        })
+    if source_credit_sum != source_total:
+        raise ValueError("source month credits do not sum to source plan total_credits")
+    if not monthly and source_total:
+        raise ValueError("non-zero source credits require explicit monthly batches")
+
+    quote_requests = quote_plan.get("quote_requests")
+    if not isinstance(quote_requests, Sequence) or isinstance(quote_requests, (str, bytes)):
+        raise ValueError("quote_plan quote_requests must be a sequence")
+    target_quote_count = quote_plan.get("target_quote_count")
+    quote_credits = quote_plan.get("quote_credits")
+    if type(target_quote_count) is not int or target_quote_count < 0:
+        raise ValueError("quote_plan target_quote_count must be a non-negative integer")
+    if type(quote_credits) is not int or quote_credits < 0:
+        raise ValueError("quote_plan quote_credits must be a non-negative integer")
+    if sum(
+        len(row.get("target_game_ids", []))
+        for row in quote_requests if isinstance(row, Mapping)
+    ) != target_quote_count:
+        raise ValueError("quote request target IDs do not sum to target_quote_count")
+    if sum(
+        row.get("credits", -1)
+        for row in quote_requests if isinstance(row, Mapping)
+    ) != quote_credits:
+        raise ValueError("quote request credits do not sum to quote_plan quote_credits")
+
+    month_index = len(monthly) if monthly else 1
+
+    def ensure_month(index: int) -> dict[str, Any]:
+        while len(monthly) < index:
+            next_month = len(monthly) + 1
+            monthly.append({
+                "month_index": next_month,
+                "source_credits": 0,
+                "source_detail_matches": 0,
+                "source_get_game_calls": 0,
+                "source_metadata_credits": 0,
+                "schedule_discovery_calls": 0,
+                "schedule_discovery_credits": 0,
+                "get_odds_calls": 0,
+                "get_odds_single_game_calls": 0,
+                "get_odds_date_batch_calls": 0,
+                "get_odds_target_quotes": 0,
+                "get_odds_quote_credits": 0,
+                "quote_requests": [],
+            })
+        return monthly[index - 1]
+
+    def allocate(cost: int) -> dict[str, Any]:
+        nonlocal month_index
+        if type(cost) is not int or cost <= 0 or cost > allowance:
+            raise ValueError("an atomic schedule/quote request must fit the monthly allowance")
+        while True:
+            batch = ensure_month(month_index)
+            used = (
+                batch["source_credits"]
+                + batch["schedule_discovery_credits"]
+                + batch["get_odds_quote_credits"]
+            )
+            if allowance - used >= cost:
+                return batch
+            month_index += 1
+
+    schedule_discovery_credits = schedule_discovery_pages * LIST_GAMES_CREDITS
+    for _ in range(schedule_discovery_pages):
+        batch = allocate(LIST_GAMES_CREDITS)
+        batch["schedule_discovery_calls"] += 1
+        batch["schedule_discovery_credits"] += LIST_GAMES_CREDITS
+
+    allocated_quote_credits = 0
+    allocated_target_count = 0
+    for request in quote_requests:
+        if not isinstance(request, Mapping):
+            raise ValueError("quote request must be an object")
+        mode = request.get("request_mode")
+        target_ids = request.get("target_game_ids")
+        if not isinstance(target_ids, Sequence) or isinstance(target_ids, (str, bytes)) or not target_ids:
+            raise ValueError("quote request target_game_ids must be a non-empty sequence")
+        if mode == "single_game":
+            if len(target_ids) != 1 or request.get("credits") != GET_ODDS_SINGLE_GAME_CREDITS:
+                raise ValueError("single-game quote request must contain one target and cost five credits")
+        elif mode == "date_batch":
+            day_count = request.get("day_count")
+            provider_count = request.get("provider_match_count")
+            if (
+                type(day_count) is not int or not 1 <= day_count <= GET_ODDS_MAX_DAYS_PER_RANGE
+                or type(provider_count) is not int
+                or not len(target_ids) <= provider_count <= GET_ODDS_MAX_MATCHES_PER_PAGE
+                or request.get("credits") != GET_ODDS_DAY_CREDITS * day_count
+            ):
+                raise ValueError("date-batch quote request violates the frozen day/page/credit limits")
+        else:
+            raise ValueError("quote request mode must be single_game or date_batch")
+        cost = request.get("credits")
+        batch = allocate(cost)
+        batch["get_odds_calls"] += 1
+        batch["get_odds_quote_credits"] += cost
+        batch["get_odds_target_quotes"] += len(target_ids)
+        if mode == "single_game":
+            batch["get_odds_single_game_calls"] += 1
+        else:
+            batch["get_odds_date_batch_calls"] += 1
+        batch["quote_requests"].append({
+            "request_mode": mode,
+            "date": request.get("date"),
+            "end_date": request.get("end_date"),
+            "target_game_ids": list(target_ids),
+            "credits": cost,
+        })
+        allocated_quote_credits += cost
+        allocated_target_count += len(target_ids)
+
+    if allocated_quote_credits != quote_credits or allocated_target_count != target_quote_count:
+        raise ValueError("allocated get_odds requests do not match the quote plan totals")
+
+    combined_batches = []
+    for batch in monthly:
+        total = (
+            batch["source_credits"]
+            + batch["schedule_discovery_credits"]
+            + batch["get_odds_quote_credits"]
+        )
+        combined_batches.append({
+            **batch,
+            "total_credits": total,
+            "remaining_credits": allowance - total,
+        })
+
+    total_months = len(combined_batches)
+    return {
+        "schema_version": 1,
+        "endpoint": "POST /v1/get_odds",
+        "source_total_credits": source_total,
+        "schedule_discovery_pages": schedule_discovery_pages,
+        "schedule_discovery_credits": schedule_discovery_credits,
+        "target_quote_count": target_quote_count,
+        "target_quote_days": quote_plan.get("target_quote_days"),
+        "get_odds_calls": quote_plan.get("quote_http_calls"),
+        "get_odds_single_game_calls": quote_plan.get("single_game_calls"),
+        "get_odds_date_batch_calls": quote_plan.get("date_batch_calls"),
+        "get_odds_quote_credits": quote_credits,
+        "total_credits": source_total + schedule_discovery_credits + quote_credits,
+        "monthly_credit_allowance": allowance,
+        "monthly_batches": combined_batches,
+        "months_needed": total_months,
+        "source_capture_completes_before_schedule_and_quote_capture": True,
+        "schedule_discovery_completes_before_quote_capture": True,
+        "schedule_discovery_starts_after_source_month": len(source_batches),
+        "quote_capture_starts_after_source_month": len(source_batches),
+        "target_fixture_schedule_independently_verified": False,
+        "schedule_counts_attested": False,
+        "schedule_counts_supplied": quote_plan.get("scheduled_match_counts_supplied"),
+        "schedule_counts_require_server_witness": True,
+        "source_before_quote_required": True,
+        "schedule_before_quote_required": True,
+        "strikerapi_quote_receipts_are_market_anchor": False,
+        "market_anchor": "existing project-saved de-vigged market; active_lambda=0",
+        "active_lambda": 0.0,
+        "shadow_lambda": 1.0,
+        "market_anchor_available": False,
+        "prospective_evaluation_gate_open": False,
+        "target_outcomes_read": False,
+        "provider_calls_performed": False,
+        "credit_plan_is_execution": False,
+        "status": (
+            "NO_QUOTES_REQUIRED" if target_quote_count == 0 and schedule_discovery_pages == 0
             else "WITHIN_ONE_FREE_MONTH" if total_months <= 1
             else "REQUIRES_MULTIPLE_FREE_MONTHS"
         ),
