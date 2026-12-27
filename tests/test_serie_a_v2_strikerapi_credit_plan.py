@@ -12,6 +12,7 @@ from serie_a_v2_strikerapi_credit_plan import (
     GET_LINE_MOVEMENT_CREDITS,
     GET_ODDS_SINGLE_GAME_CREDITS,
     GET_ODDS_DAY_CREDITS,
+    GET_ODDS_REFRESH_HORIZON_DAYS,
     plan_full_capture_budget,
     plan_get_odds_quote_requests,
     plan_full_capture_budget_with_get_odds,
@@ -824,39 +825,35 @@ class GetOddsQuotePlannerTests(unittest.TestCase):
         start = date(2026, 12, 28)
         fixtures = []
         counts = {}
-        for offset in range(10):
+        for offset in range(4):
             day = start + timedelta(days=offset)
-            counts[day.isoformat()] = 10
-            fixtures.extend(self.target(f"g{offset}-{i}", day) for i in range(3))
-        plan = plan_get_odds_quote_requests(
-            fixtures,
-            request_started_at_utc="2026-12-27T09:00:00Z",
-            scheduled_match_counts_by_utc_date=counts,
-        )
-        self.assertEqual(plan["target_quote_count"], 30)
-        self.assertEqual(plan["date_batch_calls"], 3)
-        self.assertEqual(plan["date_batch_days"], 10)
-        self.assertEqual(plan["quote_credits"], 100)
-        self.assertEqual([row["day_count"] for row in plan["quote_requests"]], [4, 4, 2])
-        self.assertEqual([row["provider_match_count"] for row in plan["quote_requests"]], [40, 40, 20])
-
-    def test_date_ranges_split_at_the_seven_day_limit(self):
-        start = date(2026, 12, 28)
-        fixtures = []
-        counts = {}
-        for offset in range(8):
-            day = start + timedelta(days=offset)
-            counts[day.isoformat()] = 4
+            counts[day.isoformat()] = 11
             fixtures.extend(self.target(f"g{offset}-{i}", day) for i in range(2))
         plan = plan_get_odds_quote_requests(
             fixtures,
-            request_started_at_utc="2026-12-27T09:00:00Z",
+            request_started_at_utc="2026-12-27T12:00:00Z",
             scheduled_match_counts_by_utc_date=counts,
         )
+        self.assertEqual(plan["target_quote_count"], 8)
         self.assertEqual(plan["date_batch_calls"], 2)
-        self.assertEqual([row["day_count"] for row in plan["quote_requests"]], [7, 1])
-        self.assertEqual([row["provider_match_count"] for row in plan["quote_requests"]], [28, 4])
-        self.assertEqual(plan["quote_credits"], 80)
+        self.assertEqual([row["day_count"] for row in plan["quote_requests"]], [3, 1])
+        self.assertEqual([row["provider_match_count"] for row in plan["quote_requests"]], [33, 11])
+        self.assertEqual(plan["quote_credits"], 40)
+
+    def test_quote_planner_enforces_conservative_four_day_refresh_horizon(self):
+        request_time = datetime(2026, 12, 27, 12, 0, tzinfo=timezone.utc)
+        within = plan_get_odds_quote_requests(
+            [self.target("within", date(2026, 12, 31))],
+            request_started_at_utc=request_time,
+        )
+        self.assertEqual(within["odds_refresh_horizon_days"], GET_ODDS_REFRESH_HORIZON_DAYS)
+        self.assertEqual(within["api_max_days_per_range"], 7)
+        self.assertEqual(within["date_batch_max_days_per_range"], 4)
+        with self.assertRaisesRegex(ValueError, "four-day odds refresh horizon"):
+            plan_get_odds_quote_requests(
+                [{"game_id": "too-far", "kickoff_utc": "2026-12-31T12:00:01Z"}],
+                request_started_at_utc=request_time,
+            )
 
     def test_past_duplicate_and_naive_clock_inputs_fail_closed(self):
         with self.assertRaisesRegex(ValueError, "strictly after"):
@@ -892,13 +889,13 @@ class GetOddsQuotePlannerTests(unittest.TestCase):
         start = date(2026, 12, 28)
         fixtures = []
         counts = {}
-        for offset in range(10):
+        for offset in range(4):
             day = start + timedelta(days=offset)
             counts[day.isoformat()] = 10
             fixtures.extend(self.target(f"g{offset}-{i}", day) for i in range(3))
         quote_plan = plan_get_odds_quote_requests(
             fixtures,
-            request_started_at_utc="2026-12-27T09:00:00Z",
+            request_started_at_utc="2026-12-27T12:00:00Z",
             scheduled_match_counts_by_utc_date=counts,
         )
         combined = plan_full_capture_budget_with_get_odds(
@@ -908,13 +905,13 @@ class GetOddsQuotePlannerTests(unittest.TestCase):
         )
         self.assertEqual(combined["source_total_credits"], 581)
         self.assertEqual(combined["schedule_discovery_credits"], 2)
-        self.assertEqual(combined["get_odds_quote_credits"], 100)
-        self.assertEqual(combined["total_credits"], 683)
+        self.assertEqual(combined["get_odds_quote_credits"], 40)
+        self.assertEqual(combined["total_credits"], 623)
         self.assertEqual(combined["months_needed"], 2)
         self.assertEqual(combined["monthly_batches"][0]["total_credits"], 496)
         self.assertEqual(combined["monthly_batches"][1]["schedule_discovery_credits"], 2)
-        self.assertEqual(combined["monthly_batches"][1]["get_odds_quote_credits"], 100)
-        self.assertEqual(combined["monthly_batches"][1]["total_credits"], 187)
+        self.assertEqual(combined["monthly_batches"][1]["get_odds_quote_credits"], 40)
+        self.assertEqual(combined["monthly_batches"][1]["total_credits"], 127)
         self.assertTrue(combined["source_capture_completes_before_schedule_and_quote_capture"])
         self.assertTrue(combined["schedule_discovery_completes_before_quote_capture"])
         self.assertFalse(combined["target_fixture_schedule_independently_verified"])
@@ -925,9 +922,12 @@ class GetOddsQuotePlannerTests(unittest.TestCase):
         self.assertEqual(combined["shadow_lambda"], 1.0)
 
     def test_combined_budget_moves_atomic_quote_requests_to_next_free_month(self):
-        start = date(2026, 12, 28)
+        start = datetime(2026, 12, 27, 13, 0, tzinfo=timezone.utc)
         fixtures = [
-            self.target(f"g{i}", start + timedelta(days=i))
+            {
+                "game_id": f"g{i}",
+                "kickoff_utc": (start + timedelta(minutes=i)).isoformat(),
+            }
             for i in range(90)
         ]
         quote_plan = plan_get_odds_quote_requests(
