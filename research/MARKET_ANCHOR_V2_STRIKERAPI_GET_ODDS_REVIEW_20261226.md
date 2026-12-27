@@ -158,3 +158,25 @@ Official references checked on 2026-12-26:
 - [get_game](https://strikerapi.com/docs/get-game)
 - [get_team_stats](https://strikerapi.com/docs/get-team-stats)
 - [usage rights](https://strikerapi.com/docs/usage-rights)
+
+
+## Current public API recheck — 2026-12-27T01:56:32Z
+
+Read-only review of the live endpoint pages and OpenAPI 3.1 schema. No API endpoint was called.
+
+- The current `get_odds` page says it updates hourly for games in the next four days. It also explicitly documents that completed-game responses can contain scores, result and outcome fields. The parser must continue to admit only a scheduled target and must not access those fields.
+- Billing remains mode-specific in the OpenAPI operation description: `game_id` = 5 credits for one match; `date` or `date` + `end_date` = 10 credits per UTC day (up to seven days, 40 matches per page); `season` = 2 credits per returned match. The operation-level `x-credits: 5` and the page's generic “Credits per call: 5” display do not override the explicit dynamic date/season pricing. The prose on the endpoint page also says “a match (5) or a day (10)”, so the page's generic table is internally inconsistent. Use the higher, mode-specific amount; do not assume pagination is included in one date-range charge because the documentation does not clearly specify page billing.
+- The same page's current freshness statement is not proof that any particular Serie A fixture has a usable row. Each selected bookmaker still needs a non-null provider `captured_at`, strict pre-kickoff chronology, exact fixture identity and the authenticated source/schedule/quote witness.
+- `get_line_at_time` costs 5 credits per call and returns both `at_time` and `closing` objects. Only `at_time` can be considered for a pre-kickoff observation; `closing.captured_at` may be after kickoff and must never be substituted for it. The response example also shows the requested-time capture can differ by bookmaker, so the selected bookmaker's own timestamp remains mandatory.
+- `get_schedule` costs 2 credits per call and returns fixture identity together with median market prices and third-party `win_prob` / goals estimates. Any schedule witness projection must whitelist only fixture identity, scheduled status and kickoff; it must not import those provider model outputs or median lines into the frozen V2 input or market anchor.
+- `get_game` costs 5 credits per match. A `game_ids` request may contain up to ten IDs in one HTTP call, but the per-match charge still applies. `get_team_stats` is not a substitute for the original league-only rolling feature builder because its documented averages include league and cup matches.
+- The free allowance is 500 credits per month. A real plan must sum unique match-level source details, target quote days, and any additional pages using the endpoint-specific charges before any owner-authorized request. The existing synthetic 581-credit source-history estimate remains above one free month; this recheck does not make the complete source-plus-quote plan feasible.
+- The pages were checked at the timestamp above. No API key, request, credit spend, private capture, quote, target outcome, Supabase read/write/DDL, model inference, training/refit, production artifact change or schedule change occurred.
+
+Official references:
+- [get_odds endpoint](https://strikerapi.com/docs/get-odds)
+- [OpenAPI 3.1 schema](https://mcp.strikerapi.com/openapi.json)
+- [get_line_at_time](https://strikerapi.com/docs/get-line-at-time)
+- [get_schedule](https://strikerapi.com/docs/get-schedule)
+- [get_game](https://strikerapi.com/docs/get-game)
+- [get_team_stats](https://strikerapi.com/docs/get-team-stats)
