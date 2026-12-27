@@ -40,3 +40,10 @@ The combiner now fails closed unless:
 
 Added offline regressions for a mismatched single-game date, quote-clock mismatch, out-of-range date batch, malformed request body, and a valid one-day date batch. No provider request, credit spend, Supabase operation, outcome read, feature calculation, inference, training, production artifact change or main update.
 
+
+
+## 2026-12-27 safety correction — no paid-credit planning and nominal balances
+
+The rolling cohort combiner now rejects `monthly_credit_allowance > 500`; the underlying per-window source and combined source/quote planners enforce the same cap. This prevents a caller from raising the planner allowance to a paid tier and receiving a misleading within-limit plan. Lower allowances remain valid.
+
+The reported `remaining_credits` is only nominal headroom before any prior account-wide StrikerAPI usage. The planner does not read the account dashboard or verify the live balance. Outputs now explicitly set `prior_account_usage_included=false`, `actual_remaining_credit_balance_verified=false`, `provider_quota_preflight_required=true`, and `provider_calls_authorized=false`. A nominal plan is not authorization to call the provider.
