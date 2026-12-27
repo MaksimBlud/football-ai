@@ -20,7 +20,9 @@ GET_GAME_MAX_IDS_PER_REQUEST = 10
 GET_LINE_MOVEMENT_CREDITS = 10
 GET_ODDS_SINGLE_GAME_CREDITS = 5
 GET_ODDS_DAY_CREDITS = 10
-GET_ODDS_MAX_DAYS_PER_RANGE = 7
+GET_ODDS_API_MAX_DAYS_PER_RANGE = 7
+GET_ODDS_REFRESH_HORIZON_DAYS = 4
+GET_ODDS_MAX_DAYS_PER_RANGE = 4
 GET_ODDS_MAX_MATCHES_PER_PAGE = 40
 FREE_MONTHLY_CREDITS = 500
 FROZEN_HISTORY_WINDOW = 30
@@ -675,8 +677,10 @@ def plan_get_odds_quote_requests(
     """Plan outcome-blind get_odds requests without calling the provider.
 
     A same-UTC-day fixture is always planned as a game_id request because the
-    V2 parser deliberately rejects same-day date batches. A future UTC day can
-    use one date batch only when multiple target fixtures share that day and a
+    V2 parser deliberately rejects same-day date batches. The planner uses a
+    conservative four-day lookahead because the provider says odds refresh
+    hourly only for matches in the next four days. A future UTC day can use one
+    date batch only when multiple target fixtures share that day and a
     caller-supplied complete schedule count proves the whole day fits the
     documented 40-game first page. Counts are planning inputs, not attestations.
     """
@@ -707,6 +711,8 @@ def plan_get_odds_quote_requests(
         kickoff = _parse_utc(fixture.get("kickoff_utc"), f"target fixture {index} kickoff_utc")
         if kickoff <= request_time:
             raise ValueError("every target kickoff must be strictly after the request clock")
+        if kickoff > request_time + timedelta(days=GET_ODDS_REFRESH_HORIZON_DAYS):
+            raise ValueError("target kickoff is outside the conservative four-day odds refresh horizon")
         by_day.setdefault(kickoff.date(), []).append({
             "game_id": game_id,
             "kickoff_utc": kickoff.isoformat().replace("+00:00", "Z"),
@@ -820,6 +826,8 @@ def plan_get_odds_quote_requests(
         "single_game_credits_per_match": GET_ODDS_SINGLE_GAME_CREDITS,
         "date_batch_credits_per_utc_day": GET_ODDS_DAY_CREDITS,
         "date_batch_max_days_per_range": GET_ODDS_MAX_DAYS_PER_RANGE,
+        "api_max_days_per_range": GET_ODDS_API_MAX_DAYS_PER_RANGE,
+        "odds_refresh_horizon_days": GET_ODDS_REFRESH_HORIZON_DAYS,
         "date_batch_max_matches_per_page": GET_ODDS_MAX_MATCHES_PER_PAGE,
         "scheduled_match_counts_supplied": scheduled_match_counts_by_utc_date is not None,
         "schedule_counts_attested": False,
