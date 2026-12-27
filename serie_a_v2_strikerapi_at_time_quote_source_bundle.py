@@ -329,6 +329,12 @@ def capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness
         "kickoff_utc": fixture["kickoff_utc"],
     }
     try:
+        schedule_witness.verify_owner_github_token(
+            github_session,
+            token=github_token,
+            repository=repository,
+            expected_author=expected_author,
+        )
         source_comment = schedule_witness.fetch_github_comment(
             github_session,
             token=github_token,

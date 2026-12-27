@@ -127,6 +127,76 @@ def _repository_issue(repository: str, issue_number: int) -> None:
         raise ScheduleWitnessError("issue number must be a positive integer")
 
 
+def verify_owner_github_token(
+    session: Any,
+    *,
+    token: str,
+    repository: str,
+    expected_author: str,
+) -> dict[str, Any]:
+    """Fail before provider-credit use unless the token authenticates as the repo owner.
+
+    This read-only preflight verifies token identity, not fine-grained issue-comment
+    write permission. The later create-and-reread witness remains authoritative.
+    """
+    _repository_issue(repository, 1)
+    owner = repository.split("/", 1)[0]
+    if not isinstance(expected_author, str) or expected_author.casefold() != owner.casefold():
+        raise ScheduleWitnessError("expected author must be the repository owner")
+    if not isinstance(token, str) or not token.strip() or "\r" in token or "\n" in token:
+        raise ScheduleWitnessError("an explicit owner GitHub token is required before quote capture")
+    if not callable(getattr(session, "get", None)):
+        raise ScheduleWitnessError("an explicit GitHub HTTP session with get() is required")
+
+    url = f"{API_BASE}/user"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    response = None
+    try:
+        response = session.get(url, headers=headers, timeout=(5, 20), allow_redirects=False)
+        if (
+            getattr(response, "status_code", None) != 200
+            or getattr(response, "history", None)
+            or getattr(response, "url", url) != url
+        ):
+            raise ScheduleWitnessError("GitHub owner-token identity preflight failed without redirects")
+        headers_map = getattr(response, "headers", None)
+        if not isinstance(headers_map, Mapping):
+            raise ScheduleWitnessError("GitHub owner-token response headers are malformed")
+        content_type = ""
+        for key, value in headers_map.items():
+            if str(key).casefold() == "content-type":
+                content_type = str(value).split(";", 1)[0].strip().casefold()
+                break
+        if content_type != "application/json":
+            raise ScheduleWitnessError("GitHub owner-token identity response must be JSON")
+        identity = response.json()
+        login = identity.get("login") if isinstance(identity, Mapping) else None
+        if not isinstance(login, str) or login.casefold() != owner.casefold():
+            raise ScheduleWitnessError(
+                "GitHub token must authenticate as the repository owner before quote capture"
+            )
+        return {
+            "login": login,
+            "repository_owner": owner,
+            "owner_token_verified": True,
+        }
+    except ScheduleWitnessError:
+        raise
+    except Exception as exc:
+        raise ScheduleWitnessError("GitHub owner-token identity preflight failed") from exc
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            try:
+                close()
+            except Exception:
+                pass
+
+
 def _source_target(value: Any) -> dict[str, str]:
     if not isinstance(value, Mapping) or set(value) != _SOURCE_TARGET_FIELDS:
         raise ScheduleWitnessError("source witness target fixture has an invalid schema")
