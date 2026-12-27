@@ -595,6 +595,48 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
         )
         self.assertEqual(result.game_id, "g1")
 
+    def test_batch_parser_never_reads_target_outcome_or_score_fields(self):
+        kickoff = "2026-12-27T12:00:00Z"
+        target = self.response(
+            books=[self.book(
+                captured_at="2026-12-26T10:06:00Z",
+                minutes_before_scheduled_start=1554.0,
+            )],
+            game_overrides={"starts_at": kickoff},
+        )["data"]["games"][0]
+        target.update({
+            "result": "H",
+            "score": 3,
+            "outcome": {"result": "H"},
+            "home": {"team_id": "h1", "score": 2},
+            "away": {"team_id": "a1", "score": 1},
+        })
+        guarded_target = GuardedDict(target)
+        guarded_target["home"] = GuardedDict(target["home"])
+        guarded_target["away"] = GuardedDict(target["away"])
+        request = self.canonical({
+            "date": "2026-12-27",
+            "end_date": "2027-01-02",
+            "league": "seriea",
+            "limit": 40,
+        })
+        _, _, _, _, attestation = self.build_bundle(
+            {"data": {"games": [target], "game_count": 1, "next_offset": None}},
+            request_body_override=request,
+            target_kickoff_utc=kickoff,
+        )
+        result = _parse_strikerapi_get_odds_response_mapping(
+            {"data": {"games": [guarded_target], "game_count": 1, "next_offset": None}},
+            expected_game_id="g1",
+            expected_home_team_id="h1",
+            expected_away_team_id="a1",
+            expected_kickoff_utc=kickoff,
+            source_bundle_attestation=attestation,
+            allow_batch=True,
+            response_received_at_utc="2026-12-26T10:06:30Z",
+        )
+        self.assertEqual(result.game_id, "g1")
+
     def test_batch_rejects_non_null_next_offset_even_when_target_is_present(self):
         kickoff = "2026-12-27T12:00:00Z"
         target = self.response(
