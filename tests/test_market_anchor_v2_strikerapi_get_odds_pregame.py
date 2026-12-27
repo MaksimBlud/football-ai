@@ -243,6 +243,22 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
         ]))
         self.assertEqual(result.selected_provider, "pinnacle")
 
+    def test_unknown_bet365_source_falls_back_to_documented_pinnacle_source(self):
+        result = self.parse(self.response([
+            self.book("bet365", source="unreviewed"),
+            self.book("Pinnacle", source="archive"),
+        ]))
+        self.assertEqual(result.selected_provider, "pinnacle")
+        self.assertEqual(result.provider_source, "archive")
+
+    def test_rejects_unknown_source_when_no_documented_book_remains(self):
+        with self.assertRaisesRegex(QuoteRejected, "not in the reviewed get_odds source allowlist"):
+            self.parse(self.response([self.book("bet365", source="live")]))
+
+    def test_accepts_documented_final_source_label(self):
+        result = self.parse(self.response([self.book("bet365", source="final")]))
+        self.assertEqual(result.provider_source, "final")
+
     def test_public_witness_never_contains_raw_prices_or_probabilities(self):
         result = self.parse()
         public = result.public_witness()

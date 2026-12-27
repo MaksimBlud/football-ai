@@ -21,6 +21,7 @@ class QuoteRejected(ValueError):
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _ORIGINAL_PRIORITY = ("bet365", "pinnacle", "avg")
+_ALLOWED_GET_ODDS_SOURCES = frozenset({"archive", "final"})
 _GET_ODDS_ENDPOINT_URL = "https://mcp.strikerapi.com/v1/get_odds"
 _GET_ODDS_ENDPOINT_PATH = "/v1/get_odds"
 _GET_ODDS_MANIFEST_SCHEMA = "MARKET_ANCHOR_V2_STRIKERAPI_GET_ODDS_PRIVATE_BUNDLE_V1"
@@ -497,6 +498,10 @@ def _parse_strikerapi_get_odds_response_mapping(
             if abs(computed_minutes - minutes) > 0.25:
                 raise QuoteRejected(f"{provider} scheduled-start minutes do not match captured_at")
             provider_source = _text(book.get("source"), f"{provider} source")
+            if provider_source not in _ALLOWED_GET_ODDS_SOURCES:
+                raise QuoteRejected(
+                    f"{provider} source is not in the reviewed get_odds source allowlist"
+                )
             american = {
                 "home": _number(book.get("home_ml_close"), f"{provider} home_ml_close"),
                 "draw": _number(book.get("draw_ml_close"), f"{provider} draw_ml_close"),

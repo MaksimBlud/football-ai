@@ -60,6 +60,8 @@ The public witness projection contains only source IDs, timestamps, SHA values, 
 
 The original historical code uses Bet365, then Pinnacle, then Avg. This parser preserves the first two source priorities and deliberately refuses the Avg fallback because an individual-book response is not equivalent to the original AvgH/AvgD/AvgA fields.
 
+The provider response examples currently show `books[].source` as `archive` or `final`, but the formal response-field table types it only as a string and does not enumerate an enum. The parser therefore accepts exactly those two reviewed labels and rejects any unknown/new label until the provider documents its meaning. This is a conservative provenance guard, not proof that either label is equivalent to the historical Football-Data market source.
+
 Only home_ml_close, draw_ml_close and away_ml_close are selected. Opening prices and provider-supplied close_prob are ignored. American prices are converted to decimal odds only in the private result for audit. The parser does not de-vig or calculate probabilities. No private-bundle writer, live collector or inference integration is added here; without an endpoint-specific bundle and quote witness, the parser fails closed.
 
 Even when Bet365 or Pinnacle is present, the result remains UNVERIFIED. A paired historical source-equivalence audit against the original training market is still required before any quote can be used as the active market baseline. Until then, active_lambda=0 remains the original market implementation and shadow_lambda=1 remains research-only.
