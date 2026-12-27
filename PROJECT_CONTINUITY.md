@@ -9918,3 +9918,49 @@ The latest read-only scalar query (2026-12-27 14:50 UTC) over only future rows i
 - newest future snapshot and earliest future kickoff: null.
 
 No odds prices, result fields, target outcomes, or non-pre-match records were selected. A real V2 quote/inference run remains blocked by absence of future pre-match market rows.
+
+
+## 2026-12-27 17:02 UTC — fresh main, source-order, rights and free-provider recheck
+
+### Fresh repository state
+
+- Fresh `main` remains `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- This update is confined to the existing documentation branch for PR #1225. No main mutation or merge occurred.
+- PRs #657, #659 and #660 remain already merged; no repeat work was performed.
+
+### Exact scheduled runtime evidence from main
+
+- Original Forward [run #52128571598](https://github.com/MaksimBlud/football-ai/actions/runs/52128571598) completed successfully. Artifact #17984240317, ZIP SHA-256 `d6d6365003d491fb962ad8c51bdd2a2051d262da65121c6394a1218d2039eec0`. The real job log reports `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `forecasts_created=0`, `paid_provider_calls=0`, `supabase_writes=0`. This is a source-attestation run, not a forecast.
+- Current-Form Forward [run #52129340670](https://github.com/MaksimBlud/football-ai/actions/runs/52129340670) completed successfully. Artifact #17983084981, ZIP SHA-256 `78004c1a8b5b80c0adfcf72dde993abbfae8a5c363acf7d51324dcd26d03865c`. It verified parent source artifact #17974981661, whose ZIP SHA-256 is `ae58910903f5891f3bf79ab6fab464e9f9b9ef4ed4539435551619689d2a5b75`. The source manifest records 3,960 historical rows, 160 current-season completed prior-day rows, source observation at `2026-12-27T12:10:58.176888Z`, and age 11,441 seconds at forward verification. The forward log reports `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, and zero writes. No current-season result values were opened in this audit.
+
+### Read-only Supabase pre-match/identity metadata only
+
+- `public.league_finished_results`, Serie A 2026/27, selected only `match_date, home_team, away_team, source, source_updated_at_utc, persisted_at_utc` and aggregates: 163 rows, 163 distinct raw fixture identities, first date 2026-08-22, latest date 2026-12-20, 152 rows missing `source`, all 163 missing `source_updated_at_utc`, latest `persisted_at_utc=2026-12-22T06:31:35.723006Z`. No scores or result fields were selected.
+- `public.odds_snapshots`, Serie A future events only, selected only event identity and timestamps with strict `snapshot_time_utc < commence_time_utc`: **0 rows / 0 events**. No prices, probabilities, scores or outcomes were selected.
+- These identity counts do not constitute 30 prospective forecasts or open the evaluation gate.
+
+### Main code-order and data-minimization blockers remain
+
+- Main `serie_a_v2_forward_capture.py` still calls `fetch_saved_upcoming_serie_a_quotes()` at line 278 before `discover_archives()` at line 279. The source-before-quote fix remains in stacked Draft #1188, not main.
+- Main `serie_a_v2_current_form_source_capture.py` still fully materializes the CSV with `pandas.read_csv(BytesIO(raw))` before date filtering and writes the full upstream bytes with `current_path.write_bytes(raw)`. The date-prefix parser and filtered-archive work remain in stacked Drafts #1143/#1144, not main. The complete raw CSV artifact can therefore retain same-day/future result/stat tails even though the feature frame filters them.
+- Root-hold PR #1119 remains open, non-Draft, based directly on main, exact HEAD `8473282a7d35c2058c526e2fce02b54a19c39ffe`, with 8/8 exact-head CI success. It default-denies external access without changing cron definitions. Overlapping PR #1130 is also open and 8/8; do not merge both without reconciling shared workflow edits. Manual merge only.
+
+### Provider rights and free-plan facts checked 2026-12-27
+
+- Football-Data's official fair-use page states that automated downloads for personal/academic research are limited to light use no more than twice weekly and that its free files are not intended for AI-training projects. The main current-form workflow is daily and is not an acceptable automated V2 source absent separate permission: https://football-data.co.uk/contact.php .
+- StrikerAPI's current official docs show 500 free credits/month; `list_games` costs 2 credits/call; `get_game` costs 5 credits per returned match and accepts up to 10 game IDs per HTTP call; `get_odds` costs 5 credits per match or 10 credits for a date batch. Batch requests reduce HTTP calls, not per-match credit charges: https://strikerapi.com/docs/list-games ; https://strikerapi.com/docs/get-game ; https://strikerapi.com/docs/get-odds .
+- StrikerAPI permits storing, deriving, research, backtesting and model training on its data under its usage rights, but prohibits redistributing raw datasets/feed/API: https://strikerapi.com/docs/usage-rights . Its timing guide requires `minutes_before_scheduled_start > 0`; `captured_at=null` is not a point-in-time price: https://strikerapi.com/docs/timing-and-rights .
+- No StrikerAPI request, API key use or credit spend occurred. The account's actual remaining credits and anniversary top-up were not checked. Any future call still requires explicit owner authorization and a provider quota preflight; monthly allowance is not actual remaining balance.
+
+### New exact-head offline PR handoffs
+
+- PR #1241 is now Ready for review (HUMAN-MERGE only), exact HEAD `a0eb451cb414ee613cb358b4aca019254f1b8ee5`, base main `84c9f61e0750e73d052a600b201c04a912edb5ae`, 7/7 exact-head validations. Dedicated log #52135659220 confirms 59 primary planner tests + 16 rolling-cohort tests = **75/75**. It is offline planning only; no provider call, credit spend, quote read, Supabase operation or inference.
+- PR #1290 is now Ready for review (HUMAN-MERGE only), exact HEAD `ab5b1e78b8c38cb94caf40bb38efd5898beb405d`, base main unchanged, 6/6 exact-head validations. The Research PR log #52014824413 confirms the new same-day parity audit test command ran, 2/2 tests passed. The existing frozen-source audit reproduced 3,799 training rows and the exact fingerprint; 72,200 feature cells matched under sequential/date-batched replay. This is historical input parity, not prospective forecast-quality evidence.
+- PR #1225 documentation branch itself remains a separate manual-merge candidate. This update adds current run IDs and read-only metadata; it does not change model code.
+
+### Frozen model and evaluation boundary
+
+- Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; training fingerprint `f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098`; 3,799 frozen training rows; original 19-feature order and weights unchanged.
+- `active_lambda=0` remains the market; `shadow_lambda=1` remains research-only. The original candidate's stability gate remains FAILED.
+- Prospective evaluation gate remains **0/30** eligible completed forecasts. No Brier/LogLoss comparison, superiority claim, promotion or betting is admissible.
+- No target outcomes, scores, result fields, production `.pkl`, Supabase writes/DDL, paid The Odds API calls, cron changes, main update or merge occurred in this update.
