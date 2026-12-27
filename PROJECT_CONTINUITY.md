@@ -10009,3 +10009,34 @@ Official Serie A data page, updated 2026-12-27, reports 160 matches in 2026/27 a
 Main still has the source-before-quote order defect and the current-form raw-CSV archive behavior documented above. Root-hold #1119/#1130 remain unmerged; the stacked fixes #1188/#1191 and #1143/#1144 are not on main. Manual merge only.
 
 The frozen candidate SHA, 19-feature order, imputer, scaler, weights, `active_lambda=0`, and `shadow_lambda=1` are unchanged. No target outcomes were read or scored, no inference/training/promotion occurred, and no production `.pkl`, Supabase write/DDL, paid request, cron, schedule, main ref, or other agent was changed.
+
+
+---
+
+## 2026-12-27 19:00 UTC — durable original candidate contract guard and fresh runtime audit
+
+### PR #1294 — exact persisted candidate regression
+
+- Open PR: https://github.com/MaksimBlud/football-ai/pull/1294
+- Base: `main` at `84c9f61e0750e73d052a600b201c04a912edb5ae`
+- Exact head: `2e380b5be503896b29f2f9dbc3efc776645b4f69`
+- Change is test-only in `tests/test_market_anchor_1x2_v2_shadow.py`.
+- The new test loads the durable candidate JSON and calls `validate_candidate_artifact`; it pins the candidate SHA256, training fingerprint, 3,799 rows, exact ordered 19-feature list, `active_lambda=0`, `shadow_residual_lambda=1`, and `stability_gate_passed=false`.
+- Exact PR-event checks: 7/7 SUCCESS, including `Market Anchor 1X2 V2 Shadow Validation`; its job reports 11 tests passed and the production-pickle diff guard passed.
+- PR remains open; HUMAN-MERGE only. No model or candidate bytes changed.
+
+### Fresh main runtime evidence (read-only)
+
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- Original Forward run `52128571598`, artifact `17984240317`, SHA256 `d6d6365003d491fb962ad8c51bdd2a2051d262da65121c6394a1218d2039eec0`: 71 tests passed; source attestation verified 3,800 historical rows and 10 old-season files; `quotes_seen=0`, `future_quotes_checked=0`, `forecasts_created=0`, `supabase_writes=0`.
+- Current-Form Source run `52106400419`, artifact `17974981661`, SHA256 `ae58910903f5891f3bf79ab6fab464e9f9b9ef4ed4539435551619689d2a5b75`: 19 tests passed; manifest records 160 prior-day feature-input rows, 19 features, 10 historical files, and no outcome reads/writes.
+- Current-Form Forward run `52129340670`, artifact `17983084981`, SHA256 `78004c1a8b5b80c0adfcf72dde993abbfae8a5c363acf7d51324dcd26d03865c`: 53 tests passed; source archive verified and fresh, but `quotes_seen=0`, `v2_current_form_shadow_captured=0`, evaluation gate closed.
+- The nested source archive SHA256 is `ae58910903f5891f3bf79ab6fab464e9f9b9ef4ed4539435551619689d2a5b75`. Its manifest reports 160 total current-season rows, 160 prior-day completed rows, and 0 excluded rows. The raw CSV bytes were not opened during this audit.
+- Read-only Supabase query of future `odds_snapshots` returned no rows. No protected outcome columns were selected.
+- Main still calls `fetch_saved_upcoming_serie_a_quotes` before `discover_archives` in `serie_a_v2_forward_capture.main()`; source-first correction remains in stacked PR #1188, not main.
+- Main current-form source capture still writes the fetched raw CSV bytes to the public Actions artifact after filtering for feature use. This run's manifest had no same-day/incomplete rows, but the code-level raw-archive exposure remains a separate unresolved risk; filtered/private handling is in the open #1191 chain.
+- No StrikerAPI request or credit spend, The Odds API request, Supabase write/DDL, target-outcome read, inference, training, production artifact change, cron change, merge, or main update occurred.
+
+### Supabase security advisory (separate from V2 data gate)
+
+The schema audit reports RLS disabled on five public application tables: `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, and `epl_ai_market_pair_ledger`. The Supabase tool warns these are exposed to anon/authenticated client roles. No DDL was executed; remediation requires deliberate policy design before enabling RLS.
