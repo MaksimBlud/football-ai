@@ -222,3 +222,8 @@ The date-batch path now requires `count` and `book_rows` to be present, non-nega
 This is offline response-integrity hardening only. It validates metadata consistency but does not claim independent proof that every bookmaker row is present. No provider request, API key, credit spend, Supabase operation, source/quote capture, target-outcome read, inference, production artifact change or main update occurred.
 
 Official contract checked 2026-12-27: [StrikerAPI get_odds](https://strikerapi.com/docs/get-odds) and [OpenAPI 3.1](https://mcp.strikerapi.com/openapi.json).
+
+
+### OpenAPI numeric game_count compatibility — 2026-12-27
+
+The same OpenAPI response schema types `game_count` as JSON `number`, not `integer`. The parser previously required a Python `int` and rejected an integral numeric representation such as `1.0`, even though the value is a valid whole-match count under the published schema. The date-batch path now uses the same non-negative integer-valued number validator for `game_count`, `count` and `book_rows`: integral numeric values are accepted; booleans, negative values, fractional numbers and strings are rejected. The parsed count must still equal `len(games)`. A regression pins acceptance of `game_count=1.0` and rejection of malformed values. This does not relax pagination, fixture, source-witness, pre-kickoff or outcome-blind checks.

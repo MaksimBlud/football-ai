@@ -408,8 +408,8 @@ def _parse_strikerapi_get_odds_response_mapping(
             raise QuoteRejected("date-batch response is incomplete; next_offset must be null")
         if "game_count" not in data:
             raise QuoteRejected("date-batch response lacks required game_count completeness metadata")
-        game_count = data.get("game_count")
-        if type(game_count) is not int or game_count != len(games):
+        game_count = _nonnegative_integer(data.get("game_count"), "date-batch game_count")
+        if game_count != len(games):
             raise QuoteRejected("date-batch game_count must equal the returned game page length")
         if len(games) > 40:
             raise QuoteRejected("date-batch response exceeds the documented 40-game page limit")

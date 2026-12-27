@@ -692,14 +692,45 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
             "league": "seriea",
             "limit": 40,
         })
-        for value in (2, True, 1.0, "1"):
+        for value in (2, True, 1.5, "1"):
             with self.subTest(game_count=value):
-                with self.assertRaisesRegex(QuoteRejected, "game_count must equal"):
+                with self.assertRaisesRegex(
+                    QuoteRejected,
+                    "game_count must equal|date-batch game_count must be a JSON number|date-batch game_count must be a non-negative integer",
+                ):
                     self.parse(
                         {"data": {"games": [target], "game_count": value, "count": 1, "book_rows": 1, "next_offset": None}},
                         request_body_override=request,
                         expected_kickoff_utc=kickoff,
                     )
+
+    def test_batch_accepts_integer_valued_numeric_game_count(self):
+        kickoff = "2026-12-27T12:00:00Z"
+        target = self.response(
+            books=[self.book(
+                captured_at="2026-12-26T10:06:00Z",
+                minutes_before_scheduled_start=1554.0,
+            )],
+            game_overrides={"starts_at": kickoff},
+        )["data"]["games"][0]
+        request = self.canonical({
+            "date": "2026-12-27",
+            "end_date": "2027-01-02",
+            "league": "seriea",
+            "limit": 40,
+        })
+        result = self.parse(
+            {"data": {
+                "games": [target],
+                "game_count": 1.0,
+                "count": 16,
+                "book_rows": 16,
+                "next_offset": None,
+            }},
+            request_body_override=request,
+            expected_kickoff_utc=kickoff,
+        )
+        self.assertEqual(result.game_id, "g1")
 
     def test_batch_rejects_missing_game_count_completeness_metadata(self):
         kickoff = "2026-12-27T12:00:00Z"
