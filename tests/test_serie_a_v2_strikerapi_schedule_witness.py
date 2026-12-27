@@ -200,12 +200,19 @@ class FakeResponse:
 
 
 class FakeGitHubSession:
-    def __init__(self, comments, *, new_comment_time=SCHEDULE_CREATED):
+    def __init__(self, comments, *, new_comment_time=SCHEDULE_CREATED, user_login=AUTHOR):
         self.comments = {row["id"]: dict(row) for row in comments}
         self.new_comment_time = new_comment_time
+        self.user_login = user_login
         self.posts = []
 
     def get(self, url, **kwargs):
+        if url == f"{witness.API_BASE}/user":
+            return FakeResponse(
+                status_code=200,
+                url=url,
+                data={"login": self.user_login},
+            )
         comment_id = int(url.rsplit("/", 1)[1])
         return FakeResponse(
             status_code=200,
@@ -251,6 +258,38 @@ class ScheduleWitnessTests(unittest.TestCase):
             self.response,
             **args,
         )
+
+
+    def test_owner_token_preflight_requires_repository_owner_identity(self):
+        session = FakeGitHubSession([source_comment()])
+        result = witness.verify_owner_github_token(
+            session,
+            token="test-owner-token",
+            repository=REPOSITORY,
+            expected_author=AUTHOR,
+        )
+        self.assertTrue(result["owner_token_verified"])
+        self.assertEqual(result["login"], AUTHOR)
+
+        session.user_login = "github-actions[bot]"
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "repository owner"):
+            witness.verify_owner_github_token(
+                session,
+                token="test-actions-token",
+                repository=REPOSITORY,
+                expected_author=AUTHOR,
+            )
+
+    def test_owner_token_preflight_rejects_missing_token_before_http(self):
+        session = FakeGitHubSession([source_comment()])
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "explicit owner GitHub token"):
+            witness.verify_owner_github_token(
+                session,
+                token=" ",
+                repository=REPOSITORY,
+                expected_author=AUTHOR,
+            )
+        self.assertEqual(session.posts, [])
 
     def test_schedule_witness_binds_exact_raw_request_response_and_fixture(self):
         payload = schedule_payload(self.source)
@@ -484,6 +523,37 @@ class ScheduleWitnessTests(unittest.TestCase):
                         source_witness_comment_id=10,
                         schedule_witness_comment_id=11,
                         github_token="test-token",
+                        github_session=github,
+                        repository=REPOSITORY,
+                        issue_number=ISSUE,
+                        expected_author=AUTHOR,
+                        api_key="test-key",
+                        private_dir=destination,
+                        session=object(),
+                    )
+            capture.assert_not_called()
+
+    def test_non_owner_github_token_blocks_before_provider_capture(self):
+        github, fixture, receipt, digests, fake_result = self._capture_wrapper_setup()
+        github.user_login = "github-actions[bot]"
+        with tempfile.TemporaryDirectory() as temp:
+            bundle = Path(temp) / "source"
+            destination = Path(temp) / "quotes"
+            with (
+                patch.object(source_bundle.source_capture, "_reject_quote_directory_inside_source", return_value=(bundle, destination)),
+                patch.object(source_bundle.source_capture, "_load_verified_source_receipt", return_value=(receipt, digests)),
+                patch.object(source_bundle.source_capture, "_target_fixture_from_source", return_value=fixture),
+                patch.object(source_bundle, "capture_strikerapi_at_time_from_verified_source_bundle") as capture,
+            ):
+                with self.assertRaisesRegex(source_bundle.AtTimeSourceBundleError, "repository owner"):
+                    source_bundle.capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness(
+                        bundle, "prior-match-001",
+                        schedule_request_body=self.request,
+                        schedule_response_body=self.response,
+                        schedule_response_received_at_utc=RESPONSE_RECEIVED,
+                        source_witness_comment_id=10,
+                        schedule_witness_comment_id=11,
+                        github_token="test-actions-token",
                         github_session=github,
                         repository=REPOSITORY,
                         issue_number=ISSUE,
