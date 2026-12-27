@@ -279,6 +279,8 @@ def plan_rolling_cohort_credit_budget(
         raise CohortPlanError("expected_primary_event_count must be positive")
     if type(monthly_credit_allowance) is not int or monthly_credit_allowance <= 0:
         raise CohortPlanError("monthly_credit_allowance must be positive")
+    if monthly_credit_allowance > FREE_MONTHLY_CREDITS:
+        raise CohortPlanError("monthly_credit_allowance cannot exceed the 500-credit Free plan; paid-credit planning is forbidden")
 
     monthly: dict[str, dict[str, int]] = {}
     seen_windows: set[str] = set()
@@ -368,6 +370,9 @@ def plan_rolling_cohort_credit_budget(
         usage.append({
             "month_utc": month, **row, "total_credits": used,
             "remaining_credits": monthly_credit_allowance - used,
+            "remaining_credits_is_nominal_only": True,
+            "prior_account_usage_included": False,
+            "actual_remaining_credit_balance_verified": False,
             "overage_credits": max(0, used - monthly_credit_allowance),
             "within_free_allowance": used <= monthly_credit_allowance,
         })
@@ -377,6 +382,11 @@ def plan_rolling_cohort_credit_budget(
         "cohort_primary_event_count": event_count,
         "expected_primary_event_count": expected_primary_event_count,
         "monthly_credit_allowance": monthly_credit_allowance,
+        "prior_account_usage_included": False,
+        "actual_remaining_credit_balance_verified": False,
+        "provider_quota_preflight_required": True,
+        "provider_calls_authorized": False,
+        "budget_status_scope": "planned_usage_only_excludes_prior_account_usage",
         "monthly_usage": usage,
         "total_source_credits": totals["source_credits"],
         "total_schedule_discovery_credits": totals["schedule_discovery_credits"],
