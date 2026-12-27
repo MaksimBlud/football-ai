@@ -6,7 +6,7 @@ It performs no provider calls, DB access, feature build, inference or outcome re
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import re
 from typing import Any
 
@@ -62,6 +62,14 @@ def _month_add(v: tuple[int, int], n: int) -> tuple[int, int]:
 
 def _month_key(v: tuple[int, int]) -> str:
     return f"{v[0]:04d}-{v[1]:02d}"
+
+
+def _date(v: Any, label: str) -> date:
+    raw = _text(v, label)
+    try:
+        return date.fromisoformat(raw)
+    except ValueError as exc:
+        raise CohortPlanError(f"{label} must be YYYY-MM-DD") from exc
 
 
 def _int(v: Any, label: str) -> int:
@@ -158,7 +166,7 @@ def _source(plan: Any, window_id: str, start_month: tuple[int, int],
     return total, len(batches)
 
 
-def _quote(plan: Any, target_ids: set[str], quote_time: datetime,
+def _quote(plan: Any, target_kickoffs: Mapping[str, datetime], quote_time: datetime,
            schedule_pages: int, window_id: str) -> int:
     if not isinstance(plan, Mapping) or plan.get("endpoint") != "POST /v1/get_odds":
         raise CohortPlanError(f"{window_id}: quote plan must use reviewed get_odds")
@@ -166,38 +174,95 @@ def _quote(plan: Any, target_ids: set[str], quote_time: datetime,
                  "model_inference_performed", "market_anchor_available"):
         if plan.get(flag) is not False:
             raise CohortPlanError(f"{window_id}: {flag}=false is required")
-    if plan.get("request_utc_date") != quote_time.date().isoformat():
+    request_started = _utc(plan.get("request_started_at_utc"), f"{window_id}.quote request start")
+    if request_started != quote_time:
+        raise CohortPlanError(f"{window_id}: quote request clock differs from the window quote time")
+    request_day = _date(plan.get("request_utc_date"), f"{window_id}.request_utc_date")
+    if request_day != quote_time.date():
         raise CohortPlanError(f"{window_id}: quote request date differs from quote timestamp")
     requests = plan.get("quote_requests")
     if not isinstance(requests, Sequence) or isinstance(requests, (str, bytes)):
         raise CohortPlanError(f"{window_id}: quote_requests must be a sequence")
+    target_ids = set(target_kickoffs)
+    target_dates = {game_id: kickoff.date() for game_id, kickoff in target_kickoffs.items()}
     found: list[str] = []
     credits = 0
+    single_calls = date_batch_calls = date_batch_days = 0
     for request in requests:
         if not isinstance(request, Mapping):
             raise CohortPlanError(f"{window_id}: quote request must be an object")
         ids = request.get("target_game_ids")
         if not isinstance(ids, Sequence) or isinstance(ids, (str, bytes)) or not ids:
             raise CohortPlanError(f"{window_id}: quote target IDs are missing")
-        found.extend(_text(x, f"{window_id}.quote game id") for x in ids)
+        normalized_ids = [_text(x, f"{window_id}.quote game id") for x in ids]
+        if any(game_id not in target_dates for game_id in normalized_ids):
+            raise CohortPlanError(f"{window_id}: quote request contains an unknown target ID")
+        found.extend(normalized_ids)
         cost = _int(request.get("credits"), f"{window_id}.quote request credits")
         mode = request.get("request_mode")
-        if mode == "single_game" and (len(ids) != 1 or cost != 5):
-            raise CohortPlanError(f"{window_id}: invalid single-game quote cost")
-        if mode == "date_batch":
-            days, provider_count = request.get("day_count"), request.get("provider_match_count")
+        if mode == "single_game":
+            if len(normalized_ids) != 1 or cost != 5:
+                raise CohortPlanError(f"{window_id}: invalid single-game quote cost")
+            game_id = normalized_ids[0]
+            request_date = _date(request.get("date"), f"{window_id}.single-game request date")
+            if request_date != target_dates[game_id]:
+                raise CohortPlanError(f"{window_id}: single-game request date differs from target kickoff date")
+            expected_body = {"game_id": game_id, "league": "seriea"}
+            if not isinstance(request.get("request_body"), Mapping) or dict(request["request_body"]) != expected_body:
+                raise CohortPlanError(f"{window_id}: single-game request body does not bind the exact Serie A target")
+            single_calls += 1
+        elif mode == "date_batch":
+            start_day = _date(request.get("date"), f"{window_id}.date-batch start date")
+            end_day = _date(request.get("end_date"), f"{window_id}.date-batch end date")
+            days = request.get("day_count")
+            provider_count = request.get("provider_match_count")
             if schedule_pages <= 0:
                 raise CohortPlanError(f"{window_id}: date-batch quotes require schedule discovery evidence")
-            if (type(days) is not int or not 1 <= days <= 4 or type(provider_count) is not int
-                    or not len(ids) <= provider_count <= 40 or cost != 10 * days):
-                raise CohortPlanError(f"{window_id}: invalid date-batch quote cost or page bound")
-        elif mode != "single_game":
+            if plan.get("scheduled_match_counts_supplied") is not True:
+                raise CohortPlanError(f"{window_id}: date-batch requires supplied schedule counts")
+            if plan.get("schedule_counts_attested") is not False:
+                raise CohortPlanError(f"{window_id}: caller schedule counts must remain explicitly unattested")
+            if plan.get("target_fixture_schedule_independently_verified") is not False:
+                raise CohortPlanError(f"{window_id}: offline quote plan cannot claim independent schedule verification")
+            if (type(days) is not int or not 1 <= days <= 4
+                    or (end_day - start_day).days + 1 != days
+                    or start_day <= request_day
+                    or end_day > request_day + timedelta(days=4)
+                    or any(not start_day <= target_dates[game_id] <= end_day for game_id in normalized_ids)
+                    or len(normalized_ids) < 2
+                    or type(provider_count) is not int
+                    or not len(normalized_ids) <= provider_count <= 40
+                    or cost != 10 * days):
+                raise CohortPlanError(f"{window_id}: invalid date-batch date coverage, cost or page bound")
+            expected_body = {
+                "date": start_day.isoformat(),
+                "league": "seriea",
+                "limit": 40,
+            }
+            if end_day != start_day:
+                expected_body["end_date"] = end_day.isoformat()
+            if not isinstance(request.get("request_body"), Mapping) or dict(request["request_body"]) != expected_body:
+                raise CohortPlanError(f"{window_id}: date-batch request body differs from its declared date range")
+            date_batch_calls += 1
+            date_batch_days += days
+        else:
             raise CohortPlanError(f"{window_id}: unsupported quote request mode")
         credits += cost
     if len(found) != len(set(found)) or set(found) != target_ids:
         raise CohortPlanError(f"{window_id}: quote target IDs differ from unique fixture IDs")
-    if plan.get("target_quote_count") != len(target_ids) or plan.get("quote_credits") != credits:
-        raise CohortPlanError(f"{window_id}: quote totals differ from requests")
+    same_day_count = sum(day == request_day for day in target_dates.values())
+    if (
+        plan.get("target_quote_count") != len(target_ids)
+        or plan.get("quote_credits") != credits
+        or plan.get("quote_http_calls") != len(requests)
+        or plan.get("single_game_calls") != single_calls
+        or plan.get("date_batch_calls") != date_batch_calls
+        or plan.get("date_batch_days") != date_batch_days
+        or plan.get("target_quote_days") != len(set(target_dates.values()))
+        or plan.get("same_day_target_count") != same_day_count
+        or plan.get("future_target_count") != len(target_ids) - same_day_count
+    ):
+        raise CohortPlanError(f"{window_id}: quote plan summary totals differ from exact target requests")
     return credits
 
 
@@ -245,7 +310,7 @@ def plan_rolling_cohort_credit_budget(
         fixtures = window.get("target_fixtures")
         if not isinstance(fixtures, Sequence) or isinstance(fixtures, (str, bytes)) or not fixtures:
             raise CohortPlanError(f"{wid}: target_fixtures must be non-empty")
-        target_ids: set[str] = set()
+        target_kickoffs: dict[str, datetime] = {}
         for fixture in fixtures:
             if not isinstance(fixture, Mapping) or set(fixture) != {"game_id", "kickoff_utc"}:
                 raise CohortPlanError(f"{wid}: target fixture must contain only game_id and kickoff_utc")
@@ -255,10 +320,11 @@ def plan_rolling_cohort_credit_budget(
                 raise CohortPlanError(f"{wid}: quote must precede every target kickoff")
             if kickoff - quote_time > timedelta(days=4):
                 raise CohortPlanError(f"{wid}: target exceeds the four-day quote horizon")
-            if gid in target_ids or gid in seen_targets:
+            if gid in target_kickoffs or gid in seen_targets:
                 raise CohortPlanError("target game IDs must be unique across the cohort")
-            target_ids.add(gid)
+            target_kickoffs[gid] = kickoff
             seen_targets.add(gid)
+        target_ids = set(target_kickoffs)
 
         source_total, source_months = _source(
             window.get("source_plan"), wid, start_month, monthly_credit_allowance,
@@ -275,7 +341,7 @@ def plan_rolling_cohort_credit_budget(
             schedule_end = _utc(window.get("schedule_discovery_completed_at_utc"), f"{wid}.schedule completion")
             if schedule_end > quote_time:
                 raise CohortPlanError(f"{wid}: schedule discovery must finish before quote capture")
-        quote_credits = _quote(window.get("quote_plan"), target_ids, quote_time, pages, wid)
+        quote_credits = _quote(window.get("quote_plan"), target_kickoffs, quote_time, pages, wid)
         schedule_credits = pages * 2
         qmonth = f"{quote_time.year:04d}-{quote_time.month:02d}"
         bucket = monthly.setdefault(qmonth, {"source_credits": 0, "schedule_discovery_credits": 0, "quote_credits": 0})
