@@ -308,7 +308,7 @@ class RollingCohortCreditPlanTests(unittest.TestCase):
         w = window(1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z",
                    "2026-12-01T10:00:00Z", ids("a", 30), "2026-12-02T18:00:00Z")
         w["quote_plan"]["quote_credits"] = 999
-        with self.assertRaisesRegex(CohortPlanError, "quote totals differ"):
+        with self.assertRaisesRegex(CohortPlanError, "quote plan summary totals differ"):
             plan_rolling_cohort_credit_budget([w])
 
     def test_source_feature_asof_must_match_quote_capture_time(self):
