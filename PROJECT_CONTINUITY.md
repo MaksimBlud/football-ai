@@ -9964,3 +9964,48 @@ No odds prices, result fields, target outcomes, or non-pre-match records were se
 - `active_lambda=0` remains the market; `shadow_lambda=1` remains research-only. The original candidate's stability gate remains FAILED.
 - Prospective evaluation gate remains **0/30** eligible completed forecasts. No Brier/LogLoss comparison, superiority claim, promotion or betting is admissible.
 - No target outcomes, scores, result fields, production `.pkl`, Supabase writes/DDL, paid The Odds API calls, cron changes, main update or merge occurred in this update.
+
+
+---
+
+## 2026-12-27 17:53 UTC — exact artifact audit and Serie A feature-gate reconciliation
+
+Fresh `main` remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. This is a documentation-branch update for [PR #1225](https://github.com/MaksimBlud/football-ai/pull/1225) only; no main update or merge.
+
+### Actual scheduled artifacts inspected
+
+- Original Forward scheduled run [#52128571598](https://github.com/MaksimBlud/football-ai/actions/runs/52128571598), created 2026-12-27 15:15:06 UTC, exact main SHA. Artifact #17984240317 ZIP SHA-256: `d6d6365003d491fb962ad8c51bdd2a2051d262da65121c6394a1218d2039eec0`. The downloaded ZIP was independently hashed and its JSON inspected: `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `forecasts_created=0`, `eligible_for_frozen_prospective_cohort=false`. Workflow SUCCESS is archive/guard success, not a forecast.
+- Current-Form Forward scheduled run [#52129340670](https://github.com/MaksimBlud/football-ai/actions/runs/52129340670), created 2026-12-27 15:21:07 UTC, exact main SHA. Artifact #17983084981 ZIP SHA-256: `78004c1a8b5b80c0adfcf72dde993abbfae8a5c363acf7d51324dcd26d03865c`. Its JSON reports `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `rows=[]`, `target_outcomes_read=false`, `target_outcomes_scored=false`, and the target-outcome evaluation gate remains closed.
+- The nested parent source archive #17974981661 was independently extracted and hashed: `ae58910903f5891f3bf79ab6fab464e9f9b9ef4ed4539435551619689d2a5b75`. Its manifest records 160 completed prior-day 2026/27 rows, 160 total CSV rows, zero excluded incomplete/same-day rows, and a passing 30-event feature-input gate. This is source-archive verification only; the forward artifact has no quote-backed source rows and no shadow inference.
+
+### Read-only identity reconciliation — no scores/results selected
+
+A fresh Supabase SELECT of only `match_date, home_team, away_team` found 163 raw Serie A 2026/27 rows. Applying the exact V2-only alias rule `Atalanta BC -> Atalanta` yields **160 canonical unique fixtures**, matching the source-capture manifest's feature-input count. The three alias duplicate pairs are:
+
+- 2026-08-23: Atalanta vs Sassuolo / Atalanta BC vs Sassuolo;
+- 2026-08-31: Atalanta vs Bologna / Atalanta BC vs Bologna;
+- 2026-09-05: AS Roma vs Atalanta / AS Roma vs Atalanta BC.
+
+The canonicalization is already implemented in main's `_canonical_team` and `count_unique_completed_primary_events`; existing tests already cover alias collapse. No code change is needed for this observed discrepancy. The current table still has only 11/163 nonblank `source` values and 0/163 `source_updated_at_utc` values; these provenance fields are not used to open the feature-input gate.
+
+A separate read-only `public.odds_snapshots` aggregate found 625 rows / 63 events, 620 rows strictly before kickoff, and **0 future events with a strict pre-match snapshot**; latest stored snapshot is 2026-10-13 14:48:53 UTC. No prices, probabilities, scores or outcomes were selected.
+
+### Current official StrikerAPI contract recheck
+
+Official Serie A data page, updated 2026-12-27, reports 160 matches in 2026/27 and 380 in 2025/26; this count alignment is not identity-level proof of provider catalog completeness. `get_game` costs 5 credits per match, accepts up to 10 IDs per HTTP request, and the free plan covers the latest two seasons. `get_odds` supports date/range queries up to seven days and 40 matches per page; a date batch costs 10 credits per UTC day. Strict pre-match admission still requires `minutes_before_scheduled_start > 0` and known `captured_at`; null capture times are not point-in-time quotes. See https://strikerapi.com/serie-a, https://strikerapi.com/docs/get-game, https://strikerapi.com/docs/get-odds and https://strikerapi.com/docs/timing-and-rights.
+- The official `get_events` response schema exposes `events[].type` only as a string and does not enumerate second-yellow/red-card semantics. The adapter therefore continues to ignore card totals and the four original card-derived features remain on the frozen medians; no attempt was made to infer equivalence. See https://strikerapi.com/docs/get-events.
+- No StrikerAPI key, account balance or live response was available/verified in this run. No provider request or credit spend occurred. The 500-credit nominal monthly allowance is not the account's verified remaining balance.
+
+### Exact-head PR state rechecked
+
+- #1119: 9/9 exact-head checks pass; non-Draft, direct main base.
+- #1130: 8/8 exact-head checks pass; non-Draft, direct main base; overlaps #1119.
+- #1241: 8/8 exact-head checks pass; 59 + 16 offline planner tests.
+- #1290: 6/6 exact-head checks pass.
+- #1291: 8/8 exact-head checks pass; parser only, `market_anchor_available=false`, source compatibility UNVERIFIED.
+- #1293: stacked on #1291; push-only validation, not a main-based PR-event validation.
+- #1225 documentation branch: 7/7 exact-head checks pass before this append; new commit must be revalidated.
+
+Main still has the source-before-quote order defect and the current-form raw-CSV archive behavior documented above. Root-hold #1119/#1130 remain unmerged; the stacked fixes #1188/#1191 and #1143/#1144 are not on main. Manual merge only.
+
+The frozen candidate SHA, 19-feature order, imputer, scaler, weights, `active_lambda=0`, and `shadow_lambda=1` are unchanged. No target outcomes were read or scored, no inference/training/promotion occurred, and no production `.pkl`, Supabase write/DDL, paid request, cron, schedule, main ref, or other agent was changed.
