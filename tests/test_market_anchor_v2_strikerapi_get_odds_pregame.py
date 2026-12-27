@@ -112,7 +112,7 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
         request_body = (
             request_body_override
             if request_body_override is not None
-            else self.canonical({"game_id": "g1"})
+            else self.canonical({"game_id": "g1", "league": "seriea"})
         )
         response_body = response_body_override if response_body_override is not None else json.dumps(
             response, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=True
@@ -260,6 +260,12 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
         self.assertAlmostEqual(american_to_decimal(150), 2.5)
         self.assertAlmostEqual(american_to_decimal(-100), 2.0)
         self.assertAlmostEqual(american_to_decimal(100), 2.0)
+
+    def test_rejects_non_american_price_magnitudes(self):
+        for value in (0.5, 1.91, -99.99, 99.99):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(QuoteRejected, "magnitude must be at least 100"):
+                    american_to_decimal(value)
 
     def test_rejects_zero_boolean_and_nonfinite_prices(self):
         for value in (0, True, False, float("nan"), float("inf"), float("-inf")):
@@ -468,7 +474,7 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
 
     def test_rejects_request_body_for_another_game(self):
         request, response, source, manifest, attestation = self.build_bundle(self.response())
-        other_request = self.canonical({"game_id": "other"})
+        other_request = self.canonical({"game_id": "other", "league": "seriea"})
         with self.assertRaises(QuoteRejected):
             parse_strikerapi_get_odds_pregame_quote(
                 other_request, response, source, manifest,
@@ -476,6 +482,16 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
                 expected_away_team_id="a1", expected_kickoff_utc="2026-12-26T12:00:00Z",
                 source_bundle_attestation=attestation,
             )
+
+    def test_single_game_request_must_explicitly_scope_seriea(self):
+        for request in (
+            {"game_id": "g1"},
+            {"game_id": "g1", "league": "epl"},
+            {"game_id": "g1", "league": "Serie A"},
+        ):
+            with self.subTest(request=request):
+                with self.assertRaises(QuoteRejected):
+                    self.parse(request_body_override=self.canonical(request))
 
     def test_rejects_duplicate_json_keys_in_raw_response(self):
         duplicate_response = b'{"data":{"games":[],"games":[]}}'
