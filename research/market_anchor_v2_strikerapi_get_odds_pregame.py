@@ -403,6 +403,7 @@ def _parse_strikerapi_get_odds_response_mapping(
     if not isinstance(games, list) or not games:
         raise QuoteRejected("games must be a non-empty list")
     expected_id = _text(expected_game_id, "expected_game_id")
+    reported_count: int | None = None
     if allow_batch:
         if data.get("next_offset") is not None:
             raise QuoteRejected("date-batch response is incomplete; next_offset must be null")
@@ -475,6 +476,8 @@ def _parse_strikerapi_get_odds_response_mapping(
     books = game.get("books")
     if not isinstance(books, list):
         raise QuoteRejected("books must be a list")
+    if allow_batch and reported_count is not None and reported_count < len(books):
+        raise QuoteRejected("date-batch count cannot be smaller than visible target book rows")
 
     seen: set[str] = set()
     candidates: dict[str, dict[str, Any]] = {}
