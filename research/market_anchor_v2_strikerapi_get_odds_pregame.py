@@ -130,12 +130,12 @@ def _bytes_sha256(raw: bytes, label: str) -> str:
 
 def _positive_id(value: Any, label: str) -> str:
     if isinstance(value, bool):
-        raise QuoteRejected(f"{label} must be a positive ID")
+        raise QuoteRejected(f"{label} must be a positive numeric ID")
     if isinstance(value, int) and value > 0:
         return str(value)
-    if isinstance(value, str) and value.strip():
+    if isinstance(value, str) and re.fullmatch(r"[1-9][0-9]*", value.strip()):
         return value.strip()
-    raise QuoteRejected(f"{label} must be a positive ID")
+    raise QuoteRejected(f"{label} must be a positive numeric ID")
 
 
 def _canonical_provider(value: Any) -> str | None:
