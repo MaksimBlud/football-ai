@@ -1,0 +1,337 @@
+"""Offline budget combiner for the frozen MARKET_ANCHOR_1X2_V2 30-event cohort.
+
+It consumes per-window outputs from the existing offline source and quote planners.
+It performs no provider calls, DB access, feature build, inference or outcome read.
+"""
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from datetime import datetime, timedelta, timezone
+import re
+from typing import Any
+
+FREE_MONTHLY_CREDITS = 500
+FROZEN_SOURCE_BLOBS = {
+    "feature_builder_git_blob_sha": "401b3a0893371bfa4a488ec92a4a54af2678c8f7",
+    "asof_manifest_git_blob_sha": "06393c494e454149e679b2a0826c194de94ed3f5",
+    "serie_a_runtime_config_git_blob_sha": "305472ca129459bda69a55a1c1c9501b3aea7b51",
+    "league_runtime_config_git_blob_sha": "2bf99d6f80552021affff3a16c74019e3e78f633",
+}
+
+
+class CohortPlanError(ValueError):
+    """Unsafe, incomplete or inconsistent cohort budget input."""
+
+
+def _text(v: Any, label: str) -> str:
+    if not isinstance(v, str) or not v.strip():
+        raise CohortPlanError(f"{label} must be a non-empty string")
+    return v.strip()
+
+
+def _utc(v: Any, label: str) -> datetime:
+    if isinstance(v, datetime):
+        d = v
+    elif isinstance(v, str) and v.strip():
+        raw = v.strip()
+        if raw.endswith("Z"):
+            raw = raw[:-1] + "+00:00"
+        try:
+            d = datetime.fromisoformat(raw)
+        except ValueError as exc:
+            raise CohortPlanError(f"{label} must be ISO-8601") from exc
+    else:
+        raise CohortPlanError(f"{label} must be timezone-aware ISO-8601")
+    if d.tzinfo is None or d.utcoffset() is None:
+        raise CohortPlanError(f"{label} must include an explicit timezone")
+    return d.astimezone(timezone.utc)
+
+
+def _month(v: Any, label: str) -> tuple[int, int]:
+    raw = _text(v, label)
+    if re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", raw) is None:
+        raise CohortPlanError(f"{label} must be YYYY-MM")
+    y, m = (int(x) for x in raw.split("-"))
+    return y, m
+
+
+def _month_add(v: tuple[int, int], n: int) -> tuple[int, int]:
+    x = v[0] * 12 + v[1] - 1 + n
+    return x // 12, x % 12 + 1
+
+
+def _month_key(v: tuple[int, int]) -> str:
+    return f"{v[0]:04d}-{v[1]:02d}"
+
+
+def _int(v: Any, label: str) -> int:
+    if type(v) is not int or v < 0:
+        raise CohortPlanError(f"{label} must be a non-negative integer")
+    return v
+
+
+def _source(plan: Any, window_id: str, start_month: tuple[int, int],
+            allowance: int, monthly: dict[str, dict[str, int]],
+            target_fixtures: Sequence[Mapping[str, Any]], quote_time: datetime) -> tuple[int, int]:
+    if not isinstance(plan, Mapping):
+        raise CohortPlanError(f"{window_id}: source_plan must be an object")
+    if plan.get("metadata_discovery_included") is not True or plan.get("history_catalog_complete") is not True:
+        raise CohortPlanError(f"{window_id}: complete list_games history catalog is required")
+    if plan.get("provider_calls_performed") is not False:
+        raise CohortPlanError(f"{window_id}: source plan must be offline-only")
+    if plan.get("odds_fields_projected") is not False or plan.get("model_contract_changed") is not False:
+        raise CohortPlanError(f"{window_id}: source plan must not project odds or change V2")
+    for field, expected in FROZEN_SOURCE_BLOBS.items():
+        if plan.get(field) != expected:
+            raise CohortPlanError(f"{window_id}: source plan is not pinned to the original V2 {field}")
+    feature_window = plan.get("feature_window")
+    if not isinstance(feature_window, Mapping) or (
+        feature_window.get("frozen_team_history_max_matches") != 30
+        or feature_window.get("overall_mean_windows") != [5, 10]
+        or feature_window.get("target_venue_mean_window") != 5
+    ):
+        raise CohortPlanError(f"{window_id}: source plan feature window differs from original V2")
+
+    total = _int(plan.get("total_credits"), f"{window_id}.source total")
+    details = _int(plan.get("get_game_match_count"), f"{window_id}.detail count")
+    detail_credits = _int(plan.get("get_game_credits"), f"{window_id}.detail credits")
+    metadata_credits = _int(plan.get("list_games_metadata_credits"), f"{window_id}.metadata credits")
+    if plan.get("fixture_count") != len(target_fixtures):
+        raise CohortPlanError(f"{window_id}: source plan fixture_count differs from target fixtures")
+    fixture_plans = plan.get("fixture_plans")
+    if not isinstance(fixture_plans, Sequence) or isinstance(fixture_plans, (str, bytes)) or len(fixture_plans) != len(target_fixtures):
+        raise CohortPlanError(f"{window_id}: source fixture_plans are incomplete")
+    target_by_id = {str(x["game_id"]): _utc(x["kickoff_utc"], f"{window_id}.target kickoff") for x in target_fixtures}
+    seen_fixture_ids = set()
+    for fixture_plan in fixture_plans:
+        if not isinstance(fixture_plan, Mapping):
+            raise CohortPlanError(f"{window_id}: source fixture plan must be an object")
+        fixture_id = _text(fixture_plan.get("fixture_id"), f"{window_id}.source fixture_id")
+        if fixture_id not in target_by_id or fixture_id in seen_fixture_ids:
+            raise CohortPlanError(f"{window_id}: source fixture IDs differ from target fixtures")
+        if _utc(fixture_plan.get("feature_as_of_utc"), f"{window_id}.feature_as_of_utc") != quote_time:
+            raise CohortPlanError(f"{window_id}: frozen feature as-of time differs from quote capture")
+        if _utc(fixture_plan.get("kickoff_utc"), f"{window_id}.source kickoff") != target_by_id[fixture_id]:
+            raise CohortPlanError(f"{window_id}: source kickoff differs from target fixture")
+        seen_fixture_ids.add(fixture_id)
+    if seen_fixture_ids != set(target_by_id):
+        raise CohortPlanError(f"{window_id}: source fixture plan does not cover every target")
+    ids = plan.get("unique_required_game_ids")
+    if not isinstance(ids, Sequence) or isinstance(ids, (str, bytes)):
+        raise CohortPlanError(f"{window_id}: unique_required_game_ids must be a sequence")
+    normalized_ids = [_text(x, f"{window_id}.source game id") for x in ids]
+    if len(normalized_ids) != details or len(set(normalized_ids)) != details:
+        raise CohortPlanError(f"{window_id}: complete source detail IDs do not match detail count")
+    if detail_credits != details * 5 or total != detail_credits + metadata_credits:
+        raise CohortPlanError(f"{window_id}: source detail/metadata credit totals are inconsistent")
+
+    batches = plan.get("monthly_batches")
+    if not isinstance(batches, Sequence) or isinstance(batches, (str, bytes)) or (total and not batches):
+        raise CohortPlanError(f"{window_id}: source monthly_batches are missing")
+    credit_sum = detail_sum = metadata_sum = 0
+    batch_ids: list[str] = []
+    for i, batch in enumerate(batches, 1):
+        if not isinstance(batch, Mapping) or batch.get("month_index") != i:
+            raise CohortPlanError(f"{window_id}: source month indexes must be consecutive")
+        credits = _int(batch.get("credits"), f"{window_id}.source batch credits")
+        d = _int(batch.get("detail_matches"), f"{window_id}.source batch details")
+        m = _int(batch.get("metadata_credits"), f"{window_id}.source batch metadata")
+        if credits > allowance or credits != d * 5 + m:
+            raise CohortPlanError(f"{window_id}: source batch exceeds allowance or has inconsistent credits")
+        game_ids = batch.get("game_ids")
+        if not isinstance(game_ids, Sequence) or isinstance(game_ids, (str, bytes)):
+            raise CohortPlanError(f"{window_id}: source batch game_ids are missing")
+        batch_ids.extend(_text(x, f"{window_id}.source batch id") for x in game_ids)
+        if len(game_ids) != d:
+            raise CohortPlanError(f"{window_id}: source batch detail count mismatch")
+        month = _month_add(start_month, i - 1)
+        key = _month_key(month)
+        bucket = monthly.setdefault(key, {"source_credits": 0, "schedule_discovery_credits": 0, "quote_credits": 0})
+        bucket["source_credits"] += credits
+        credit_sum += credits
+        detail_sum += d
+        metadata_sum += m
+    if (credit_sum, detail_sum, metadata_sum) != (total, details, metadata_credits):
+        raise CohortPlanError(f"{window_id}: source monthly totals differ from complete plan")
+    if batch_ids != normalized_ids:
+        raise CohortPlanError(f"{window_id}: monthly source IDs differ from complete required IDs")
+    return total, len(batches)
+
+
+def _quote(plan: Any, target_ids: set[str], quote_time: datetime,
+           schedule_pages: int, window_id: str) -> int:
+    if not isinstance(plan, Mapping) or plan.get("endpoint") != "POST /v1/get_odds":
+        raise CohortPlanError(f"{window_id}: quote plan must use reviewed get_odds")
+    for flag in ("provider_calls_performed", "target_outcomes_read",
+                 "model_inference_performed", "market_anchor_available"):
+        if plan.get(flag) is not False:
+            raise CohortPlanError(f"{window_id}: {flag}=false is required")
+    if plan.get("request_utc_date") != quote_time.date().isoformat():
+        raise CohortPlanError(f"{window_id}: quote request date differs from quote timestamp")
+    requests = plan.get("quote_requests")
+    if not isinstance(requests, Sequence) or isinstance(requests, (str, bytes)):
+        raise CohortPlanError(f"{window_id}: quote_requests must be a sequence")
+    found: list[str] = []
+    credits = 0
+    for request in requests:
+        if not isinstance(request, Mapping):
+            raise CohortPlanError(f"{window_id}: quote request must be an object")
+        ids = request.get("target_game_ids")
+        if not isinstance(ids, Sequence) or isinstance(ids, (str, bytes)) or not ids:
+            raise CohortPlanError(f"{window_id}: quote target IDs are missing")
+        found.extend(_text(x, f"{window_id}.quote game id") for x in ids)
+        cost = _int(request.get("credits"), f"{window_id}.quote request credits")
+        mode = request.get("request_mode")
+        if mode == "single_game" and (len(ids) != 1 or cost != 5):
+            raise CohortPlanError(f"{window_id}: invalid single-game quote cost")
+        if mode == "date_batch":
+            days, provider_count = request.get("day_count"), request.get("provider_match_count")
+            if schedule_pages <= 0:
+                raise CohortPlanError(f"{window_id}: date-batch quotes require schedule discovery evidence")
+            if (type(days) is not int or not 1 <= days <= 4 or type(provider_count) is not int
+                    or not len(ids) <= provider_count <= 40 or cost != 10 * days):
+                raise CohortPlanError(f"{window_id}: invalid date-batch quote cost or page bound")
+        elif mode != "single_game":
+            raise CohortPlanError(f"{window_id}: unsupported quote request mode")
+        credits += cost
+    if len(found) != len(set(found)) or set(found) != target_ids:
+        raise CohortPlanError(f"{window_id}: quote target IDs differ from unique fixture IDs")
+    if plan.get("target_quote_count") != len(target_ids) or plan.get("quote_credits") != credits:
+        raise CohortPlanError(f"{window_id}: quote totals differ from requests")
+    return credits
+
+
+def plan_rolling_cohort_credit_budget(
+    windows: Sequence[Mapping[str, Any]],
+    *,
+    expected_primary_event_count: int = 30,
+    monthly_credit_allowance: int = FREE_MONTHLY_CREDITS,
+) -> dict[str, Any]:
+    """Sum per-window full source and quote plans without assuming cross-window cache."""
+    if not isinstance(windows, Sequence) or isinstance(windows, (str, bytes)) or not windows:
+        raise CohortPlanError("windows must be a non-empty sequence")
+    if type(expected_primary_event_count) is not int or expected_primary_event_count <= 0:
+        raise CohortPlanError("expected_primary_event_count must be positive")
+    if type(monthly_credit_allowance) is not int or monthly_credit_allowance <= 0:
+        raise CohortPlanError("monthly_credit_allowance must be positive")
+
+    monthly: dict[str, dict[str, int]] = {}
+    seen_windows: set[str] = set()
+    seen_targets: set[str] = set()
+    summaries: list[dict[str, Any]] = []
+    previous_quote: datetime | None = None
+    totals = {"source_credits": 0, "schedule_discovery_credits": 0, "quote_credits": 0}
+    event_count = 0
+
+    for index, window in enumerate(windows):
+        if not isinstance(window, Mapping):
+            raise CohortPlanError(f"window {index} must be an object")
+        wid = _text(window.get("window_id"), f"window {index}.window_id")
+        if wid in seen_windows:
+            raise CohortPlanError("window IDs must be unique")
+        seen_windows.add(wid)
+        source_start = _utc(window.get("source_capture_started_at_utc"), f"{wid}.source start")
+        source_end = _utc(window.get("source_capture_completed_at_utc"), f"{wid}.source completion")
+        quote_time = _utc(window.get("quote_capture_started_at_utc"), f"{wid}.quote start")
+        if source_start > source_end or source_end >= quote_time:
+            raise CohortPlanError(f"{wid}: source must complete before quote capture")
+        if previous_quote is not None and quote_time <= previous_quote:
+            raise CohortPlanError("cohort quote windows must be strictly chronological")
+        previous_quote = quote_time
+        start_month = _month(window.get("source_start_month_utc"), f"{wid}.source_start_month_utc")
+        if (source_start.year, source_start.month) != start_month:
+            raise CohortPlanError(f"{wid}: source start month differs from timestamp")
+
+        fixtures = window.get("target_fixtures")
+        if not isinstance(fixtures, Sequence) or isinstance(fixtures, (str, bytes)) or not fixtures:
+            raise CohortPlanError(f"{wid}: target_fixtures must be non-empty")
+        target_ids: set[str] = set()
+        for fixture in fixtures:
+            if not isinstance(fixture, Mapping) or set(fixture) != {"game_id", "kickoff_utc"}:
+                raise CohortPlanError(f"{wid}: target fixture must contain only game_id and kickoff_utc")
+            gid = _text(fixture.get("game_id"), f"{wid}.target game id")
+            kickoff = _utc(fixture.get("kickoff_utc"), f"{wid}.target kickoff")
+            if kickoff <= quote_time:
+                raise CohortPlanError(f"{wid}: quote must precede every target kickoff")
+            if kickoff - quote_time > timedelta(days=4):
+                raise CohortPlanError(f"{wid}: target exceeds the four-day quote horizon")
+            if gid in target_ids or gid in seen_targets:
+                raise CohortPlanError("target game IDs must be unique across the cohort")
+            target_ids.add(gid)
+            seen_targets.add(gid)
+
+        source_total, source_months = _source(
+            window.get("source_plan"), wid, start_month, monthly_credit_allowance,
+            monthly, fixtures, quote_time
+        )
+        source_complete_month = _month_add(start_month, max(0, source_months - 1))
+        if (source_end.year, source_end.month) != source_complete_month:
+            raise CohortPlanError(f"{wid}: source completion month differs from final source batch month")
+        if (quote_time.year, quote_time.month) < source_complete_month:
+            raise CohortPlanError(f"{wid}: quote month precedes source completion month")
+
+        pages = _int(window.get("schedule_discovery_pages", 0), f"{wid}.schedule discovery pages")
+        if pages:
+            schedule_end = _utc(window.get("schedule_discovery_completed_at_utc"), f"{wid}.schedule completion")
+            if schedule_end > quote_time:
+                raise CohortPlanError(f"{wid}: schedule discovery must finish before quote capture")
+        quote_credits = _quote(window.get("quote_plan"), target_ids, quote_time, pages, wid)
+        schedule_credits = pages * 2
+        qmonth = f"{quote_time.year:04d}-{quote_time.month:02d}"
+        bucket = monthly.setdefault(qmonth, {"source_credits": 0, "schedule_discovery_credits": 0, "quote_credits": 0})
+        bucket["schedule_discovery_credits"] += schedule_credits
+        bucket["quote_credits"] += quote_credits
+        totals["source_credits"] += source_total
+        totals["schedule_discovery_credits"] += schedule_credits
+        totals["quote_credits"] += quote_credits
+        event_count += len(target_ids)
+        summaries.append({
+            "window_id": wid, "target_quote_count": len(target_ids),
+            "source_credits": source_total, "source_months": source_months,
+            "source_completion_month_utc": f"{source_complete_month[0]:04d}-{source_complete_month[1]:02d}",
+            "schedule_discovery_pages": pages, "schedule_discovery_credits": schedule_credits,
+            "quote_credits": quote_credits, "quote_month_utc": qmonth,
+        })
+
+    if event_count != expected_primary_event_count:
+        raise CohortPlanError(f"cohort has {event_count} target events; expected exactly {expected_primary_event_count}")
+    usage = []
+    for month in sorted(monthly):
+        row = monthly[month]
+        used = sum(row.values())
+        usage.append({
+            "month_utc": month, **row, "total_credits": used,
+            "remaining_credits": monthly_credit_allowance - used,
+            "overage_credits": max(0, used - monthly_credit_allowance),
+            "within_free_allowance": used <= monthly_credit_allowance,
+        })
+    fits = all(row["within_free_allowance"] for row in usage)
+    return {
+        "schema_version": 1,
+        "cohort_primary_event_count": event_count,
+        "expected_primary_event_count": expected_primary_event_count,
+        "monthly_credit_allowance": monthly_credit_allowance,
+        "monthly_usage": usage,
+        "total_source_credits": totals["source_credits"],
+        "total_schedule_discovery_credits": totals["schedule_discovery_credits"],
+        "total_quote_credits": totals["quote_credits"],
+        "total_credits": sum(totals.values()),
+        "months_needed": len(usage),
+        "cross_window_source_cache_assumed": False,
+        "source_recapture_is_conservative": True,
+        "source_before_quote_order_planned": True,
+        "quote_capture_precedes_every_target_kickoff": True,
+        "timestamps_are_planning_inputs": True,
+        "server_time_witness_verified": False,
+        "owner_token_verified": False,
+        "schedule_count_server_witness_verified": False,
+        "target_outcomes_read": False,
+        "model_inference_performed": False,
+        "market_anchor_available": False,
+        "active_lambda": 0,
+        "shadow_lambda": 1,
+        "prospective_evaluation_gate_open": False,
+        "provider_calls_performed": False,
+        "status": "WITHIN_FREE_ALLOWANCE" if fits else "EXCEEDS_FREE_ALLOWANCE",
+        "windows": summaries,
+    }
