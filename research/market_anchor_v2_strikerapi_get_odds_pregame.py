@@ -165,6 +165,8 @@ def american_to_decimal(value: Any) -> float:
     american = _number(value, "American odds")
     if american == 0:
         raise QuoteRejected("American odds cannot be zero")
+    if abs(american) < 100:
+        raise QuoteRejected("American odds magnitude must be at least 100")
     if american > 0:
         return 1.0 + american / 100.0
     return 1.0 + 100.0 / abs(american)
@@ -588,7 +590,9 @@ def parse_strikerapi_get_odds_pregame_quote(
     request_mode = "single"
     batch_start: date | None = None
     batch_end: date | None = None
-    if set(request) == {"game_id"} and request.get("game_id") == expected_id:
+    if set(request) == {"game_id", "league"} and request.get("game_id") == expected_id:
+        if request.get("league") != "seriea":
+            raise QuoteRejected("single-game requests are restricted to league=seriea")
         request_mode = "single"
     elif set(request) in ({"date", "league", "limit"}, {"date", "end_date", "league", "limit"}):
         if _text(request.get("league"), "batch league").casefold() != "seriea":
