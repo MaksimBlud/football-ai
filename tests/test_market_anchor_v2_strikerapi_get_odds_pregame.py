@@ -584,7 +584,7 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
             target_kickoff_utc=kickoff,
         )
         result = _parse_strikerapi_get_odds_response_mapping(
-            {"data": {"games": [non_target, target]}},
+            {"data": {"games": [non_target, target], "game_count": 2, "next_offset": None}},
             expected_game_id="g1",
             expected_home_team_id="h1",
             expected_away_team_id="a1",
@@ -594,6 +594,52 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
             response_received_at_utc="2026-12-26T10:06:30Z",
         )
         self.assertEqual(result.game_id, "g1")
+
+    def test_batch_rejects_non_null_next_offset_even_when_target_is_present(self):
+        kickoff = "2026-12-27T12:00:00Z"
+        target = self.response(
+            books=[self.book(
+                captured_at="2026-12-26T10:06:00Z",
+                minutes_before_scheduled_start=1554.0,
+            )],
+            game_overrides={"starts_at": kickoff},
+        )["data"]["games"][0]
+        request = self.canonical({
+            "date": "2026-12-27",
+            "end_date": "2027-01-02",
+            "league": "seriea",
+            "limit": 40,
+        })
+        with self.assertRaisesRegex(QuoteRejected, "next_offset must be null"):
+            self.parse(
+                {"data": {"games": [target], "game_count": 1, "next_offset": 40}},
+                request_body_override=request,
+                expected_kickoff_utc=kickoff,
+            )
+
+    def test_batch_rejects_inconsistent_or_non_integer_game_count(self):
+        kickoff = "2026-12-27T12:00:00Z"
+        target = self.response(
+            books=[self.book(
+                captured_at="2026-12-26T10:06:00Z",
+                minutes_before_scheduled_start=1554.0,
+            )],
+            game_overrides={"starts_at": kickoff},
+        )["data"]["games"][0]
+        request = self.canonical({
+            "date": "2026-12-27",
+            "end_date": "2027-01-02",
+            "league": "seriea",
+            "limit": 40,
+        })
+        for value in (2, True, 1.0, "1"):
+            with self.subTest(game_count=value):
+                with self.assertRaisesRegex(QuoteRejected, "game_count must equal"):
+                    self.parse(
+                        {"data": {"games": [target], "game_count": value, "next_offset": None}},
+                        request_body_override=request,
+                        expected_kickoff_utc=kickoff,
+                    )
 
     def test_batch_rejects_duplicate_game_ids(self):
         kickoff = "2026-12-27T12:00:00Z"
