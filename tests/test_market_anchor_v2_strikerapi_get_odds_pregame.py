@@ -844,6 +844,62 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
         )
         self.assertEqual(result.game_id, "g1")
 
+    def test_batch_rejects_count_smaller_than_visible_target_book_rows(self):
+        kickoff = "2026-12-27T12:00:00Z"
+        target = self.response(
+            books=[
+                self.book(
+                    "Bet 365",
+                    captured_at="2026-12-26T10:06:00Z",
+                    minutes_before_scheduled_start=1554.0,
+                ),
+                self.book(
+                    "Pinnacle",
+                    captured_at="2026-12-26T10:06:00Z",
+                    minutes_before_scheduled_start=1554.0,
+                ),
+            ],
+            game_overrides={"starts_at": kickoff},
+        )["data"]["games"][0]
+        request = self.canonical({
+            "date": "2026-12-27",
+            "end_date": "2027-01-02",
+            "league": "seriea",
+            "limit": 40,
+        })
+        for count in (0, 1):
+            with self.subTest(count=count):
+                with self.assertRaisesRegex(
+                    QuoteRejected,
+                    "count cannot be smaller than visible target book rows",
+                ):
+                    self.parse(
+                        {"data": {
+                            "games": [target],
+                            "game_count": 1,
+                            "count": count,
+                            "book_rows": count,
+                            "next_offset": None,
+                        }},
+                        request_body_override=request,
+                        expected_kickoff_utc=kickoff,
+                    )
+
+        # A total equal to the visible target rows is valid; larger aggregate
+        # totals remain valid because the provider example abbreviates books[].
+        result = self.parse(
+            {"data": {
+                "games": [target],
+                "game_count": 1,
+                "count": 2,
+                "book_rows": 2,
+                "next_offset": None,
+            }},
+            request_body_override=request,
+            expected_kickoff_utc=kickoff,
+        )
+        self.assertEqual(result.selected_provider, "bet365")
+
     def test_batch_rejects_non_integer_or_negative_count_metadata(self):
         kickoff = "2026-12-27T12:00:00Z"
         target = self.response(
