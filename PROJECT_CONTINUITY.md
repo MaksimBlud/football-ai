@@ -9747,3 +9747,49 @@ No main change, merge, production `.pkl` change, weight/contract change, paid Th
 - Original candidate remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 frozen features, weights, medians and scaler unchanged; `active_lambda=0`, `shadow_lambda=1), stability gate FAILED. Four card-derived features remain on original medians pending semantic parity proof. Prospective evaluation remains 0/30; Brier/LogLoss not available.
 - Security metadata inspection also surfaced a separate critical Supabase RLS finding: five public tables have RLS disabled (`teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, `epl_ai_market_pair_ledger`). No DDL was run. Enabling RLS without deliberate policies can block the application; handle separately with owner review.
 - No provider request, StrikerAPI credit spend, The Odds API call, Supabase write/DDL, target-outcome read, inference, training/refit, threshold tuning, production `.pkl` change, promotion, bet, main update, merge, workflow schedule change or other-agent change occurred in this run.
+
+
+---
+
+## 2026-12-27 — latest Original V2 runtime, read-only Supabase and parser hardening
+
+### Fresh main and frozen candidate
+
+- Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; `PROJECT_CONTINUITY.md` on main still contains the older 2026-10-18 baseline. This refresh is on the existing direct-main documentation PR #1225 only.
+- Original frozen candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; training fingerprint `f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098`; 3,799 training rows; exactly 19 features and 20×2 weights. `active_lambda=0`, `shadow_lambda=1` research-only, stability gate FAILED, automatic promotion false. No candidate, medians, scaler, weights, feature order or production `.pkl` changed.
+
+### New actual main run — Free Real-Quote Diagnostic
+
+- [Run #52112692644](https://github.com/MaksimBlud/football-ai/actions/runs/52112692644), job #161139134333, completed SUCCESS on main SHA above. The job log confirms **53 offline tests passed**, then 10 public HTTP requests to the configured Football-Data historical CSV URLs and 3,800 historical rows across ten source files.
+- Actual diagnostic report fields: `feature_count=19`, `quoted_fixtures=0`, `diagnostic_scored=0`, `feature_rows_with_all_19_observed=0`, `feature_rows_all_median_imputed=0`, `eligible_for_frozen_prospective_cohort=false`, `eligible_for_product_publication=false`, `mode=RESEARCH_ONLY_UNVERIFIED_PROVENANCE_NO_BET`, `paid_provider_requests=0`, `public_http_requests=10`, `supabase_writes=0`, `no_bet=true`.
+- Artifact [#17977486910](https://github.com/MaksimBlud/football-ai/actions/runs/52112692644) was uploaded at 2026-12-27 13:04:44 UTC, 425,065 bytes. GitHub's uploaded artifact ZIP SHA-256 from the job log: `93854d4b48b6c1eaeaf3ad55b73f36ca28b3e61f3d104d5d46f77b98c4110f4c`. This is the outer GitHub artifact ZIP digest, not a claim about each inner CSV; the artifact bytes were not downloaded/opened in this check.
+- The workflow job had `SUPABASE_URL` / `SUPABASE_KEY` in its job environment and its diagnostic code reads existing saved upcoming quotes. The resulting report has zero quoted fixtures and zero scored diagnostics. It did not create a V2 prospective forecast, did not prove source-before-quote, and is explicitly marked unverified provenance. No paid provider request or Supabase write occurred.
+- This is not the Original Forward workflow. The latest main schedule/workflow-run lists did not contain a new `Serie A V2 Original Forward-Only Preview` run after the previously recorded [#51963701775](https://github.com/MaksimBlud/football-ai/actions/runs/51963701775). The main Original Forward code blob remains `5db02cbd1367ed25b994b152acf371421859a014`; its `main()` still reads saved quotes before discovering source archives. Draft/stacked #1188 remains the source-first code repair and is not on main.
+
+### Read-only Supabase pre-match metadata — current refresh
+
+Only aggregate identity/date/source and quote-time/kickoff columns were selected. No price, score, result, settlement or target-outcome columns were selected.
+
+- `public.odds_snapshots`, SERIE_A: 625 rows / 63 distinct events; 620 rows / 63 events satisfy `snapshot_time_utc < commence_time_utc`; zero strict pre-match rows for future events; zero strict rows in the last seven days; latest strict snapshot remains 2026-10-13 14:48:53 UTC.
+- Across every league returned by the same aggregate, strict future pre-match rows and strict captures in the last seven days were both zero.
+- `public.league_finished_results`, SERIE_A 2026-2027: 163 rows / 163 raw fixture identities; 11 rows have non-empty `source`; zero have `source_updated_at_utc`; match dates run 2026-08-22 through 2026-12-20; latest persisted timestamp is 2026-12-22 06:31:35 UTC. The original V2-local Atalanta alias canonicalization yields 160 identities; this passes only the lagged feature-input threshold of 30, not the prospective evaluation gate.
+- No Supabase write or DDL occurred. Security metadata again reports RLS disabled on five public tables: `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, and `epl_ai_market_pair_ledger`. Keep this as a separate owner-reviewed security issue; do not enable RLS without deliberate policies.
+
+### Root hold and current exact-head PRs
+
+- Direct-main [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains Open, non-Draft, mergeable, base `main` at `84c9f61e0750e73d052a600b201c04a912edb5ae`, exact HEAD `ae3e16a06533bfdfceb64a0edd0a71df7301dd20`. Its eight PR validations are SUCCESS on that exact head. Patch review confirms it sets `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`, removes Supabase credentials from job-wide environments, gates live source/quote access and artifact upload in the Original Forward, Current-Form and Free Diagnostic workflows, and pins the referenced GitHub Actions. Existing cron expressions are unchanged. This is the preferred manual root hold; HUMAN-MERGE only.
+- [PR #1291](https://github.com/MaksimBlud/football-ai/pull/1291) remains Draft on main, exact HEAD `ce6336e14359024717cf4b9fda14ee4be4fe20f1`, with 7/7 exact-head PR validations SUCCESS. It is an offline outcome-blind `get_odds` parser only; no provider call or credit spend.
+- [PR #1292](https://github.com/MaksimBlud/football-ai/pull/1292) remains Draft/stacked on #1286, exact HEAD `77d7c399528f8c15347e7d5c0b54cb7de6fbbe9a`, with 2/2 exact-head PR workflows and 2/2 push workflows SUCCESS. Its owner-token identity preflight prevents a non-owner Actions token from spending a provider credit before the final witness would be rejected.
+- [PR #1293](https://github.com/MaksimBlud/football-ai/pull/1293) remains Draft/stacked on #1291. Its new exact HEAD is `19fc0e6aff1980e5d5174dd73ffa3feea1d2ab1d`; push run [#52119430490](https://github.com/MaksimBlud/football-ai/actions/runs/52119430490) completed SUCCESS with **60 offline tests passed**, and the job log confirms expected SHA equals checked-out SHA. This is push-only exact-head CI; no PR-event run was returned for the stacked base.
+- The #1293 follow-up adds a necessary lower-bound consistency check: aggregate `count` / `book_rows` cannot be smaller than the visible target fixture's `books[]` rows. It does not equate aggregate count with the rendered books array and does not claim that every bookmaker row is present. No live StrikerAPI request or credit spend occurred.
+
+### Provider and scientific boundary
+
+- Current official [StrikerAPI get_odds OpenAPI](https://mcp.strikerapi.com/openapi.json) defines `count` as total sportsbook line rows across returned matches, `book_rows` as the same count, and `game_count` as the number of matches. A book's `captured_at` is when its closing line was captured; `minutes_before_scheduled_start` is negative if captured after kickoff and null when no scheduled start exists. Finished-game responses can include scores, result and outcome, so only scheduled fixtures and allowlisted outcome-blind fields may be consumed. A `source=final` row with null capture time is not point-in-time evidence.
+- Official [StrikerAPI usage rights](https://strikerapi.com/docs/usage-rights) permit storage, research, backtesting and own-model training on the free plan while the account remains open; raw/bulk odds or dataset/feed/file/API redistribution is prohibited. Current docs show 500 free credits/month; `get_odds` costs 5 credits for a single game or 10 credits per UTC day batch (up to seven days, 40 matches/page); `get_line_at_time` costs 5 credits per call. No API key, StrikerAPI request or credit was used.
+- The current [Football-Data fair-data policy](https://football-data.co.uk/contact.php) excludes automated AI-training projects and limits permitted free research automation to no more than twice weekly. The main free diagnostic still runs on a daily schedule and fetched ten Football-Data CSVs in this run; that run must not be treated as rights-cleared ongoing V2 data collection. Root hold #1119 is the safe manual control; no schedule was changed here.
+- Feature-input identities (160) are not prospective forecasts. The independent target-outcome evaluation gate remains **0/30 eligible completed prospective forecasts**. No protected 2026/27 outcome was read or scored; no Brier/LogLoss comparison is admissible.
+
+### Safety state
+
+No main change, merge, production `.pkl` change, weight/contract change, paid The Odds API request, StrikerAPI request/credit spend, Supabase write/DDL, target-outcome read, model inference, training/refit, threshold tuning, bet, promotion, cron change or other-agent setting change occurred in this update.
