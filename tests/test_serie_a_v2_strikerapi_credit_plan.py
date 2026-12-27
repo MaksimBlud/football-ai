@@ -10,7 +10,11 @@ from serie_a_v2_strikerapi_credit_plan import (
     FROZEN_LEAGUE_RUNTIME_CONFIG_GIT_BLOB_SHA,
     GET_GAME_CREDITS,
     GET_LINE_MOVEMENT_CREDITS,
+    GET_ODDS_SINGLE_GAME_CREDITS,
+    GET_ODDS_DAY_CREDITS,
     plan_full_capture_budget,
+    plan_get_odds_quote_requests,
+    plan_full_capture_budget_with_get_odds,
     LIST_GAMES_CREDITS,
     LIST_GAMES_DEFAULT_PAGE_SIZE,
     LIST_GAMES_MAX_PAGE_SIZE,
@@ -636,10 +640,6 @@ class FeatureWindowPlannerTests(unittest.TestCase):
             )
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class FullCaptureBudgetTests(unittest.TestCase):
     def setUp(self):
         self.source_plan = {
@@ -731,3 +731,232 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.source_plan["monthly_batches"][1]["month_index"] = 3
         with self.assertRaisesRegex(ValueError, "consecutive"):
             plan_full_capture_budget(self.source_plan, 30)
+
+class GetOddsQuotePlannerTests(unittest.TestCase):
+    def target(self, game_id, day):
+        return {
+            "game_id": game_id,
+            "kickoff_utc": f"{day.isoformat()}T12:00:00Z",
+        }
+
+    def source_plan(self):
+        return {
+            "monthly_credit_allowance": 500,
+            "metadata_discovery_included": True,
+            "history_catalog_complete": True,
+            "provider_calls_performed": False,
+            "total_credits": 581,
+            "monthly_batches": [
+                {"month_index": 1, "credits": 496, "match_count": 98, "get_game_calls": 10, "metadata_credits": 6},
+                {"month_index": 2, "credits": 85, "match_count": 17, "get_game_calls": 2, "metadata_credits": 0},
+            ],
+        }
+
+    def test_same_utc_day_always_uses_single_game_requests(self):
+        plan = plan_get_odds_quote_requests(
+            [
+                self.target("g1", date(2026, 12, 27)),
+                self.target("g2", date(2026, 12, 27)),
+            ],
+            request_started_at_utc="2026-12-27T09:00:00Z",
+            scheduled_match_counts_by_utc_date={"2026-12-27": 10},
+        )
+        self.assertEqual(plan["single_game_calls"], 2)
+        self.assertEqual(plan["date_batch_calls"], 0)
+        self.assertEqual(plan["quote_credits"], 2 * GET_ODDS_SINGLE_GAME_CREDITS)
+        self.assertTrue(all(row["request_mode"] == "single_game" for row in plan["quote_requests"]))
+
+    def test_future_day_uses_one_date_batch_for_multiple_targets_with_complete_count(self):
+        plan = plan_get_odds_quote_requests(
+            [
+                self.target("g1", date(2026, 12, 28)),
+                self.target("g2", date(2026, 12, 28)),
+                self.target("g3", date(2026, 12, 28)),
+            ],
+            request_started_at_utc="2026-12-27T09:00:00Z",
+            scheduled_match_counts_by_utc_date={"2026-12-28": 10},
+        )
+        self.assertEqual(plan["date_batch_calls"], 1)
+        self.assertEqual(plan["single_game_calls"], 0)
+        self.assertEqual(plan["quote_credits"], GET_ODDS_DAY_CREDITS)
+        self.assertEqual(plan["quote_requests"][0]["request_body"], {
+            "date": "2026-12-28", "league": "seriea", "limit": 40,
+        })
+
+    def test_one_future_target_uses_cheaper_game_id_mode(self):
+        plan = plan_get_odds_quote_requests(
+            [self.target("g1", date(2026, 12, 28))],
+            request_started_at_utc="2026-12-27T09:00:00Z",
+            scheduled_match_counts_by_utc_date={"2026-12-28": 10},
+        )
+        self.assertEqual(plan["single_game_calls"], 1)
+        self.assertEqual(plan["date_batch_calls"], 0)
+        self.assertEqual(plan["quote_credits"], 5)
+
+    def test_missing_schedule_count_disables_date_batch(self):
+        plan = plan_get_odds_quote_requests(
+            [self.target(f"g{i}", date(2026, 12, 28)) for i in range(3)],
+            request_started_at_utc="2026-12-27T09:00:00Z",
+        )
+        self.assertEqual(plan["single_game_calls"], 3)
+        self.assertEqual(plan["date_batch_calls"], 0)
+        self.assertEqual(plan["quote_credits"], 15)
+        self.assertFalse(plan["schedule_counts_attested"])
+
+    def test_more_than_forty_provider_matches_disables_date_batch(self):
+        plan = plan_get_odds_quote_requests(
+            [self.target(f"g{i}", date(2026, 12, 28)) for i in range(3)],
+            request_started_at_utc="2026-12-27T09:00:00Z",
+            scheduled_match_counts_by_utc_date={"2026-12-28": 41},
+        )
+        self.assertEqual(plan["single_game_calls"], 3)
+        self.assertEqual(plan["date_batch_calls"], 0)
+
+    def test_schedule_count_smaller_than_target_count_fails_closed(self):
+        with self.assertRaisesRegex(ValueError, "smaller than the target"):
+            plan_get_odds_quote_requests(
+                [self.target(f"g{i}", date(2026, 12, 28)) for i in range(3)],
+                request_started_at_utc="2026-12-27T09:00:00Z",
+                scheduled_match_counts_by_utc_date={"2026-12-28": 2},
+            )
+
+    def test_date_ranges_split_at_the_forty_match_page_limit(self):
+        start = date(2026, 12, 28)
+        fixtures = []
+        counts = {}
+        for offset in range(10):
+            day = start + timedelta(days=offset)
+            counts[day.isoformat()] = 10
+            fixtures.extend(self.target(f"g{offset}-{i}", day) for i in range(3))
+        plan = plan_get_odds_quote_requests(
+            fixtures,
+            request_started_at_utc="2026-12-27T09:00:00Z",
+            scheduled_match_counts_by_utc_date=counts,
+        )
+        self.assertEqual(plan["target_quote_count"], 30)
+        self.assertEqual(plan["date_batch_calls"], 3)
+        self.assertEqual(plan["date_batch_days"], 10)
+        self.assertEqual(plan["quote_credits"], 100)
+        self.assertEqual([row["day_count"] for row in plan["quote_requests"]], [4, 4, 2])
+        self.assertEqual([row["provider_match_count"] for row in plan["quote_requests"]], [40, 40, 20])
+
+    def test_date_ranges_split_at_the_seven_day_limit(self):
+        start = date(2026, 12, 28)
+        fixtures = []
+        counts = {}
+        for offset in range(8):
+            day = start + timedelta(days=offset)
+            counts[day.isoformat()] = 4
+            fixtures.extend(self.target(f"g{offset}-{i}", day) for i in range(2))
+        plan = plan_get_odds_quote_requests(
+            fixtures,
+            request_started_at_utc="2026-12-27T09:00:00Z",
+            scheduled_match_counts_by_utc_date=counts,
+        )
+        self.assertEqual(plan["date_batch_calls"], 2)
+        self.assertEqual([row["day_count"] for row in plan["quote_requests"]], [7, 1])
+        self.assertEqual([row["provider_match_count"] for row in plan["quote_requests"]], [28, 4])
+        self.assertEqual(plan["quote_credits"], 80)
+
+    def test_past_duplicate_and_naive_clock_inputs_fail_closed(self):
+        with self.assertRaisesRegex(ValueError, "strictly after"):
+            plan_get_odds_quote_requests(
+                [self.target("past", date(2026, 12, 26))],
+                request_started_at_utc="2026-12-27T09:00:00Z",
+            )
+        with self.assertRaisesRegex(ValueError, "duplicate game IDs"):
+            plan_get_odds_quote_requests(
+                [
+                    self.target("same", date(2026, 12, 28)),
+                    self.target("same", date(2026, 12, 29)),
+                ],
+                request_started_at_utc="2026-12-27T09:00:00Z",
+            )
+        with self.assertRaisesRegex(ValueError, "explicit UTC offset"):
+            plan_get_odds_quote_requests(
+                [],
+                request_started_at_utc="2026-12-27T09:00:00",
+            )
+
+    def test_zero_targets_requires_no_get_odds_calls(self):
+        plan = plan_get_odds_quote_requests(
+            [],
+            request_started_at_utc="2026-12-27T09:00:00Z",
+        )
+        self.assertEqual(plan["target_quote_count"], 0)
+        self.assertEqual(plan["quote_http_calls"], 0)
+        self.assertEqual(plan["quote_credits"], 0)
+        self.assertIs(plan["provider_calls_performed"], False)
+
+    def test_full_capture_budget_uses_get_odds_batch_pricing_after_source(self):
+        start = date(2026, 12, 28)
+        fixtures = []
+        counts = {}
+        for offset in range(10):
+            day = start + timedelta(days=offset)
+            counts[day.isoformat()] = 10
+            fixtures.extend(self.target(f"g{offset}-{i}", day) for i in range(3))
+        quote_plan = plan_get_odds_quote_requests(
+            fixtures,
+            request_started_at_utc="2026-12-27T09:00:00Z",
+            scheduled_match_counts_by_utc_date=counts,
+        )
+        combined = plan_full_capture_budget_with_get_odds(
+            self.source_plan(),
+            quote_plan,
+            schedule_discovery_pages=1,
+        )
+        self.assertEqual(combined["source_total_credits"], 581)
+        self.assertEqual(combined["schedule_discovery_credits"], 2)
+        self.assertEqual(combined["get_odds_quote_credits"], 100)
+        self.assertEqual(combined["total_credits"], 683)
+        self.assertEqual(combined["months_needed"], 2)
+        self.assertEqual(combined["monthly_batches"][0]["total_credits"], 496)
+        self.assertEqual(combined["monthly_batches"][1]["schedule_discovery_credits"], 2)
+        self.assertEqual(combined["monthly_batches"][1]["get_odds_quote_credits"], 100)
+        self.assertEqual(combined["monthly_batches"][1]["total_credits"], 187)
+        self.assertTrue(combined["source_capture_completes_before_schedule_and_quote_capture"])
+        self.assertTrue(combined["schedule_discovery_completes_before_quote_capture"])
+        self.assertFalse(combined["target_fixture_schedule_independently_verified"])
+        self.assertFalse(combined["target_outcomes_read"])
+        self.assertFalse(combined["provider_calls_performed"])
+        self.assertFalse(combined["market_anchor_available"])
+        self.assertEqual(combined["active_lambda"], 0.0)
+        self.assertEqual(combined["shadow_lambda"], 1.0)
+
+    def test_combined_budget_moves_atomic_quote_requests_to_next_free_month(self):
+        start = date(2026, 12, 28)
+        fixtures = [
+            self.target(f"g{i}", start + timedelta(days=i))
+            for i in range(90)
+        ]
+        quote_plan = plan_get_odds_quote_requests(
+            fixtures,
+            request_started_at_utc="2026-12-27T09:00:00Z",
+        )
+        combined = plan_full_capture_budget_with_get_odds(
+            self.source_plan(),
+            quote_plan,
+            schedule_discovery_pages=1,
+        )
+        self.assertEqual(combined["get_odds_quote_credits"], 450)
+        self.assertEqual(combined["schedule_discovery_credits"], 2)
+        self.assertEqual(combined["months_needed"], 3)
+        self.assertEqual(combined["monthly_batches"][1]["get_odds_quote_credits"], 410)
+        self.assertEqual(combined["monthly_batches"][2]["get_odds_quote_credits"], 40)
+
+    def test_combined_budget_rejects_bad_schedule_page_count(self):
+        quote_plan = plan_get_odds_quote_requests(
+            [],
+            request_started_at_utc="2026-12-27T09:00:00Z",
+        )
+        for value in (True, -1, 1.5):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "non-negative integer"):
+                    plan_full_capture_budget_with_get_odds(
+                        self.source_plan(), quote_plan, schedule_discovery_pages=value
+                    )
+
+
+if __name__ == "__main__":
+    unittest.main()
