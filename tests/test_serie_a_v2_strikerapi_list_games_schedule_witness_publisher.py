@@ -33,8 +33,26 @@ SOURCE_DIGEST = "a" * 64
 SOURCE_WITNESS_DIGEST = "b" * 64
 
 
+class FakeIdentityResponse:
+    status_code = 200
+    history = []
+    url = "https://api.github.com/user"
+    headers = {"content-type": "application/json"}
+
+    def __init__(self, login):
+        self.login = login
+
+    def json(self):
+        return {"login": self.login}
+
+
 class FakeSession:
+    def __init__(self, login="MaksimBlud"):
+        self.login = login
+
     def get(self, *args, **kwargs):
+        if args and args[0] == "https://api.github.com/user":
+            return FakeIdentityResponse(self.login)
         raise AssertionError("source witness lookup must be injected in this unit test")
 
     def post(self, *args, **kwargs):
@@ -105,7 +123,8 @@ class ScheduleWitnessPublisherTests(unittest.TestCase):
         self.temp.cleanup()
 
     def call(self, *, publish=False, context=None, created_at="2026-12-28T08:10:00Z",
-             clock=datetime(2026, 12, 28, 8, 5, tzinfo=UTC), verified=None):
+             clock=datetime(2026, 12, 28, 8, 5, tzinfo=UTC), verified=None,
+             session=None):
         created = {
             "comment_id": 99,
             "created_at_utc": created_at,
@@ -133,7 +152,7 @@ class ScheduleWitnessPublisherTests(unittest.TestCase):
                 repository=publisher.REPOSITORY,
                 issue_number=900,
                 expected_author="MaksimBlud",
-                github_session=FakeSession(),
+                github_session=session or FakeSession(),
                 publish=publish,
                 clock=lambda: clock,
             )
@@ -268,6 +287,37 @@ class ScheduleWitnessPublisherTests(unittest.TestCase):
         self.assertNotIn("api_key", report)
         self.assertNotIn("request_body", report)
         self.assertNotIn("response_body", report)
+
+    def test_non_owner_token_is_rejected_before_comment_write(self):
+        with (
+            patch.object(publisher.list_capture, "verify_private_list_games_schedule_bundle",
+                         return_value=self.verified),
+            patch.object(publisher.source_capture, "_read_regular_file",
+                         return_value=self.manifest_bytes),
+            patch.object(publisher.list_capture, "_source_context",
+                         return_value=self.context),
+            patch.object(publisher.schedule_witness, "build_schedule_witness_payload",
+                         return_value=self.payload),
+            patch.object(publisher.schedule_witness, "create_schedule_witness") as create,
+        ):
+            with self.assertRaisesRegex(
+                publisher.ScheduleWitnessPublisherError,
+                "not authenticated as the repository owner",
+            ):
+                publisher.publish_schedule_witness_from_private_capture(
+                    self.schedule_bundle,
+                    self.source_bundle,
+                    "game-1",
+                    source_witness_comment_id=77,
+                    github_token="test-token",
+                    repository=publisher.REPOSITORY,
+                    issue_number=900,
+                    expected_author="MaksimBlud",
+                    github_session=FakeSession(login="actions[bot]"),
+                    publish=True,
+                    clock=lambda: datetime(2026, 12, 28, 8, 5, tzinfo=UTC),
+                )
+            create.assert_not_called()
 
     def test_non_owner_publisher_is_rejected(self):
         with self.assertRaisesRegex(
