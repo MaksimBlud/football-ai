@@ -15,6 +15,7 @@ on:
       - research/v2-rate-limiter-regression-tests-20261228-run11
       - research/v2-list-games-private-schedule-capture-20261228-run11
       - research/v2-list-games-schedule-witness-publisher-20261228-run11
+      - research/v2-list-games-date-team-scoped-summary-20261228-run11
     paths:
       - "serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
@@ -64,6 +65,7 @@ on:
       - research/v2-strikerapi-free-tier-rate-limit-20261228-run11
       - research/v2-rate-limiter-regression-tests-20261228-run11
       - research/v2-list-games-private-schedule-capture-20261228-run11
+      - research/v2-list-games-schedule-witness-publisher-20261228-run11
     paths:
       - "serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
