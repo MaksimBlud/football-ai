@@ -13,6 +13,9 @@ from typing import Any
 
 from serie_a_v2_strikerapi_credit_plan import (
     FREE_MONTHLY_CREDITS,
+    FREE_CREDIT_CYCLE_RULE,
+    FREE_CREDIT_RESET_DELAY_DAYS_APPROX,
+    FREE_CREDIT_TOP_UP_RULE,
     GET_GAME_CREDITS,
     GET_GAME_MAX_IDS_PER_REQUEST,
     GET_LINE_AT_TIME_CREDITS,
@@ -632,9 +635,18 @@ def plan_at_time_rolling_cohort_capture_budget(
             if any(row["overage_credits_under_500_utc_month_estimate"] for row in usage)
             else "ALL_BUCKETS_AT_OR_BELOW_500"
         ),
-        "credit_period_basis": "UTC_CALENDAR_MONTH_ESTIMATE_ONLY",
+        "credit_period_basis": "UTC_CALENDAR_MONTH_ESTIMATE_ONLY_NOT_ACCOUNT_ANNIVERSARY_PERIODS",
         "provider_credit_cycle_boundaries_verified": False,
-        "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_RESET_BOUNDARY_AND_PRIOR_USAGE",
+        "provider_credit_cycle_rule_verified": True,
+        "provider_credit_cycle_rule": FREE_CREDIT_CYCLE_RULE,
+        "provider_credit_reset_delay_days_approx": FREE_CREDIT_RESET_DELAY_DAYS_APPROX,
+        "provider_credit_top_up_rule": FREE_CREDIT_TOP_UP_RULE,
+        "provider_free_credit_requires_verified_email": True,
+        "provider_free_credit_requires_no_active_or_past_due_paid_subscription": True,
+        "provider_top_up_counts_plan_and_wallet_balance": True,
+        "provider_free_credit_eligibility_verified": False,
+        "account_signup_anniversary_verified": False,
+        "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_ANNIVERSARY_ELIGIBILITY_AND_BALANCE",
         "quote_endpoint": "POST /v1/get_line_at_time",
         "quote_credits_per_call": GET_LINE_AT_TIME_CREDITS,
         "cohort_primary_event_count": target_count,
