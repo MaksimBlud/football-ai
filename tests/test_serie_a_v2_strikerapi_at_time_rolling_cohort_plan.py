@@ -307,6 +307,12 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "feature as-of"):
             plan_at_time_rolling_cohort_capture_budget([bad])
 
+    def test_historical_detail_ids_cannot_include_primary_target_fixtures(self):
+        bad = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+        bad["source_plan"]["unique_required_game_ids"][0] = bad["target_fixtures"][0]["game_id"]
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "target fixture IDs"):
+            plan_at_time_rolling_cohort_capture_budget([bad])
+
     def test_source_plan_must_remain_pinned_to_original_v2(self):
         bad = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
         bad["source_plan"]["feature_builder_git_blob_sha"] = "0" * 40
