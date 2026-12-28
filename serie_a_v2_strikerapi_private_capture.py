@@ -459,10 +459,6 @@ def capture_strikerapi_prequote_batch(
     if len(request_body) > MAX_REQUEST_BYTES:
         raise PrivateCaptureError("request body exceeds the fixed size limit")
     request_sha = _sha256(request_body)
-    try:
-        rate_limiter.wait()
-    except Exception as exc:
-        raise PrivateCaptureError("StrikerAPI request pacing failed before source capture") from exc
     bundle_reserved_at = _clock_now(clock)
     _validate_prequote_capture_window(expected, bundle_reserved_at)
     private_root = _safe_private_directory(private_dir)
@@ -477,6 +473,10 @@ def capture_strikerapi_prequote_batch(
 
     response = None
     try:
+        try:
+            rate_limiter.wait()
+        except Exception as exc:
+            raise PrivateCaptureError("StrikerAPI request pacing failed before source capture") from exc
         request_started = _clock_now(clock)
         _validate_prequote_capture_window(expected, request_started)
         response = session.post(

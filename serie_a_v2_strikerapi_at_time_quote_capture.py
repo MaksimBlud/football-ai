@@ -739,10 +739,6 @@ def capture_strikerapi_at_time_market_quote(
     if len(request_body) > MAX_REQUEST_BYTES:
         raise AtTimeQuoteError("request body exceeds the fixed size limit")
     request_sha = _sha256(request_body)
-    try:
-        rate_limiter.wait()
-    except Exception as exc:
-        raise AtTimeQuoteError("StrikerAPI request pacing failed before quote capture") from exc
     bundle_reserved_at = _clock_now(clock)
     if bundle_reserved_at < requested_time or bundle_reserved_at >= kickoff:
         raise AtTimeQuoteError("live request must start at/after requested time and before kickoff")
@@ -758,6 +754,10 @@ def capture_strikerapi_at_time_market_quote(
 
     response = None
     try:
+        try:
+            rate_limiter.wait()
+        except Exception as exc:
+            raise AtTimeQuoteError("StrikerAPI request pacing failed before quote capture") from exc
         request_started = _clock_now(clock)
         if request_started < requested_time or request_started >= kickoff:
             raise AtTimeQuoteError("live request must start at/after requested time and before kickoff")
