@@ -198,11 +198,20 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         )
         self.assertEqual(plan["status"], "CREDIT_CYCLE_UNVERIFIED")
         self.assertEqual(plan["utc_calendar_month_estimate_status"], "ALL_BUCKETS_AT_OR_BELOW_500")
-        self.assertEqual(plan["credit_period_basis"], "UTC_CALENDAR_MONTH_ESTIMATE_ONLY")
+        self.assertEqual(plan["credit_period_basis"], "UTC_CALENDAR_MONTH_ESTIMATE_ONLY_NOT_ACCOUNT_ANNIVERSARY_PERIODS")
         self.assertFalse(plan["provider_credit_cycle_boundaries_verified"])
+        self.assertTrue(plan["provider_credit_cycle_rule_verified"])
+        self.assertEqual(plan["provider_credit_cycle_rule"], "MONTHLY_SIGNUP_ANNIVERSARY_TOP_UP_WITHIN_APPROX_3_DAYS")
+        self.assertEqual(plan["provider_credit_reset_delay_days_approx"], 3)
+        self.assertEqual(plan["provider_credit_top_up_rule"], "TOTAL_BALANCE_TOPPED_UP_TO_500_ONLY_IF_BELOW_500")
+        self.assertTrue(plan["provider_free_credit_requires_verified_email"])
+        self.assertTrue(plan["provider_free_credit_requires_no_active_or_past_due_paid_subscription"])
+        self.assertTrue(plan["provider_top_up_counts_plan_and_wallet_balance"])
+        self.assertFalse(plan["provider_free_credit_eligibility_verified"])
+        self.assertFalse(plan["account_signup_anniversary_verified"])
         self.assertEqual(
             plan["free_allowance_feasibility"],
-            "UNVERIFIED_ACCOUNT_RESET_BOUNDARY_AND_PRIOR_USAGE",
+            "UNVERIFIED_ACCOUNT_ANNIVERSARY_ELIGIBILITY_AND_BALANCE",
         )
         self.assertTrue(
             all(not row["provider_credit_period_verified"] for row in plan["utc_calendar_month_usage_estimate"])
@@ -319,6 +328,15 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         self.assertEqual(plan["total_credits"], 458)
         self.assertEqual(plan["status"], "CREDIT_CYCLE_UNVERIFIED")
         self.assertFalse(plan["provider_credit_cycle_boundaries_verified"])
+        self.assertTrue(plan["provider_credit_cycle_rule_verified"])
+        self.assertEqual(plan["provider_credit_cycle_rule"], "MONTHLY_SIGNUP_ANNIVERSARY_TOP_UP_WITHIN_APPROX_3_DAYS")
+        self.assertEqual(plan["provider_credit_reset_delay_days_approx"], 3)
+        self.assertEqual(plan["provider_credit_top_up_rule"], "TOTAL_BALANCE_TOPPED_UP_TO_500_ONLY_IF_BELOW_500")
+        self.assertTrue(plan["provider_free_credit_requires_verified_email"])
+        self.assertTrue(plan["provider_free_credit_requires_no_active_or_past_due_paid_subscription"])
+        self.assertTrue(plan["provider_top_up_counts_plan_and_wallet_balance"])
+        self.assertFalse(plan["provider_free_credit_eligibility_verified"])
+        self.assertFalse(plan["account_signup_anniversary_verified"])
 
     def test_two_windows_in_one_utc_month_estimate_report_overage_without_claiming_provider_period(self):
         first = window(
@@ -337,6 +355,15 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         self.assertEqual(plan["status"], "CREDIT_CYCLE_UNVERIFIED")
         self.assertEqual(plan["utc_calendar_month_estimate_status"], "EXCEEDS_500")
         self.assertFalse(plan["provider_credit_cycle_boundaries_verified"])
+        self.assertTrue(plan["provider_credit_cycle_rule_verified"])
+        self.assertEqual(plan["provider_credit_cycle_rule"], "MONTHLY_SIGNUP_ANNIVERSARY_TOP_UP_WITHIN_APPROX_3_DAYS")
+        self.assertEqual(plan["provider_credit_reset_delay_days_approx"], 3)
+        self.assertEqual(plan["provider_credit_top_up_rule"], "TOTAL_BALANCE_TOPPED_UP_TO_500_ONLY_IF_BELOW_500")
+        self.assertTrue(plan["provider_free_credit_requires_verified_email"])
+        self.assertTrue(plan["provider_free_credit_requires_no_active_or_past_due_paid_subscription"])
+        self.assertTrue(plan["provider_top_up_counts_plan_and_wallet_balance"])
+        self.assertFalse(plan["provider_free_credit_eligibility_verified"])
+        self.assertFalse(plan["account_signup_anniversary_verified"])
         self.assertEqual(plan["utc_calendar_month_usage_estimate"][0]["total_credits"], 966)
         self.assertEqual(plan["utc_calendar_month_usage_estimate"][0]["overage_credits_under_500_utc_month_estimate"], 466)
         self.assertTrue(plan["provider_quota_preflight_required"])
@@ -657,8 +684,17 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         self.assertEqual(result["total_credits"], 1882)
         self.assertEqual(result["status"], "CREDIT_CYCLE_UNVERIFIED")
         self.assertEqual(result["utc_calendar_month_estimate_status"], "ALL_BUCKETS_AT_OR_BELOW_500")
-        self.assertEqual(result["credit_period_basis"], "UTC_CALENDAR_MONTH_ESTIMATE_ONLY")
+        self.assertEqual(result["credit_period_basis"], "UTC_CALENDAR_MONTH_ESTIMATE_ONLY_NOT_ACCOUNT_ANNIVERSARY_PERIODS")
         self.assertFalse(result["provider_credit_cycle_boundaries_verified"])
+        self.assertTrue(result["provider_credit_cycle_rule_verified"])
+        self.assertEqual(result["provider_credit_cycle_rule"], "MONTHLY_SIGNUP_ANNIVERSARY_TOP_UP_WITHIN_APPROX_3_DAYS")
+        self.assertEqual(result["provider_credit_reset_delay_days_approx"], 3)
+        self.assertEqual(result["provider_credit_top_up_rule"], "TOTAL_BALANCE_TOPPED_UP_TO_500_ONLY_IF_BELOW_500")
+        self.assertTrue(result["provider_free_credit_requires_verified_email"])
+        self.assertTrue(result["provider_free_credit_requires_no_active_or_past_due_paid_subscription"])
+        self.assertTrue(result["provider_top_up_counts_plan_and_wallet_balance"])
+        self.assertFalse(result["provider_free_credit_eligibility_verified"])
+        self.assertFalse(result["account_signup_anniversary_verified"])
         self.assertEqual(
             [row["total_credits"] for row in result["utc_calendar_month_usage_estimate"]],
             [498, 498, 498, 388],
@@ -680,13 +716,22 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         planned = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
         result = plan_at_time_rolling_cohort_capture_budget([planned], required_target_events=10)
         self.assertEqual(result["status"], "CREDIT_CYCLE_UNVERIFIED")
-        self.assertEqual(result["credit_period_basis"], "UTC_CALENDAR_MONTH_ESTIMATE_ONLY")
+        self.assertEqual(result["credit_period_basis"], "UTC_CALENDAR_MONTH_ESTIMATE_ONLY_NOT_ACCOUNT_ANNIVERSARY_PERIODS")
         self.assertFalse(result["provider_credit_cycle_boundaries_verified"])
+        self.assertTrue(result["provider_credit_cycle_rule_verified"])
+        self.assertEqual(result["provider_credit_cycle_rule"], "MONTHLY_SIGNUP_ANNIVERSARY_TOP_UP_WITHIN_APPROX_3_DAYS")
+        self.assertEqual(result["provider_credit_reset_delay_days_approx"], 3)
+        self.assertEqual(result["provider_credit_top_up_rule"], "TOTAL_BALANCE_TOPPED_UP_TO_500_ONLY_IF_BELOW_500")
+        self.assertTrue(result["provider_free_credit_requires_verified_email"])
+        self.assertTrue(result["provider_free_credit_requires_no_active_or_past_due_paid_subscription"])
+        self.assertTrue(result["provider_top_up_counts_plan_and_wallet_balance"])
+        self.assertFalse(result["provider_free_credit_eligibility_verified"])
+        self.assertFalse(result["account_signup_anniversary_verified"])
         self.assertFalse(result["actual_remaining_credit_balance_verified"])
         self.assertFalse(result["prior_account_usage_included"])
         self.assertEqual(
             result["free_allowance_feasibility"],
-            "UNVERIFIED_ACCOUNT_RESET_BOUNDARY_AND_PRIOR_USAGE",
+            "UNVERIFIED_ACCOUNT_ANNIVERSARY_ELIGIBILITY_AND_BALANCE",
         )
         self.assertTrue(
             all(row["provider_credit_period_verified"] is False
