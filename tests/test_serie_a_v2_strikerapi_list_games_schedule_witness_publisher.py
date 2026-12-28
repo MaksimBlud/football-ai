@@ -14,7 +14,7 @@ import serie_a_v2_strikerapi_list_games_schedule_witness_publisher as publisher
 UTC = timezone.utc
 QUOTE = datetime(2026, 12, 28, 8, 30, tzinfo=UTC)
 KICKOFF = datetime(2026, 12, 28, 9, 0, tzinfo=UTC)
-REQUEST = b'{"league":"seriea","season":2026,"stage":"league","status":"scheduled","limit":200,"offset":0}'
+REQUEST = b'{"date":"2026-12-28","league":"seriea","limit":200,"offset":0,"season":2026,"stage":"league","status":"scheduled","team":"home-1"}'
 RESPONSE = b'{"data":{"games":[]}}'
 SOURCE_FIXTURE = {
     "game_id": "game-1",
