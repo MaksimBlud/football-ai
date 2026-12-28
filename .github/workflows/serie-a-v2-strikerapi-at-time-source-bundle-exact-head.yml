@@ -14,12 +14,15 @@ on:
       - research/v2-strikerapi-free-tier-rate-limit-20261228-run11
       - research/v2-rate-limiter-regression-tests-20261228-run11
       - research/v2-list-games-private-schedule-capture-20261228-run11
+      - research/v2-list-games-schedule-witness-publisher-20261228-run11
     paths:
       - "serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
       - "serie_a_v2_strikerapi_schedule_witness.py"
       - "serie_a_v2_strikerapi_list_games_capture.py"
       - "tests/test_serie_a_v2_strikerapi_list_games_capture.py"
+      - "serie_a_v2_strikerapi_list_games_schedule_witness_publisher.py"
+      - "tests/test_serie_a_v2_strikerapi_list_games_schedule_witness_publisher.py"
       - "tests/test_serie_a_v2_strikerapi_schedule_witness.py"
       - "tests/test_serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "tests/test_serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
@@ -60,12 +63,15 @@ on:
       - research/v2-at-time-rolling-cohort-plan-source-plan-integrity-20261228-run11
       - research/v2-strikerapi-free-tier-rate-limit-20261228-run11
       - research/v2-rate-limiter-regression-tests-20261228-run11
+      - research/v2-list-games-private-schedule-capture-20261228-run11
     paths:
       - "serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
       - "serie_a_v2_strikerapi_schedule_witness.py"
       - "serie_a_v2_strikerapi_list_games_capture.py"
       - "tests/test_serie_a_v2_strikerapi_list_games_capture.py"
+      - "serie_a_v2_strikerapi_list_games_schedule_witness_publisher.py"
+      - "tests/test_serie_a_v2_strikerapi_list_games_schedule_witness_publisher.py"
       - "tests/test_serie_a_v2_strikerapi_schedule_witness.py"
       - "tests/test_serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "tests/test_serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
@@ -132,6 +138,7 @@ jobs:
             serie_a_v2_strikerapi_credit_plan.py \
             serie_a_v2_strikerapi_schedule_witness.py \
             serie_a_v2_strikerapi_list_games_capture.py \
+            serie_a_v2_strikerapi_list_games_schedule_witness_publisher.py \
             serie_a_v2_strikerapi_history_adapter.py \
             serie_a_v2_strikerapi_frozen_feature_manifest.py \
             serie_a_v2_strikerapi_attested_feature_manifest.py
@@ -150,6 +157,7 @@ jobs:
           python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_credit_plan.py" -v
           python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_schedule_witness.py" -v
           python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_list_games_capture.py" -v
+          python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_list_games_schedule_witness_publisher.py" -v
           python -m unittest discover -s tests -p "test_serie_a_v2_at_time_source_bundle_workflow_filters.py" -v
           python -m pytest -q \
             tests/test_serie_a_v2_strikerapi_history_adapter.py \
