@@ -8,6 +8,9 @@ import pytest
 
 import serie_a_v2_strikerapi_attested_feature_manifest as attested
 import serie_a_v2_strikerapi_schedule_witness as witness
+from serie_a_v2_strikerapi_rate_limit import DEFAULT_STRIKERAPI_RATE_LIMITER
+
+DEFAULT_STRIKERAPI_RATE_LIMITER.minimum_interval_seconds = 0.0
 
 
 REPOSITORY = "MaksimBlud/football-ai"
@@ -485,7 +488,7 @@ def test_full_attested_path_builds_real_frozen_manifest_from_verified_private_bu
             )
             return response
 
-    clock_values = iter((request_started, response_received))
+    clock_values = iter((request_started, request_started, response_received))
     session = Session()
     captured = private_capture.capture_strikerapi_prequote_batch(
         game_ids,
@@ -689,7 +692,7 @@ def test_full_witnessed_quote_to_real_frozen_features_reverifies_both_private_bu
             self.calls.append((url, kwargs))
             return Response(source_raw_body, url, kwargs)
 
-    source_clock = iter((source_request_started, source_response_received))
+    source_clock = iter((source_request_started, source_request_started, source_response_received))
     source_session = SourceSession()
     source_capture = private_capture.capture_strikerapi_prequote_batch(
         game_ids,
@@ -790,7 +793,7 @@ def test_full_witnessed_quote_to_real_frozen_features_reverifies_both_private_bu
 
     quote_request_started = datetime(2026, 12, 2, 18, 10, 5, tzinfo=timezone.utc)
     quote_response_received = datetime(2026, 12, 2, 18, 10, 6, tzinfo=timezone.utc)
-    quote_clock = iter((quote_request_started, quote_response_received))
+    quote_clock = iter((quote_request_started, quote_request_started, quote_response_received))
     quote_session = QuoteSession()
 
     def fake_quote_witness(_session, **kwargs):
