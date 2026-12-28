@@ -53,6 +53,8 @@ def request_body():
         "season": 2026,
         "stage": "league",
         "status": "scheduled",
+        "team": "MNC-ID",
+        "date": "2026-12-03",
         "limit": 200,
         "offset": 0,
     })
