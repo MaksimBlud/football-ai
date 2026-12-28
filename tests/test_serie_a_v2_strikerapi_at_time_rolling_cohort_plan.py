@@ -175,7 +175,7 @@ def window(
 
 
 class AtTimeRollingCohortPlanTests(unittest.TestCase):
-    def test_30_event_partial_history_scenario_recharges_source_per_window_and_aggregates_months(self):
+    def test_30_event_partial_history_scenario_recharges_source_per_window_and_aggregates_utc_month_estimates(self):
         # Three synthetic prior matches per side: this 1,074-credit case is not a full 30-match history budget.
         windows = [
             window(1, datetime(2026, 12, 1, 8, tzinfo=UTC)),
@@ -193,10 +193,20 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         self.assertEqual(plan["total_quote_credits"], 150)
         self.assertEqual(plan["total_credits"], 1074)
         self.assertEqual(
-            [row["total_credits"] for row in plan["monthly_usage"]],
+            [row["total_credits"] for row in plan["utc_calendar_month_usage_estimate"]],
             [358, 358, 358],
         )
-        self.assertEqual(plan["status"], "WITHIN_FREE_ALLOWANCE")
+        self.assertEqual(plan["status"], "CREDIT_CYCLE_UNVERIFIED")
+        self.assertEqual(plan["utc_calendar_month_estimate_status"], "ALL_BUCKETS_AT_OR_BELOW_500")
+        self.assertEqual(plan["credit_period_basis"], "UTC_CALENDAR_MONTH_ESTIMATE_ONLY")
+        self.assertFalse(plan["provider_credit_cycle_boundaries_verified"])
+        self.assertEqual(
+            plan["free_allowance_feasibility"],
+            "UNVERIFIED_ACCOUNT_RESET_BOUNDARY_AND_PRIOR_USAGE",
+        )
+        self.assertTrue(
+            all(not row["provider_credit_period_verified"] for row in plan["utc_calendar_month_usage_estimate"])
+        )
         self.assertFalse(plan["cross_window_source_cache_assumed"])
         self.assertTrue(plan["source_recapture_required_per_window"])
         self.assertFalse(plan["provider_calls_performed"])
@@ -269,7 +279,7 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         self.assertFalse(plan["provider_96h_limit_applied"])
         self.assertEqual(plan["windows"][0]["quote_endpoint"], "POST /v1/get_line_at_time")
 
-    def test_source_and_quote_credits_are_allocated_to_actual_utc_request_months(self):
+    def test_source_and_quote_credits_are_grouped_by_utc_calendar_month_estimate_only(self):
         source_start = datetime(2026, 12, 31, 22, 0, tzinfo=UTC)
         latest = source_start + timedelta(minutes=30)
         source_end = latest + timedelta(minutes=1)
@@ -303,12 +313,14 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         }
         plan = plan_at_time_rolling_cohort_capture_budget([row])
         self.assertEqual(
-            [(x["month_utc"], x["total_credits"]) for x in plan["monthly_usage"]],
+            [(x["utc_calendar_month_estimate"], x["total_credits"]) for x in plan["utc_calendar_month_usage_estimate"]],
             [("2026-12", 306), ("2027-01", 152)],
         )
         self.assertEqual(plan["total_credits"], 458)
+        self.assertEqual(plan["status"], "CREDIT_CYCLE_UNVERIFIED")
+        self.assertFalse(plan["provider_credit_cycle_boundaries_verified"])
 
-    def test_two_windows_in_one_month_report_overage_without_paid_reallocation(self):
+    def test_two_windows_in_one_utc_month_estimate_report_overage_without_claiming_provider_period(self):
         first = window(
             1,
             datetime(2026, 12, 1, 8, tzinfo=UTC),
@@ -322,9 +334,11 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
             detail_count=80,
         )
         plan = plan_at_time_rolling_cohort_capture_budget([first, second])
-        self.assertEqual(plan["status"], "EXCEEDS_FREE_ALLOWANCE")
-        self.assertEqual(plan["monthly_usage"][0]["total_credits"], 966)
-        self.assertEqual(plan["monthly_usage"][0]["overage_credits"], 466)
+        self.assertEqual(plan["status"], "CREDIT_CYCLE_UNVERIFIED")
+        self.assertEqual(plan["utc_calendar_month_estimate_status"], "EXCEEDS_500")
+        self.assertFalse(plan["provider_credit_cycle_boundaries_verified"])
+        self.assertEqual(plan["utc_calendar_month_usage_estimate"][0]["total_credits"], 966)
+        self.assertEqual(plan["utc_calendar_month_usage_estimate"][0]["overage_credits_under_500_utc_month_estimate"], 466)
         self.assertTrue(plan["provider_quota_preflight_required"])
         self.assertFalse(plan["provider_calls_authorized"])
 
@@ -524,7 +538,7 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
             plan_at_time_rolling_cohort_capture_budget([planned], required_target_events=10)
 
 
-    def test_full_30_match_history_cohort_uses_four_free_windows_and_exact_budget(self):
+    def test_full_30_match_history_cohort_uses_four_utc_month_estimates_not_verified_free_periods(self):
         teams = [f"T{index:02d}" for index in range(20)]
         history = []
         for round_index in range(30):
@@ -641,11 +655,16 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         self.assertEqual(result["total_schedule_discovery_credits"], 8)
         self.assertEqual(result["total_quote_credits"], 150)
         self.assertEqual(result["total_credits"], 1882)
+        self.assertEqual(result["status"], "CREDIT_CYCLE_UNVERIFIED")
+        self.assertEqual(result["utc_calendar_month_estimate_status"], "ALL_BUCKETS_AT_OR_BELOW_500")
+        self.assertEqual(result["credit_period_basis"], "UTC_CALENDAR_MONTH_ESTIMATE_ONLY")
+        self.assertFalse(result["provider_credit_cycle_boundaries_verified"])
         self.assertEqual(
-            [row["total_credits"] for row in result["monthly_usage"]],
+            [row["total_credits"] for row in result["utc_calendar_month_usage_estimate"]],
             [498, 498, 498, 388],
         )
-        self.assertTrue(all(row["within_free_allowance"] for row in result["monthly_usage"]))
+        self.assertTrue(all(row["within_500_utc_calendar_month_estimate"] for row in result["utc_calendar_month_usage_estimate"]))
+        self.assertTrue(all(not row["provider_credit_period_verified"] for row in result["utc_calendar_month_usage_estimate"]))
         self.assertFalse(result["provider_calls_performed"])
         self.assertFalse(result["provider_calls_authorized"])
         self.assertFalse(result["source_before_quote_runtime_verified"])
@@ -655,6 +674,24 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         self.assertFalse(result["market_anchor_available"])
         self.assertFalse(result["prospective_evaluation_gate_open"])
 
+
+
+    def test_utc_calendar_month_buckets_never_prove_provider_credit_period_or_balance(self):
+        planned = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+        result = plan_at_time_rolling_cohort_capture_budget([planned])
+        self.assertEqual(result["status"], "CREDIT_CYCLE_UNVERIFIED")
+        self.assertEqual(result["credit_period_basis"], "UTC_CALENDAR_MONTH_ESTIMATE_ONLY")
+        self.assertFalse(result["provider_credit_cycle_boundaries_verified"])
+        self.assertFalse(result["actual_remaining_credit_balance_verified"])
+        self.assertFalse(result["prior_account_usage_included"])
+        self.assertEqual(
+            result["free_allowance_feasibility"],
+            "UNVERIFIED_ACCOUNT_RESET_BOUNDARY_AND_PRIOR_USAGE",
+        )
+        self.assertTrue(
+            all(row["provider_credit_period_verified"] is False
+                for row in result["utc_calendar_month_usage_estimate"])
+        )
 
 if __name__ == "__main__":
     unittest.main()
