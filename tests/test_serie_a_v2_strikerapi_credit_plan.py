@@ -547,7 +547,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
                 catalog_match_counts_by_season={"2026": 1},
             )
 
-    def test_full_twenty_team_30_match_windows_cost_four_free_periods(self):
+    def test_full_twenty_team_30_match_windows_need_two_nominal_500_credit_batches(self):
         teams = [f"T{i:02d}" for i in range(20)]
         history = []
         # Thirty completed rounds, ten matches per round: each of the 20 teams
@@ -585,7 +585,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
         )
         self.assertEqual(plan["unique_history_window_match_count"], 300)
         self.assertEqual(plan["full_window_detail_matches_if_requested"], 300)
-        self.assertEqual(plan["schema_version"], 2)
+        self.assertEqual(plan["schema_version"], 3)
         self.assertEqual(plan["get_game_match_count"], 115)
         self.assertEqual(plan["get_game_calls"], 12)
         self.assertEqual(plan["get_game_max_ids_per_request"], 10)
@@ -597,7 +597,19 @@ class FeatureWindowPlannerTests(unittest.TestCase):
         self.assertTrue(plan["history_catalog_complete"])
         self.assertEqual(plan["required_free_plan_seasons"], ["2025", "2026"])
         self.assertEqual(plan["total_credits"], 581)
-        self.assertEqual(plan["months_needed_at_free_allowance"], 2)
+        self.assertEqual(plan["credit_batches_needed_at_nominal_500_credit_ceiling"], 2)
+        self.assertEqual(plan["status"], "CREDIT_CYCLE_UNVERIFIED")
+        self.assertFalse(plan["provider_credit_cycle_boundaries_verified"])
+        self.assertTrue(plan["provider_credit_cycle_rule_verified"])
+        self.assertEqual(plan["provider_credit_cycle_rule"], "MONTHLY_SIGNUP_ANNIVERSARY_TOP_UP_WITHIN_APPROX_3_DAYS")
+        self.assertEqual(plan["provider_credit_reset_delay_days_approx"], 3)
+        self.assertEqual(plan["provider_credit_top_up_rule"], "TOTAL_BALANCE_TOPPED_UP_TO_500_ONLY_IF_BELOW_500")
+        self.assertTrue(plan["provider_free_credit_requires_verified_email"])
+        self.assertTrue(plan["provider_free_credit_requires_no_active_or_past_due_paid_subscription"])
+        self.assertTrue(plan["provider_top_up_counts_plan_and_wallet_balance"])
+        self.assertFalse(plan["provider_free_credit_eligibility_verified"])
+        self.assertFalse(plan["account_signup_anniversary_verified"])
+        self.assertFalse(plan["actual_remaining_credit_balance_verified"])
         self.assertEqual([batch["detail_matches"] for batch in plan["monthly_batches"]], [98, 17])
         self.assertEqual([batch["get_game_calls"] for batch in plan["monthly_batches"]], [10, 2])
         self.assertEqual([batch["credits"] for batch in plan["monthly_batches"]], [496, 85])
@@ -652,19 +664,19 @@ class FeatureWindowPlannerTests(unittest.TestCase):
         fit = make_plan(missing_calls=3)
         self.assertEqual(fit["get_game_match_count"], 95)
         self.assertEqual(fit["total_credits"], 481)
-        self.assertEqual(fit["status"], "WITHIN_ONE_FREE_MONTH")
+        self.assertEqual(fit["status"], "CREDIT_CYCLE_UNVERIFIED")
         next_fit = make_plan(missing_calls=2)
         self.assertEqual(next_fit["get_game_match_count"], 96)
         self.assertEqual(next_fit["total_credits"], 486)
-        self.assertEqual(next_fit["status"], "WITHIN_ONE_FREE_MONTH")
+        self.assertEqual(next_fit["status"], "CREDIT_CYCLE_UNVERIFIED")
         near = make_plan()
         self.assertEqual(near["get_game_match_count"], 98)
         self.assertEqual(near["total_credits"], 496)
-        self.assertEqual(near["status"], "WITHIN_ONE_FREE_MONTH")
+        self.assertEqual(near["status"], "CREDIT_CYCLE_UNVERIFIED")
         higher = make_plan(extra_call=True)
         self.assertEqual(higher["get_game_match_count"], 99)
         self.assertEqual(higher["total_credits"], 501)
-        self.assertEqual(higher["status"], "REQUIRES_MULTIPLE_FREE_MONTHS")
+        self.assertEqual(higher["status"], "CREDIT_CYCLE_UNVERIFIED")
         self.assertEqual([batch["detail_matches"] for batch in higher["monthly_batches"]], [98, 1])
         self.assertEqual([batch["get_game_calls"] for batch in higher["monthly_batches"]], [10, 1])
         self.assertEqual(higher["get_game_calls"], 11)
@@ -710,7 +722,7 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["get_line_movement_calls"], 0)
         self.assertEqual(plan["get_line_movement_credits"], 0)
         self.assertEqual(plan["total_credits"], 443)
-        self.assertEqual(plan["months_needed"], 1)
+        self.assertEqual(plan["credit_batches_needed"], 1)
         self.assertEqual(plan["monthly_batches"][0]["quote_endpoint"], "get_line_at_time")
         self.assertEqual(plan["monthly_batches"][0]["remaining_credits"], 57)
         self.assertFalse(plan["quote_receipt_eligible_for_evaluation"])
@@ -718,7 +730,7 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertFalse(plan["provider_calls_performed"])
         self.assertFalse(plan["prospective_evaluation_gate_open"])
 
-    def test_eight_fixture_at_time_quote_batch_fits_one_free_period(self):
+    def test_eight_fixture_at_time_quote_batch_stays_under_nominal_500_credit_ceiling(self):
         source = synthetic_source_plan_for_fixture_count(8)
         self.assertEqual(source["total_credits"], 456)
         plan = plan_at_time_capture_budget(
@@ -730,12 +742,12 @@ class FullCaptureBudgetTests(unittest.TestCase):
 
     def test_nine_fixture_at_time_batch_fails_before_quote_capture(self):
         source = synthetic_source_plan_for_fixture_count(9)
-        with self.assertRaisesRegex(ValueError, "source capture exceeds one free monthly allowance"):
+        with self.assertRaisesRegex(ValueError, "source capture exceeds the nominal 500-credit ceiling"):
             plan_at_time_capture_budget(
                 source, 9, target_fixture_discovery_calls=1
             )
 
-    def test_seven_fixture_source_discovery_and_quote_batch_fits_one_free_period(self):
+    def test_seven_fixture_source_discovery_and_quote_batch_stays_under_nominal_500_credit_ceiling(self):
         self.assertEqual(self.source_plan["fixture_count"], 7)
         self.assertEqual(self.source_plan["get_game_match_count"], 80)
         self.assertEqual(self.source_plan["total_credits"], 406)
@@ -748,13 +760,25 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["get_line_movement_calls"], 7)
         self.assertEqual(plan["get_line_movement_credits"], 70)
         self.assertEqual(plan["total_credits"], 478)
-        self.assertEqual(plan["months_needed"], 1)
+        self.assertEqual(plan["credit_batches_needed"], 1)
+        self.assertEqual(plan["status"], "CREDIT_CYCLE_UNVERIFIED")
+        self.assertFalse(plan["provider_credit_cycle_boundaries_verified"])
+        self.assertTrue(plan["provider_credit_cycle_rule_verified"])
+        self.assertEqual(plan["provider_credit_cycle_rule"], "MONTHLY_SIGNUP_ANNIVERSARY_TOP_UP_WITHIN_APPROX_3_DAYS")
+        self.assertEqual(plan["provider_credit_reset_delay_days_approx"], 3)
+        self.assertEqual(plan["provider_credit_top_up_rule"], "TOTAL_BALANCE_TOPPED_UP_TO_500_ONLY_IF_BELOW_500")
+        self.assertTrue(plan["provider_free_credit_requires_verified_email"])
+        self.assertTrue(plan["provider_free_credit_requires_no_active_or_past_due_paid_subscription"])
+        self.assertTrue(plan["provider_top_up_counts_plan_and_wallet_balance"])
+        self.assertFalse(plan["provider_free_credit_eligibility_verified"])
+        self.assertFalse(plan["account_signup_anniversary_verified"])
+        self.assertTrue(plan["source_and_quote_batch_under_nominal_500_credit_ceiling"])
         self.assertEqual([b["total_credits"] for b in plan["monthly_batches"]], [478])
         self.assertEqual(plan["monthly_batches"][0]["remaining_credits"], 22)
         self.assertEqual(plan["monthly_batches"][0]["target_fixture_discovery_calls"], 1)
         self.assertEqual(plan["monthly_batches"][0]["quote_calls"], 7)
         self.assertEqual(plan["source_capture_freshness_window_hours"], 24)
-        self.assertTrue(plan["source_and_quote_batch_fits_one_free_period"])
+        self.assertTrue(plan["source_and_quote_batch_under_nominal_500_credit_ceiling"])
         self.assertTrue(plan["source_capture_completes_before_fixture_discovery"])
         self.assertTrue(plan["source_capture_completes_before_quote_capture"])
         self.assertFalse(plan["source_before_quote_runtime_verified"])
@@ -763,16 +787,16 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertFalse(plan["provider_calls_performed"])
         self.assertFalse(plan["prospective_evaluation_gate_open"])
 
-    def test_eight_fixture_batch_is_rejected_when_quotes_would_cross_month_reset(self):
+    def test_eight_fixture_batch_is_rejected_when_combined_cost_exceeds_nominal_500_credit_ceiling(self):
         source = synthetic_source_plan_for_fixture_count(8)
         self.assertEqual(source["total_credits"], 456)
-        with self.assertRaisesRegex(ValueError, "exceeds one free monthly allowance"):
+        with self.assertRaisesRegex(ValueError, "exceeds the nominal 500-credit ceiling"):
             plan_full_capture_budget(source, 8, target_fixture_discovery_calls=1)
 
     def test_nine_fixture_source_batch_is_rejected_before_quote_capture(self):
         source = synthetic_source_plan_for_fixture_count(9)
         self.assertGreater(source["total_credits"], FREE_MONTHLY_CREDITS)
-        with self.assertRaisesRegex(ValueError, "source capture exceeds one free monthly allowance"):
+        with self.assertRaisesRegex(ValueError, "source capture exceeds the nominal 500-credit ceiling"):
             plan_full_capture_budget(source, 9, target_fixture_discovery_calls=1)
 
     def test_source_fixture_count_must_match_quote_count(self):
@@ -786,7 +810,7 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["target_fixture_discovery_credits"], 10)
         self.assertEqual(plan["get_line_movement_credits"], 70)
         self.assertEqual(plan["total_credits"], 486)
-        self.assertEqual(plan["months_needed"], 1)
+        self.assertEqual(plan["credit_batches_needed"], 1)
         self.assertEqual(plan["monthly_batches"][0]["target_fixture_discovery_calls"], 5)
         self.assertEqual(plan["monthly_batches"][0]["quote_calls"], 7)
         self.assertEqual(plan["monthly_batches"][0]["remaining_credits"], 14)
@@ -821,10 +845,10 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["shadow_lambda"], 1.0)
         self.assertIs(plan["prospective_evaluation_gate_open"], False)
 
-    def test_zero_quote_calls_do_not_create_a_capture_period(self):
+    def test_zero_quote_calls_do_not_create_a_credit_batch(self):
         plan = plan_full_capture_budget(self.zero_source_plan, 0)
         self.assertEqual(plan["total_credits"], 0)
-        self.assertEqual(plan["months_needed"], 0)
+        self.assertEqual(plan["credit_batches_needed"], 0)
         self.assertEqual(plan["monthly_batches"], [])
         self.assertEqual(plan["status"], "NO_QUOTES_REQUIRED")
 
@@ -873,7 +897,7 @@ class FullCaptureBudgetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "consecutive"):
             plan_full_capture_budget(source, 7)
 
-    def test_thirty_event_cohort_uses_independent_fresh_batches(self):
+    def test_thirty_event_cohort_uses_independent_nominal_credit_batches(self):
         source_plans = [
             synthetic_source_plan_for_fixture_count(7),
             synthetic_source_plan_for_fixture_count(7),
@@ -887,7 +911,7 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["target_event_count"], 30)
         self.assertEqual(plan["batch_count"], 5)
         self.assertEqual(plan["total_credits"], 2075)
-        self.assertEqual(plan["months_needed"], 5)
+        self.assertEqual(plan["credit_batches_needed"], 5)
         self.assertEqual(
             [month["total_credits"] for month in plan["monthly_batches"]],
             [478, 478, 478, 478, 163],
@@ -900,7 +924,7 @@ class FullCaptureBudgetTests(unittest.TestCase):
             [month["batch_indices"] for month in plan["monthly_batches"]],
             [[1], [2], [3], [4], [5]],
         )
-        self.assertTrue(plan["each_batch_fits_one_free_period"])
+        self.assertTrue(plan["each_batch_under_nominal_500_credit_ceiling"])
         self.assertEqual(plan["source_capture_freshness_window_hours"], 24)
         self.assertFalse(plan["source_before_quote_runtime_verified"])
         self.assertFalse(plan["provider_calls_performed"])
@@ -927,7 +951,7 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.assertEqual(plan["get_line_movement_calls"], 0)
         self.assertEqual(plan["get_line_movement_credits"], 0)
         self.assertEqual(plan["total_credits"], 1925)
-        self.assertEqual(plan["months_needed"], 5)
+        self.assertEqual(plan["credit_batches_needed"], 5)
         self.assertEqual(
             [month["total_credits"] for month in plan["monthly_batches"]],
             [443, 443, 443, 443, 153],
@@ -944,14 +968,14 @@ class FullCaptureBudgetTests(unittest.TestCase):
             [month["batch_indices"] for month in plan["monthly_batches"]],
             [[1], [2], [3], [4], [5]],
         )
-        self.assertTrue(plan["each_batch_fits_one_free_period"])
+        self.assertTrue(plan["each_batch_under_nominal_500_credit_ceiling"])
         self.assertFalse(plan["quote_receipt_eligible_for_evaluation"])
         self.assertFalse(plan["quote_receipts_are_market_anchor"])
         self.assertFalse(plan["provider_calls_performed"])
         self.assertFalse(plan["target_outcomes_read"])
         self.assertFalse(plan["prospective_evaluation_gate_open"])
 
-    def test_thirty_event_at_time_cohort_fits_four_free_periods_with_8_8_8_6_split(self):
+    def test_thirty_event_at_time_cohort_uses_four_nominal_credit_batches_with_8_8_8_6_split(self):
         source_plans = [
             synthetic_source_plan_for_fixture_count(8),
             synthetic_source_plan_for_fixture_count(8),
@@ -964,7 +988,7 @@ class FullCaptureBudgetTests(unittest.TestCase):
         )
         self.assertEqual(plan["target_event_count"], 30)
         self.assertEqual(plan["batch_count"], 4)
-        self.assertEqual(plan["months_needed"], 4)
+        self.assertEqual(plan["credit_batches_needed"], 4)
         self.assertEqual(
             [month["total_credits"] for month in plan["monthly_batches"]],
             [498, 498, 498, 388],
@@ -974,7 +998,24 @@ class FullCaptureBudgetTests(unittest.TestCase):
             [8, 8, 8, 6],
         )
         self.assertEqual(plan["total_credits"], 1882)
+        self.assertEqual(plan["status"], "CREDIT_CYCLE_UNVERIFIED")
+        self.assertFalse(plan["provider_credit_cycle_boundaries_verified"])
+        self.assertTrue(plan["provider_credit_cycle_rule_verified"])
+        self.assertEqual(plan["provider_credit_cycle_rule"], "MONTHLY_SIGNUP_ANNIVERSARY_TOP_UP_WITHIN_APPROX_3_DAYS")
+        self.assertEqual(plan["provider_credit_reset_delay_days_approx"], 3)
+        self.assertEqual(plan["provider_credit_top_up_rule"], "TOTAL_BALANCE_TOPPED_UP_TO_500_ONLY_IF_BELOW_500")
+        self.assertTrue(plan["provider_free_credit_requires_verified_email"])
+        self.assertTrue(plan["provider_free_credit_requires_no_active_or_past_due_paid_subscription"])
+        self.assertTrue(plan["provider_top_up_counts_plan_and_wallet_balance"])
+        self.assertFalse(plan["provider_free_credit_eligibility_verified"])
+        self.assertFalse(plan["account_signup_anniversary_verified"])
+        self.assertFalse(plan["actual_remaining_credit_balance_verified"])
+        self.assertEqual(
+            plan["free_allowance_feasibility"],
+            "UNVERIFIED_ACCOUNT_ANNIVERSARY_ELIGIBILITY_AND_BALANCE",
+        )
         self.assertTrue(all(month["total_credits"] <= 500 for month in plan["monthly_batches"]))
+        self.assertTrue(all(not month["provider_credit_period_verified"] for month in plan["monthly_batches"]))
         self.assertFalse(plan["provider_calls_performed"])
         self.assertFalse(plan["target_outcomes_read"])
         self.assertFalse(plan["prospective_evaluation_gate_open"])
@@ -997,7 +1038,7 @@ class FullCaptureBudgetTests(unittest.TestCase):
         )
         self.assertEqual(plan["target_event_count"], 4)
         self.assertEqual(plan["batch_count"], 2)
-        self.assertEqual(plan["months_needed"], 1)
+        self.assertEqual(plan["credit_batches_needed"], 1)
         self.assertEqual(plan["monthly_batches"][0]["batch_indices"], [1, 2])
         self.assertEqual(plan["monthly_batches"][0]["total_credits"], 326)
         self.assertEqual(plan["monthly_batches"][0]["remaining_credits"], 174)

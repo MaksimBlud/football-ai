@@ -1,6 +1,16 @@
 # MARKET_ANCHOR_1X2_V2 — StrikerAPI minimum-credit and batched-request plan (research only)
 
-**Checked:** 2026-12-24. **Decision remains HOLD for live capture.** This note and the companion planner do not create an account, call the provider, spend credits, read odds, read target outcomes, write Supabase, or change the frozen model.
+**Checked:** 2026-12-28. **Decision remains HOLD for live capture.** This note and the companion planner do not create an account, call the provider, spend credits, read odds, read target outcomes, write Supabase, or change the frozen model.
+
+## 2026-12-28 correction — UTC calendar buckets are not provider credit periods
+
+The official [StrikerAPI documentation](https://strikerapi.com/docs) advertises 500 free credits every month. Its [Usage Rights page](https://strikerapi.com/docs/usage-rights) says free credits are topped up monthly and do not stack or roll over. Neither page specifies that the provider resets an account on the first UTC day of each calendar month, and no account-specific reset boundary or current balance was available for this audit.
+
+Therefore the synthetic 30-event arithmetic of **1,882 total credits** and four UTC calendar buckets (**498, 498, 498, 388**) is a cost estimate only. Each planned window is individually below the published 500-credit monthly allowance, but that does **not** prove that the four windows fall into four distinct provider credit periods or that the account has no prior usage. A rolling 30-day or account-anniversary cycle could place two adjacent UTC-month windows in the same provider period.
+
+The offline planners now report `status=CREDIT_CYCLE_UNVERIFIED`, group dated requests only as `utc_calendar_month_usage_estimate`, and label legacy `monthly_batches` outputs as nominal 500-credit batch estimates rather than provider periods. They set `provider_credit_cycle_boundaries_verified=false` and do not claim `WITHIN_FREE_ALLOWANCE`. The source planner, single-window planner and 30-event cohort planner all expose nominal batch counts separately from provider billing periods. Before any separately authorized provider call, the actual account reset boundary and remaining balance/prior usage must be confirmed from the account dashboard or provider support. The planners remain offline-only; no key, API call, credit, quote, Supabase write, model inference or target-outcome read was used.
+
+This correction supersedes earlier wording in this append-only note that equated UTC calendar months with provider free-credit periods.
 
 ## Why the exact 30-match window matters
 
@@ -171,9 +181,9 @@ For the existing synthetic split of 7 + 7 + 7 + 7 + 2 target fixtures, the at-ti
 No provider request, key use, credit spend, quote read, target-outcome read, Supabase operation, model inference, production artifact change or frozen V2 contract change occurs. A planned 30 quote receipts do not equal 30 completed eligible prospective forecasts and do not open the separate evaluation gate.
 
 
-## 2026-12-25 — four-period synthetic 30-receipt split
+## 2026-12-25 — four-bucket synthetic 30-receipt split
 
-The same deterministic fixture generator also supports a denser `8 + 8 + 8 + 6` target split. The endpoint-accurate at-time cohort planner returns four monthly batches of **498, 498, 498 and 388 credits**, for **1,882 credits total**. Each batch remains wholly inside one 500-credit period and retains its own source-before-quote / 24-hour boundary. This is a more credit-efficient synthetic split than the earlier 7 + 7 + 7 + 7 + 2 scenario, but it is still not a measured live provider union or a proof of global optimality.
+The same deterministic fixture generator also supports a denser `8 + 8 + 8 + 6` target split. The endpoint-accurate at-time cohort planner returns four UTC calendar-month estimate buckets of **498, 498, 498 and 388 credits**, for **1,882 credits total**. These are not verified provider reset periods or evidence that the account has four separate 500-credit allowances. The split is still synthetic, not a measured live provider union or proof of global optimality.
 
 This remains a budget for 30 planned quote receipts only. It does not mean 30 completed eligible forecasts, does not open the preregistered evaluation gate, and does not authorize provider requests or credit spend.
 
@@ -235,3 +245,19 @@ The newer direct-main [PR #1241](https://github.com/MaksimBlud/football-ai/pull/
 A 30-target cohort spread across ten days needs three rolling windows (4 + 4 + 2 days), with a new schedule witness and a refreshed/revalidated source archive before each window so newly completed matches are not omitted. The current planner does not yet budget the incremental source updates or prove source freshness across all three windows. Therefore **there is no complete 30-event end-to-end credit budget yet**. Do not present 881, 683, or 623 as the total cost of the full 30-event cohort; 623 applies only to the synthetic 12-target single-window example.
 
 All figures remain synthetic planning only. No StrikerAPI key, request, download or credit spend occurred; no Supabase operation or target-outcome read occurred.
+
+
+## 2026-12-28 — exact free-credit reset rule verified from current Terms
+
+A fresh read of the official [StrikerAPI Terms of Service](https://strikerapi.com/terms), section 4, shows that the free-credit cycle is **not** a UTC calendar-month reset and is not described as a rolling 30-day window. The terms are effective 2026-10-17 and last updated 2026-12-07. They state that a new account starts with 500 free credits; after email verification and only when there is no active or past-due paid subscription, the provider tops the account's **total balance (plan plus wallet/top-up credits)** up to 500 within about three days after each monthly anniversary of signup, if the total balance is below 500. The allowance does not stack or roll over, and no free top-up is issued when the total balance is 500 or higher. For accounts created before 2026-10-17, this version applies from 2026-12-16, so it is in force for this 2026-12-28 audit.
+
+This resolves the provider rule but not the account-specific boundary. The account signup anniversary, email-verification state, subscription state, current total balance and prior usage are not available in this repository audit. The offline planners therefore now distinguish:
+- `provider_credit_cycle_rule_verified=true`;
+- `provider_credit_cycle_boundaries_verified=false`;
+- `provider_free_credit_eligibility_verified=false`;
+- `account_signup_anniversary_verified=false`;
+- `actual_remaining_credit_balance_verified=false`.
+
+UTC month buckets remain arithmetic estimates only. The synthetic 8/8/8/6 plan (498, 498, 498, 388 credits; 1,882 total) cannot be mapped to four free provider periods until the account anniversary and actual balance/eligibility are verified. No request should be sent on the assumption that a calendar-month boundary has replenished the balance. The source/quote planner remains offline and continues to require a fresh source capture per rolling window; no cross-window cache is assumed.
+
+Official source: [Terms of Service §4](https://strikerapi.com/terms) (effective 2026-10-17; last updated 2026-12-07). No StrikerAPI request, API key use, credit spend, quote capture, Supabase operation, outcome read, model inference, training/refit, production artifact change, cron change, main update or merge was performed for this correction.
