@@ -169,15 +169,35 @@ class ScheduleWitnessPublisherTests(unittest.TestCase):
         create.assert_called_once()
 
     def test_local_clock_after_quote_blocks_before_github_write(self):
-        with self.assertRaisesRegex(
-            publisher.ScheduleWitnessPublisherError,
-            "local clock says the requested quote time has passed",
+        with (
+            patch.object(publisher.list_capture, "verify_private_list_games_schedule_bundle",
+                         return_value=self.verified),
+            patch.object(publisher.source_capture, "_read_regular_file",
+                         return_value=self.manifest_bytes),
+            patch.object(publisher.list_capture, "_source_context",
+                         return_value=self.context),
+            patch.object(publisher.schedule_witness, "build_schedule_witness_payload",
+                         return_value=self.payload),
+            patch.object(publisher.schedule_witness, "create_schedule_witness") as create,
         ):
-            self.call(
-                publish=True,
-                clock=datetime(2026, 12, 28, 8, 31, tzinfo=UTC),
-            )
-        # The mocked create function is not reached because the preflight raises.
+            with self.assertRaisesRegex(
+                publisher.ScheduleWitnessPublisherError,
+                "local clock says the requested quote time has passed",
+            ):
+                publisher.publish_schedule_witness_from_private_capture(
+                    self.schedule_bundle,
+                    self.source_bundle,
+                    "game-1",
+                    source_witness_comment_id=77,
+                    github_token="test-token",
+                    repository=publisher.REPOSITORY,
+                    issue_number=900,
+                    expected_author="MaksimBlud",
+                    github_session=FakeSession(),
+                    publish=True,
+                    clock=lambda: datetime(2026, 12, 28, 8, 31, tzinfo=UTC),
+                )
+            create.assert_not_called()
 
     def test_source_manifest_sha_mismatch_blocks_publication(self):
         bad_context = {
@@ -191,22 +211,30 @@ class ScheduleWitnessPublisherTests(unittest.TestCase):
             self.call(publish=True, context=bad_context)
 
     def test_wrong_source_witness_id_blocks_before_source_bundle_lookup(self):
-        with self.assertRaisesRegex(
-            publisher.ScheduleWitnessPublisherError,
-            "source game, source witness ID or source SHA differs",
+        with (
+            patch.object(publisher.list_capture, "verify_private_list_games_schedule_bundle",
+                         return_value=self.verified),
+            patch.object(publisher.source_capture, "_read_regular_file",
+                         return_value=self.manifest_bytes),
+            patch.object(publisher.list_capture, "_source_context") as source_context,
         ):
-            publisher.publish_schedule_witness_from_private_capture(
-                self.schedule_bundle,
-                self.source_bundle,
-                "game-1",
-                source_witness_comment_id=78,
-                github_token="test-token",
-                repository=publisher.REPOSITORY,
-                issue_number=900,
-                expected_author="MaksimBlud",
-                github_session=FakeSession(),
-                publish=True,
-            )
+            with self.assertRaisesRegex(
+                publisher.ScheduleWitnessPublisherError,
+                "source game, source witness ID or source SHA differs",
+            ):
+                publisher.publish_schedule_witness_from_private_capture(
+                    self.schedule_bundle,
+                    self.source_bundle,
+                    "game-1",
+                    source_witness_comment_id=78,
+                    github_token="test-token",
+                    repository=publisher.REPOSITORY,
+                    issue_number=900,
+                    expected_author="MaksimBlud",
+                    github_session=FakeSession(),
+                    publish=True,
+                )
+            source_context.assert_not_called()
 
     def test_invalid_private_schedule_bundle_blocks_before_source_lookup(self):
         with patch.object(
