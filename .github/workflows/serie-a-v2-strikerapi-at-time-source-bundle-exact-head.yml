@@ -63,6 +63,8 @@ on:
       - "serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
       - "serie_a_v2_strikerapi_schedule_witness.py"
+      - "serie_a_v2_strikerapi_list_games_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_list_games_capture.py"
       - "tests/test_serie_a_v2_strikerapi_schedule_witness.py"
       - "tests/test_serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "tests/test_serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
