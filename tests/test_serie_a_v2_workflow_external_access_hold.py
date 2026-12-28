@@ -1066,3 +1066,4 @@ def test_original_forward_stacked_bases_run_pr_validation():
     branches = [line.strip()[2:] for line in lines[branches_index + 1:paths_index]]
     assert "research/v2-root-hold-restack-main-20261206-run11" in branches
     assert "research/v2-original-forward-source-preflight-on-1119-20261228-run11" in branches
+    assert "research/v2-original-forward-artifact-catalog-on-1304-20261228-run11" in branches
