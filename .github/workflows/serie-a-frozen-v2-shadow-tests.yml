@@ -40,6 +40,7 @@ on:
   pull_request:
     branches:
       - main
+      - research/v2-root-hold-restack-main-20261206-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
