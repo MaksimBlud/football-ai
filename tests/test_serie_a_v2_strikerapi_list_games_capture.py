@@ -97,12 +97,15 @@ class FakeResponse:
 
 
 class FakeSession:
-    def __init__(self, body: bytes):
+    def __init__(self, body: bytes, events: list[str] | None = None):
         self.body = body
         self.posts = []
+        self.events = events
 
     def post(self, url: str, **kwargs):
         self.posts.append((url, kwargs))
+        if self.events is not None:
+            self.events.append("post")
         return FakeResponse(self.body, kwargs["data"])
 
 
@@ -192,7 +195,7 @@ class ListGamesCaptureTests(unittest.TestCase):
 
     def capture(self, *, body: bytes | None = None, clock: FakeClock | None = None, limiter=None):
         events: list[str] = []
-        session = FakeSession(body or scheduled_response())
+        session = FakeSession(body or scheduled_response(), events=events)
         if limiter is None:
             limiter = FakeLimiter(events)
         else:
