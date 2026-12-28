@@ -540,3 +540,27 @@ def test_artifact_catalog_helper_is_covered_by_offline_validation_workflow():
     compile_start = workflow.index("python -m py_compile")
     compile_end = workflow.index("\n      - name:", compile_start)
     assert "serie_a_v2_artifact_catalog.py" in workflow[compile_start:compile_end]
+
+
+
+def test_original_forward_second_pass_uses_bounded_archive_member_reader(monkeypatch):
+    raw, metadata = make_source_archive()
+    calls = []
+    real_reader = forward_capture._read_bounded_zip_member
+
+    def recording_reader(z, filename, *, max_bytes):
+        calls.append((filename, max_bytes))
+        return real_reader(z, filename, max_bytes=max_bytes)
+
+    monkeypatch.setattr(forward_capture, "_read_bounded_zip_member", recording_reader)
+    report = prepare_forward_capture(
+        [quote()], metadata,
+        as_of_utc=NOW,
+        load_archive=lambda artifact_id: raw,
+        verify_parent_run=fake_verified_parent_run,
+    )
+    assert report["v2_diagnostic_previews_captured"] == 1
+    assert len(calls) == 1 + len(_source_codes())
+    assert calls[0] == (ARCHIVE_REPORT, forward_capture.MAX_ARCHIVE_REPORT_BYTES)
+    assert all(limit == forward_capture.MAX_CSV_BYTES for _, limit in calls[1:])
+
