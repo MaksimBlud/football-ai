@@ -170,6 +170,11 @@ def _validate_source_plan(
         raise AtTimeRollingCohortPlanError(
             f"{window_id}: historical detail IDs must be non-empty and unique"
         )
+    target_game_ids = set(expected_targets)
+    if target_game_ids.intersection(normalized_ids):
+        raise AtTimeRollingCohortPlanError(
+            f"{window_id}: target fixture IDs cannot appear in historical detail IDs"
+        )
 
     detail_count = _int(source_plan.get("get_game_match_count"), f"{window_id}.detail count", minimum=1)
     detail_credits = _int(source_plan.get("get_game_credits"), f"{window_id}.detail credits")
