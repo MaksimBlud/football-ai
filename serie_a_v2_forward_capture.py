@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import re
 from typing import Any
+from urllib.parse import urlsplit
 import zipfile
 
 import pandas as pd
@@ -27,7 +28,8 @@ from serie_a_v2_frozen_shadow_preview import (
 )
 from serie_a_v2_live_diagnostic_report import make_report
 from serie_a_v2_prequote_source_archive_gate import (
-    ARCHIVE_REPORT, SOURCE_DIR, MAX_ZIP_BYTES, verify_archive,
+    ARCHIVE_REPORT, SOURCE_DIR, MAX_ZIP_BYTES, MAX_CSV_BYTES,
+    MAX_ARCHIVE_REPORT_BYTES, _read_bounded_zip_member, verify_archive,
 )
 
 REPOSITORY = "MaksimBlud/football-ai"
@@ -66,6 +68,63 @@ def require_v2_forward_access() -> dict:
         "provider_rights_cleared": True,
         "private_storage_cleared": True,
     }
+
+
+
+def require_private_repository(*, token: str, get=requests.get) -> dict:
+    """Fail closed before source ZIP access unless this exact repository is private."""
+    require_v2_forward_access()
+    if not isinstance(token, str) or not token.strip():
+        raise ValueError("GitHub Actions read token missing for private-repository verification")
+    response = get(GITHUB_API, headers={
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }, timeout=30, allow_redirects=False)
+    try:
+        if (
+            getattr(response, "status_code", None) != 200
+            or getattr(response, "url", None) != GITHUB_API
+            or getattr(response, "history", ())
+        ):
+            raise ValueError("GitHub repository metadata response is not exact HTTP 200")
+        data = response.json()
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
+    if not isinstance(data, dict) or data.get("full_name") != REPOSITORY:
+        raise ValueError("GitHub repository metadata identity mismatch")
+    if data.get("private") is not True:
+        raise PermissionError(
+            "original V2 source archive access requires the exact GitHub repository to be private"
+        )
+    return {"repository": REPOSITORY, "private": True}
+
+
+def _validated_artifact_download_location(location: Any) -> str:
+    """Accept only GitHub Actions' HTTPS Azure artifact-download redirect."""
+    if not isinstance(location, str) or not location or len(location) > 4096:
+        raise ValueError("GitHub artifact redirect Location is missing or invalid")
+    try:
+        parsed = urlsplit(location)
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("GitHub artifact redirect Location is malformed") from exc
+    host = (parsed.hostname or "").lower()
+    if (
+        parsed.scheme != "https"
+        or port not in (None, 443)
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.fragment
+        or not re.fullmatch(r"productionresultssa\d+\.blob\.core\.windows\.net", host)
+        or not parsed.path.startswith("/actions-results/")
+        or not parsed.query
+        or any(part in {".", ".."} for part in parsed.path.split("/"))
+    ):
+        raise ValueError("GitHub artifact redirect origin or URL shape is not allowed")
+    return location
 
 
 def _github_json(url: str, *, token: str, get=requests.get) -> dict:
@@ -179,25 +238,84 @@ def verify_source_run(archive: dict, *, quote_time: datetime,
     }
 
 
+
 def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
     require_v2_forward_access()
-    if not isinstance(artifact_id, int) or artifact_id <= 0:
-        raise ValueError("invalid artifact id")
-    url = f"{GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+    if type(artifact_id) is not int or artifact_id <= 0:
+        raise ValueError("invalid GitHub artifact id")
     if not token:
         raise ValueError("GitHub token required")
-    r = get(url, headers={
+    # The manual private-storage flag is not proof of repository privacy.
+    # Verify the exact GitHub repository before any source ZIP bytes are read.
+    require_private_repository(token=token, get=get)
+    url = f"{GITHUB_API}/actions/artifacts/{artifact_id}/zip"
+    response = get(url, headers={
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-    }, timeout=90)
-    r.raise_for_status()
-    raw = r.content
-    if not raw or len(raw) > MAX_ZIP_BYTES:
-        raise ValueError("missing or oversized source archive")
-    return raw
+    }, timeout=90, allow_redirects=False)
+    try:
+        if (
+            getattr(response, "status_code", None) != 302
+            or getattr(response, "url", url) != url
+            or getattr(response, "history", ())
+        ):
+            raise ValueError("GitHub artifact API must return one un-followed HTTP 302")
+        location = _validated_artifact_download_location(
+            getattr(response, "headers", {}).get("Location")
+        )
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
 
-
+    # The signed storage URL is fetched separately, without the GitHub token.
+    download = get(
+        location,
+        headers={"Accept-Encoding": "identity"},
+        timeout=90,
+        allow_redirects=False,
+        stream=True,
+    )
+    try:
+        if (
+            getattr(download, "status_code", None) != 200
+            or getattr(download, "url", location) != location
+            or getattr(download, "history", ())
+        ):
+            raise ValueError("GitHub artifact storage must return one un-followed HTTP 200")
+        headers = getattr(download, "headers", {})
+        encoding = headers.get("Content-Encoding", "identity")
+        if not isinstance(encoding, str) or encoding.strip().casefold() not in ("", "identity"):
+            raise ValueError("GitHub artifact storage returned unexpected content encoding")
+        declared_length = headers.get("Content-Length")
+        if declared_length is not None:
+            try:
+                declared_length = int(declared_length)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("GitHub artifact Content-Length is malformed") from exc
+            if declared_length < 0 or declared_length > MAX_ZIP_BYTES:
+                raise ValueError("missing or oversized source archive")
+        chunks = []
+        total = 0
+        for chunk in download.iter_content(chunk_size=64 * 1024):
+            if not chunk:
+                continue
+            if not isinstance(chunk, (bytes, bytearray)):
+                raise ValueError("GitHub artifact storage yielded a non-byte chunk")
+            total += len(chunk)
+            if total > MAX_ZIP_BYTES:
+                raise ValueError("missing or oversized source archive")
+            chunks.append(bytes(chunk))
+        if total <= 0:
+            raise ValueError("missing or oversized source archive")
+        if declared_length is not None and total != declared_length:
+            raise ValueError("GitHub artifact Content-Length mismatch")
+        return b"".join(chunks)
+    finally:
+        close = getattr(download, "close", None)
+        if callable(close):
+            close()
 
 
 def capture_forward_with_source_preflight(
@@ -425,11 +543,13 @@ def prepare_forward_capture(
         if gate["source_archive_prequote_ready"] != 1:
             raise ValueError("source archive unexpectedly failed pre-quote gate")
         with zipfile.ZipFile(BytesIO(raw), "r") as z:
-            archived_report = json.loads(z.read(ARCHIVE_REPORT))
+            archived_report = json.loads(_read_bounded_zip_member(
+                z, ARCHIVE_REPORT, max_bytes=MAX_ARCHIVE_REPORT_BYTES
+            ))
             audits = archived_report["public_source_files"]
             history = pd.concat([
-                pd.read_csv(BytesIO(z.read(
-                    SOURCE_DIR + a["archived_source_name"]
+                pd.read_csv(BytesIO(_read_bounded_zip_member(
+                    z, SOURCE_DIR + a["archived_source_name"], max_bytes=MAX_CSV_BYTES
                 )), low_memory=False)
                 for a in audits
             ], ignore_index=True)
