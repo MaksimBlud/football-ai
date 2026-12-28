@@ -12,6 +12,7 @@ on:
       - research/v2-at-time-quote-bundle-server-witness-20261225-run11
       - research/v2-witnessed-frozen-feature-manifest-20261226-run11
       - research/v2-strikerapi-free-tier-rate-limit-20261228-run11
+      - research/v2-rate-limiter-regression-tests-20261228-run11
     paths:
       - "serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
@@ -54,6 +55,7 @@ on:
       - research/v2-at-time-schedule-witness-clock-honesty-20261225-run11
       - research/v2-at-time-quote-bundle-server-witness-20261225-run11
       - research/v2-at-time-rolling-cohort-plan-source-plan-integrity-20261228-run11
+      - research/v2-strikerapi-free-tier-rate-limit-20261228-run11
     paths:
       - "serie_a_v2_strikerapi_at_time_quote_capture.py"
       - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
