@@ -19,9 +19,14 @@ from serie_a_v2_strikerapi_at_time_quote_capture import (
     validate_strikerapi_at_time_market_quote,
     verify_private_at_time_quote_bundle,
 )
-from serie_a_v2_strikerapi_rate_limit import StrikerApiRateLimiter
+# Test-only no-op limiter; never mutate the production shared singleton.
 
-TEST_RATE_LIMITER = StrikerApiRateLimiter(minimum_interval_seconds=0.0)
+class _NoWaitRateLimiter:
+    def wait(self) -> float:
+        return 0.0
+
+
+TEST_RATE_LIMITER = _NoWaitRateLimiter()
 from serie_a_v2_strikerapi_credit_plan import bind_at_time_quote_fixture_identity
 
 
