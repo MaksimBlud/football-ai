@@ -97,16 +97,27 @@ def _header(headers: Mapping[str, Any], name: str) -> str:
     return ""
 
 
-def _request_body(*, limit: int, offset: int) -> bytes:
+def _request_body(
+    *,
+    limit: int,
+    offset: int,
+    team_id: str,
+    kickoff_utc: Any,
+) -> bytes:
     if type(limit) is not int or not 1 <= limit <= schedule_witness.MAX_LIST_GAMES_LIMIT:
         raise ListGamesCaptureError("limit must be an integer from 1 through 200")
     if type(offset) is not int or offset < 0:
         raise ListGamesCaptureError("offset must be a non-negative integer")
+    if not isinstance(team_id, str) or not team_id.strip() or "\r" in team_id or "\n" in team_id:
+        raise ListGamesCaptureError("target home team ID must be a non-empty single-line string")
+    kickoff = _utc(kickoff_utc, "target kickoff")
     request = {
         "league": "seriea",
         "season": schedule_witness.TARGET_SEASON,
         "stage": "league",
         "status": "scheduled",
+        "team": team_id.strip(),
+        "date": kickoff.date().isoformat(),
         "limit": limit,
         "offset": offset,
     }
@@ -339,17 +350,6 @@ def verify_private_list_games_schedule_bundle(bundle_path: str | Path) -> dict[s
         raise ListGamesCaptureError("private schedule request SHA-256 mismatch")
     if _sha256(response_body) != manifest.get("response_sha256"):
         raise ListGamesCaptureError("private schedule response SHA-256 mismatch")
-    request_contract = manifest.get("request_contract")
-    if not isinstance(request_contract, dict) or set(request_contract) != {
-        "league", "season", "stage", "status", "limit", "offset",
-    }:
-        raise ListGamesCaptureError("private schedule request contract is malformed")
-    expected_request = _request_body(
-        limit=request_contract.get("limit"),
-        offset=request_contract.get("offset"),
-    )
-    if expected_request != request_body or schedule_witness._canonical(request_contract) != request_body:
-        raise ListGamesCaptureError("private schedule request bytes differ from the frozen canonical request")
     source_fixture = manifest.get("source_target_fixture")
     scheduled_fixture = manifest.get("scheduled_target_fixture")
     if (
@@ -358,6 +358,19 @@ def verify_private_list_games_schedule_bundle(bundle_path: str | Path) -> dict[s
         or not isinstance(scheduled_fixture, dict)
     ):
         raise ListGamesCaptureError("private schedule target fixture binding is malformed")
+    request_contract = manifest.get("request_contract")
+    if not isinstance(request_contract, dict) or set(request_contract) != {
+        "league", "season", "stage", "status", "team", "date", "limit", "offset",
+    }:
+        raise ListGamesCaptureError("private schedule request contract is malformed")
+    expected_request = _request_body(
+        limit=request_contract.get("limit"),
+        offset=request_contract.get("offset"),
+        team_id=source_fixture.get("home_team_id"),
+        kickoff_utc=source_fixture.get("kickoff_utc"),
+    )
+    if expected_request != request_body or schedule_witness._canonical(request_contract) != request_body:
+        raise ListGamesCaptureError("private schedule request bytes differ from the source-bound team/date request")
     target_game_id = source_fixture.get("game_id")
     if not isinstance(target_game_id, str) or not target_game_id.strip():
         raise ListGamesCaptureError("private schedule source target game ID is invalid")
@@ -442,7 +455,6 @@ def capture_strikerapi_list_games_schedule(
         raise ListGamesCaptureError("an explicit StrikerAPI HTTP session with post() is required")
     if not callable(getattr(rate_limiter, "wait", None)):
         raise ListGamesCaptureError("an explicit StrikerAPI request rate limiter is required")
-    request_body = _request_body(limit=limit, offset=offset)
     context = _source_context(
         source_bundle_path,
         source_game_id,
@@ -455,6 +467,12 @@ def capture_strikerapi_list_games_schedule(
         private_dir=private_dir,
     )
     source_fixture = context["source_fixture"]
+    request_body = _request_body(
+        limit=limit,
+        offset=offset,
+        team_id=source_fixture["home_team_id"],
+        kickoff_utc=source_fixture["kickoff_utc"],
+    )
     source_witness = context["source_witness"]
     source_witness_time = _utc(source_witness["created_at_utc"], "source witness server time")
     quote_time = context["quote_time"]
