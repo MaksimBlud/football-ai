@@ -88,3 +88,24 @@ Accordingly the output always retains:
 The existing project-saved de-vigged market remains the market anchor. StrikerAPI at-time receipts are research evidence only and are not silently substituted for the original Bet365 → Pinnacle → Avg training-source priority.
 
 The four frozen source Git blobs are verified by the offline test workflow. No provider request, API key, credit spend, Supabase operation, outcome read, model inference, training/refit, production artifact change, cron change, main update, or merge is performed by this planner.
+
+
+## Frozen-manifest provenance correction found by exact-head CI
+
+The first exact-head run of this child branch failed before executing planner tests. It reported:
+
+- main/original `serie_a_v2_asof_feature_manifest.py` Git blob: `06393c494e454149e679b2a0826c194de94ed3f5`;
+- inherited at-time branch blob: `aa7dcdde3faed9e0be78003f95b13614d2357deb`.
+
+The inherited branch had added an `ignore_unverified_card_stats` parameter directly to the original as-of manifest. Its default remained strict, but the file was part of the frozen source contract and the existing SHA guard correctly rejected the changed blob.
+
+This child branch restores the original as-of manifest and its original strict tests byte-for-byte, then moves the card-field handling into the separate `serie_a_v2_strikerapi_asof_card_adapter.py` research adapter. The adapter:
+
+1. overwrites all four unverified provider card columns in a private history copy without reading their supplied values;
+2. calls the unchanged strict original `build_manifest`;
+3. sets only the four corresponding frozen features to missing before returning the manifest, so the existing frozen imputer supplies the candidate's stored medians;
+4. projects only fixture identity and time from quote rows; odds/probability/outcome fields are not passed into the feature builder.
+
+The original 19-feature order, source builder, original as-of manifest, candidate, weights, scaler, and imputer are not changed. The new workflow reruns the original source-blob verifier and the affected feature/adapter tests. The earlier failed run remains a recorded fail-closed detection; it is not counted as a pass.
+
+The parent PR #1288 still contains the changed as-of manifest until this child correction is reviewed and merged after its parent. Do not treat the parent's source-blob provenance as resolved by the earlier parent CI.
