@@ -178,7 +178,7 @@ def test_github_source_catalog_requires_main_sha_and_does_not_trust_missing_dige
     calls=[]
     def get(url,headers,timeout):
         calls.append(url)
-        return Response({"total_count": 1, "artifacts": [
+        return Response({"total_count": 2, "artifacts": [
             {"id": 123, "name": ARTIFACT_NAME,"expired":False,
              "workflow_run":{"head_branch":"main", "id":456,"head_sha":"a"*40},
              "digest":"sha256:"+"a"*64,
