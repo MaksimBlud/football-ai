@@ -423,7 +423,7 @@ def _game_request_batches(game_ids: list[str]) -> list[list[str]]:
     ]
 
 
-def _monthly_batches(
+def _nominal_credit_batches(
     game_ids: list[str],
     *,
     metadata_credits: int,
@@ -692,14 +692,18 @@ def plan_feature_window_calls(
     metadata_pages = sum(metadata_pages_by_season.values())
     metadata_cost = metadata_pages * list_games_credits
     detail_cost = len(required_ids) * get_game_credits
-    batches = _monthly_batches(
+    batches = _nominal_credit_batches(
         required_ids,
         metadata_credits=metadata_cost,
         monthly_credit_allowance=monthly_credit_allowance,
         get_game_credits=get_game_credits,
     )
+    for batch in batches:
+        batch["batch_index"] = batch["month_index"]
+        batch["batch_period_semantics"] = "NOMINAL_500_CREDIT_CEILING_NOT_PROVIDER_PERIODS"
+        batch["provider_credit_period_verified"] = False
     return {
-        "schema_version": 2,
+        "schema_version": 3,
         "as_of_utc": as_of.isoformat(),
         "feature_builder_git_blob_sha": FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA,
         "asof_manifest_git_blob_sha": FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA,
@@ -738,12 +742,15 @@ def plan_feature_window_calls(
         "total_credits": metadata_cost + detail_cost,
         "monthly_credit_allowance": monthly_credit_allowance,
         "monthly_batches": batches,
-        "months_needed_at_free_allowance": len(batches),
+        "credit_batch_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_PROVIDER_PERIODS",
+        "credit_batches_needed_at_nominal_500_credit_ceiling": len(batches),
+        "provider_credit_cycle_boundaries_verified": False,
+        "actual_remaining_credit_balance_verified": False,
+        "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_RESET_BOUNDARY_AND_PRIOR_USAGE",
         "status": (
             "METADATA_COST_NOT_INCLUDED" if not metadata_discovery_included
             else "NO_CALLS_REQUIRED" if not batches
-            else "WITHIN_ONE_FREE_MONTH" if len(batches) == 1
-            else "REQUIRES_MULTIPLE_FREE_MONTHS"
+            else "CREDIT_CYCLE_UNVERIFIED"
         ),
         "get_events_calls": 0,
         "provider_calls_performed": False,
@@ -766,9 +773,10 @@ def plan_full_capture_budget(
     """Plan one source-fresh batch: source, scheduled-ID discovery, then quotes.
 
     A source archive must be completed before its quote and be no more than
-    24 hours old at quote time. Therefore source, fixture discovery and quotes
-    for one batch must fit inside one free monthly allowance; this function
-    deliberately refuses to spread a single batch across monthly resets.
+    24 hours old at quote time. Therefore one source+discovery+quote batch must
+    fit under the published nominal 500-credit ceiling. The provider reset
+    boundary and prior account usage are unknown; this is not proof of a free
+    billing period. The planner refuses to split one fresh source batch.
     """
     if not isinstance(source_plan, Mapping):
         raise ValueError("source_plan must be a mapping")
@@ -786,7 +794,7 @@ def plan_full_capture_budget(
         # A zero-quote plan is a true no-op: do not price historical catalog
         # discovery or create a source-capture period when no target cohort exists.
         return {
-            "schema_version": 3,
+            "schema_version": 4,
             "fixture_count": 0,
             "source_total_credits": 0,
             "target_fixture_discovery_calls": 0,
@@ -807,9 +815,14 @@ def plan_full_capture_budget(
             "total_credits": 0,
             "monthly_credit_allowance": FREE_MONTHLY_CREDITS,
             "monthly_batches": [],
-            "months_needed": 0,
+            "credit_batch_estimates": [],
+            "credit_batches_needed": 0,
+            "credit_batch_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_PROVIDER_PERIODS",
+            "provider_credit_cycle_boundaries_verified": False,
+            "actual_remaining_credit_balance_verified": False,
+            "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_RESET_BOUNDARY_AND_PRIOR_USAGE",
             "source_capture_freshness_window_hours": 24,
-            "source_and_quote_batch_fits_one_free_period": True,
+            "source_and_quote_batch_under_nominal_500_credit_ceiling": False,
             "source_capture_completes_before_fixture_discovery": False,
             "source_capture_completes_before_quote_capture": False,
             "quote_capture_starts_after_source_month": None,
@@ -850,19 +863,19 @@ def plan_full_capture_budget(
 
     source_batches = source_plan.get("monthly_batches")
     if not isinstance(source_batches, Sequence) or isinstance(source_batches, (str, bytes)):
-        raise ValueError("source plan monthly_batches must be a sequence")
+        raise ValueError("source plan credit-batch list must be a sequence")
     source_credit_sum = 0
     source_detail_matches = 0
     source_get_game_calls = 0
     source_metadata_credits = 0
-    for expected_month, batch in enumerate(source_batches, start=1):
+    for expected_batch, batch in enumerate(source_batches, start=1):
         if not isinstance(batch, Mapping):
-            raise ValueError("source month batch must be an object")
-        if batch.get("month_index") != expected_month:
-            raise ValueError("source month indexes must be consecutive from one")
+            raise ValueError("source credit batch must be an object")
+        if batch.get("batch_index", batch.get("month_index")) != expected_batch:
+            raise ValueError("source credit batch indexes must be consecutive from one")
         credits = batch.get("credits")
         if type(credits) is not int or credits < 0 or credits > allowance:
-            raise ValueError("source month credits must fit the monthly allowance")
+            raise ValueError("source batch credits must fit the nominal 500-credit ceiling")
         detail_matches = batch.get("match_count", batch.get("detail_matches", 0))
         metadata_credits = batch.get("metadata_credits", 0)
         get_game_calls = batch.get("get_game_calls", 0)
@@ -874,13 +887,13 @@ def plan_full_capture_budget(
         source_get_game_calls += get_game_calls
 
     if source_credit_sum != source_total:
-        raise ValueError("source month credits do not sum to source plan total_credits")
+        raise ValueError("source batch credits do not sum to source plan total_credits")
     if target_quote_count and (source_total == 0 or not source_batches):
         raise ValueError("non-zero quote cohort requires captured source detail batches")
     if source_total > allowance or len(source_batches) > 1:
         raise ValueError(
-            "source capture exceeds one free monthly allowance; cross-month source batches "
-            "cannot prove the required 24-hour source-before-quote freshness; split target fixtures"
+            "source capture exceeds the nominal 500-credit ceiling or needs multiple source batches; "
+            "one fresh source archive cannot be split across batches; split target fixtures"
         )
 
     discovery_credits = target_fixture_discovery_calls * list_games_credits
@@ -888,13 +901,14 @@ def plan_full_capture_budget(
     total_credits = source_total + discovery_credits + quote_credits
     if total_credits > allowance:
         raise ValueError(
-            "combined source, scheduled fixture discovery and quote batch exceeds one free "
-            "monthly allowance; do not carry a source archive across monthly resets; split target fixtures"
+            "combined source, scheduled fixture discovery and quote batch exceeds the nominal 500-credit ceiling; "
+            "do not reallocate to paid usage; split target fixtures"
         )
 
-    monthly_batches = []
+    credit_batches = []
     if total_credits:
-        monthly_batches.append({
+        credit_batches.append({
+            "batch_index": 1,
             "month_index": 1,
             "source_credits": source_total,
             "source_detail_matches": source_detail_matches,
@@ -906,10 +920,13 @@ def plan_full_capture_budget(
             "quote_credits": quote_credits,
             "total_credits": total_credits,
             "remaining_credits": allowance - total_credits,
+            "remaining_credits_is_nominal_only": True,
+            "batch_period_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_PROVIDER_PERIODS",
+            "provider_credit_period_verified": False,
         })
 
     return {
-        "schema_version": 3,
+        "schema_version": 4,
         "fixture_count": fixture_count,
         "source_total_credits": source_total,
         "target_fixture_discovery_calls": target_fixture_discovery_calls,
@@ -932,10 +949,15 @@ def plan_full_capture_budget(
         "get_line_movement_credits": quote_credits,
         "total_credits": total_credits,
         "monthly_credit_allowance": allowance,
-        "monthly_batches": monthly_batches,
-        "months_needed": 1 if total_credits else 0,
+        "monthly_batches": credit_batches,
+        "credit_batch_estimates": credit_batches,
+        "credit_batches_needed": len(credit_batches),
+        "credit_batch_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_PROVIDER_PERIODS",
+        "provider_credit_cycle_boundaries_verified": False,
+        "actual_remaining_credit_balance_verified": False,
+        "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_RESET_BOUNDARY_AND_PRIOR_USAGE",
         "source_capture_freshness_window_hours": 24,
-        "source_and_quote_batch_fits_one_free_period": total_credits <= allowance,
+        "source_and_quote_batch_under_nominal_500_credit_ceiling": total_credits <= allowance,
         "source_capture_completes_before_fixture_discovery": target_fixture_discovery_calls > 0,
         "source_capture_completes_before_quote_capture": True,
         "quote_capture_starts_after_source_month": 1 if target_quote_count else None,
@@ -950,7 +972,7 @@ def plan_full_capture_budget(
         "shadow_lambda": 1.0,
         "prospective_evaluation_gate_open": False,
         "provider_calls_performed": False,
-        "status": "NO_QUOTES_REQUIRED" if target_quote_count == 0 else "WITHIN_ONE_FREE_MONTH",
+        "status": "NO_QUOTES_REQUIRED" if target_quote_count == 0 else "CREDIT_CYCLE_UNVERIFIED",
     }
 
 
@@ -1254,11 +1276,11 @@ def plan_cohort_capture_budget(
     get_line_movement_credits: int = GET_LINE_MOVEMENT_CREDITS,
     list_games_credits: int = LIST_GAMES_CREDITS,
 ) -> dict[str, Any]:
-    """Pack independent, <=24-hour source-before-quote batches into free periods.
+    """Pack independent source-before-quote batches under a nominal 500-credit ceiling.
 
     Each source plan must describe exactly the fixtures quoted in that batch.
-    A batch is never split across monthly resets; separate batches may share a
-    free period only when their complete source+discovery+quote costs fit.
+    The returned batch count is a credit-packing estimate, not a provider-period
+    count: the account reset boundary and prior usage are not verified.
     """
     if not isinstance(source_plans, Sequence) or isinstance(source_plans, (str, bytes)):
         raise ValueError("source_plans must be a sequence")
@@ -1266,15 +1288,20 @@ def plan_cohort_capture_budget(
         raise ValueError("target_fixture_discovery_calls_per_batch must be a non-negative integer")
     if not source_plans:
         return {
-            "schema_version": 1,
+            "schema_version": 2,
             "target_event_count": 0,
             "batch_count": 0,
             "total_credits": 0,
             "monthly_credit_allowance": FREE_MONTHLY_CREDITS,
-            "months_needed": 0,
+            "credit_batches_needed": 0,
             "monthly_batches": [],
+            "credit_batch_estimates": [],
+            "credit_batch_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_PROVIDER_PERIODS",
+            "provider_credit_cycle_boundaries_verified": False,
+            "actual_remaining_credit_balance_verified": False,
+            "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_RESET_BOUNDARY_AND_PRIOR_USAGE",
             "source_capture_freshness_window_hours": 24,
-            "each_batch_fits_one_free_period": True,
+            "each_batch_under_nominal_500_credit_ceiling": True,
             "source_before_quote_runtime_verified": False,
             "credit_plan_is_execution": False,
             "provider_calls_performed": False,
@@ -1310,8 +1337,11 @@ def plan_cohort_capture_budget(
         batch_total = batch_plan["total_credits"]
         if not monthly or monthly[-1]["total_credits"] + batch_total > allowance:
             monthly.append({
+                "batch_index": len(monthly) + 1,
                 "month_index": len(monthly) + 1,
                 "batch_indices": [],
+                "batch_period_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_PROVIDER_PERIODS",
+                "provider_credit_period_verified": False,
                 "target_events": 0,
                 "source_credits": 0,
                 "target_fixture_discovery_calls": 0,
@@ -1334,15 +1364,20 @@ def plan_cohort_capture_budget(
         month["remaining_credits"] = allowance - month["total_credits"]
 
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "target_event_count": sum(plan["fixture_count"] for plan in batch_plans),
         "batch_count": len(batch_plans),
         "total_credits": sum(plan["total_credits"] for plan in batch_plans),
         "monthly_credit_allowance": allowance,
-        "months_needed": len(monthly),
+        "credit_batches_needed": len(monthly),
         "monthly_batches": monthly,
+        "credit_batch_estimates": monthly,
+        "credit_batch_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_PROVIDER_PERIODS",
+        "provider_credit_cycle_boundaries_verified": False,
+        "actual_remaining_credit_balance_verified": False,
+        "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_RESET_BOUNDARY_AND_PRIOR_USAGE",
         "source_capture_freshness_window_hours": 24,
-        "each_batch_fits_one_free_period": True,
+        "each_batch_under_nominal_500_credit_ceiling": True,
         "source_before_quote_runtime_verified": False,
         "batch_plans": batch_plans,
         "source_before_quote_required": True,
@@ -1350,5 +1385,5 @@ def plan_cohort_capture_budget(
         "provider_calls_performed": False,
         "target_outcomes_read": False,
         "prospective_evaluation_gate_open": False,
-        "status": "PLANNED_ONLY",
+        "status": "CREDIT_CYCLE_UNVERIFIED",
     }
