@@ -10,8 +10,10 @@ import pytest
 
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes
+import serie_a_v2_prequote_source_archive_gate as gate_module
 from serie_a_v2_prequote_source_archive_gate import (
     ARCHIVE_REPORT, SOURCE_DIR, verify_archive,
+    _validate_archive_members, _read_bounded_zip_member,
 )
 
 AFTER = datetime(2026, 10, 15, 12, tzinfo=timezone.utc)
@@ -151,3 +153,71 @@ def test_quote_outcome_field_is_never_read_as_source_timing_evidence(tmp_path):
     malicious = {**quote(), "result": "H"}
     with pytest.raises(ValueError, match="outcomes or settlement fields forbidden"):
         verify_archive(archive, [malicious], as_of_utc=AFTER)
+
+
+
+def test_archive_member_catalog_rejects_duplicate_names():
+    payload = BytesIO()
+    with zipfile.ZipFile(payload, "w") as z:
+        z.writestr(ARCHIVE_REPORT, b"first")
+        z.writestr(ARCHIVE_REPORT, b"second")
+    with zipfile.ZipFile(BytesIO(payload.getvalue()), "r") as z:
+        with pytest.raises(ValueError, match="strictly frozen season list"):
+            _validate_archive_members(z, {ARCHIVE_REPORT})
+
+
+def test_archive_member_catalog_rejects_directories_and_unsupported_compression():
+    directory_payload = BytesIO()
+    with zipfile.ZipFile(directory_payload, "w") as z:
+        z.writestr("folder/", b"")
+    with zipfile.ZipFile(BytesIO(directory_payload.getvalue()), "r") as z:
+        with pytest.raises(ValueError, match="directory entries"):
+            _validate_archive_members(z, {"folder/"})
+
+    compressed_payload = BytesIO()
+    with zipfile.ZipFile(compressed_payload, "w", compression=zipfile.ZIP_BZIP2) as z:
+        z.writestr(ARCHIVE_REPORT, b"small")
+    with zipfile.ZipFile(BytesIO(compressed_payload.getvalue()), "r") as z:
+        with pytest.raises(ValueError, match="unsupported"):
+            _validate_archive_members(z, {ARCHIVE_REPORT})
+
+
+def test_archive_member_catalog_enforces_per_member_and_aggregate_limits(monkeypatch):
+    payload = BytesIO()
+    with zipfile.ZipFile(payload, "w") as z:
+        z.writestr(ARCHIVE_REPORT, b"1234")
+        z.writestr("one.csv", b"1234")
+    monkeypatch.setattr(gate_module, "MAX_ARCHIVE_REPORT_BYTES", 3)
+    with zipfile.ZipFile(BytesIO(payload.getvalue()), "r") as z:
+        with pytest.raises(ValueError, match="oversized archived source audit"):
+            _validate_archive_members(z, {ARCHIVE_REPORT, "one.csv"})
+
+    monkeypatch.setattr(gate_module, "MAX_ARCHIVE_REPORT_BYTES", 10)
+    monkeypatch.setattr(gate_module, "MAX_CSV_BYTES", 10)
+    monkeypatch.setattr(gate_module, "MAX_TOTAL_UNCOMPRESSED_BYTES", 7)
+    with zipfile.ZipFile(BytesIO(payload.getvalue()), "r") as z:
+        with pytest.raises(ValueError, match="aggregate uncompressed"):
+            _validate_archive_members(z, {ARCHIVE_REPORT, "one.csv"})
+
+
+def test_bounded_zip_reader_caps_actual_decompressed_bytes_and_reads_to_eof():
+    payload = BytesIO()
+    with zipfile.ZipFile(payload, "w", compression=zipfile.ZIP_DEFLATED) as z:
+        z.writestr(ARCHIVE_REPORT, b"bounded-body")
+    with zipfile.ZipFile(BytesIO(payload.getvalue()), "r") as z:
+        with pytest.raises(ValueError, match="uncompressed byte limit"):
+            _read_bounded_zip_member(z, ARCHIVE_REPORT, max_bytes=5)
+    with zipfile.ZipFile(BytesIO(payload.getvalue()), "r") as z:
+        assert _read_bounded_zip_member(z, ARCHIVE_REPORT, max_bytes=100) == b"bounded-body"
+
+
+def test_verify_archive_rejects_oversized_member_before_csv_parse(tmp_path, monkeypatch):
+    archive, digest = make_archive(tmp_path)
+    monkeypatch.setattr(gate_module, "MAX_CSV_BYTES", 4)
+    with pytest.raises(ValueError, match="oversized archived CSV"):
+        verify_archive(
+            archive, [], as_of_utc=AFTER,
+            github_artifact_sha256=digest,
+            github_artifact_created_at_utc=UPLOADED,
+        )
+
