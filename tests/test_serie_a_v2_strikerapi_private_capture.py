@@ -291,7 +291,7 @@ class PrivateCaptureClientTests(unittest.TestCase):
             session = MutatingSession()
             with self.assertRaisesRegex(capture.PrivateCaptureError, "prepared HTTP method, URL or body"):
                 self.capture(Path(temp) / "private", session=session)
-            self.assertEqual(len(session.calls), 1)
+            self.assertEqual(session.calls, [])
             self.assertEqual(list((Path(temp) / "private").iterdir()), [])
 
     def test_prepared_request_api_key_header_must_match_explicit_key(self):
