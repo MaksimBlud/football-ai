@@ -161,7 +161,7 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
     def test_24_hour_source_freshness_boundary_is_inclusive(self):
         start = datetime(2026, 12, 1, 8, tzinfo=UTC)
         exact = window(1, start, source_age_seconds=MAX_SOURCE_AGE_SECONDS)
-        plan = plan_at_time_rolling_cohort_capture_budget([exact])
+        plan = plan_at_time_rolling_cohort_capture_budget([exact], required_target_events=10)
         self.assertEqual(
             plan["windows"][0]["source_age_seconds_at_quote_as_of"],
             MAX_SOURCE_AGE_SECONDS,
@@ -210,7 +210,7 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
             datetime(2026, 12, 1, 8, tzinfo=UTC),
             kickoff_days=8,
         )
-        plan = plan_at_time_rolling_cohort_capture_budget([planned])
+        plan = plan_at_time_rolling_cohort_capture_budget([planned], required_target_events=10)
         self.assertFalse(plan["provider_96h_limit_applied"])
         self.assertEqual(plan["windows"][0]["quote_endpoint"], "POST /v1/get_line_at_time")
 
