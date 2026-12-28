@@ -207,6 +207,7 @@ def test_get_archive_enforces_streamed_size_and_content_length(monkeypatch):
         run_with_storage(oversized)
     assert oversized.closed
 
+    monkeypatch.setattr(forward_capture, "MAX_ZIP_BYTES", 10)
     mismatch = FakeResponse(
         200, LOCATION,
         headers={"Content-Length": "6"},
