@@ -49,6 +49,10 @@ def test_checked_in_policy_pages_are_current_sha_pinned_and_still_deny_access():
     assert result["fair_use_policy_checked_at_utc"] == "2026-12-28T23:53:52+00:00"
     assert result["policy_evidence_sha256"] == manifest["policy_evidence_sha256"]
     assert result["fair_use_policy_evidence_sha256"] == manifest["fair_use_policy_evidence_sha256"]
+    data_note_path = DEFAULT_RIGHTS_MANIFEST_PATH.parents[2] / manifest["policy_evidence_file"]
+    data_note_text = data_note_path.read_text(encoding="utf-8")
+    assert "The page header displayed `Updated: 28/12/26`" in data_note_text
+    assert "Retrieved and reviewed: 2026-12-28T23:53:52Z." in data_note_text
     note_path = DEFAULT_RIGHTS_MANIFEST_PATH.parents[2] / manifest["fair_use_policy_evidence_file"]
     note_text = note_path.read_text(encoding="utf-8")
     assert "The contact page header displayed `Updated: 28/12/26`" in note_text
