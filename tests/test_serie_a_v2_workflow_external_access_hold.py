@@ -1059,7 +1059,9 @@ def test_frozen_v2_shadow_workflow_checks_committed_pickle_changes_against_main(
 
 def test_original_forward_source_preflight_stacked_base_runs_pr_validation():
     """Stacked source-before-quote PRs must validate against the root-hold base."""
-    workflow = _workflow(".github/workflows/serie-a-frozen-v2-shadow-tests.yml")
-    pull_request = workflow.split("\\n  pull_request:\\n", 1)[1].split("\\npermissions:\\n", 1)[0]
-    branch_lines = re.findall(r"(?m)^      - ([^\\n]+)$", pull_request)
-    assert "research/v2-root-hold-restack-main-20261206-run11" in branch_lines
+    lines = _workflow(".github/workflows/serie-a-frozen-v2-shadow-tests.yml").splitlines()
+    pull_request_index = lines.index("  pull_request:")
+    branches_index = lines.index("    branches:", pull_request_index)
+    paths_index = lines.index("    paths:", branches_index)
+    branches = [line.strip()[2:] for line in lines[branches_index + 1:paths_index]]
+    assert "research/v2-root-hold-restack-main-20261206-run11" in branches
