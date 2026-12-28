@@ -31,6 +31,10 @@ from serie_a_v2_strikerapi_private_capture import (
     _sha256,
     _write_once,
 )
+from serie_a_v2_strikerapi_rate_limit import (
+    DEFAULT_STRIKERAPI_RATE_LIMITER,
+    StrikerApiRateLimiter,
+)
 
 QUOTE_API_URL = "https://mcp.strikerapi.com/v1/get_line_at_time"
 QUOTE_API_PATH = "/v1/get_line_at_time"
@@ -688,6 +692,7 @@ def capture_strikerapi_at_time_market_quote(
     private_dir: str | Path,
     session: Any,
     clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+    rate_limiter: StrikerApiRateLimiter = DEFAULT_STRIKERAPI_RATE_LIMITER,
 ) -> dict[str, Any]:
     """Make one explicit free-plan REST request and persist an owner-only private bundle.
 
@@ -698,6 +703,8 @@ def capture_strikerapi_at_time_market_quote(
         raise AtTimeQuoteError("an explicit non-empty StrikerAPI API key is required")
     if not callable(getattr(session, "post", None)):
         raise AtTimeQuoteError("an explicit HTTP session with post() is required")
+    if not callable(getattr(rate_limiter, "wait", None)):
+        raise AtTimeQuoteError("an explicit StrikerAPI request rate limiter is required")
     raw_game_id = str(game_id).strip()
     if not raw_game_id:
         raise AtTimeQuoteError("game_id must be non-empty")
@@ -722,7 +729,6 @@ def capture_strikerapi_at_time_market_quote(
     if source_sha != _sha(expected_source_archive_sha256, "expected_source_archive_sha256"):
         raise AtTimeQuoteError("source archive SHA-256 mismatch before quote request")
 
-    private_root = _safe_private_directory(private_dir)
     request = {
         "at": requested_time.isoformat().replace("+00:00", "Z"),
         "game_id": raw_game_id,
@@ -733,10 +739,15 @@ def capture_strikerapi_at_time_market_quote(
     if len(request_body) > MAX_REQUEST_BYTES:
         raise AtTimeQuoteError("request body exceeds the fixed size limit")
     request_sha = _sha256(request_body)
-    request_started = _clock_now(clock)
-    if request_started < requested_time or request_started >= kickoff:
+    try:
+        rate_limiter.wait()
+    except Exception as exc:
+        raise AtTimeQuoteError("StrikerAPI request pacing failed before quote capture") from exc
+    bundle_reserved_at = _clock_now(clock)
+    if bundle_reserved_at < requested_time or bundle_reserved_at >= kickoff:
         raise AtTimeQuoteError("live request must start at/after requested time and before kickoff")
-    stamp = request_started.strftime("%Y%m%dT%H%M%S%fZ")
+    private_root = _safe_private_directory(private_dir)
+    stamp = bundle_reserved_at.strftime("%Y%m%dT%H%M%S%fZ")
     bundle = private_root / f"strikerapi-at-time-{stamp}-{request_sha[:12]}"
     try:
         bundle.mkdir(mode=0o700)
@@ -747,6 +758,9 @@ def capture_strikerapi_at_time_market_quote(
 
     response = None
     try:
+        request_started = _clock_now(clock)
+        if request_started < requested_time or request_started >= kickoff:
+            raise AtTimeQuoteError("live request must start at/after requested time and before kickoff")
         response = session.post(
             QUOTE_API_URL,
             data=request_body,

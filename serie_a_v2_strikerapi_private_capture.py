@@ -19,6 +19,10 @@ from typing import Any, Callable, Mapping
 from serie_a_v2_strikerapi_prequote_validator import (
     validate_strikerapi_prequote_batch_exchange,
 )
+from serie_a_v2_strikerapi_rate_limit import (
+    DEFAULT_STRIKERAPI_RATE_LIMITER,
+    StrikerApiRateLimiter,
+)
 
 API_URL = "https://mcp.strikerapi.com/v1/get_game"
 API_PATH = "/v1/get_game"
@@ -136,6 +140,47 @@ def _normalize_expected_games(
     if set(normalized) != set(game_ids):
         raise PrivateCaptureError("expected_games ids must exactly match game_ids")
     return normalized
+
+
+def _parse_expected_utc(value: Any, label: str) -> datetime:
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str) and value.strip():
+        raw = value.strip()
+        if raw.endswith("Z"):
+            raw = raw[:-1] + "+00:00"
+        try:
+            parsed = datetime.fromisoformat(raw)
+        except ValueError as exc:
+            raise PrivateCaptureError(f"{label} must be ISO-8601") from exc
+    else:
+        raise PrivateCaptureError(f"{label} must be an aware ISO-8601 timestamp")
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise PrivateCaptureError(f"{label} must include an explicit timezone")
+    return parsed.astimezone(timezone.utc)
+
+
+def _validate_prequote_capture_window(
+    expected_games: Mapping[str, Mapping[str, Any]],
+    request_started_at_utc: datetime,
+) -> None:
+    for game_id, metadata in expected_games.items():
+        quote_time = _parse_expected_utc(
+            metadata.get("quote_time_utc"), f"{game_id} quote_time_utc"
+        )
+        kickoff = _parse_expected_utc(
+            metadata.get("target_kickoff_utc"), f"{game_id} target_kickoff_utc"
+        )
+        if not quote_time < kickoff:
+            raise PrivateCaptureError("every target quote time must strictly precede kickoff")
+        if not request_started_at_utc < quote_time:
+            raise PrivateCaptureError(
+                "source capture request must start strictly before every target quote time"
+            )
+        if not request_started_at_utc < kickoff:
+            raise PrivateCaptureError(
+                "source capture request must start strictly before every target kickoff"
+            )
 
 
 def _header(headers: Mapping[str, Any], name: str) -> str:
@@ -393,6 +438,7 @@ def capture_strikerapi_prequote_batch(
     private_dir: str | Path,
     session: Any,
     clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+    rate_limiter: StrikerApiRateLimiter = DEFAULT_STRIKERAPI_RATE_LIMITER,
 ) -> dict[str, Any]:
     """Make one explicit POST, validate it, and save a write-once private bundle.
 
@@ -405,15 +451,22 @@ def capture_strikerapi_prequote_batch(
         raise PrivateCaptureError("an explicit non-empty StrikerAPI API key is required")
     if not callable(getattr(session, "post", None)):
         raise PrivateCaptureError("an explicit HTTP session with post() is required")
-    private_root = _safe_private_directory(private_dir)
+    if not callable(getattr(rate_limiter, "wait", None)):
+        raise PrivateCaptureError("an explicit StrikerAPI request rate limiter is required")
     ids = _normalize_game_ids(game_ids)
     expected = _normalize_expected_games(expected_games, ids)
     request_body = _canonical_json({"game_ids": ids, "league": "seriea"})
     if len(request_body) > MAX_REQUEST_BYTES:
         raise PrivateCaptureError("request body exceeds the fixed size limit")
     request_sha = _sha256(request_body)
-    request_started = _clock_now(clock)
-    stamp = request_started.strftime("%Y%m%dT%H%M%S%fZ")
+    try:
+        rate_limiter.wait()
+    except Exception as exc:
+        raise PrivateCaptureError("StrikerAPI request pacing failed before source capture") from exc
+    bundle_reserved_at = _clock_now(clock)
+    _validate_prequote_capture_window(expected, bundle_reserved_at)
+    private_root = _safe_private_directory(private_dir)
+    stamp = bundle_reserved_at.strftime("%Y%m%dT%H%M%S%fZ")
     bundle = private_root / f"strikerapi-get-game-{stamp}-{request_sha[:12]}"
     try:
         bundle.mkdir(mode=0o700)
@@ -424,6 +477,8 @@ def capture_strikerapi_prequote_batch(
 
     response = None
     try:
+        request_started = _clock_now(clock)
+        _validate_prequote_capture_window(expected, request_started)
         response = session.post(
             API_URL,
             data=request_body,

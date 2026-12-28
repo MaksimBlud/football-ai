@@ -12,6 +12,14 @@ import tempfile
 import unittest
 
 import serie_a_v2_strikerapi_private_capture as capture
+from serie_a_v2_strikerapi_rate_limit import (
+    DEFAULT_STRIKERAPI_RATE_LIMITER,
+    StrikerApiRateLimiter,
+)
+
+# Existing fixture calls use a zero-delay test setting; dedicated tests below
+# exercise the production 6.1-second policy with an injected clock.
+DEFAULT_STRIKERAPI_RATE_LIMITER.minimum_interval_seconds = 0.0
 
 
 UTC = timezone.utc
@@ -120,6 +128,33 @@ class FakeSession:
         return self.response
 
 
+class StrikerApiRateLimiterTests(unittest.TestCase):
+    def test_wait_keeps_calls_below_ten_per_minute(self):
+        now = [0.0]
+        sleeps = []
+
+        def sleep(seconds):
+            sleeps.append(seconds)
+            now[0] += seconds
+
+        limiter = StrikerApiRateLimiter(monotonic=lambda: now[0], sleep=sleep)
+        limiter.wait()
+        now[0] += 1.0
+        limiter.wait()
+
+        self.assertAlmostEqual(limiter.minimum_interval_seconds, 6.1)
+        self.assertEqual(len(sleeps), 1)
+        self.assertAlmostEqual(sleeps[0], 5.1)
+        self.assertGreaterEqual(now[0], 6.1)
+
+    def test_non_monotonic_clock_fails_closed(self):
+        values = iter((10.0, 9.0))
+        limiter = StrikerApiRateLimiter(monotonic=lambda: next(values), sleep=lambda _: None)
+        limiter.wait()
+        with self.assertRaisesRegex(ValueError, "moved backwards"):
+            limiter.wait()
+
+
 class PrivateCaptureClientTests(unittest.TestCase):
     def setUp(self):
         self.expected = {
@@ -138,11 +173,11 @@ class PrivateCaptureClientTests(unittest.TestCase):
             }
         }
 
-    def clock(self, start=START, received=RECEIVED):
-        values = iter((start, received))
+    def clock(self, start=START, request_started=None, received=RECEIVED):
+        values = iter((start, start if request_started is None else request_started, received))
         return lambda: next(values)
 
-    def capture(self, directory: Path, *, session=None, expected=None, clock=None):
+    def capture(self, directory: Path, *, session=None, expected=None, clock=None, rate_limiter=None):
         return capture.capture_strikerapi_prequote_batch(
             ["740916"],
             expected_games=self.expected if expected is None else expected,
@@ -150,7 +185,40 @@ class PrivateCaptureClientTests(unittest.TestCase):
             private_dir=directory,
             session=FakeSession() if session is None else session,
             clock=self.clock() if clock is None else clock,
+            rate_limiter=DEFAULT_STRIKERAPI_RATE_LIMITER if rate_limiter is None else rate_limiter,
         )
+
+    def test_source_request_at_quote_time_fails_before_network_or_directory_creation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "private"
+            session = FakeSession()
+            with self.assertRaisesRegex(
+                capture.PrivateCaptureError,
+                "source capture request must start strictly before every target quote time",
+            ):
+                self.capture(root, session=session, clock=self.clock(start=QUOTE, request_started=QUOTE))
+            self.assertEqual(session.calls, [])
+            self.assertFalse(root.exists())
+
+    def test_rate_limiter_runs_before_source_http_request(self):
+        order = []
+
+        class RecordingLimiter:
+            def wait(self):
+                order.append("wait")
+
+        class OrderedSession(FakeSession):
+            def post(self, url, **kwargs):
+                order.append("post")
+                return super().post(url, **kwargs)
+
+        with tempfile.TemporaryDirectory() as temp:
+            self.capture(
+                Path(temp) / "private",
+                session=OrderedSession(),
+                rate_limiter=RecordingLimiter(),
+            )
+        self.assertEqual(order, ["wait", "post"])
 
     def test_valid_capture_saves_exact_bytes_only_in_private_bundle(self):
         with tempfile.TemporaryDirectory() as temp:

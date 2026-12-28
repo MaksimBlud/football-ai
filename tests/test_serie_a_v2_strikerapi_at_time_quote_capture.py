@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from datetime import datetime, timezone
 
+import serie_a_v2_strikerapi_at_time_quote_capture as quote_capture
 from serie_a_v2_strikerapi_at_time_quote_capture import (
     QUOTE_API_URL,
     AtTimeQuoteError,
@@ -18,6 +19,9 @@ from serie_a_v2_strikerapi_at_time_quote_capture import (
     validate_strikerapi_at_time_market_quote,
     verify_private_at_time_quote_bundle,
 )
+from serie_a_v2_strikerapi_rate_limit import DEFAULT_STRIKERAPI_RATE_LIMITER
+
+DEFAULT_STRIKERAPI_RATE_LIMITER.minimum_interval_seconds = 0.0
 from serie_a_v2_strikerapi_credit_plan import bind_at_time_quote_fixture_identity
 
 
@@ -515,16 +519,14 @@ class PrivateAtTimeCaptureTests(unittest.TestCase):
             os.chmod(self.private_dir, 0o700)
         self.temp.cleanup()
 
-    def clock(self):
-        values = iter(
-            [
-                datetime(2026, 12, 2, 20, 0, 5, tzinfo=UTC),
-                datetime(2026, 12, 2, 20, 0, 6, tzinfo=UTC),
-            ]
-        )
+    def clock(self, request_started=None):
+        first = datetime(2026, 12, 2, 20, 0, 5, tzinfo=UTC)
+        second = first if request_started is None else request_started
+        received = datetime(2026, 12, 2, 20, 0, 6, tzinfo=UTC)
+        values = iter([first, second, received])
         return lambda: next(values)
 
-    def capture(self, session=None, source_captured=SOURCE_CAPTURED):
+    def capture(self, session=None, source_captured=SOURCE_CAPTURED, rate_limiter=None, clock=None):
         session = session or FakeSession(self.response_body)
         return capture_strikerapi_at_time_market_quote(
             "740916",
@@ -539,8 +541,37 @@ class PrivateAtTimeCaptureTests(unittest.TestCase):
             api_key="test-key-never-persist",
             private_dir=self.private_dir,
             session=session,
-            clock=self.clock(),
+            clock=self.clock() if clock is None else clock,
+            rate_limiter=DEFAULT_STRIKERAPI_RATE_LIMITER if rate_limiter is None else rate_limiter,
         ), session
+
+    def test_rate_limiter_runs_before_quote_http_request(self):
+        order = []
+
+        class RecordingLimiter:
+            def wait(self):
+                order.append("wait")
+
+        session = FakeSession(self.response_body)
+        original_post = session.post
+
+        def ordered_post(url, **kwargs):
+            order.append("post")
+            return original_post(url, **kwargs)
+
+        session.post = ordered_post
+        self.capture(session=session, rate_limiter=RecordingLimiter())
+        self.assertEqual(order, ["wait", "post"])
+
+    def test_request_that_reaches_kickoff_after_bundle_setup_fails_before_network(self):
+        session = FakeSession(self.response_body)
+        with self.assertRaisesRegex(AtTimeQuoteError, "before kickoff"):
+            self.capture(
+                session=session,
+                clock=self.clock(request_started=datetime.fromisoformat(KICKOFF.replace("Z", "+00:00"))),
+            )
+        self.assertEqual(session.calls, [])
+        self.assertEqual(list(self.private_dir.iterdir()), [])
 
     def test_capture_writes_owner_only_bundle_and_revalidates(self):
         result, session = self.capture()
