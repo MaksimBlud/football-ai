@@ -271,6 +271,11 @@ def build_strikerapi_frozen_feature_manifest_from_private_bundle(
         quote_time_utc=as_of,
         target_kickoff_utc=fixture["kickoff_utc"],
     )
+    history_game_ids = {str(value).strip() for value in history["_v2_game_id"].tolist()}
+    if fixture["game_id"] in history_game_ids:
+        raise StrikerApiFrozenFeatureManifestError(
+            "target fixture ID cannot appear in historical source rows"
+        )
     feature_time_row = {
         "event_id": fixture["game_id"],
         "league": "SERIE_A",
