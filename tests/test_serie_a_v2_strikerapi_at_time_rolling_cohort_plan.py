@@ -73,6 +73,9 @@ def source_plan(targets, quote_as_of, *, detail_count=60, metadata_pages=3, allo
         "provider_calls_performed": False,
         "odds_fields_projected": False,
         "model_contract_changed": False,
+        "target_outcomes_read": False,
+        "model_inference_performed": False,
+        "market_anchor_available": False,
     }
 
 
@@ -117,6 +120,9 @@ def window(
         "target_fixtures": targets,
         "source_plan": source_plan(targets, quote_as_of, detail_count=detail_count),
         "schedule_discovery_pages": schedule_pages,
+        "target_outcomes_read": False,
+        "model_inference_performed": False,
+        "market_anchor_available": False,
     }
 
 
@@ -229,6 +235,9 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         targets = [{"game_id": f"target-x-{i}", "kickoff_utc": iso(kickoff)} for i in range(30)]
         row = {
             "window_id": "month-boundary",
+            "target_outcomes_read": False,
+            "model_inference_performed": False,
+            "market_anchor_available": False,
             "source_capture_started_at_utc": iso(source_start),
             "latest_source_capture_at_utc": iso(latest),
             "source_capture_completed_at_utc": iso(source_end),
@@ -319,6 +328,34 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         bad["source_plan"]["monthly_batches"].append(dict(bad["source_plan"]["monthly_batches"][0]))
         with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "one complete source batch"):
             plan_at_time_rolling_cohort_capture_budget([bad])
+
+    def test_explicit_false_safety_attestations_are_required_at_window_and_source_plan_levels(self):
+        safety_fields = ("target_outcomes_read", "model_inference_performed", "market_anchor_available")
+
+        for field in safety_fields:
+            missing_window_flag = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+            del missing_window_flag[field]
+            with self.subTest(scope="window", field=field, value="missing"):
+                with self.assertRaisesRegex(AtTimeRollingCohortPlanError, f"{field}=false is required"):
+                    plan_at_time_rolling_cohort_capture_budget([missing_window_flag])
+
+            non_boolean_window_flag = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+            non_boolean_window_flag[field] = 0
+            with self.subTest(scope="window", field=field, value=0):
+                with self.assertRaisesRegex(AtTimeRollingCohortPlanError, f"{field}=false is required"):
+                    plan_at_time_rolling_cohort_capture_budget([non_boolean_window_flag])
+
+            missing_source_flag = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+            del missing_source_flag["source_plan"][field]
+            with self.subTest(scope="source_plan", field=field, value="missing"):
+                with self.assertRaisesRegex(AtTimeRollingCohortPlanError, f"{field}=false is required"):
+                    plan_at_time_rolling_cohort_capture_budget([missing_source_flag])
+
+            non_boolean_source_flag = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+            non_boolean_source_flag["source_plan"][field] = 0
+            with self.subTest(scope="source_plan", field=field, value=0):
+                with self.assertRaisesRegex(AtTimeRollingCohortPlanError, f"{field}=false is required"):
+                    plan_at_time_rolling_cohort_capture_budget([non_boolean_source_flag])
 
     def test_no_paid_credit_allowance_or_outcome_reads_are_permitted(self):
         planned = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
