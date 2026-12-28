@@ -21,6 +21,9 @@ GET_GAME_MAX_IDS_PER_REQUEST = 10
 GET_LINE_MOVEMENT_CREDITS = 10
 GET_LINE_AT_TIME_CREDITS = 5
 FREE_MONTHLY_CREDITS = 500
+FREE_CREDIT_CYCLE_RULE = "MONTHLY_SIGNUP_ANNIVERSARY_TOP_UP_WITHIN_APPROX_3_DAYS"
+FREE_CREDIT_RESET_DELAY_DAYS_APPROX = 3
+FREE_CREDIT_TOP_UP_RULE = "TOTAL_BALANCE_TOPPED_UP_TO_500_ONLY_IF_BELOW_500"
 FROZEN_HISTORY_WINDOW = 30
 FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA = "401b3a0893371bfa4a488ec92a4a54af2678c8f7"
 FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA = "06393c494e454149e679b2a0826c194de94ed3f5"
@@ -700,7 +703,7 @@ def plan_feature_window_calls(
     )
     for batch in batches:
         batch["batch_index"] = batch["month_index"]
-        batch["batch_period_semantics"] = "NOMINAL_500_CREDIT_CEILING_NOT_PROVIDER_PERIODS"
+        batch["batch_period_semantics"] = "NOMINAL_500_CREDIT_CEILING_NOT_ACCOUNT_ANNIVERSARY_PERIODS"
         batch["provider_credit_period_verified"] = False
     return {
         "schema_version": 3,
@@ -742,11 +745,20 @@ def plan_feature_window_calls(
         "total_credits": metadata_cost + detail_cost,
         "monthly_credit_allowance": monthly_credit_allowance,
         "monthly_batches": batches,
-        "credit_batch_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_PROVIDER_PERIODS",
+        "credit_batch_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_ACCOUNT_ANNIVERSARY_PERIODS",
         "credit_batches_needed_at_nominal_500_credit_ceiling": len(batches),
         "provider_credit_cycle_boundaries_verified": False,
+        "provider_credit_cycle_rule_verified": True,
+        "provider_credit_cycle_rule": FREE_CREDIT_CYCLE_RULE,
+        "provider_credit_reset_delay_days_approx": FREE_CREDIT_RESET_DELAY_DAYS_APPROX,
+        "provider_credit_top_up_rule": FREE_CREDIT_TOP_UP_RULE,
+        "provider_free_credit_requires_verified_email": True,
+        "provider_free_credit_requires_no_active_or_past_due_paid_subscription": True,
+        "provider_top_up_counts_plan_and_wallet_balance": True,
+        "provider_free_credit_eligibility_verified": False,
+        "account_signup_anniversary_verified": False,
         "actual_remaining_credit_balance_verified": False,
-        "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_RESET_BOUNDARY_AND_PRIOR_USAGE",
+        "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_ANNIVERSARY_ELIGIBILITY_AND_BALANCE",
         "status": (
             "METADATA_COST_NOT_INCLUDED" if not metadata_discovery_included
             else "NO_CALLS_REQUIRED" if not batches
@@ -817,10 +829,19 @@ def plan_full_capture_budget(
             "monthly_batches": [],
             "credit_batch_estimates": [],
             "credit_batches_needed": 0,
-            "credit_batch_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_PROVIDER_PERIODS",
+            "credit_batch_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_ACCOUNT_ANNIVERSARY_PERIODS",
             "provider_credit_cycle_boundaries_verified": False,
+            "provider_credit_cycle_rule_verified": True,
+            "provider_credit_cycle_rule": FREE_CREDIT_CYCLE_RULE,
+            "provider_credit_reset_delay_days_approx": FREE_CREDIT_RESET_DELAY_DAYS_APPROX,
+            "provider_credit_top_up_rule": FREE_CREDIT_TOP_UP_RULE,
+            "provider_free_credit_requires_verified_email": True,
+            "provider_free_credit_requires_no_active_or_past_due_paid_subscription": True,
+            "provider_top_up_counts_plan_and_wallet_balance": True,
+            "provider_free_credit_eligibility_verified": False,
+            "account_signup_anniversary_verified": False,
             "actual_remaining_credit_balance_verified": False,
-            "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_RESET_BOUNDARY_AND_PRIOR_USAGE",
+            "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_ANNIVERSARY_ELIGIBILITY_AND_BALANCE",
             "source_capture_freshness_window_hours": 24,
             "source_and_quote_batch_under_nominal_500_credit_ceiling": False,
             "source_capture_completes_before_fixture_discovery": False,
@@ -921,7 +942,7 @@ def plan_full_capture_budget(
             "total_credits": total_credits,
             "remaining_credits": allowance - total_credits,
             "remaining_credits_is_nominal_only": True,
-            "batch_period_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_PROVIDER_PERIODS",
+            "batch_period_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_ACCOUNT_ANNIVERSARY_PERIODS",
             "provider_credit_period_verified": False,
         })
 
@@ -952,10 +973,19 @@ def plan_full_capture_budget(
         "monthly_batches": credit_batches,
         "credit_batch_estimates": credit_batches,
         "credit_batches_needed": len(credit_batches),
-        "credit_batch_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_PROVIDER_PERIODS",
+        "credit_batch_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_ACCOUNT_ANNIVERSARY_PERIODS",
         "provider_credit_cycle_boundaries_verified": False,
+        "provider_credit_cycle_rule_verified": True,
+        "provider_credit_cycle_rule": FREE_CREDIT_CYCLE_RULE,
+        "provider_credit_reset_delay_days_approx": FREE_CREDIT_RESET_DELAY_DAYS_APPROX,
+        "provider_credit_top_up_rule": FREE_CREDIT_TOP_UP_RULE,
+        "provider_free_credit_requires_verified_email": True,
+        "provider_free_credit_requires_no_active_or_past_due_paid_subscription": True,
+        "provider_top_up_counts_plan_and_wallet_balance": True,
+        "provider_free_credit_eligibility_verified": False,
+        "account_signup_anniversary_verified": False,
         "actual_remaining_credit_balance_verified": False,
-        "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_RESET_BOUNDARY_AND_PRIOR_USAGE",
+        "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_ANNIVERSARY_ELIGIBILITY_AND_BALANCE",
         "source_capture_freshness_window_hours": 24,
         "source_and_quote_batch_under_nominal_500_credit_ceiling": total_credits <= allowance,
         "source_capture_completes_before_fixture_discovery": target_fixture_discovery_calls > 0,
@@ -1296,10 +1326,19 @@ def plan_cohort_capture_budget(
             "credit_batches_needed": 0,
             "monthly_batches": [],
             "credit_batch_estimates": [],
-            "credit_batch_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_PROVIDER_PERIODS",
+            "credit_batch_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_ACCOUNT_ANNIVERSARY_PERIODS",
             "provider_credit_cycle_boundaries_verified": False,
+            "provider_credit_cycle_rule_verified": True,
+            "provider_credit_cycle_rule": FREE_CREDIT_CYCLE_RULE,
+            "provider_credit_reset_delay_days_approx": FREE_CREDIT_RESET_DELAY_DAYS_APPROX,
+            "provider_credit_top_up_rule": FREE_CREDIT_TOP_UP_RULE,
+            "provider_free_credit_requires_verified_email": True,
+            "provider_free_credit_requires_no_active_or_past_due_paid_subscription": True,
+            "provider_top_up_counts_plan_and_wallet_balance": True,
+            "provider_free_credit_eligibility_verified": False,
+            "account_signup_anniversary_verified": False,
             "actual_remaining_credit_balance_verified": False,
-            "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_RESET_BOUNDARY_AND_PRIOR_USAGE",
+            "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_ANNIVERSARY_ELIGIBILITY_AND_BALANCE",
             "source_capture_freshness_window_hours": 24,
             "each_batch_under_nominal_500_credit_ceiling": True,
             "source_before_quote_runtime_verified": False,
@@ -1340,7 +1379,7 @@ def plan_cohort_capture_budget(
                 "batch_index": len(monthly) + 1,
                 "month_index": len(monthly) + 1,
                 "batch_indices": [],
-                "batch_period_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_PROVIDER_PERIODS",
+                "batch_period_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_ACCOUNT_ANNIVERSARY_PERIODS",
                 "provider_credit_period_verified": False,
                 "target_events": 0,
                 "source_credits": 0,
@@ -1372,10 +1411,19 @@ def plan_cohort_capture_budget(
         "credit_batches_needed": len(monthly),
         "monthly_batches": monthly,
         "credit_batch_estimates": monthly,
-        "credit_batch_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_PROVIDER_PERIODS",
+        "credit_batch_semantics": "NOMINAL_500_CREDIT_CEILING_NOT_ACCOUNT_ANNIVERSARY_PERIODS",
         "provider_credit_cycle_boundaries_verified": False,
+        "provider_credit_cycle_rule_verified": True,
+        "provider_credit_cycle_rule": FREE_CREDIT_CYCLE_RULE,
+        "provider_credit_reset_delay_days_approx": FREE_CREDIT_RESET_DELAY_DAYS_APPROX,
+        "provider_credit_top_up_rule": FREE_CREDIT_TOP_UP_RULE,
+        "provider_free_credit_requires_verified_email": True,
+        "provider_free_credit_requires_no_active_or_past_due_paid_subscription": True,
+        "provider_top_up_counts_plan_and_wallet_balance": True,
+        "provider_free_credit_eligibility_verified": False,
+        "account_signup_anniversary_verified": False,
         "actual_remaining_credit_balance_verified": False,
-        "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_RESET_BOUNDARY_AND_PRIOR_USAGE",
+        "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_ANNIVERSARY_ELIGIBILITY_AND_BALANCE",
         "source_capture_freshness_window_hours": 24,
         "each_batch_under_nominal_500_credit_ceiling": True,
         "source_before_quote_runtime_verified": False,
