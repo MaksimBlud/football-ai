@@ -1,5 +1,6 @@
 name: Serie A Frozen V2 Shadow Tests
 # Original V2 source-artifact pagination is fail-closed and covered by the exact-head offline suite.
+# Keep this path in the push allowlist so every catalog-fixture correction is re-tested.
 
 on:
   # This branch-only push trigger validates the exact PR head, not just GitHub's
