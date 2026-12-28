@@ -86,11 +86,11 @@ def _month(value: datetime) -> str:
     return f"{value.year:04d}-{value.month:02d}"
 
 
-def _require_same_month(start: datetime, end: datetime, label: str) -> str:
+def _require_same_utc_calendar_month_estimate(start: datetime, end: datetime, label: str) -> str:
     first = _month(start)
     if _month(end) != first:
         raise AtTimeRollingCohortPlanError(
-            f"{label} must stay within one UTC calendar month for auditable credit allocation"
+            f"{label} must stay within one UTC calendar-month estimate bucket"
         )
     return first
 
@@ -427,10 +427,11 @@ def plan_at_time_rolling_cohort_capture_budget(
     """Plan a 30-event cohort as independent source-first at-time windows.
 
     Source details are charged again in every window; no cross-window cache is
-    assumed. Source, schedule-discovery and quote credits are assigned to the
-    UTC month in which those requests are planned to occur. The 24-hour source
-    freshness and witness order are checked as caller-supplied planning times,
-    never reported as runtime/server-verified evidence.
+    assumed. Credits are grouped into UTC calendar-month estimate buckets only;
+    the provider account reset boundary and prior account usage are not known,
+    so no free-period feasibility claim is made. The 24-hour source freshness
+    and witness order are checked as caller-supplied planning times, never
+    reported as runtime/server-verified evidence.
     """
     if not isinstance(windows, Sequence) or isinstance(windows, (str, bytes)) or not windows:
         raise AtTimeRollingCohortPlanError("windows must be a non-empty sequence")
@@ -522,11 +523,11 @@ def plan_at_time_rolling_cohort_capture_budget(
         previous_quote_as_of = quote_as_of
         previous_quote_request_end = quote_request_end
 
-        source_month = _require_same_month(source_start, source_end, f"{window_id}.source capture")
-        schedule_month = _require_same_month(
+        source_month = _require_same_utc_calendar_month_estimate(source_start, source_end, f"{window_id}.source capture")
+        schedule_month = _require_same_utc_calendar_month_estimate(
             schedule_start, schedule_end, f"{window_id}.schedule discovery"
         )
-        quote_month = _require_same_month(
+        quote_month = _require_same_utc_calendar_month_estimate(
             quote_request_start, quote_request_end, f"{window_id}.quote requests"
         )
 
@@ -582,16 +583,16 @@ def plan_at_time_rolling_cohort_capture_budget(
             "window_id": window_id,
             "target_event_count": len(normalized_targets),
             "source_credits": source_credits,
-            "source_month_utc": source_month,
+            "source_utc_calendar_month_estimate": source_month,
             "latest_source_capture_at_utc": latest_source.isoformat(),
             "source_age_seconds_at_quote_as_of": int(source_age),
             "schedule_discovery_pages": schedule_pages,
             "schedule_discovery_credits": schedule_credits,
-            "schedule_month_utc": schedule_month,
+            "schedule_utc_calendar_month_estimate": schedule_month,
             "quote_endpoint": "POST /v1/get_line_at_time",
             "quote_calls": quote_calls,
             "quote_credits": quote_credits,
-            "quote_month_utc": quote_month,
+            "quote_utc_calendar_month_estimate": quote_month,
             "quote_as_of_utc": quote_as_of.isoformat(),
             "earliest_kickoff_utc": min(row["kickoff_utc"] for row in normalized_targets).isoformat(),
             "source_before_quote_order_planned": True,
@@ -610,31 +611,38 @@ def plan_at_time_rolling_cohort_capture_budget(
         used = sum(row.values())
         overage = max(0, used - monthly_credit_allowance)
         usage.append({
-            "month_utc": month,
+            "utc_calendar_month_estimate": month,
             **row,
             "total_credits": used,
-            "remaining_credits": max(0, monthly_credit_allowance - used),
-            "overage_credits": overage,
-            "within_free_allowance": overage == 0,
+            "remaining_credits_under_500_utc_month_estimate": max(
+                0, monthly_credit_allowance - used
+            ),
+            "overage_credits_under_500_utc_month_estimate": overage,
+            "within_500_utc_calendar_month_estimate": overage == 0,
+            "provider_credit_period_verified": False,
             "remaining_credits_is_nominal_only": True,
         })
 
     total_credits = sum(totals.values())
     return {
-        "schema_version": 1,
-        "status": (
-            "EXCEEDS_FREE_ALLOWANCE"
-            if any(row["overage_credits"] for row in usage)
-            else "WITHIN_FREE_ALLOWANCE"
+        "schema_version": 2,
+        "status": "CREDIT_CYCLE_UNVERIFIED",
+        "utc_calendar_month_estimate_status": (
+            "EXCEEDS_500"
+            if any(row["overage_credits_under_500_utc_month_estimate"] for row in usage)
+            else "ALL_BUCKETS_AT_OR_BELOW_500"
         ),
+        "credit_period_basis": "UTC_CALENDAR_MONTH_ESTIMATE_ONLY",
+        "provider_credit_cycle_boundaries_verified": False,
+        "free_allowance_feasibility": "UNVERIFIED_ACCOUNT_RESET_BOUNDARY_AND_PRIOR_USAGE",
         "quote_endpoint": "POST /v1/get_line_at_time",
         "quote_credits_per_call": GET_LINE_AT_TIME_CREDITS,
         "cohort_primary_event_count": target_count,
         "planned_quote_receipt_count": target_count,
         "window_count": len(summaries),
         "monthly_credit_allowance": monthly_credit_allowance,
-        "months_needed": len(usage),
-        "monthly_usage": usage,
+        "utc_calendar_month_bucket_count": len(usage),
+        "utc_calendar_month_usage_estimate": usage,
         "total_source_credits": totals["source_credits"],
         "total_schedule_discovery_credits": totals["schedule_discovery_credits"],
         "total_quote_credits": totals["quote_credits"],
