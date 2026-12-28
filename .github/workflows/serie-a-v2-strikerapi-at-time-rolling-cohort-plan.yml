@@ -1,0 +1,80 @@
+name: V2 StrikerAPI At-Time Rolling Cohort Plan (Offline)
+
+on:
+  push:
+    branches:
+      - research/v2-at-time-rolling-cohort-plan-20261228-run11
+    paths:
+      - "serie_a_v2_strikerapi_at_time_rolling_cohort_plan.py"
+      - "tests/test_serie_a_v2_strikerapi_at_time_rolling_cohort_plan.py"
+      - "research/MARKET_ANCHOR_V2_STRIKERAPI_AT_TIME_ROLLING_COHORT_PLAN_20261228.md"
+      - ".github/workflows/serie-a-v2-strikerapi-at-time-rolling-cohort-plan.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v2-at-time-rolling-cohort-plan-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  offline-plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout exact branch head
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548
+        with:
+          python-version: "3.12"
+
+      - name: Verify exact checkout and frozen parent
+        env:
+          EXPECTED_HEAD: ${{ github.sha }}
+          BASE_SHA: b5a3eaf954b6b62bac30b5c6763d60ba9c8a5ca5
+        run: |
+          actual="$(git rev-parse HEAD)"
+          if [[ "$actual" != "$EXPECTED_HEAD" ]]; then
+            echo "FAIL_CLOSED: checkout does not match exact push head"
+            exit 1
+          fi
+          git merge-base --is-ancestor "$BASE_SHA" HEAD
+          echo "PASS: exact HEAD $actual; parent $BASE_SHA is an ancestor"
+
+      - name: Compile planner and regression tests
+        run: |
+          python -m py_compile \
+            serie_a_v2_strikerapi_credit_plan.py \
+            serie_a_v2_strikerapi_at_time_rolling_cohort_plan.py \
+            tests/test_serie_a_v2_strikerapi_at_time_rolling_cohort_plan.py
+
+      - name: Verify frozen original V2 source blobs
+        run: |
+          python -c "from serie_a_v2_strikerapi_credit_plan import verify_original_feature_window_source; print('PASS frozen original V2 source blobs:', verify_original_feature_window_source())"
+
+      - name: Run rolling at-time cohort regressions
+        run: |
+          python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_at_time_rolling_cohort_plan.py" -v
+
+      - name: Enforce frozen candidate and production artifact immutability
+        env:
+          BASE_SHA: b5a3eaf954b6b62bac30b5c6763d60ba9c8a5ca5
+        run: |
+          git diff --name-only "$BASE_SHA...HEAD" > /tmp/changed-files.txt
+          if grep -Fx 'research/models/market_anchor_v2_serie_a_frozen_candidate.json' /tmp/changed-files.txt; then
+            echo "FAIL: frozen original V2 candidate changed"
+            exit 1
+          fi
+          changed_pkl="$(grep -E '\\.pkl$' /tmp/changed-files.txt || true)"
+          if [[ -n "$changed_pkl" ]]; then
+            echo "FAIL: production .pkl changed"
+            printf '%s\\n' "$changed_pkl"
+            exit 1
+          fi
+          echo "PASS: frozen candidate and production .pkl unchanged"
