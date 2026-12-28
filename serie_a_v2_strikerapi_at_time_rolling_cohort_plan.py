@@ -97,12 +97,16 @@ def _validate_source_plan(
     for field in required_true:
         if source_plan.get(field) is not True:
             raise AtTimeRollingCohortPlanError(f"{window_id}: {field}=true is required")
-    required_false = ("provider_calls_performed", "odds_fields_projected", "model_contract_changed")
+    required_false = (
+        "provider_calls_performed",
+        "odds_fields_projected",
+        "model_contract_changed",
+        "target_outcomes_read",
+        "model_inference_performed",
+        "market_anchor_available",
+    )
     for field in required_false:
         if source_plan.get(field) is not False:
-            raise AtTimeRollingCohortPlanError(f"{window_id}: {field}=false is required")
-    for field in ("target_outcomes_read", "model_inference_performed", "market_anchor_available"):
-        if source_plan.get(field) is True:
             raise AtTimeRollingCohortPlanError(f"{window_id}: {field}=false is required")
 
     frozen = {
@@ -279,7 +283,7 @@ def plan_at_time_rolling_cohort_capture_budget(
             raise AtTimeRollingCohortPlanError("window IDs must be unique")
         seen_window_ids.add(window_id)
         for field in ("target_outcomes_read", "model_inference_performed", "market_anchor_available"):
-            if window.get(field) is True:
+            if window.get(field) is not False:
                 raise AtTimeRollingCohortPlanError(f"{window_id}: {field}=false is required")
 
         source_start = _utc(
