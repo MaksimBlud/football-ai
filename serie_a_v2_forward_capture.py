@@ -290,7 +290,9 @@ def capture_forward_with_source_preflight(
     }
 
     # This is deliberately the first invocation of the saved-quote reader.
-    quotes = fetch_quotes()
+    # Use the exact same cutoff that authenticated the source archive; a later
+    # wall-clock read could admit a quote newer than the preflight's `now`.
+    quotes = fetch_quotes(now)
     if not isinstance(quotes, list):
         raise ValueError("saved quote reader must return a list")
 
@@ -323,6 +325,7 @@ def capture_forward_with_source_preflight(
         "source_parent_run_sha": parent["run_head_sha"],
         "source_parent_run_completed_at_utc": parent_completed.isoformat(),
         "quote_reader_invoked_after_source_preflight": True,
+        "quote_reader_as_of_utc": now.isoformat(),
         "quotes_read": len(quotes),
         "target_outcomes_read": False,
         "no_bet": True,
@@ -466,11 +469,11 @@ def main() -> None:
     # source ZIP and its successful parent run have passed the preflight.
     archives = discover_archives(token=token)
 
-    def fetch_quotes_after_source_preflight():
+    def fetch_quotes_after_source_preflight(as_of_utc: datetime):
         from database import supabase
         return fetch_saved_upcoming_serie_a_quotes(
             supabase,
-            now=datetime.now(timezone.utc),
+            now=as_of_utc,
         )
 
     report = capture_forward_with_source_preflight(
