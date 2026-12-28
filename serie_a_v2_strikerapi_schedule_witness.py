@@ -170,19 +170,29 @@ def _project_page(
     request = _strict_object(request_body, "list_games request", max_bytes=MAX_REQUEST_BYTES)
     if _canonical(request) != request_body:
         raise ScheduleWitnessError("list_games request must use exact canonical JSON bytes")
-    if set(request) != {"league", "season", "stage", "status", "limit", "offset"}:
-        raise ScheduleWitnessError("list_games request fields differ from the frozen Serie A scheduled-page contract")
+    if set(request) != {"league", "season", "stage", "status", "team", "date", "limit", "offset"}:
+        raise ScheduleWitnessError("list_games request fields differ from the frozen Serie A team/date-scoped scheduled-page contract")
     if (
         str(request.get("league", "")).casefold() != "seriea"
         or type(request.get("season")) is not int or request.get("season") != TARGET_SEASON
         or str(request.get("stage", "")).casefold() != "league"
         or str(request.get("status", "")).casefold() != "scheduled"
+        or not isinstance(request.get("team"), str) or not request["team"].strip()
+        or not isinstance(request.get("date"), str) or not request["date"].strip()
         or type(request.get("limit")) is not int
         or not 1 <= request["limit"] <= MAX_LIST_GAMES_LIMIT
         or type(request.get("offset")) is not int
         or request["offset"] < 0
     ):
-        raise ScheduleWitnessError("list_games request is not the documented 2026/27 Serie A scheduled cohort")
+        raise ScheduleWitnessError("list_games request is not the documented 2026/27 Serie A team/date-scoped scheduled cohort")
+    team_filter = _identifier(request["team"], "list_games request team")
+    date_filter = _identifier(request["date"], "list_games request date")
+    try:
+        normalized_date_filter = datetime.fromisoformat(date_filter).date().isoformat()
+    except ValueError as exc:
+        raise ScheduleWitnessError("list_games request date must be an exact UTC YYYY-MM-DD value") from exc
+    if normalized_date_filter != date_filter:
+        raise ScheduleWitnessError("list_games request date must be an exact UTC YYYY-MM-DD value")
 
     envelope = _strict_object(response_body, "list_games response", max_bytes=MAX_RESPONSE_BYTES)
     if set(envelope) != {"data"} or not isinstance(envelope.get("data"), dict):
@@ -200,6 +210,10 @@ def _project_page(
     if len(matches) != 1:
         raise ScheduleWitnessError("target game ID must occur exactly once in the scheduled page")
     row = matches[0]
+    if date_filter != row["match_date"] or date_filter != _utc(row["kickoff_utc"], "scheduled kickoff").date().isoformat():
+        raise ScheduleWitnessError("list_games date filter does not match the target fixture UTC date")
+    if team_filter != row["home_team_id"]:
+        raise ScheduleWitnessError("list_games team filter does not match the target fixture home team ID")
     target = _schedule_target({
         "game_id": row["game_id"],
         "home_team_id": row["home_team_id"],
