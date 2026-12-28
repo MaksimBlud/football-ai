@@ -194,7 +194,7 @@ class PrivateCaptureClientTests(unittest.TestCase):
             session = FakeSession()
             with self.assertRaisesRegex(
                 capture.PrivateCaptureError,
-                "source capture request must start strictly before every target quote time",
+                "strictly earlier than the quote",
             ):
                 self.capture(root, session=session, clock=self.clock(start=QUOTE, request_started=QUOTE))
             self.assertEqual(session.calls, [])

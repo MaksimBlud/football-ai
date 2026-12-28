@@ -175,7 +175,7 @@ def _validate_prequote_capture_window(
             raise PrivateCaptureError("every target quote time must strictly precede kickoff")
         if not request_started_at_utc < quote_time:
             raise PrivateCaptureError(
-                "source capture request must start strictly before every target quote time"
+                "source capture request must start strictly earlier than the quote time for every target"
             )
         if not request_started_at_utc < kickoff:
             raise PrivateCaptureError(
