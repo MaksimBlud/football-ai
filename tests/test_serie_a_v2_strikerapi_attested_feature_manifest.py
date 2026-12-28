@@ -8,9 +8,14 @@ import pytest
 
 import serie_a_v2_strikerapi_attested_feature_manifest as attested
 import serie_a_v2_strikerapi_schedule_witness as witness
-from serie_a_v2_strikerapi_rate_limit import StrikerApiRateLimiter
+# Test-only no-op limiter; never mutate the production shared singleton.
 
-TEST_RATE_LIMITER = StrikerApiRateLimiter(minimum_interval_seconds=0.0)
+class _NoWaitRateLimiter:
+    def wait(self) -> float:
+        return 0.0
+
+
+TEST_RATE_LIMITER = _NoWaitRateLimiter()
 
 
 REPOSITORY = "MaksimBlud/football-ai"
