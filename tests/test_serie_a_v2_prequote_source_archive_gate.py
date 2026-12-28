@@ -1,7 +1,7 @@
 """Immutable source archive / time-order gate regressions, no prospective outcomes."""
 from datetime import datetime, timedelta, timezone
 import hashlib
-from io import StringIO
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
 import zipfile
