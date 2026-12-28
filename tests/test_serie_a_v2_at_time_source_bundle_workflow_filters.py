@@ -9,8 +9,9 @@ WORKFLOWS = (
     ROOT / ".github/workflows/serie-a-v2-strikerapi-at-time-source-bundle-exact-head.yml",
     ROOT / ".github/workflows/serie-a-v2-strikerapi-at-time-source-bundle-validation.yml",
 )
-PARENT_BASE_BRANCH = "research/v2-at-time-schedule-witness-clock-honesty-20261225-run11"
-CURRENT_HEAD_BRANCH = "research/v2-at-time-quote-bundle-server-witness-20261225-run11"
+PARENT_BASE_BRANCH = "research/v2-rate-limiter-regression-tests-20261228-run11"
+CURRENT_HEAD_BRANCH = "research/v2-list-games-private-schedule-capture-20261228-run11"
+PUSH_HEAD_BRANCH = "research/v2-list-games-schedule-witness-publisher-20261228-run11"
 
 
 def branch_values(text: str, event: str) -> list[str]:
@@ -44,7 +45,7 @@ class AtTimeSourceBundleWorkflowFilterTests(unittest.TestCase):
             with self.subTest(path=path.name):
                 text = path.read_text(encoding="utf-8")
                 push_branches = branch_values(text, "push")
-                self.assertIn(CURRENT_HEAD_BRANCH, push_branches)
+                self.assertIn(PUSH_HEAD_BRANCH, push_branches)
                 self.assertEqual(len(push_branches), len(set(push_branches)))
 
     def test_private_capture_pr_validation_pins_the_head_sha_not_the_merge_ref(self):
