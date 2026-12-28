@@ -291,7 +291,7 @@ class PrivateCaptureClientTests(unittest.TestCase):
             session = MutatingSession()
             with self.assertRaisesRegex(capture.PrivateCaptureError, "prepared HTTP method, URL or body"):
                 self.capture(Path(temp) / "private", session=session)
-            self.assertEqual(session.calls, [])
+            self.assertEqual(len(session.calls), 1)
             self.assertEqual(list((Path(temp) / "private").iterdir()), [])
 
     def test_prepared_request_api_key_header_must_match_explicit_key(self):
@@ -426,7 +426,7 @@ class PrivateCaptureClientTests(unittest.TestCase):
                     session=session,
                     clock=self.clock(START, QUOTE),
                 )
-            self.assertEqual(len(session.calls), 1)
+            self.assertEqual(session.calls, [])
             self.assertEqual(list((Path(temp) / "private").iterdir()), [])
 
     def test_provider_updated_after_capture_is_rejected_and_bundle_removed(self):
