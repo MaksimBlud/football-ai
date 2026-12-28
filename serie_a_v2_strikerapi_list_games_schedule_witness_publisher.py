@@ -64,6 +64,62 @@ def _read_manifest(bundle: Path, expected_sha256: str) -> dict[str, Any]:
     return value
 
 
+def _verify_publisher_identity(
+    github_session: Any,
+    github_token: str,
+    expected_author: str,
+) -> None:
+    """Fail before any comment write unless the token authenticates as the repo owner."""
+    url = "https://api.github.com/user"
+    try:
+        response = github_session.get(
+            url,
+            headers=schedule_witness._headers(github_token),
+            timeout=schedule_witness.REQUEST_TIMEOUT,
+            allow_redirects=False,
+        )
+    except Exception as exc:
+        raise ScheduleWitnessPublisherError(
+            "GitHub token identity could not be verified; no comment was posted"
+        ) from exc
+    if getattr(response, "status_code", None) != 200 or getattr(response, "history", None):
+        raise ScheduleWitnessPublisherError(
+            "GitHub token identity endpoint did not return HTTP 200 without redirects"
+        )
+    if getattr(response, "url", url) != url:
+        raise ScheduleWitnessPublisherError(
+            "GitHub token identity response URL differs from the fixed endpoint"
+        )
+    headers = getattr(response, "headers", {})
+    if not isinstance(headers, dict) and not hasattr(headers, "items"):
+        raise ScheduleWitnessPublisherError(
+            "GitHub token identity response headers are malformed"
+        )
+    content_type = ""
+    for key, value in headers.items():
+        if str(key).casefold() == "content-type":
+            content_type = str(value).split(";", 1)[0].strip().casefold()
+            break
+    if content_type != "application/json":
+        raise ScheduleWitnessPublisherError(
+            "GitHub token identity response must be JSON"
+        )
+    try:
+        payload = response.json()
+    except Exception as exc:
+        raise ScheduleWitnessPublisherError(
+            "GitHub token identity response is invalid JSON"
+        ) from exc
+    if not isinstance(payload, dict) or not isinstance(payload.get("login"), str):
+        raise ScheduleWitnessPublisherError(
+            "GitHub token identity response lacks a login"
+        )
+    if payload["login"].casefold() != expected_author.casefold():
+        raise ScheduleWitnessPublisherError(
+            "GitHub token is not authenticated as the repository owner; no comment was posted"
+        )
+
+
 def publish_schedule_witness_from_private_capture(
     schedule_bundle_path: str | Path,
     source_bundle_path: str | Path,
@@ -218,6 +274,7 @@ def publish_schedule_witness_from_private_capture(
             else "QUOTE_WINDOW_ALREADY_PASSED_LOCALLY"
         ),
         "published": False,
+        "publisher_identity_verified": False,
         "schedule_witness_comment_id": None,
         "schedule_witness_created_at_utc": None,
         "schedule_witness_payload_sha256": payload_sha256,
@@ -250,6 +307,7 @@ def publish_schedule_witness_from_private_capture(
             "an explicit GitHub session with post() is required for publication"
         )
 
+    _verify_publisher_identity(github_session, github_token, expected_author)
     try:
         published = schedule_witness.create_schedule_witness(
             github_session,
@@ -295,6 +353,7 @@ def publish_schedule_witness_from_private_capture(
             else "PUBLISHED_BUT_TOO_LATE_FOR_QUOTE"
         ),
         "published": True,
+        "publisher_identity_verified": True,
         "schedule_witness_comment_id": published["comment_id"],
         "schedule_witness_created_at_utc": server_created.isoformat(),
         "server_schedule_witness_before_quote": before_quote,
