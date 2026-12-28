@@ -33,6 +33,8 @@ REQUEST = {
     "season": 2026,
     "stage": "league",
     "status": "scheduled",
+    "team": "MNC-ID",
+    "date": "2026-12-03",
     "limit": 200,
     "offset": 0,
 }
@@ -256,6 +258,9 @@ class ScheduleWitnessTests(unittest.TestCase):
         payload = schedule_payload(self.source)
         self.assertEqual(payload["request_sha256"], hashlib.sha256(self.request).hexdigest())
         self.assertEqual(payload["response_sha256"], hashlib.sha256(self.response).hexdigest())
+        request = json.loads(self.request.decode("utf-8"))
+        self.assertEqual(request["team"], "MNC-ID")
+        self.assertEqual(request["date"], "2026-12-03")
         self.assertEqual(payload["source_witness_comment_id"], 10)
         self.assertEqual(payload["target_fixture"]["game_id"], "740916")
         self.assertEqual(payload["target_fixture"]["home_team_id"], "MNC-ID")
@@ -277,7 +282,7 @@ class ScheduleWitnessTests(unittest.TestCase):
         self.assertNotEqual(payload["response_sha256"], hashlib.sha256(self.response).hexdigest())
 
     def test_duplicate_json_keys_and_non_finite_numbers_are_rejected(self):
-        duplicate_request = b'{"league":"seriea","league":"seriea","season":2026,"stage":"league","status":"scheduled","limit":200,"offset":0}'
+        duplicate_request = b'{"league":"seriea","league":"seriea","season":2026,"stage":"league","status":"scheduled","team":"MNC-ID","date":"2026-12-03","limit":200,"offset":0}'
         with self.assertRaisesRegex(witness.ScheduleWitnessError, "duplicate JSON key"):
             witness.build_schedule_witness_payload(
                 duplicate_request, self.response, target_game_id="740916",
@@ -295,6 +300,32 @@ class ScheduleWitnessTests(unittest.TestCase):
     def test_wrong_request_scope_is_rejected(self):
         wrong = canonical({**REQUEST, "status": "final"})
         with self.assertRaisesRegex(witness.ScheduleWitnessError, "scheduled cohort"):
+            witness.build_schedule_witness_payload(
+                wrong, self.response, target_game_id="740916",
+                response_received_at_utc=RESPONSE_RECEIVED, source_witness=self.source,
+                repository=REPOSITORY, issue_number=ISSUE,
+            )
+
+    def test_date_and_team_filters_must_match_the_target_fixture(self):
+        for key, value, message in (
+            ("date", "2026-12-02", "date filter"),
+            ("team", "ARS-ID", "team filter"),
+        ):
+            with self.subTest(key=key):
+                wrong = canonical({**REQUEST, key: value})
+                with self.assertRaisesRegex(witness.ScheduleWitnessError, message):
+                    witness.build_schedule_witness_payload(
+                        wrong, self.response, target_game_id="740916",
+                        response_received_at_utc=RESPONSE_RECEIVED, source_witness=self.source,
+                        repository=REPOSITORY, issue_number=ISSUE,
+                    )
+
+    def test_unscoped_season_wide_request_is_rejected(self):
+        wrong = canonical({
+            key: value for key, value in REQUEST.items()
+            if key not in {"team", "date"}
+        })
+        with self.assertRaisesRegex(witness.ScheduleWitnessError, "request fields differ"):
             witness.build_schedule_witness_payload(
                 wrong, self.response, target_game_id="740916",
                 response_received_at_utc=RESPONSE_RECEIVED, source_witness=self.source,
