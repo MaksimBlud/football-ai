@@ -245,7 +245,8 @@ class ListGamesCaptureTests(unittest.TestCase):
     def test_nonzero_completed_match_summary_fails_closed_before_persistence(self):
         with self.assertRaises(capture.ListGamesCaptureError):
             self.capture(body=scheduled_response(completed_games=1))
-        self.assertFalse(self.private_dir.exists())
+        self.assertTrue(self.private_dir.exists())
+        self.assertEqual(list(self.private_dir.iterdir()), [])
 
     def test_rate_limiter_failure_blocks_provider_request(self):
         events: list[str] = []
@@ -316,7 +317,8 @@ class ListGamesCaptureTests(unittest.TestCase):
                 ]),
             )
         self.assertEqual(len(session.posts), 1)
-        self.assertFalse(self.private_dir.exists())
+        self.assertTrue(self.private_dir.exists())
+        self.assertEqual(list(self.private_dir.iterdir()), [])
 
     def test_invalid_page_contract_is_rejected_without_network(self):
         with self.assertRaises(capture.ListGamesCaptureError):
