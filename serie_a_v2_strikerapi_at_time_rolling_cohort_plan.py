@@ -338,14 +338,14 @@ def _validate_source_plan(
         raise AtTimeRollingCohortPlanError(
             f"{window_id}: historical detail IDs must be non-empty and unique"
         )
-    if set(normalized_ids) != all_fixture_required_ids:
-        raise AtTimeRollingCohortPlanError(
-            f"{window_id}: top-level required IDs do not equal the per-fixture feature-ID union"
-        )
     target_game_ids = set(expected_targets)
     if target_game_ids.intersection(normalized_ids) or target_game_ids.intersection(unique_window_ids):
         raise AtTimeRollingCohortPlanError(
             f"{window_id}: target fixture IDs cannot appear in historical detail or history-window IDs"
+        )
+    if set(normalized_ids) != all_fixture_required_ids:
+        raise AtTimeRollingCohortPlanError(
+            f"{window_id}: top-level required IDs do not equal the per-fixture feature-ID union"
         )
 
     detail_count = _int(source_plan.get("get_game_match_count"), f"{window_id}.detail count", minimum=1)
