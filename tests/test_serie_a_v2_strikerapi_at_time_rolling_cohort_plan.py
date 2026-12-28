@@ -175,7 +175,8 @@ def window(
 
 
 class AtTimeRollingCohortPlanTests(unittest.TestCase):
-    def test_30_event_cohort_recharges_source_per_window_and_aggregates_months(self):
+    def test_30_event_partial_history_scenario_recharges_source_per_window_and_aggregates_months(self):
+        # Three synthetic prior matches per side: this 1,074-credit case is not a full 30-match history budget.
         windows = [
             window(1, datetime(2026, 12, 1, 8, tzinfo=UTC)),
             window(2, datetime(2027, 1, 1, 8, tzinfo=UTC)),
@@ -521,6 +522,138 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         del planned["source_plan"]["fixture_plans"][0]["home"]
         with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "home side feature plan is missing"):
             plan_at_time_rolling_cohort_capture_budget([planned], required_target_events=10)
+
+
+    def test_full_30_match_history_cohort_uses_four_free_windows_and_exact_budget(self):
+        teams = [f"T{index:02d}" for index in range(20)]
+        history = []
+        for round_index in range(30):
+            rotated = teams[round_index % 20:] + teams[:round_index % 20]
+            if round_index < 14:
+                season = "2025"
+                match_day = date(2025, 8, 1) + timedelta(days=round_index * 7)
+            else:
+                season = "2026"
+                match_day = date(2026, 7, 1) + timedelta(days=(round_index - 14) * 7)
+            for pair_index in range(10):
+                home = rotated[pair_index]
+                away = rotated[pair_index + 10]
+                kickoff = datetime.combine(match_day, datetime.min.time(), tzinfo=UTC) + timedelta(hours=12)
+                history.append({
+                    "game_id": f"full-history-r{round_index:02d}-m{pair_index:02d}",
+                    "season": season,
+                    "kickoff_utc": iso(kickoff),
+                    "match_date": match_day.isoformat(),
+                    "status": "final",
+                    "stage": "league",
+                    "home_team_id": home,
+                    "away_team_id": away,
+                    "home_team_key": home,
+                    "away_team_key": away,
+                })
+
+        observed_by_season = {}
+        for row in history:
+            observed_by_season[row["season"]] = observed_by_season.get(row["season"], 0) + 1
+        for season, expected_count in {"2025": 380, "2026": 160}.items():
+            missing = expected_count - observed_by_season.get(season, 0)
+            base_day = date(2025, 8, 1) if season == "2025" else date(2026, 7, 1)
+            for index in range(missing):
+                match_day = base_day + timedelta(days=index // 10)
+                kickoff = datetime.combine(match_day, datetime.min.time(), tzinfo=UTC) + timedelta(hours=12)
+                history.append({
+                    "game_id": f"catalog-{season}-{index:03d}",
+                    "season": season,
+                    "kickoff_utc": iso(kickoff),
+                    "match_date": match_day.isoformat(),
+                    "status": "final",
+                    "stage": "league",
+                    "home_team_id": f"CAT-{season}-HOME-{index:03d}",
+                    "away_team_id": f"CAT-{season}-AWAY-{index:03d}",
+                    "home_team_key": f"CAT-{season}-HOME-{index:03d}",
+                    "away_team_key": f"CAT-{season}-AWAY-{index:03d}",
+                })
+
+        source_starts = [
+            datetime(2026, 12, 1, 8, tzinfo=UTC),
+            datetime(2027, 1, 1, 8, tzinfo=UTC),
+            datetime(2027, 2, 1, 8, tzinfo=UTC),
+            datetime(2027, 3, 1, 8, tzinfo=UTC),
+        ]
+        target_counts = [8, 8, 8, 6]
+        windows = []
+        for window_index, (source_start, target_count) in enumerate(
+            zip(source_starts, target_counts),
+            start=1,
+        ):
+            planned = window(
+                window_index,
+                source_start,
+                target_count=target_count,
+            )
+            quote_as_of = datetime.fromisoformat(
+                planned["quote_as_of_utc"].replace("Z", "+00:00")
+            )
+            targets = []
+            for index in range(target_count):
+                kickoff = quote_as_of + timedelta(days=8, minutes=index)
+                home = teams[index]
+                away = teams[index + 10]
+                targets.append({
+                    "game_id": f"full-cohort-{window_index}-{index}",
+                    "season": "2026",
+                    "kickoff_utc": iso(kickoff),
+                    "match_date": kickoff.date().isoformat(),
+                    "status": "scheduled",
+                    "stage": "league",
+                    "home_team_id": home,
+                    "away_team_id": away,
+                    "home_team_key": home,
+                    "away_team_key": away,
+                    "feature_as_of_utc": iso(quote_as_of),
+                })
+            actual_source_plan = plan_feature_window_calls(
+                history,
+                targets,
+                as_of_utc=quote_as_of,
+                catalog_match_counts_by_season={"2025": 380, "2026": 160},
+                catalog_query_scope={"league": "seriea", "stage": "league", "status": "final"},
+            )
+            planned["target_fixtures"] = [
+                {"game_id": row["game_id"], "kickoff_utc": row["kickoff_utc"]}
+                for row in targets
+            ]
+            planned["source_plan"] = actual_source_plan
+            windows.append(planned)
+
+        result = plan_at_time_rolling_cohort_capture_budget(windows)
+        self.assertEqual(result["cohort_primary_event_count"], 30)
+        self.assertEqual(result["window_count"], 4)
+        self.assertEqual(
+            [row["target_event_count"] for row in result["windows"]],
+            [8, 8, 8, 6],
+        )
+        self.assertEqual(
+            [row["source_credits"] for row in result["windows"]],
+            [456, 456, 456, 356],
+        )
+        self.assertEqual(result["total_source_credits"], 1724)
+        self.assertEqual(result["total_schedule_discovery_credits"], 8)
+        self.assertEqual(result["total_quote_credits"], 150)
+        self.assertEqual(result["total_credits"], 1882)
+        self.assertEqual(
+            [row["total_credits"] for row in result["monthly_usage"]],
+            [498, 498, 498, 388],
+        )
+        self.assertTrue(all(row["within_free_allowance"] for row in result["monthly_usage"]))
+        self.assertFalse(result["provider_calls_performed"])
+        self.assertFalse(result["provider_calls_authorized"])
+        self.assertFalse(result["source_before_quote_runtime_verified"])
+        self.assertFalse(result["source_archive_sha256_verified"])
+        self.assertFalse(result["target_outcomes_read"])
+        self.assertFalse(result["model_inference_performed"])
+        self.assertFalse(result["market_anchor_available"])
+        self.assertFalse(result["prospective_evaluation_gate_open"])
 
 
 if __name__ == "__main__":
