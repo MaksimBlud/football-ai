@@ -293,8 +293,9 @@ def test_source_preflight_completes_parent_and_archive_proof_before_quote_reader
         assert artifact_id == 123
         return raw
 
-    def fetch_quotes():
+    def fetch_quotes(as_of_utc):
         order.append("quotes")
+        assert as_of_utc == NOW
         return [quote()]
 
     report = capture_forward_with_source_preflight(
@@ -309,6 +310,7 @@ def test_source_preflight_completes_parent_and_archive_proof_before_quote_reader
     assert report["source_preflight"]["verified"] is True
     assert report["source_preflight"]["source_artifact_sha256"] == metadata[0]["sha256"]
     assert report["source_preflight"]["quote_reader_invoked_after_source_preflight"] is True
+    assert report["source_preflight"]["quote_reader_as_of_utc"] == NOW.isoformat()
     assert report["source_preflight"]["quotes_read"] == 1
     assert report["v2_diagnostic_previews_captured"] == 1
     assert report["eligible_for_frozen_prospective_cohort"] is False
