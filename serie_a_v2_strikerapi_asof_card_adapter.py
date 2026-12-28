@@ -15,6 +15,7 @@ import pandas as pd
 from historical_football_signal_lab import FEATURE_SETS
 from serie_a_v2_asof_feature_manifest import build_manifest
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA, load_verified_original
+from serie_a_v2_strikerapi_credit_plan import verify_original_feature_window_source
 
 UNVERIFIED_CARD_COLUMNS = ("HY", "AY", "HR", "AR")
 UNVERIFIED_CARD_FEATURES = (
@@ -57,6 +58,10 @@ def build_manifest_with_unverified_card_stats_omitted(
     if not quotes:
         raise StrikerApiAsOfCardAdapterError("at least one saved quote metadata row is required")
 
+    # Runtime fail-closed guard: the original feature builder, original as-of
+    # manifest, and both frozen runtime configs must still match their pinned
+    # Git blobs before any source adapter can build a feature row.
+    verify_original_feature_window_source()
     original = load_verified_original()
     names = list(original.get("features") or [])
     if (
