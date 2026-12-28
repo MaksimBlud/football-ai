@@ -245,3 +245,19 @@ The newer direct-main [PR #1241](https://github.com/MaksimBlud/football-ai/pull/
 A 30-target cohort spread across ten days needs three rolling windows (4 + 4 + 2 days), with a new schedule witness and a refreshed/revalidated source archive before each window so newly completed matches are not omitted. The current planner does not yet budget the incremental source updates or prove source freshness across all three windows. Therefore **there is no complete 30-event end-to-end credit budget yet**. Do not present 881, 683, or 623 as the total cost of the full 30-event cohort; 623 applies only to the synthetic 12-target single-window example.
 
 All figures remain synthetic planning only. No StrikerAPI key, request, download or credit spend occurred; no Supabase operation or target-outcome read occurred.
+
+
+## 2026-12-28 — exact free-credit reset rule verified from current Terms
+
+A fresh read of the official [StrikerAPI Terms of Service](https://strikerapi.com/terms), section 4, shows that the free-credit cycle is **not** a UTC calendar-month reset and is not described as a rolling 30-day window. The terms are effective 2026-10-17 and last updated 2026-12-07. They state that a new account starts with 500 free credits; after email verification and only when there is no active or past-due paid subscription, the provider tops the account's **total balance (plan plus wallet/top-up credits)** up to 500 within about three days after each monthly anniversary of signup, if the total balance is below 500. The allowance does not stack or roll over, and no free top-up is issued when the total balance is 500 or higher. For accounts created before 2026-10-17, this version applies from 2026-12-16, so it is in force for this 2026-12-28 audit.
+
+This resolves the provider rule but not the account-specific boundary. The account signup anniversary, email-verification state, subscription state, current total balance and prior usage are not available in this repository audit. The offline planners therefore now distinguish:
+- `provider_credit_cycle_rule_verified=true`;
+- `provider_credit_cycle_boundaries_verified=false`;
+- `provider_free_credit_eligibility_verified=false`;
+- `account_signup_anniversary_verified=false`;
+- `actual_remaining_credit_balance_verified=false`.
+
+UTC month buckets remain arithmetic estimates only. The synthetic 8/8/8/6 plan (498, 498, 498, 388 credits; 1,882 total) cannot be mapped to four free provider periods until the account anniversary and actual balance/eligibility are verified. No request should be sent on the assumption that a calendar-month boundary has replenished the balance. The source/quote planner remains offline and continues to require a fresh source capture per rolling window; no cross-window cache is assumed.
+
+Official source: [Terms of Service §4](https://strikerapi.com/terms) (effective 2026-10-17; last updated 2026-12-07). No StrikerAPI request, API key use, credit spend, quote capture, Supabase operation, outcome read, model inference, training/refit, production artifact change, cron change, main update or merge was performed for this correction.
