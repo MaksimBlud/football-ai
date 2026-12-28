@@ -225,3 +225,13 @@ No authenticated StrikerAPI response or same-match Football-Data/StrikerAPI reco
 The existing **1,882-credit** 8/8/8/6 plan covers the current `get_game` history-detail batches, metadata discovery, and 30 `get_line_at_time` quote receipts; it does **not** include `get_events` card reconciliation. For the separate synthetic 115-unique-history-detail union, one additional `get_events(kind=cards)` call per detail match would add 1,150 credits (10 × 115). This is only an incremental illustration, not a valid 24-hour source-fresh cohort schedule: the 8/8/8/6 batches would have to be recalculated independently, and a batch that exceeds 500 free credits must be split rather than carried across a monthly reset. No paid tier, API call, or credit spend is authorized or used.
 
 **Hold condition:** keep the four card features imputed until an authenticated, privately retained, SHA-verified same-match sample demonstrates the Serie A second-yellow mapping against the original source semantics. Do not claim full 19/19 source coverage before that check.
+
+## 2026-12-27 correction — 96-hour rolling-window budget
+
+The earlier 881-credit arithmetic is an alternative synthetic scenario using 30 `get_line_movement` receipts at 10 credits each. It is **not** a complete, validated 30-primary-event capture budget because it does not account for rolling source refreshes across the full target period.
+
+The newer direct-main [PR #1241](https://github.com/MaksimBlud/football-ai/pull/1241), exact HEAD `a0eb451cb414ee613cb358b4aca019254f1b8ee5`, is the current planner authority. It caps one quote window at 96 hours because the provider documents hourly refresh only for matches in the next four days. Its synthetic one-window example is 12 target fixtures over four future UTC dates: 40 quote credits (10 per UTC date) + 2 schedule-page credits + 581 source-history credits = 623 credits, allocated 496 + 127 across two monthly free periods.
+
+A 30-target cohort spread across ten days needs three rolling windows (4 + 4 + 2 days), with a new schedule witness and a refreshed/revalidated source archive before each window so newly completed matches are not omitted. The current planner does not yet budget the incremental source updates or prove source freshness across all three windows. Therefore **there is no complete 30-event end-to-end credit budget yet**. Do not present 881, 683, or 623 as the total cost of the full 30-event cohort; 623 applies only to the synthetic 12-target single-window example.
+
+All figures remain synthetic planning only. No StrikerAPI key, request, download or credit spend occurred; no Supabase operation or target-outcome read occurred.
