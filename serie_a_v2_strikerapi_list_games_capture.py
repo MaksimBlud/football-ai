@@ -340,27 +340,32 @@ def verify_private_list_games_schedule_bundle(bundle_path: str | Path) -> dict[s
     if _sha256(response_body) != manifest.get("response_sha256"):
         raise ListGamesCaptureError("private schedule response SHA-256 mismatch")
     request_contract = manifest.get("request_contract")
-    if not isinstance(request_contract, dict):
+    if not isinstance(request_contract, dict) or set(request_contract) != {
+        "league", "season", "stage", "status", "limit", "offset",
+    }:
         raise ListGamesCaptureError("private schedule request contract is malformed")
     expected_request = _request_body(
         limit=request_contract.get("limit"),
         offset=request_contract.get("offset"),
     )
-    if expected_request != request_body:
+    if expected_request != request_body or schedule_witness._canonical(request_contract) != request_body:
         raise ListGamesCaptureError("private schedule request bytes differ from the frozen canonical request")
-    try:
-        fixture = schedule_witness.project_scheduled_fixture_from_response_bytes(
-            request_body,
-            response_body,
-            target_game_id=manifest.get("source_game_id"),
-            response_received_at_utc=manifest.get("response_received_at_utc"),
-        )
-    except Exception as exc:
-        raise ListGamesCaptureError("private schedule response failed the outcome-blind fixture projection") from exc
     source_fixture = manifest.get("source_target_fixture")
     scheduled_fixture = manifest.get("scheduled_target_fixture")
     if not isinstance(source_fixture, dict) or not isinstance(scheduled_fixture, dict):
         raise ListGamesCaptureError("private schedule target fixture binding is malformed")
+    target_game_id = source_fixture.get("game_id")
+    if not isinstance(target_game_id, str) or not target_game_id.strip():
+        raise ListGamesCaptureError("private schedule source target game ID is invalid")
+    try:
+        fixture = schedule_witness.project_scheduled_fixture_from_response_bytes(
+            request_body,
+            response_body,
+            target_game_id=target_game_id,
+            response_received_at_utc=manifest.get("response_received_at_utc"),
+        )
+    except Exception as exc:
+        raise ListGamesCaptureError("private schedule response failed the outcome-blind fixture projection") from exc
     if not _same_source_fixture(source_fixture, fixture) or scheduled_fixture != fixture:
         raise ListGamesCaptureError("private schedule fixture differs from the verified source target")
 
