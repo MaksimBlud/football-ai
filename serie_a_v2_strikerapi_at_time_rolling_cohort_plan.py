@@ -29,6 +29,8 @@ FROZEN_FEATURE_WINDOW = {
     "frozen_team_history_max_matches": 30,
     "overall_mean_windows": [5, 10],
     "target_venue_mean_window": 5,
+    "selection_rule": "latest 30 completed league matches per team with UTC match date strictly before the quote snapshot UTC date",
+    "detail_selection_rule": "union of the last 10 overall and last 5 target-venue matches, selected only from the frozen 30-match state window",
 }
 
 
@@ -49,6 +51,17 @@ def _int(value: Any, label: str, *, minimum: int = 0) -> int:
     if type(value) is not int or value < minimum:
         raise AtTimeRollingCohortPlanError(f"{label} must be an integer >= {minimum}")
     return value
+
+
+def _id_list(value: Any, label: str, *, maximum: int | None = None) -> list[str]:
+    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
+        raise AtTimeRollingCohortPlanError(f"{label} must be a sequence")
+    result = [_text(item, f"{label}[{index}]") for index, item in enumerate(value)]
+    if len(result) != len(set(result)):
+        raise AtTimeRollingCohortPlanError(f"{label} must contain unique IDs")
+    if maximum is not None and len(result) > maximum:
+        raise AtTimeRollingCohortPlanError(f"{label} exceeds its frozen maximum of {maximum}")
+    return result
 
 
 def _utc(value: Any, label: str) -> datetime:
@@ -142,6 +155,8 @@ def _validate_source_plan(
 
     expected_targets = {row["game_id"]: row["kickoff_utc"] for row in target_fixtures}
     observed_targets: dict[str, datetime] = {}
+    all_fixture_required_ids: set[str] = set()
+    all_fixture_window_ids: set[str] = set()
     for row in source_fixture_plans:
         if not isinstance(row, Mapping):
             raise AtTimeRollingCohortPlanError(f"{window_id}: source fixture plan must be an object")
@@ -156,24 +171,181 @@ def _validate_source_plan(
             raise AtTimeRollingCohortPlanError(
                 f"{window_id}: every frozen feature as-of must equal quote_as_of_utc"
             )
+
+        side_plans: dict[str, dict[str, Any]] = {}
+        for role in ("home", "away"):
+            side = row.get(role)
+            if not isinstance(side, Mapping):
+                raise AtTimeRollingCohortPlanError(
+                    f"{window_id}.{fixture_id}: {role} side feature plan is missing"
+                )
+            team_id = _text(side.get("team_id"), f"{window_id}.{fixture_id}.{role}.team_id")
+            team_key = _text(side.get("team_key"), f"{window_id}.{fixture_id}.{role}.team_key")
+            window_ids = _id_list(
+                side.get("history_window_game_ids"),
+                f"{window_id}.{fixture_id}.{role}.history_window_game_ids",
+                maximum=30,
+            )
+            overall_ids = _id_list(
+                side.get("overall_feature_game_ids"),
+                f"{window_id}.{fixture_id}.{role}.overall_feature_game_ids",
+                maximum=10,
+            )
+            venue_ids = _id_list(
+                side.get("target_venue_feature_game_ids"),
+                f"{window_id}.{fixture_id}.{role}.target_venue_feature_game_ids",
+                maximum=5,
+            )
+            required_side_ids = _id_list(
+                side.get("required_game_ids"),
+                f"{window_id}.{fixture_id}.{role}.required_game_ids",
+            )
+            history_count = _int(
+                side.get("history_matches_in_frozen_30_window"),
+                f"{window_id}.{fixture_id}.{role}.history_matches_in_frozen_30_window",
+            )
+            history_shortfall = _int(
+                side.get("history_shortfall_to_30"),
+                f"{window_id}.{fixture_id}.{role}.history_shortfall_to_30",
+            )
+            overall_count = _int(
+                side.get("overall_matches_in_feature_window"),
+                f"{window_id}.{fixture_id}.{role}.overall_matches_in_feature_window",
+            )
+            venue_history_count = _int(
+                side.get("target_venue_matches_in_frozen_30_window"),
+                f"{window_id}.{fixture_id}.{role}.target_venue_matches_in_frozen_30_window",
+            )
+            venue_feature_count = _int(
+                side.get("target_venue_matches_in_feature_window"),
+                f"{window_id}.{fixture_id}.{role}.target_venue_matches_in_feature_window",
+            )
+            venue_shortfall = _int(
+                side.get("target_venue_shortfall_to_5"),
+                f"{window_id}.{fixture_id}.{role}.target_venue_shortfall_to_5",
+            )
+            if history_count != len(window_ids) or history_shortfall != max(0, 30 - history_count):
+                raise AtTimeRollingCohortPlanError(
+                    f"{window_id}.{fixture_id}.{role}: 30-match history counts do not reconcile"
+                )
+            if overall_count != len(overall_ids) or overall_count != min(10, history_count):
+                raise AtTimeRollingCohortPlanError(
+                    f"{window_id}.{fixture_id}.{role}: overall feature IDs do not match the frozen 5/10 windows"
+                )
+            if venue_history_count > history_count:
+                raise AtTimeRollingCohortPlanError(
+                    f"{window_id}.{fixture_id}.{role}: target-venue history exceeds the 30-match window"
+                )
+            if (
+                venue_feature_count != len(venue_ids)
+                or venue_feature_count != min(5, venue_history_count)
+                or venue_shortfall != max(0, 5 - venue_history_count)
+            ):
+                raise AtTimeRollingCohortPlanError(
+                    f"{window_id}.{fixture_id}.{role}: target-venue feature IDs/counts do not reconcile"
+                )
+            window_set = set(window_ids)
+            overall_set = set(overall_ids)
+            venue_set = set(venue_ids)
+            if not overall_set.issubset(window_set) or not venue_set.issubset(window_set):
+                raise AtTimeRollingCohortPlanError(
+                    f"{window_id}.{fixture_id}.{role}: feature IDs must come from the frozen 30-match window"
+                )
+            expected_side_required = overall_set | venue_set
+            if set(required_side_ids) != expected_side_required:
+                raise AtTimeRollingCohortPlanError(
+                    f"{window_id}.{fixture_id}.{role}: required IDs do not equal the original overall/venue feature union"
+                )
+            side_plans[role] = {
+                "team_id": team_id,
+                "team_key": team_key,
+                "window_ids": window_set,
+                "required_ids": expected_side_required,
+            }
+
+        home = side_plans["home"]
+        away = side_plans["away"]
+        if home["team_id"] == away["team_id"] or home["team_key"] == away["team_key"]:
+            raise AtTimeRollingCohortPlanError(
+                f"{window_id}.{fixture_id}: home and away team identities must differ"
+            )
+        for field, role in (
+            ("home_team_id", "home"),
+            ("away_team_id", "away"),
+            ("home_team_key", "home"),
+            ("away_team_key", "away"),
+        ):
+            if _text(row.get(field), f"{window_id}.{fixture_id}.{field}") != side_plans[role][
+                "team_id" if field.endswith("_id") else "team_key"
+            ]:
+                raise AtTimeRollingCohortPlanError(
+                    f"{window_id}.{fixture_id}: fixture and side team identities do not reconcile"
+                )
+
+        fixture_window_ids = _id_list(
+            row.get("history_window_game_ids"),
+            f"{window_id}.{fixture_id}.history_window_game_ids",
+            maximum=60,
+        )
+        fixture_required_ids = _id_list(
+            row.get("history_game_ids"),
+            f"{window_id}.{fixture_id}.history_game_ids",
+        )
+        expected_fixture_window = home["window_ids"] | away["window_ids"]
+        expected_fixture_required = home["required_ids"] | away["required_ids"]
+        if set(fixture_window_ids) != expected_fixture_window:
+            raise AtTimeRollingCohortPlanError(
+                f"{window_id}.{fixture_id}: fixture history window does not equal its home/away windows"
+            )
+        if set(fixture_required_ids) != expected_fixture_required:
+            raise AtTimeRollingCohortPlanError(
+                f"{window_id}.{fixture_id}: fixture detail IDs do not equal its home/away feature IDs"
+            )
+        full_window = len(home["window_ids"]) == 30 and len(away["window_ids"]) == 30
+        if type(row.get("both_sides_have_full_30_match_window")) is not bool or row.get(
+            "both_sides_have_full_30_match_window"
+        ) is not full_window:
+            raise AtTimeRollingCohortPlanError(
+                f"{window_id}.{fixture_id}: full 30-match window flag does not reconcile"
+            )
         observed_targets[fixture_id] = kickoff
+        all_fixture_window_ids.update(expected_fixture_window)
+        all_fixture_required_ids.update(expected_fixture_required)
+
     if observed_targets != expected_targets:
         raise AtTimeRollingCohortPlanError(
             f"{window_id}: source fixture IDs/kickoffs differ from the target schedule"
         )
 
-    required_ids = source_plan.get("unique_required_game_ids")
-    if not isinstance(required_ids, Sequence) or isinstance(required_ids, (str, bytes)):
-        raise AtTimeRollingCohortPlanError(f"{window_id}: unique_required_game_ids must be a sequence")
-    normalized_ids = [_text(value, f"{window_id}.historical game ID") for value in required_ids]
-    if not normalized_ids or len(normalized_ids) != len(set(normalized_ids)):
+    unique_window_ids = _id_list(
+        source_plan.get("unique_history_window_game_ids"),
+        f"{window_id}.unique_history_window_game_ids",
+    )
+    unique_window_count = _int(
+        source_plan.get("unique_history_window_match_count"),
+        f"{window_id}.unique_history_window_match_count",
+    )
+    if unique_window_count != len(unique_window_ids) or set(unique_window_ids) != all_fixture_window_ids:
+        raise AtTimeRollingCohortPlanError(
+            f"{window_id}: unique history-window IDs/count do not equal the per-fixture 30-match windows"
+        )
+
+    normalized_ids = _id_list(
+        source_plan.get("unique_required_game_ids"),
+        f"{window_id}.unique_required_game_ids",
+    )
+    if not normalized_ids:
         raise AtTimeRollingCohortPlanError(
             f"{window_id}: historical detail IDs must be non-empty and unique"
         )
-    target_game_ids = set(expected_targets)
-    if target_game_ids.intersection(normalized_ids):
+    if set(normalized_ids) != all_fixture_required_ids:
         raise AtTimeRollingCohortPlanError(
-            f"{window_id}: target fixture IDs cannot appear in historical detail IDs"
+            f"{window_id}: top-level required IDs do not equal the per-fixture feature-ID union"
+        )
+    target_game_ids = set(expected_targets)
+    if target_game_ids.intersection(normalized_ids) or target_game_ids.intersection(unique_window_ids):
+        raise AtTimeRollingCohortPlanError(
+            f"{window_id}: target fixture IDs cannot appear in historical detail or history-window IDs"
         )
 
     detail_count = _int(source_plan.get("get_game_match_count"), f"{window_id}.detail count", minimum=1)
