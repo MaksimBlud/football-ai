@@ -10085,3 +10085,48 @@ The frozen candidate SHA, 19-feature order, imputer, scaler, weights, `active_la
 ### Supabase security advisory (separate from V2 data gate)
 
 The schema audit reports RLS disabled on five public application tables: `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, and `epl_ai_market_pair_ledger`. The Supabase tool warns these are exposed to anon/authenticated client roles. No DDL was executed; remediation requires deliberate policy design before enabling RLS.
+
+
+## 2026-12-28 07:52 UTC — isolated limiter-test fixtures, exact-head CI and fresh pre-match audit
+
+### Fresh main and open V2 work
+
+- Re-read GitHub `main`: `84c9f61e0750e73d052a600b201c04a912edb5ae`. `PROJECT_CONTINUITY.md` on main still begins with the 2026-10-18 record. This update is only on this existing documentation PR #1225 branch; no main write or merge.
+- Re-read the current open V2 stack. PR #657, #659 and #660 remain merged. The current rate-limit chain is #1298 → #1299 → #1300 → #1301; #1301 is a Draft child of #1300 and must not be merged directly to main.
+- Root default-deny PR #1119 remains open on main, non-Draft, with its exact-head PR validation still 8/8 SUCCESS. The separate default-deny entrypoint PR #1130 is also open and its exact-head checks are 8/8 SUCCESS. HUMAN-MERGE only.
+
+### PR #1301 — isolate test fixtures from the production rate-limit singleton
+
+- New Draft PR: https://github.com/MaksimBlud/football-ai/pull/1301
+- Base: `research/v2-rate-limiter-regression-tests-20261228-run11`, exact parent HEAD `b477d01a32807b24bb356adce9a9bff17d89b04f`.
+- Exact child HEAD: `b0195ccd3b2512a1e41e7e699bb33f0425bf6c98`.
+- Finding: three offline test modules had set `DEFAULT_STRIKERAPI_RATE_LIMITER.minimum_interval_seconds = 0.0` at import time. This mutated the shared production singleton during test collection and could mask the production 6.1-second pacing policy in a shared interpreter.
+- Fix: tests now inject a test-only no-op limiter object; they no longer mutate the production singleton. A regression explicitly asserts that the shared default remains 6.1 seconds.
+- Exact-head push run [#52251362681](https://github.com/MaksimBlud/football-ai/actions/runs/52251362681) and PR run [#52251364598](https://github.com/MaksimBlud/football-ai/actions/runs/52251364598) both SUCCESS. The separate private-capture validation [#52251364428](https://github.com/MaksimBlud/football-ai/actions/runs/52251364428) also SUCCESS: exact SHA checked, 38 unittest passed, no production `.pkl` changes. The source-bundle workflow's nine offline suites all passed (22 + 24 + 75 + 38 + 50 + 14 + 100 + 23 + 4 test executions; suites overlap, so this is not a unique-test count). Frozen candidate and production artifact immutability check passed.
+- The first test attempt failed because the rate-limiter constructor correctly rejects an invalid zero interval. It was corrected to a test-only no-op stub; all final exact-head runs above passed.
+- No live API request, key use, credit spend, Supabase operation, outcome read, model inference/training, candidate/feature/weight/lambda change, production artifact change, main update or merge occurred.
+
+### Fresh main runtime and pre-match-only Supabase evidence
+
+- Current-Form Source Capture [run #52106400419](https://github.com/MaksimBlud/football-ai/actions/runs/52106400419) completed 2026-12-27 12:10 UTC. Its manifest reports 160 completed prior-day 2026/27 rows used as lagged feature inputs after the feature-input gate, 3,960 historical rows, 11 source files, candidate SHA verified, zero paid-provider calls and zero Supabase writes. This is feature-input history, not the independent prospective evaluation cohort.
+- Current-Form Forward Preview [run #52129340670](https://github.com/MaksimBlud/football-ai/actions/runs/52129340670) completed 2026-12-27 15:21 UTC. It verified the parent source archive but reports `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, and zero writes.
+- Original Forward Preview [run #52128571598](https://github.com/MaksimBlud/football-ai/actions/runs/52128571598) completed 2026-12-27 15:15 UTC. It verified the historical source SHA and 3,800 historical rows, but `quotes_seen=0`, `future_quotes_checked=0`, `forecasts_created=0`, and `eligible_for_frozen_prospective_cohort=false`.
+- Two read-only Supabase queries selected only `public.odds_snapshots` pre-kickoff metadata. Strictly future pre-match rows/events: 0. All strictly pre-kickoff snapshots recorded in the last seven days: 0. No result or score columns/table were queried; no Supabase write/DDL occurred.
+- The 160 current-season rows above are lagged feature inputs after the feature-input gate; they are not 160 prospective forecasts. The independent 30-primary-completed-event evaluation gate remains closed at 0/30 admissible prospective observations. No Brier/LogLoss comparison is available.
+
+### Provider and rights facts rechecked 2026-12-28
+
+- StrikerAPI `get_game` currently documents up to 10 `game_ids` in one HTTP call, but charges 5 credits for every returned match. Batching reduces HTTP calls/rate-limit pressure, not per-match credit consumption; a 30-match source window is 150 credits before schedule and quote calls. Free allowance is 500 credits/month, with latest-two-season history. See https://strikerapi.com/docs/get-game and https://strikerapi.com/docs.
+- Rate limits are 60 requests/minute at 100+ credits and 10 requests/minute below 100 credits. The existing 6.1-second limiter is conservative for the lower tier. No account balance or anniversary top-up was verified; no StrikerAPI request or credit was used.
+- `get_odds` costs 5 credits per call and returns result/outcome fields for completed fixtures. Its own example shows a `captured_at=null` final line loaded after start; this is not point-in-time evidence. The offline parser PR #1291 and row-count follow-up #1293 remain separate from any live collector. A safe quote must be a scheduled fixture with a known `captured_at` and positive `minutes_before_scheduled_start`; no live quote was captured. See https://strikerapi.com/docs/get-odds and https://strikerapi.com/docs/usage-rights.
+- The freshly updated `get_game` response table now explicitly lists team-level `yellow_cards` and `red_cards`. This does not document second-yellow counting semantics or prove equivalence to the original Football-Data HY/AY/HR/AR columns. The history adapter still intentionally ignores provider card totals; the four original card-derived V2 inputs remain on the frozen imputer. No feature or imputation change is justified by field presence alone. See https://strikerapi.com/docs/get-game.
+- StrikerAPI's current usage-rights page permits storage, derived research/backtesting and training one's own models on every plan while the account remains open, but prohibits redistributing raw/bulk odds or data as a dataset/feed/file/API. It also says upstream sources are not published per dataset and values may be late, incomplete, duplicated or changed after the fact. This is rights permission, not source equivalence or point-in-time proof: https://strikerapi.com/docs/usage-rights.
+- Football-Data's official fair-use page is marked Updated 24/12/26 and limits free-file use to personal betting/academic research with manual or at most twice-weekly light automation; it explicitly excludes commercial or AI data-training projects involving automated bots/scrapers. The current main source-capture script still uses `PUBLIC_BASE=https://www.football-data.co.uk/mmz4281`; its last successful scheduled source capture was 2026-12-27, after that policy update. The daily automated main path must remain treated as a rights blocker. PR #1119 is the current manual default-deny root hold; do not merge it automatically or alter cron. See https://football-data.co.uk/contact.php.
+
+### Frozen model status
+
+- Original candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 3,799 training rows through 2026-06-30, exactly 19 ordered features, 20x2 original weights, `active_lambda=0`, `shadow_lambda=1`, historical stability gate FAILED.
+- No new real 19-feature inference or prospective market quote was produced. The four card-derived features remain imputed; no weights, medians, thresholds, feature order, lambda or candidate bytes changed.
+- No Brier/LogLoss result, superiority claim, bet or promotion. Production `.pkl` unchanged.
+
+No main mutation, merge, Supabase write/DDL, paid The Odds API request, StrikerAPI request/credit spend, target-outcome evaluation read, model inference/refit, production artifact change, cron/schedule change or other-agent setting change occurred in this update.
