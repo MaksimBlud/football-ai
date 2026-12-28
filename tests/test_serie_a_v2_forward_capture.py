@@ -325,7 +325,7 @@ def test_source_parent_identity_failure_stops_before_archive_or_quote_read():
         capture_forward_with_source_preflight(
             metadata,
             as_of_utc=NOW,
-            fetch_quotes=lambda: order.append("quotes") or [quote()],
+            fetch_quotes=lambda _as_of_utc: order.append("quotes") or [quote()],
             load_archive=lambda _artifact_id: order.append("archive") or b"unused",
             verify_parent_run=lambda _archive, _now: order.append("parent") or {
                 "run_id": 999,
@@ -346,7 +346,7 @@ def test_source_archive_sha_failure_stops_before_quote_read():
         capture_forward_with_source_preflight(
             metadata,
             as_of_utc=NOW,
-            fetch_quotes=lambda: order.append("quotes") or [quote()],
+            fetch_quotes=lambda _as_of_utc: order.append("quotes") or [quote()],
             load_archive=lambda _artifact_id: order.append("archive") or raw + b"tampered",
             verify_parent_run=lambda archive, _now: order.append("parent") or {
                 "run_id": archive["run_id"],
@@ -371,7 +371,7 @@ def test_missing_prior_source_stops_before_quote_read():
         capture_forward_with_source_preflight(
             future_metadata,
             as_of_utc=NOW,
-            fetch_quotes=lambda: calls.append("quotes") or [quote()],
+            fetch_quotes=lambda _as_of_utc: calls.append("quotes") or [quote()],
             load_archive=lambda _artifact_id: calls.append("archive") or b"",
             verify_parent_run=lambda *_args: calls.append("parent") or {},
         )
@@ -384,7 +384,7 @@ def test_quote_older_than_verified_source_is_not_backfilled():
     report = capture_forward_with_source_preflight(
         metadata,
         as_of_utc=NOW,
-        fetch_quotes=lambda: [quote("2026-10-13T14:48:53Z")],
+        fetch_quotes=lambda _as_of_utc: [quote("2026-10-13T14:48:53Z")],
         load_archive=lambda _artifact_id: raw,
         verify_parent_run=lambda archive, _now: {
             "run_id": archive["run_id"],
