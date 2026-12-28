@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 import tempfile
+import threading
 import unittest
 
 import serie_a_v2_strikerapi_private_capture as capture
@@ -153,6 +154,60 @@ class StrikerApiRateLimiterTests(unittest.TestCase):
         limiter.wait()
         with self.assertRaisesRegex(ValueError, "moved backwards"):
             limiter.wait()
+
+    def test_sleep_that_does_not_advance_clock_fails_closed(self):
+        now = [0.0]
+        limiter = StrikerApiRateLimiter(monotonic=lambda: now[0], sleep=lambda _: None)
+        limiter.wait()
+        with self.assertRaisesRegex(ValueError, "sleep did not advance"):
+            limiter.wait()
+
+    def test_non_finite_monotonic_value_fails_closed(self):
+        limiter = StrikerApiRateLimiter(monotonic=lambda: float("nan"), sleep=lambda _: None)
+        with self.assertRaisesRegex(ValueError, "finite number"):
+            limiter.wait()
+
+    def test_constructor_rejects_non_positive_or_non_finite_interval(self):
+        for interval in (0, -1, float("inf"), float("nan"), True):
+            with self.subTest(interval=interval):
+                with self.assertRaisesRegex(ValueError, "finite and positive"):
+                    StrikerApiRateLimiter(minimum_interval_seconds=interval)
+
+    def test_wait_serializes_concurrent_calls(self):
+        now = [0.0]
+        clock_lock = threading.Lock()
+        results = []
+        results_lock = threading.Lock()
+        barrier = threading.Barrier(3)
+
+        def monotonic():
+            with clock_lock:
+                return now[0]
+
+        def sleep(seconds):
+            with clock_lock:
+                now[0] += seconds
+
+        limiter = StrikerApiRateLimiter(monotonic=monotonic, sleep=sleep)
+
+        def worker():
+            barrier.wait()
+            started_at = limiter.wait()
+            with results_lock:
+                results.append(started_at)
+
+        threads = [threading.Thread(target=worker) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        barrier.wait()
+        for thread in threads:
+            thread.join(timeout=2.0)
+
+        self.assertTrue(all(not thread.is_alive() for thread in threads))
+        self.assertEqual(len(results), 2)
+        first, second = sorted(results)
+        self.assertGreaterEqual(second - first, 6.1 - 1e-9)
+
 
 
 class PrivateCaptureClientTests(unittest.TestCase):
