@@ -211,3 +211,22 @@ Official contract: [StrikerAPI get_odds OpenAPI](https://mcp.strikerapi.com/open
 ### Completeness follow-up — 2026-12-27
 
 The OpenAPI response schema exposes `game_count` but does not mark it required. For a future-only date batch, absence of that count leaves no independent way to compare the returned page against the number of matches represented by the response. The parser now requires an integer `game_count` equal to `len(games)`; otherwise it rejects the batch before reading any non-target field beyond fixture ID/status. The `next_offset` field remains optional in the schema: if present it must be null, while a non-null value rejects the page. A new offline regression pins the missing-`game_count` denial. No live request, credits, Supabase operation, outcome read, inference, or model change.
+
+## 2026-12-27 — clarify opening-price versus captured_at semantics
+
+A fresh read of the official rendered `get_odds` endpoint page and its current OpenAPI 3.1 operation description resolves an important timing detail:
+
+- `books[].captured_at` is documented as the time **the closing line was captured**.
+- `minutes_before_scheduled_start` is the interval from that closing-line capture to the scheduled kickoff; negative values mean the capture was after scheduled start, and null means no scheduled start.
+- `home_ml_open`, `draw_ml_open`, and `away_ml_open` are returned as numeric fields, but the published response schema does not expose a separate timestamp for those opening values.
+
+Therefore the existing parser's choice to use only the closing 1X2 triple together with `captured_at` is internally time-consistent. Do not relabel `captured_at` as the opening-price capture time, do not attach the closing timestamp to the `*_open` fields, and do not infer an opening capture time from the fact that the fixture is still scheduled. The opening values may be useful for a separate private price-comparison audit, but this response alone does not provide their own point-in-time timestamp.
+
+This is especially important because the original frozen V2 training source uses the unsuffixed Football-Data opening columns (Bet365 → Pinnacle → Avg), whereas this parser deliberately selects the StrikerAPI closing triple. The two are not interchangeable. Keep `market_anchor_available=false` and `source_compatibility_status=UNVERIFIED`; no opening/closing substitution is authorized.
+
+Official documentation checked 2026-12-27:
+- [StrikerAPI get_odds response and field semantics](https://strikerapi.com/docs/get-odds)
+- [StrikerAPI OpenAPI 3.1](https://mcp.strikerapi.com/openapi.json)
+- [Original Football-Data opening/closing columns](https://football-data.co.uk/downloadm.php)
+
+No API request, key use, credit spend, Supabase operation, outcome read, inference, training, model/production artifact change, main update or merge occurred for this clarification.
