@@ -678,7 +678,7 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
 
     def test_utc_calendar_month_buckets_never_prove_provider_credit_period_or_balance(self):
         planned = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
-        result = plan_at_time_rolling_cohort_capture_budget([planned])
+        result = plan_at_time_rolling_cohort_capture_budget([planned], required_target_events=10)
         self.assertEqual(result["status"], "CREDIT_CYCLE_UNVERIFIED")
         self.assertEqual(result["credit_period_basis"], "UTC_CALENDAR_MONTH_ESTIMATE_ONLY")
         self.assertFalse(result["provider_credit_cycle_boundaries_verified"])
