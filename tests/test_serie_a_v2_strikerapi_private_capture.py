@@ -18,9 +18,13 @@ from serie_a_v2_strikerapi_rate_limit import (
     StrikerApiRateLimiter,
 )
 
-# Existing fixture calls use a zero-delay test setting; dedicated tests below
-# exercise the production 6.1-second policy with an injected clock.
-DEFAULT_STRIKERAPI_RATE_LIMITER.minimum_interval_seconds = 0.0
+# Test-only limiter: never mutate the production shared singleton.
+class _NoWaitRateLimiter:
+    def wait(self) -> float:
+        return 0.0
+
+
+TEST_RATE_LIMITER = _NoWaitRateLimiter()
 
 
 UTC = timezone.utc
@@ -155,6 +159,9 @@ class StrikerApiRateLimiterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "moved backwards"):
             limiter.wait()
 
+    def test_default_shared_limiter_keeps_production_interval(self):
+        self.assertEqual(DEFAULT_STRIKERAPI_RATE_LIMITER.minimum_interval_seconds, 6.1)
+
     def test_sleep_that_does_not_advance_clock_fails_closed(self):
         now = [0.0]
         limiter = StrikerApiRateLimiter(monotonic=lambda: now[0], sleep=lambda _: None)
@@ -240,7 +247,7 @@ class PrivateCaptureClientTests(unittest.TestCase):
             private_dir=directory,
             session=FakeSession() if session is None else session,
             clock=self.clock() if clock is None else clock,
-            rate_limiter=DEFAULT_STRIKERAPI_RATE_LIMITER if rate_limiter is None else rate_limiter,
+            rate_limiter=TEST_RATE_LIMITER if rate_limiter is None else rate_limiter,
         )
 
     def test_source_request_at_quote_time_fails_before_network_or_directory_creation(self):

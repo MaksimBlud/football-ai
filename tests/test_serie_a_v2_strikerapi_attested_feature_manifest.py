@@ -8,9 +8,14 @@ import pytest
 
 import serie_a_v2_strikerapi_attested_feature_manifest as attested
 import serie_a_v2_strikerapi_schedule_witness as witness
-from serie_a_v2_strikerapi_rate_limit import DEFAULT_STRIKERAPI_RATE_LIMITER
+# Test-only no-op limiter; never mutate the production shared singleton.
 
-DEFAULT_STRIKERAPI_RATE_LIMITER.minimum_interval_seconds = 0.0
+class _NoWaitRateLimiter:
+    def wait(self) -> float:
+        return 0.0
+
+
+TEST_RATE_LIMITER = _NoWaitRateLimiter()
 
 
 REPOSITORY = "MaksimBlud/football-ai"
@@ -497,6 +502,7 @@ def test_full_attested_path_builds_real_frozen_manifest_from_verified_private_bu
         private_dir=tmp_path / "private",
         session=session,
         clock=lambda: next(clock_values),
+        rate_limiter=TEST_RATE_LIMITER,
     )
     bundle_path = captured["private_capture"]["bundle_path"]
     digests = captured["private_capture"]
@@ -701,6 +707,7 @@ def test_full_witnessed_quote_to_real_frozen_features_reverifies_both_private_bu
         private_dir=tmp_path / "private-source",
         session=source_session,
         clock=lambda: next(source_clock),
+        rate_limiter=TEST_RATE_LIMITER,
     )
     source_bundle_path = source_capture["private_capture"]["bundle_path"]
     source_digests = source_capture["private_capture"]

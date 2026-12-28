@@ -19,9 +19,14 @@ from serie_a_v2_strikerapi_at_time_quote_capture import (
     validate_strikerapi_at_time_market_quote,
     verify_private_at_time_quote_bundle,
 )
-from serie_a_v2_strikerapi_rate_limit import DEFAULT_STRIKERAPI_RATE_LIMITER
+# Test-only no-op limiter; never mutate the production shared singleton.
 
-DEFAULT_STRIKERAPI_RATE_LIMITER.minimum_interval_seconds = 0.0
+class _NoWaitRateLimiter:
+    def wait(self) -> float:
+        return 0.0
+
+
+TEST_RATE_LIMITER = _NoWaitRateLimiter()
 from serie_a_v2_strikerapi_credit_plan import bind_at_time_quote_fixture_identity
 
 
@@ -542,7 +547,7 @@ class PrivateAtTimeCaptureTests(unittest.TestCase):
             private_dir=self.private_dir,
             session=session,
             clock=self.clock() if clock is None else clock,
-            rate_limiter=DEFAULT_STRIKERAPI_RATE_LIMITER if rate_limiter is None else rate_limiter,
+            rate_limiter=TEST_RATE_LIMITER if rate_limiter is None else rate_limiter,
         ), session
 
     def test_rate_limiter_runs_before_quote_http_request(self):
