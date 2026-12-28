@@ -1055,3 +1055,12 @@ def test_frozen_v2_shadow_workflow_checks_committed_pickle_changes_against_main(
     assert "git rev-parse --verify 'origin/main^{commit}'" in text
     assert "git diff --name-only origin/main...HEAD -- '*.pkl'" in text
     assert "git diff --exit-code -- '*.pkl'" not in text
+
+
+def test_original_forward_source_preflight_stacked_base_runs_pr_validation():
+    """The source-before-quote PR is based on the root-hold branch, not main."""
+    workflow = _workflow(".github/workflows/serie-a-frozen-v2-shadow-tests.yml")
+    assert "\\n  pull_request:\\n" in workflow
+    pull_request = workflow.split("\\n  pull_request:\\n", 1)[1].split("\\npermissions:\\n", 1)[0]
+    branch_lines = re.findall(r"(?m)^      - ([^\\n]+)$", pull_request)
+    assert "research/v2-root-hold-restack-main-20261206-run11" in branch_lines
