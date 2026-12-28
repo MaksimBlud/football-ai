@@ -1,3 +1,51 @@
+# 2026-12-28 17:56 UTC — fresh V2 runtime, strict pre-match odds and PR-chain recheck
+
+This update is on the existing documentation branch for PR #1225 only. Current main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; no main write or merge.
+
+## Fresh main runtime
+
+- Current-Form Source Capture [run #52319717146](https://github.com/MaksimBlud/football-ai/actions/runs/52319717146), completed 2026-12-28 14:54 UTC: 19 tests PASS; feature-input gate 160 canonical completed prior-day fixtures; 10 old-season CSVs plus one current-season CSV; candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 0 paid calls and 0 Supabase writes. Artifact #18061200957, ZIP SHA-256 `09b3931c30d4cf41cd6bed5c95ff2bbeb0ddce5fc8f0cd5a51a7d386f9e75587`.
+- Current-Form Forward [run #52319881111](https://github.com/MaksimBlud/football-ai/actions/runs/52319881111), completed 14:55 UTC: 53 tests PASS; authenticated parent source run/artifact and SHA; source age 52 seconds; 3,960 historical match rows and 160 current-season lagged rows. `quotes_seen=0`, `v2_current_form_shadow_captured=0`, target outcomes not read/scored, evaluation gate closed, 0 paid calls and 0 writes. Artifact #18061220832, ZIP SHA-256 `89d6651449cb6689c9cd788bbc0b0c21593b0013e85d8c6f585b2bfc8577d8ae`.
+- Free Real-Quote Diagnostic [run #52336548919](https://github.com/MaksimBlud/football-ai/actions/runs/52336548919), completed 16:26 UTC: 53 tests PASS; 10 public HTTP requests; `diagnostic_scored=0`; `quotes_with_source_observed_after_quote=0`; mode `RESEARCH_ONLY_UNVERIFIED_PROVENANCE_NO_BET`; 0 paid-provider requests and 0 Supabase writes. Artifact #18066717804, ZIP SHA-256 `83cf859502933c88926f3b362a2fc6c24082c0c9251dd026d653ec24837b984`.
+- Latest Original Forward schedule run remains [#52128571598](https://github.com/MaksimBlud/football-ai/actions/runs/52128571598), completed 2026-12-27 15:15 UTC: 71 tests PASS, verified 10 historical CSVs / 3,800 matches and source SHA, but `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, 0 paid calls and 0 Supabase writes. No newer Original Forward run exists in the current-main scheduled-run listing.
+
+## Strict pre-kickoff Supabase read
+
+Read-only query of `public.odds_snapshots`, filtering strictly `snapshot_time_utc < commence_time_utc`, and selecting only odds timestamps, event IDs and league metadata:
+
+- All leagues: 3,915 strict pre-kickoff rows across 327 events.
+- Serie A: 620 strict pre-kickoff rows across 63 events; latest snapshot 2026-10-13 14:48:53 UTC.
+- Every league: 0 strict pre-kickoff rows in the last seven days and 0 rows for future fixtures.
+- Do not use the earlier 625 Serie A figure as a strict-pre-kickoff count; the fresh exact predicate returns 620.
+- No scores, results or settlement columns/tables were queried; no Supabase write/DDL occurred.
+
+## Source-capture safety and rights
+
+Current-main `serie_a_v2_current_form_source_capture.py` remains blob `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4`. It parses the complete current-season CSV before filtering and writes the unfiltered response bytes into the artifact. The 2026-12-28 source artifact therefore is not accepted as proof that same-day/future result-bearing rows were never parsed or retained. Do not use it to open the prospective evaluation gate or for model-quality claims.
+
+Sanitizing implementation remains in Draft [#1222](https://github.com/MaksimBlud/football-ai/pull/1222), HEAD `521a2ee14100f4272a78adb9f5eae4f9f65a8012`, with 365 + 53 exact-head tests passing. It is stacked on #1221/#1220 and is not merged. Its date-first parser filters before parsing the result-bearing fields and writes only the validated prior-day rows; the old public artifact remains unusable for the protected evaluation cohort.
+
+Official Football-Data fair-use page was rechecked 2026-12-28: free CSV use is for personal betting/academic research, manual download or at most light automation twice weekly; automated AI-training projects are excluded. The daily main source-capture workflow remains a rights blocker. Keep the existing default-deny root PR; do not change cron or schedules. Source: https://football-data.co.uk/contact.php.
+
+StrikerAPI official docs rechecked 2026-12-28: `get_line_at_time` is 5 credits; free accounts receive 500 credits/month; the strict pregame cut is `minutes_before_scheduled_start > 0`; no revision history is retained for ordinary stat corrections. Its usage-rights page allows internal storage/research/training on every plan but prohibits redistributing raw/bulk data or odds as a feed/file/dataset. No StrikerAPI request or credit was used. Sources: https://strikerapi.com/docs/get-line-at-time, https://strikerapi.com/docs/timing-and-rights, https://strikerapi.com/docs/usage-rights.
+
+## Open PRs and exact-head status
+
+- [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains the broad default-deny root PR on main, non-Draft, HEAD `8473282a7d35c2058c526e2fce02b54a19c39ffe`, with 8/8 exact-head checks SUCCESS. It covers the four active original-V2 source/forward entrypoints plus recovery and frozen-shadow workflows, and preserves their schedules while gating live I/O/artifact steps. HUMAN-MERGE only.
+- [#1130](https://github.com/MaksimBlud/football-ai/pull/1130) overlaps the same four entrypoints; prior patch comparison established #1119 is broader. Do not merge both as independent roots.
+- [#1304](https://github.com/MaksimBlud/football-ai/pull/1304) is Draft, HEAD `858ad9240681164f804482b1c9adb431a16e71d4`, stacked on #1119. It enforces full source archive/parent verification before the first quote read.
+- [#1305](https://github.com/MaksimBlud/football-ai/pull/1305) is Draft, HEAD `5227290260d8470ab6f7fbeec2a7491c2edf9574`, now correctly based on #1304 at SHA `858ad9240681164f804482b1c9adb431a16e71d4`. Its exact-head push suite passed 130 tests, but the 8/8 PR validation checks completed at 14:01 UTC before the 16:57 UTC base retarget. No fresh validation after the retarget is evidenced; do not represent the old 8/8 set as post-retarget validation.
+- #1290 (same-day feature parity), #1291 (outcome-blind get_odds parser), #1294 (durable candidate/19-feature contract), and #1295 (original market fallback order) have successful exact-head checks. #1299–#1303 also have successful exact-head checks but remain a stacked manual-only StrikerAPI chain; no live provider call was made.
+- PR #1225 itself is still open; this continuity update is documentation-only. Its previous 7/7 validation applies to the prior HEAD and must be rechecked after this commit.
+
+## Frozen candidate and scientific gate
+
+Original candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 3,799 training rows through 2026-06-30, exactly 19 ordered features, 20x2 original weights, `active_lambda=0`, `shadow_lambda=1`; historical stability gate FAILED. No weights, feature order, medians, thresholds, scaler, lambdas or candidate bytes changed. The prospective evaluation gate remains 0/30 admissible completed forecasts. No Brier/LogLoss comparison exists and no superiority claim is justified.
+
+No merge/main change, production `.pkl` change, Supabase write/DDL, paid The Odds API request, StrikerAPI request/credit spend, protected target-outcome read, model refit, bet, promotion, cron/schedule change or other-agent setting change occurred in this update.
+
+---
+
 ## 2026-12-28 11:59 UTC — source-preflight clock consistency and fresh provider/schema audit
 
 - Fresh `main` remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; this checkpoint is on the existing documentation PR #1225 branch only.
