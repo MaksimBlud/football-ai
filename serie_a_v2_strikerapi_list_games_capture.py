@@ -352,7 +352,11 @@ def verify_private_list_games_schedule_bundle(bundle_path: str | Path) -> dict[s
         raise ListGamesCaptureError("private schedule request bytes differ from the frozen canonical request")
     source_fixture = manifest.get("source_target_fixture")
     scheduled_fixture = manifest.get("scheduled_target_fixture")
-    if not isinstance(source_fixture, dict) or not isinstance(scheduled_fixture, dict):
+    if (
+        not isinstance(source_fixture, dict)
+        or set(source_fixture) != {"game_id", "home_team_id", "away_team_id", "kickoff_utc"}
+        or not isinstance(scheduled_fixture, dict)
+    ):
         raise ListGamesCaptureError("private schedule target fixture binding is malformed")
     target_game_id = source_fixture.get("game_id")
     if not isinstance(target_game_id, str) or not target_game_id.strip():
@@ -455,6 +459,10 @@ def capture_strikerapi_list_games_schedule(
     source_witness_time = _utc(source_witness["created_at_utc"], "source witness server time")
     quote_time = context["quote_time"]
     kickoff = context["kickoff"]
+    try:
+        private_root = source_capture._safe_private_directory(context["private_root"])
+    except Exception as exc:
+        raise ListGamesCaptureError("private schedule directory failed its owner-only preflight") from exc
 
     try:
         rate_limiter.wait()
@@ -523,7 +531,6 @@ def capture_strikerapi_list_games_schedule(
         if dict(digests_after) != context["source_digests"] or witness_after != source_witness:
             raise ListGamesCaptureError("source bundle or server witness changed during list_games capture")
 
-        private_root = source_capture._safe_private_directory(context["private_root"])
         stamp = request_started.strftime("%Y%m%dT%H%M%S%fZ")
         request_sha = _sha256(request_body)
         bundle_name = f"strikerapi-list-games-{stamp}-{request_sha[:12]}"
