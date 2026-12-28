@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+from tempfile import TemporaryDirectory
 from io import BytesIO
 import json
 import os
@@ -20,7 +21,7 @@ import pandas as pd
 import requests
 
 from serie_a_v2_frozen_shadow_preview import (
-    fetch_saved_upcoming_serie_a_quotes, parse_utc,
+    FROZEN_SHA, fetch_saved_upcoming_serie_a_quotes, parse_utc,
 )
 from serie_a_v2_live_diagnostic_report import make_report
 from serie_a_v2_prequote_source_archive_gate import (
@@ -34,7 +35,39 @@ GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
 SCHEMA_VERSION = "SERIE_A_ORIGINAL_V2_FORWARD_SOURCE_BEFORE_QUOTE_V1"
 
 
+
+
+LIVE_ACCESS_FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
+PROVIDER_RIGHTS_FLAG = "MARKET_ANCHOR_V2_PROVIDER_RIGHTS_CLEARED"
+PRIVATE_STORAGE_FLAG = "MARKET_ANCHOR_V2_PRIVATE_STORAGE_CLEARED"
+
+
+def require_v2_forward_access() -> dict:
+    """Require explicit manual clearance before any external V2 source/quote I/O."""
+    required = (
+        LIVE_ACCESS_FLAG,
+        PROVIDER_RIGHTS_FLAG,
+        PRIVATE_STORAGE_FLAG,
+    )
+    missing = [
+        name for name in required
+        if os.environ.get(name, "false").strip().casefold() != "true"
+    ]
+    if missing:
+        raise PermissionError(
+            "original V2 forward access is held; explicit owner clearance is "
+            "required for: " + ", ".join(missing)
+        )
+    return {
+        "status": "EXPLICIT_MANUAL_CLEARANCE_PRESENT",
+        "live_access_allowed": True,
+        "provider_rights_cleared": True,
+        "private_storage_cleared": True,
+    }
+
+
 def _github_json(url: str, *, token: str, get=requests.get) -> dict:
+    require_v2_forward_access()
     if not token:
         raise ValueError("GitHub Actions read token missing")
     if not url.startswith(GITHUB_API + "/"):
@@ -52,6 +85,7 @@ def _github_json(url: str, *, token: str, get=requests.get) -> dict:
 
 
 def discover_archives(*, token: str, get=requests.get) -> list[dict]:
+    require_v2_forward_access()
     """Bound pagination and accept only main-branch, correct-name artifacts."""
     out = []
     seen_ids = set()
@@ -97,6 +131,7 @@ def discover_archives(*, token: str, get=requests.get) -> list[dict]:
 
 def verify_source_run(archive: dict, *, quote_time: datetime,
                       token: str, get=requests.get) -> dict:
+    require_v2_forward_access()
     """Authenticate artifact parent as our exact successful public CSV collector.
 
     The artifact name+main branch alone are NOT evidence that its bytes came
@@ -128,6 +163,7 @@ def verify_source_run(archive: dict, *, quote_time: datetime,
 
 
 def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
+    require_v2_forward_access()
     if not isinstance(artifact_id, int) or artifact_id <= 0:
         raise ValueError("invalid artifact id")
     url = f"{GITHUB_API}/actions/artifacts/{artifact_id}/zip"
@@ -144,6 +180,154 @@ def get_archive(artifact_id: int, *, token: str, get=requests.get) -> bytes:
         raise ValueError("missing or oversized source archive")
     return raw
 
+
+
+
+def capture_forward_with_source_preflight(
+    archive_metadata: list[dict],
+    *,
+    as_of_utc: datetime,
+    fetch_quotes,
+    load_archive,
+    verify_parent_run,
+    write_archives_to: Path | None = None,
+) -> dict:
+    """Verify one exact source archive completely before the first quote read.
+
+    The newest source archive is selected without fallback. Its successful
+    parent run, artifact SHA, all ten frozen CSVs, historical cutoff and frozen
+    candidate identity are checked before fetch_quotes is invoked. If any
+    source check fails, the quote callback is never called.
+    """
+    require_v2_forward_access()
+    if (
+        not isinstance(as_of_utc, datetime)
+        or as_of_utc.tzinfo is None
+        or as_of_utc.utcoffset() is None
+    ):
+        raise ValueError("source preflight clock must include a real UTC offset")
+    if not isinstance(archive_metadata, list):
+        raise ValueError("source archive metadata must be a list")
+    if not callable(fetch_quotes) or not callable(load_archive) or not callable(verify_parent_run):
+        raise ValueError("source preflight callbacks must be callable")
+
+    now = as_of_utc.astimezone(timezone.utc)
+    candidates = []
+    for archive in archive_metadata:
+        if not isinstance(archive, dict):
+            raise ValueError("malformed source archive metadata")
+        created_at = archive.get("created_at")
+        if (
+            not isinstance(created_at, datetime)
+            or created_at.tzinfo is None
+            or created_at.utcoffset() is None
+        ):
+            raise ValueError("source archive metadata requires timezone-aware created_at")
+        if created_at.astimezone(timezone.utc) < now:
+            candidates.append(archive)
+    if not candidates:
+        raise RuntimeError("no original V2 source archive before quote read")
+
+    # Do not silently fall back to an older archive if the newest archive or
+    # its parent cannot be authenticated.
+    chosen = max(
+        candidates,
+        key=lambda item: (
+            item["created_at"].astimezone(timezone.utc),
+            item.get("artifact_id", 0),
+        ),
+    )
+    parent = verify_parent_run(chosen, now)
+    if (
+        not isinstance(parent, dict)
+        or parent.get("run_id") != chosen.get("run_id")
+        or parent.get("run_head_sha") != chosen.get("head_sha")
+        or parent.get("workflow_path") != SOURCE_WORKFLOW_PATH
+        or not parent.get("run_completed_at_utc")
+    ):
+        raise ValueError("source parent workflow identity mismatch before quote read")
+    parent_completed = parse_utc(parent["run_completed_at_utc"])
+    source_created = chosen["created_at"].astimezone(timezone.utc)
+    if not source_created <= parent_completed < now:
+        raise ValueError("source parent completion and artifact creation clocks conflict")
+
+    artifact_id = chosen.get("artifact_id")
+    if type(artifact_id) is not int or artifact_id <= 0:
+        raise ValueError("source archive artifact id is invalid")
+    digest = chosen.get("sha256")
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise ValueError("source archive SHA256 is invalid")
+
+    raw = load_archive(artifact_id)
+    if not isinstance(raw, bytes) or not raw or len(raw) > MAX_ZIP_BYTES:
+        raise ValueError("source archive loader returned empty or oversized bytes")
+    with TemporaryDirectory() as temporary_directory:
+        archive_path = Path(temporary_directory) / "original-v2-source.zip"
+        archive_path.write_bytes(raw)
+        proof = verify_archive(
+            archive_path,
+            [],
+            as_of_utc=now,
+            github_artifact_sha256=digest,
+            github_artifact_created_at_utc=source_created.isoformat(),
+        )
+    if (
+        not isinstance(proof, dict)
+        or proof.get("github_digest_matched") is not True
+        or proof.get("archived_csv_count") != 10
+        or type(proof.get("historical_match_rows")) is not int
+        or proof.get("historical_match_rows", 0) <= 0
+        or proof.get("original_candidate_sha256") != FROZEN_SHA
+        or proof.get("quotes_checked") != 0
+        or proof.get("eligible_for_frozen_prospective_cohort") is not False
+        or proof.get("no_bet") is not True
+    ):
+        raise ValueError("original V2 source archive preflight is incomplete")
+
+    verified_archive = {
+        **chosen,
+        "verified_parent_completed_at_utc": parent_completed.isoformat(),
+    }
+
+    # This is deliberately the first invocation of the saved-quote reader.
+    quotes = fetch_quotes()
+    if not isinstance(quotes, list):
+        raise ValueError("saved quote reader must return a list")
+
+    def load_verified_archive(requested_id: int) -> bytes:
+        if requested_id != artifact_id:
+            raise ValueError("requested source archive was not preflight-verified")
+        return raw
+
+    def verify_parent_for_quote(archive: dict, quote_time: datetime) -> dict:
+        if archive.get("artifact_id") != artifact_id:
+            raise ValueError("requested source parent was not preflight-verified")
+        if not parent_completed < quote_time:
+            raise ValueError("source workflow finished after quote")
+        return parent
+
+    report = prepare_forward_capture(
+        quotes,
+        [verified_archive],
+        as_of_utc=now,
+        load_archive=load_verified_archive,
+        verify_parent_run=verify_parent_for_quote,
+        write_archives_to=write_archives_to,
+    )
+    report["source_preflight"] = {
+        "verified": True,
+        "source_artifact_id": artifact_id,
+        "source_artifact_sha256": digest,
+        "source_artifact_created_at_utc": source_created.isoformat(),
+        "source_parent_run_id": parent["run_id"],
+        "source_parent_run_sha": parent["run_head_sha"],
+        "source_parent_run_completed_at_utc": parent_completed.isoformat(),
+        "quote_reader_invoked_after_source_preflight": True,
+        "quotes_read": len(quotes),
+        "target_outcomes_read": False,
+        "no_bet": True,
+    }
+    return report
 
 def prepare_forward_capture(
     quotes: list[dict], archive_metadata: list[dict], *,
@@ -265,7 +449,9 @@ def prepare_forward_capture(
     }
 
 
+
 def main() -> None:
+    require_v2_forward_access()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--sources-output-dir", type=Path, required=True)
@@ -273,19 +459,38 @@ def main() -> None:
     if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
         raise RuntimeError("wrong GitHub repository scope")
     token = os.environ.get("GITHUB_TOKEN", "")
-    from database import supabase
     now = datetime.now(timezone.utc)
-    quotes = fetch_saved_upcoming_serie_a_quotes(supabase, now=now)
+
+    # Authenticate and download the latest source archive before constructing
+    # the quote-reader callback. The callback is invoked only after the full
+    # source ZIP and its successful parent run have passed the preflight.
     archives = discover_archives(token=token)
-    report = prepare_forward_capture(
-        quotes, archives, as_of_utc=datetime.now(timezone.utc),
+
+    def fetch_quotes_after_source_preflight():
+        from database import supabase
+        return fetch_saved_upcoming_serie_a_quotes(
+            supabase,
+            now=datetime.now(timezone.utc),
+        )
+
+    report = capture_forward_with_source_preflight(
+        archives,
+        as_of_utc=now,
+        fetch_quotes=fetch_quotes_after_source_preflight,
         load_archive=lambda artifact_id: get_archive(artifact_id, token=token),
-        verify_parent_run=lambda a, qt: verify_source_run(a, quote_time=qt, token=token),
+        verify_parent_run=lambda archive, before_time: verify_source_run(
+            archive,
+            quote_time=before_time,
+            token=token,
+        ),
         write_archives_to=args.sources_output_dir,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True)+"\n", encoding="utf-8")
-    print(json.dumps({k: report[k] for k in (
+    args.output.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    print(json.dumps({key: report[key] for key in (
         "mode", "quotes_seen", "future_quotes_checked",
         "v2_diagnostic_previews_captured", "blocked_no_prior_source",
         "eligible_for_frozen_prospective_cohort", "paid_provider_calls",
