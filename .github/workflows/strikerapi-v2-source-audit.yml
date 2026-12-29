@@ -6,6 +6,8 @@ on:
       - research/v2-strikerapi-serie-a-source-audit-20261209-run11
     paths:
       - "research/source_rights/strikerapi_v2_candidate.json"
+      - "research/source_rights/evidence/strikerapi_usage_rights_timing_20261229.md"
+
       - "research/STRIKERAPI_V2_SOURCE_AUDIT_20261209.md"
       - "tests/test_v2_strikerapi_source_audit.py"
       - ".github/workflows/strikerapi-v2-source-audit.yml"
