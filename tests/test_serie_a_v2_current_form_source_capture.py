@@ -41,15 +41,20 @@ def event_rows(n=30):
 
 
 class FakeQuery:
-    def __init__(self, rows):
+    def __init__(self, rows, *, reported_count=None):
         self.rows = rows
+        self.reported_count = len(rows) if reported_count is None else reported_count
         self.selected = None
+        self.select_kwargs = {}
+        self.orders = []
+        self.range_args = None
 
     def table(self, _name):
         return self
 
-    def select(self, columns):
+    def select(self, columns, **kwargs):
         self.selected = columns
+        self.select_kwargs = kwargs
         return self
 
     def eq(self, *_args):
@@ -58,14 +63,22 @@ class FakeQuery:
     def gte(self, *_args):
         return self
 
+    def lte(self, *_args):
+        return self
+
     def lt(self, *_args):
         return self
 
-    def range(self, *_args):
+    def order(self, column):
+        self.orders.append(column)
+        return self
+
+    def range(self, start, end):
+        self.range_args = (start, end)
         return self
 
     def execute(self):
-        return SimpleNamespace(data=self.rows)
+        return SimpleNamespace(data=self.rows, count=self.reported_count)
 
 
 def current_csv(n=30, *, same_day=False, future_unplayed=False, future_completed=False):
@@ -108,6 +121,9 @@ def test_live_feature_gate_query_selects_only_fixture_metadata_not_scores():
         FakeQuery(event_rows(30)), now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
     ) == 30
     assert client.selected == "match_date,home_team,away_team"
+    assert client.select_kwargs == {"count": "exact"}
+    assert client.orders == ["match_date", "home_team", "away_team"]
+    assert client.range_args == (0, 999)
 
 
 def test_current_csv_uses_only_completed_rows_strictly_before_capture_day():
@@ -457,3 +473,52 @@ def test_source_capture_rejects_same_count_different_fixture_set_before_history_
         )
 
     assert not (tmp_path / "not-created-before-parity").exists()
+
+
+def test_metadata_gate_rejects_timestamp_suffixed_and_datetime_dates():
+    for value in ("2026-10-01T00:00:00Z", "2026-10-01-extra", datetime(2026, 10, 1)):
+        with pytest.raises(ValueError, match="date-only|canonical"):
+            completed_primary_event_identities(
+                [{"match_date": value, "home_team": "Juventus", "away_team": "Napoli"}],
+                before_date=date(2026, 10, 18),
+            )
+
+
+def test_metadata_gate_rejects_reversed_fixture_and_same_day_team_collision():
+    reversed_rows = [
+        {"match_date": "2026-10-01", "home_team": "Juventus", "away_team": "Napoli"},
+        {"match_date": "2026-10-01", "home_team": "Napoli", "away_team": "Juventus"},
+    ]
+    with pytest.raises(ValueError, match="reversed duplicate"):
+        completed_primary_event_identities(reversed_rows, before_date=date(2026, 10, 18))
+
+    same_day_rows = [
+        {"match_date": "2026-10-01", "home_team": "Juventus", "away_team": "Napoli"},
+        {"match_date": "2026-10-01", "home_team": "Juventus", "away_team": "Milan"},
+    ]
+    with pytest.raises(ValueError, match="multiple fixtures"):
+        completed_primary_event_identities(same_day_rows, before_date=date(2026, 10, 18))
+
+
+def test_metadata_gate_rejects_incomplete_single_response_and_over_limit_count():
+    rows = event_rows(30)
+    incomplete = FakeQuery(rows, reported_count=31)
+    with pytest.raises(ValueError, match="incomplete or oversized"):
+        read_completed_primary_event_identity_set(
+            incomplete, now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+    oversized = FakeQuery(rows, reported_count=1001)
+    with pytest.raises(ValueError, match="exceeded the frozen single-response"):
+        read_completed_primary_event_identity_set(
+            oversized, now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
+
+def test_current_season_source_identity_rejects_same_day_team_collision():
+    raw = current_csv(n=30)
+    raw += b"01/09/2026,Home 0,Another Away,1,0,H,4,3,1,0,0,0\\n"
+    frame, _, _ = validate_current_season_csv(
+        raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+    )
+    with pytest.raises(ValueError, match="multiple fixtures"):
+        current_season_event_identities(frame)
