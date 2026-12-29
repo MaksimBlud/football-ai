@@ -1,0 +1,53 @@
+name: MARKET_ANCHOR V2 StrikerAPI Card Semantics Audit
+
+on:
+  push:
+    branches:
+      - research/v2-strikerapi-card-semantics-audit-20261229-run11
+    paths:
+      - "serie_a_v2_strikerapi_card_semantics_audit.py"
+      - "tests/test_serie_a_v2_strikerapi_card_semantics_audit.py"
+      - ".github/workflows/serie-a-v2-strikerapi-card-semantics-audit.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "serie_a_v2_strikerapi_card_semantics_audit.py"
+      - "tests/test_serie_a_v2_strikerapi_card_semantics_audit.py"
+      - ".github/workflows/serie-a-v2-strikerapi-card-semantics-audit.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v2-card-semantics-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  exact-head-card-audit:
+    runs-on: ubuntu-latest
+    env:
+      EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      BASE_REF: ${{ github.event.pull_request.base.ref || 'main' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Verify exact source HEAD
+        run: |
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$EXPECTED_HEAD"
+          echo "PASS: exact source HEAD $actual"
+      - name: Compile and run offline card audit regressions
+        run: |
+          python -m py_compile serie_a_v2_strikerapi_card_semantics_audit.py
+          python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_card_semantics_audit.py" -v
+      - name: Guard production model artifacts
+        run: |
+          git fetch origin "$BASE_REF"
+          changed="$(git diff --name-only "origin/$BASE_REF...HEAD" -- '*.pkl')"
+          test -z "$changed"
+          echo "PASS: no production .pkl changes"
