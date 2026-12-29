@@ -1,5 +1,6 @@
 from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
+from pathlib import Path
 import hashlib
 import json
 import zipfile
@@ -462,3 +463,17 @@ def test_unverified_parent_cannot_admit_quote():
     assert report["v2_current_form_shadow_captured"] == 0
     assert report["blocked"]["SOURCE_PARENT_UNVERIFIED"] == 1
     assert report["rows"][0]["status"] == "SOURCE_PARENT_UNVERIFIED"
+
+
+def test_forward_reader_pins_exact_source_script_and_workflow_blobs():
+    repo_root = Path(__file__).resolve().parents[1]
+
+    def git_blob_sha1(path):
+        raw = path.read_bytes()
+        header = f"blob {len(raw)}\\0".encode("ascii")
+        return hashlib.sha1(header + raw).hexdigest()
+
+    source_script = repo_root / SOURCE_CAPTURE_SCRIPT_PATH
+    source_workflow = repo_root / SOURCE_WORKFLOW_PATH
+    assert git_blob_sha1(source_script) == EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1
+    assert git_blob_sha1(source_workflow) == EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1
