@@ -516,7 +516,7 @@ def test_metadata_gate_rejects_incomplete_single_response_and_over_limit_count()
 
 def test_current_season_source_identity_rejects_same_day_team_collision():
     raw = current_csv(n=30)
-    raw += b"01/09/2026,Home 0,Another Away,1,0,H,4,3,1,0,0,0\\n"
+    raw += b"01/08/2026,Home 0,Another Away,1,0,H,4,3,1,0,0,0\n"
     frame, _, _ = validate_current_season_csv(
         raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
     )
