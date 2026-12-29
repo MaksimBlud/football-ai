@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/v2-strikerapi-runtime-rights-gate-on-1302-20261229-run11
+      - research/v2-strikerapi-pit-evidence-flags-tests-on-1313-20261229-run11
     paths:
       - "serie_a_v2_strikerapi_rights_gate.py"
       - "serie_a_v2_strikerapi_private_capture.py"
@@ -20,6 +21,7 @@ on:
   pull_request:
     branches:
       - research/v2-list-games-private-schedule-capture-20261228-run11
+      - research/v2-strikerapi-runtime-rights-gate-on-1302-20261229-run11
     paths:
       - "serie_a_v2_strikerapi_rights_gate.py"
       - "serie_a_v2_strikerapi_private_capture.py"
