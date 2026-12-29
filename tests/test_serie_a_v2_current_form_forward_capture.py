@@ -6,15 +6,22 @@ import zipfile
 
 import pytest
 
+import serie_a_v2_current_form_forward_capture as forward_module
+
 from serie_a_v2_current_form_forward_capture import (
     ARTIFACT_NAME,
     MANIFEST_FILENAME,
     SOURCE_WORKFLOW_PATH,
     prepare_forward_capture,
     verify_latest_source_archive,
+    verify_source_run,
+    SOURCE_CAPTURE_SCRIPT_PATH,
+    EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1,
+    EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1,
 )
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL, REQUIRED_COLUMNS,
+    validate_current_season_csv,
 )
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes
@@ -75,18 +82,33 @@ def make_archive():
             "source_observed_at_utc": "2026-10-18T06:10:00+00:00",
             "completed_source_rows": 1,
         })
-    current = make_current_csv()
+    source_response = make_current_csv() + (
+        b"20/10/2026,Future Home,Future Away,1,0,FUTURE_OUTCOME_SENTINEL,4,2,1,0,0,0\n"
+    )
+    current_frame, source_excluded_rows, source_total_rows = validate_current_season_csv(
+        source_response, captured_at=datetime.fromisoformat(SOURCE_OBSERVED)
+    )
+    current = current_frame.to_csv(index=False, lineterminator="\\n").encode("utf-8")
+    source_response_sha256 = hashlib.sha256(source_response).hexdigest()
+    archived_current_sha256 = hashlib.sha256(current).hexdigest()
     files[CURRENT_FILENAME] = current
     source_files.append({
         "season_code": CURRENT_CODE,
         "season": CURRENT_SEASON,
         "source_url": CURRENT_URL,
         "archived_source_name": CURRENT_FILENAME,
-        "csv_sha256": hashlib.sha256(current).hexdigest(),
+        "csv_sha256": archived_current_sha256,
+        "source_response_sha256": source_response_sha256,
+        "source_response_bytes": len(source_response),
+        "raw_source_response_archived": False,
+        "same_day_or_future_result_fields_archived": False,
+        "archived_rows": len(current_frame),
         "source_observed_at_utc": SOURCE_OBSERVED,
-        "completed_source_rows": 30,
-        "total_source_rows": 30,
-        "excluded_incomplete_or_same_day_rows": 0,
+        "completed_source_rows": len(current_frame),
+        "total_source_rows": source_total_rows,
+        "excluded_incomplete_same_day_or_future_rows": source_excluded_rows,
+        "parser_mode": "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE",
+        "same_day_or_future_row_tails_tokenized": False,
     })
     manifest = {
         "schema_version": "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V1",
@@ -104,11 +126,19 @@ def make_archive():
         "current_season_code": CURRENT_CODE,
         "current_season": CURRENT_SEASON,
         "current_season_source_url": CURRENT_URL,
-        "current_season_source_sha256": hashlib.sha256(current).hexdigest(),
+        "current_season_source_sha256": source_response_sha256,
+        "current_season_source_response_bytes": len(source_response),
+        "current_season_raw_source_response_archived": False,
+        "current_season_same_day_or_future_result_fields_archived": False,
+        "current_season_archive_policy": "COMPLETED_PRIOR_DAY_ROWS_ONLY",
+        "current_season_archived_csv_sha256": archived_current_sha256,
+        "current_season_archived_csv_rows": len(current_frame),
+        "current_season_parser_mode": "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE",
+        "same_day_or_future_result_fields_tokenized": False,
         "current_season_source_observed_at_utc": SOURCE_OBSERVED,
-        "current_season_completed_prior_day_rows": 30,
-        "current_season_total_csv_rows": 30,
-        "current_season_excluded_incomplete_or_same_day_rows": 0,
+        "current_season_completed_prior_day_rows": len(current_frame),
+        "current_season_total_csv_rows": source_total_rows,
+        "current_season_excluded_incomplete_same_day_or_future_rows": source_excluded_rows,
         "feature_source_gate": {
             "type": "CURRENT_FORM_FEATURE_INPUT_ONLY",
             "primary_league": "SERIE_A",
@@ -124,6 +154,8 @@ def make_archive():
             "use_current_season_matches_only_as_lagged_features": True,
             "same_calendar_day_matches_excluded": True,
             "future_or_unplayed_fixtures_used": False,
+            "same_day_or_future_result_fields_tokenized": False,
+            "same_day_or_future_result_fields_archived": False,
             "model_weights_or_feature_definitions_changed": False,
             "model_refit": False,
             "model_selection": False,
@@ -148,7 +180,7 @@ def make_archive():
         "target_outcomes_scored": False,
         "model_refit_or_promotion": False,
     }
-    files[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\n").encode()
+    files[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\\n").encode()
     bio = BytesIO()
     with zipfile.ZipFile(bio, "w", zipfile.ZIP_DEFLATED) as z:
         for name, body in files.items():
@@ -174,6 +206,119 @@ def valid_parent(archive, *, quote_time):
         "run_created_at_utc": PARENT_CREATED,
         "run_completed_at_utc": PARENT_COMPLETED,
     }
+
+
+
+def test_current_form_archive_keeps_raw_digest_but_excludes_future_result_tail():
+    raw, _archives = make_archive()
+    with zipfile.ZipFile(BytesIO(raw), "r") as archive:
+        current_csv = archive.read(CURRENT_FILENAME)
+        manifest = json.loads(archive.read(MANIFEST_FILENAME))
+    current_item = manifest["source_files"][-1]
+    assert b"FUTURE_OUTCOME_SENTINEL" not in current_csv
+    assert hashlib.sha256(current_csv).hexdigest() == manifest["current_season_archived_csv_sha256"]
+    assert current_item["csv_sha256"] == manifest["current_season_archived_csv_sha256"]
+    assert current_item["source_response_sha256"] == manifest["current_season_source_sha256"]
+    assert current_item["source_response_bytes"] == manifest["current_season_source_response_bytes"]
+    assert current_item["raw_source_response_archived"] is False
+    assert current_item["same_day_or_future_result_fields_archived"] is False
+    assert manifest["current_season_raw_source_response_archived"] is False
+    assert manifest["current_season_same_day_or_future_result_fields_archived"] is False
+    assert manifest["current_season_archive_policy"] == "COMPLETED_PRIOR_DAY_ROWS_ONLY"
+    assert manifest["current_season_total_csv_rows"] == 31
+    assert manifest["current_season_excluded_incomplete_same_day_or_future_rows"] == 1
+    assert manifest["current_season_archived_csv_rows"] == 30
+
+
+def test_current_form_forward_rejects_reintroduced_future_row_after_recomputed_hashes():
+    raw, archives = make_archive()
+    with zipfile.ZipFile(BytesIO(raw), "r") as source_zip:
+        entries = {name: source_zip.read(name) for name in source_zip.namelist()}
+    manifest = json.loads(entries[MANIFEST_FILENAME])
+    bad_current = entries[CURRENT_FILENAME] + (
+        b"20/10/2026,Future Home,Future Away,1,0,FUTURE_OUTCOME_SENTINEL,4,2,1,0,0,0\\n"
+    )
+    bad_digest = hashlib.sha256(bad_current).hexdigest()
+    entries[CURRENT_FILENAME] = bad_current
+    manifest["current_season_archived_csv_sha256"] = bad_digest
+    manifest["source_files"][-1]["csv_sha256"] = bad_digest
+    entries[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\\n").encode()
+    bio = BytesIO()
+    with zipfile.ZipFile(bio, "w", zipfile.ZIP_DEFLATED) as target_zip:
+        for name, body in entries.items():
+            target_zip.writestr(name, body)
+    tampered_archive = bio.getvalue()
+    tampered_meta = {**archives[0], "sha256": hashlib.sha256(tampered_archive).hexdigest()}
+    with pytest.raises(ValueError, match="archived current-form CSV contains non-lagged or incomplete rows"):
+        forward_module.verify_and_load_archive(
+            tampered_archive,
+            tampered_meta,
+            valid_parent(
+                tampered_meta,
+                quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            ),
+        )
+
+
+def test_current_form_source_run_pins_exact_workflow_and_source_script_blobs():
+    run = {
+        "id": 123,
+        "path": SOURCE_WORKFLOW_PATH,
+        "head_branch": "main",
+        "head_sha": HEAD,
+        "status": "completed",
+        "conclusion": "success",
+        "event": "schedule",
+        "created_at": "2026-10-18T06:00:00Z",
+        "updated_at": "2026-10-18T06:32:00Z",
+    }
+    responses = {
+        "/actions/runs/123": run,
+        f"/contents/{SOURCE_WORKFLOW_PATH}?ref={HEAD}": {
+            "sha": EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1,
+        },
+        f"/contents/{SOURCE_CAPTURE_SCRIPT_PATH}?ref={HEAD}": {
+            "sha": EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1,
+        },
+    }
+
+    class Response:
+        def __init__(self, body):
+            self.body = body
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self.body
+
+    def fake_get(url, *, headers, timeout):
+        path = url.split("api.github.com/repos/MaksimBlud/football-ai", 1)[-1]
+        assert path in responses
+        return Response(responses[path])
+
+    archive = {
+        "run_id": 123,
+        "head_sha": HEAD,
+        "created_at": ARTIFACT_CREATED,
+    }
+    parent = verify_source_run(
+        archive,
+        quote_time=datetime(2026, 10, 19, 5, 30, tzinfo=timezone.utc),
+        token="synthetic-token",
+        get=fake_get,
+    )
+    assert parent["run_id"] == 123
+    assert parent["run_head_sha"] == HEAD
+
+    responses[f"/contents/{SOURCE_CAPTURE_SCRIPT_PATH}?ref={HEAD}"] = {"sha": "0" * 40}
+    with pytest.raises(ValueError, match="source capture script blob SHA mismatch"):
+        verify_source_run(
+            archive,
+            quote_time=datetime(2026, 10, 19, 5, 30, tzinfo=timezone.utc),
+            token="synthetic-token",
+            get=fake_get,
+        )
 
 
 def test_current_form_v2_scores_only_future_quote_with_prequote_source_and_stays_no_bet(tmp_path):
