@@ -1,4 +1,4 @@
-"""Fail-closed runtime rights gate for every StrikerAPI HTTP client in original V2.
+"""Fail-closed runtime rights gate for the StrikerAPI capture clients in this V2 branch.
 
 The gate is deliberately independent of API keys and HTTP sessions. It reads a
 SHA-pinned public rights candidate manifest before any provider POST. Missing,
