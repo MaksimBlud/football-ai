@@ -470,7 +470,7 @@ def test_forward_reader_pins_exact_source_script_and_workflow_blobs():
 
     def git_blob_sha1(path):
         raw = path.read_bytes()
-        header = f"blob {len(raw)}\\0".encode("ascii")
+        header = f"blob {len(raw)}\0".encode("ascii")
         return hashlib.sha1(header + raw).hexdigest()
 
     source_script = repo_root / SOURCE_CAPTURE_SCRIPT_PATH
