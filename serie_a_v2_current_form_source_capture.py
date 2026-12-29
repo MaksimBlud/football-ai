@@ -11,7 +11,7 @@ import argparse
 import csv
 from datetime import date, datetime, timezone
 import hashlib
-from io import StringIO
+from io import BytesIO
 import json
 import os
 import re
@@ -140,17 +140,34 @@ def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
     return count_unique_completed_primary_events(rows, before_date=now.astimezone(timezone.utc).date())
 
 
-def _csv_prefix_fields(line: str, *, field_count: int) -> list[str]:
-    """Parse only the first CSV fields, stopping immediately after the requested prefix.
+def _decode_current_source_field(value: bytes) -> str:
+    """Decode one already-bounded identity/date field, never an opaque row tail."""
+    return value.decode("utf-8")
 
-    This deliberately does not pass a same-day/future row's remaining columns to
-    csv.reader. The Football-Data Date field must be first or second after the
-    optional Div field, so no result/stat column is inspected before the date.
+
+def _decode_current_source_header(value: bytes) -> str:
+    """Decode the header only; it contains names, not match outcomes."""
+    return value.decode("utf-8-sig")
+
+
+def _decode_current_source_row(value: bytes) -> str:
+    """Decode a full row only after its date prefix proves it is prior-day."""
+    return value.decode("utf-8")
+
+
+def _csv_prefix_fields(line: bytes, *, field_count: int) -> list[str]:
+    """Parse and decode only the first CSV fields, stopping at the date prefix.
+
+    This byte-level parser deliberately does not decode, tokenize, or pass a
+    same-day/future row tail to any text/CSV parser. Football-Data rows are
+    physical-line delimited; malformed prefixes fail closed.
     """
+    if not isinstance(line, bytes):
+        raise ValueError("CSV prefix row must be raw bytes")
     if type(field_count) is not int or field_count < 1:
         raise ValueError("CSV prefix field count must be a positive exact integer")
     fields: list[str] = []
-    value: list[str] = []
+    value = bytearray()
     in_quotes = False
     after_quote = False
     field_started = False
@@ -158,9 +175,9 @@ def _csv_prefix_fields(line: str, *, field_count: int) -> list[str]:
     while index < len(line):
         char = line[index]
         if in_quotes:
-            if char == '"':
-                if index + 1 < len(line) and line[index + 1] == '"':
-                    value.append('"')
+            if char == 34:
+                if index + 1 < len(line) and line[index + 1] == 34:
+                    value.append(34)
                     index += 2
                     continue
                 in_quotes = False
@@ -171,41 +188,41 @@ def _csv_prefix_fields(line: str, *, field_count: int) -> list[str]:
             index += 1
             continue
         if after_quote:
-            if char == ",":
-                fields.append("".join(value))
-                value = []
+            if char == 44:
+                fields.append(_decode_current_source_field(bytes(value)))
+                value = bytearray()
                 after_quote = False
                 field_started = False
                 index += 1
                 if len(fields) == field_count:
                     return fields
                 continue
-            if char in "\r\n":
+            if char in (10, 13):
                 break
             raise ValueError("malformed CSV field after closing quote in date prefix")
-        if char == ",":
-            fields.append("".join(value))
-            value = []
+        if char == 44:
+            fields.append(_decode_current_source_field(bytes(value)))
+            value = bytearray()
             field_started = False
             index += 1
             if len(fields) == field_count:
                 return fields
             continue
-        if char == '"':
+        if char == 34:
             if field_started or value:
                 raise ValueError("malformed CSV quote in date prefix")
             in_quotes = True
             field_started = True
             index += 1
             continue
-        if char in "\r\n":
+        if char in (10, 13):
             break
         value.append(char)
         field_started = True
         index += 1
     if in_quotes:
         raise ValueError("unterminated quoted CSV field in date prefix")
-    fields.append("".join(value))
+    fields.append(_decode_current_source_field(bytes(value)))
     if len(fields) < field_count:
         raise ValueError("current-season source row lacks fixture date prefix")
     return fields
@@ -230,11 +247,11 @@ def validate_current_season_csv(
     if not isinstance(raw, (bytes, bytearray)) or not raw or len(raw) > MAX_CURRENT_CSV_BYTES:
         raise ValueError("current-season CSV is empty or exceeds size limit")
     try:
-        text_stream = StringIO(bytes(raw).decode("utf-8-sig"), newline="")
-        header_line = text_stream.readline()
+        raw_stream = BytesIO(bytes(raw))
+        header_line = raw_stream.readline()
         if not header_line:
             raise StopIteration
-        header = next(csv.reader([header_line], strict=True))
+        header = next(csv.reader([_decode_current_source_header(header_line)], strict=True))
     except (UnicodeDecodeError, csv.Error, StopIteration) as exc:
         raise ValueError("current-season source CSV header is malformed") from exc
     if len(header) != len(set(header)):
@@ -256,7 +273,7 @@ def validate_current_season_csv(
     cutoff = captured_at.astimezone(timezone.utc).date()
     completed_rows: list[dict[str, Any]] = []
     total_source_rows = 0
-    for line in text_stream:
+    for line in raw_stream:
         if not line.strip():
             continue
         total_source_rows += 1
@@ -277,7 +294,9 @@ def validate_current_season_csv(
             continue
 
         try:
-            row = next(csv.reader([line], strict=True))
+            # Only prior-day rows reach the full UTF-8 decoder and CSV parser.
+            decoded_line = _decode_current_source_row(line)
+            row = next(csv.reader([decoded_line], strict=True))
         except (csv.Error, StopIteration) as exc:
             raise ValueError("current-season source CSV is malformed") from exc
         if len(row) <= last_required_index:
