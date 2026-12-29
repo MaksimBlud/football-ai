@@ -38,6 +38,9 @@ REPOSITORY = "MaksimBlud/football-ai"
 GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
 ARTIFACT_NAME = "serie-a-v2-current-form-source-capture"
 SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-current-form-source-capture.yml"
+SOURCE_CAPTURE_SCRIPT_PATH = "serie_a_v2_current_form_source_capture.py"
+EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1 = "7629ee5bc8cd87d76452ca455c41092a30a49811"
+EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "6877717dff4d20ca5fd64270bf50fa92ab8d51f8"
 SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V1"
 MAX_QUOTE_AGE = timedelta(hours=24)
 MAX_SOURCE_AGE = timedelta(hours=24)
@@ -113,6 +116,18 @@ def verify_source_run(
             or run.get("conclusion") != "success"
             or run.get("event") not in ("push", "schedule", "workflow_dispatch")):
         raise ValueError("artifact parent is not a successful main current-form source run")
+    source_workflow = _github_json(
+        f"{GITHUB_API}/contents/{SOURCE_WORKFLOW_PATH}?ref={archive['head_sha']}",
+        token=token, get=get,
+    )
+    source_script = _github_json(
+        f"{GITHUB_API}/contents/{SOURCE_CAPTURE_SCRIPT_PATH}?ref={archive['head_sha']}",
+        token=token, get=get,
+    )
+    if source_workflow.get("sha") != EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1:
+        raise ValueError("current-form source workflow blob SHA mismatch")
+    if source_script.get("sha") != EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1:
+        raise ValueError("current-form source capture script blob SHA mismatch")
     created = parse_utc(run["created_at"])
     completed = parse_utc(run["updated_at"])
     if not (created <= archive["created_at"] <= completed < quote_time):
@@ -230,23 +245,66 @@ def verify_and_load_archive(
                 raise ValueError("old-season archive contains protected-season rows")
             old_frames.append(frame.loc[:, list(REQUIRED_COLUMNS)].copy())
         current_item = by_code[CURRENT_CODE]
-        if (current_item.get("archived_source_name") != CURRENT_FILENAME
-                or current_item.get("source_url") != CURRENT_URL
-                or current_item.get("csv_sha256") != manifest.get("current_season_source_sha256")
-                or current_item.get("source_observed_at_utc") != manifest.get("current_season_source_observed_at_utc")):
-            raise ValueError("current-season source audit mismatch")
+        source_response_sha256 = manifest.get("current_season_source_sha256")
+        archived_current_sha256 = manifest.get("current_season_archived_csv_sha256")
+        source_response_bytes = manifest.get("current_season_source_response_bytes")
+        raw_total_rows = manifest.get("current_season_total_csv_rows")
+        raw_completed_rows = manifest.get("current_season_completed_prior_day_rows")
+        raw_excluded_rows = manifest.get("current_season_excluded_incomplete_same_day_or_future_rows")
+        feature_policy = manifest.get("feature_policy")
+        if (
+            current_item.get("archived_source_name") != CURRENT_FILENAME
+            or current_item.get("source_url") != CURRENT_URL
+            or current_item.get("csv_sha256") != archived_current_sha256
+            or current_item.get("source_response_sha256") != source_response_sha256
+            or current_item.get("source_response_bytes") != source_response_bytes
+            or current_item.get("source_observed_at_utc") != manifest.get("current_season_source_observed_at_utc")
+            or not isinstance(source_response_sha256, str)
+            or re.fullmatch(r"[0-9a-f]{64}", source_response_sha256) is None
+            or not isinstance(archived_current_sha256, str)
+            or re.fullmatch(r"[0-9a-f]{64}", archived_current_sha256) is None
+            or type(source_response_bytes) is not int or source_response_bytes <= 0
+            or type(raw_total_rows) is not int or raw_total_rows <= 0
+            or type(raw_completed_rows) is not int or raw_completed_rows < MIN_COMPLETED_FEATURE_SOURCE_EVENTS
+            or type(raw_excluded_rows) is not int or raw_excluded_rows < 0
+            or raw_total_rows != raw_completed_rows + raw_excluded_rows
+            or manifest.get("current_season_archived_csv_rows") != raw_completed_rows
+            or current_item.get("completed_source_rows") != raw_completed_rows
+            or current_item.get("archived_rows") != raw_completed_rows
+            or current_item.get("total_source_rows") != raw_total_rows
+            or current_item.get("excluded_incomplete_same_day_or_future_rows") != raw_excluded_rows
+            or current_item.get("raw_source_response_archived") is not False
+            or current_item.get("same_day_or_future_result_fields_archived") is not False
+            or manifest.get("current_season_raw_source_response_archived") is not False
+            or manifest.get("current_season_same_day_or_future_result_fields_archived") is not False
+            or manifest.get("current_season_archive_policy") != "COMPLETED_PRIOR_DAY_ROWS_ONLY"
+            or manifest.get("current_season_parser_mode") != "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE"
+            or manifest.get("same_day_or_future_result_fields_tokenized") is not False
+            or current_item.get("parser_mode") != "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE"
+            or current_item.get("same_day_or_future_row_tails_tokenized") is not False
+            or not isinstance(feature_policy, dict)
+            or feature_policy.get("same_day_or_future_result_fields_tokenized") is not False
+            or feature_policy.get("same_day_or_future_result_fields_archived") is not False
+        ):
+            raise ValueError("current-season source audit or raw-response privacy attestation mismatch")
         current_raw = z.read(CURRENT_FILENAME)
-        if hashlib.sha256(current_raw).hexdigest() != current_item.get("csv_sha256"):
-            raise ValueError("current-season source CSV hash mismatch")
+        if hashlib.sha256(current_raw).hexdigest() != archived_current_sha256:
+            raise ValueError("current-season archived CSV SHA256 mismatch")
         current_observed = parse_utc(current_item["source_observed_at_utc"])
         if current_observed > archive["created_at"]:
             raise ValueError("current-season source observed after artifact upload")
-        current_frame, _excluded = validate_current_season_csv(
+        current_frame, archived_excluded_rows, archived_total_rows = validate_current_season_csv(
             current_raw, captured_at=current_observed
         )
-        if (len(current_frame) != manifest.get("current_season_completed_prior_day_rows")
-                or current_item.get("completed_source_rows") != len(current_frame)):
-            raise ValueError("current-season completed row count mismatch")
+        if (
+            len(current_frame) != raw_completed_rows
+            or current_item.get("completed_source_rows") != len(current_frame)
+            or current_item.get("archived_rows") != len(current_frame)
+            or archived_total_rows != manifest.get("current_season_archived_csv_rows")
+            or archived_total_rows != len(current_frame)
+            or archived_excluded_rows != 0
+        ):
+            raise ValueError("archived current-form CSV contains non-lagged or incomplete rows")
         current_dates = pd.to_datetime(current_frame["Date"], dayfirst=True, format="mixed", errors="raise")
         if current_dates.empty or (current_dates < OLD_CUTOFF).any():
             raise ValueError("current-season archive contains pre-2026/27 rows or no usable rows")
