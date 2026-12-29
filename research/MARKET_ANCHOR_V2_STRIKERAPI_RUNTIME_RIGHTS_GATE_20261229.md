@@ -67,3 +67,15 @@ Existing success-path client tests use an explicit synthetic test-only authoriza
 ## Immutable model boundary
 
 No edits are made to the original `MARKET_ANCHOR_1X2_V2` JSON candidate, 19-feature order, imputer, scaler, weights, `active_lambda=0`, `shadow_lambda=1`, or any production `.pkl`. This branch is stacked on PR #1302 and is not a merge to main. HUMAN-MERGE remains required.
+
+## Current public documentation refresh — 2026-12-29
+
+The public StrikerAPI documentation was searched again during this run:
+
+- The usage-rights page says research, backtesting, storage while the account is open, and training one's own models are permitted on every plan. It separately prohibits passing the data on as a standalone dataset/feed/file/API and prohibits raw/bulk odds redistribution. It also says StrikerAPI does not publish an upstream source list per dataset and does not grant league rights or marks. See https://strikerapi.com/docs/usage-rights.
+- The current `get_line_at_time` page lists 5 credits per call and shows `books[].at_time.prices` as a string. It also returns closing and derived fields; the existing V2 projection must continue discarding those fields. See https://strikerapi.com/docs/get-line-at-time.
+- The current `get_line_movement` page lists 10 credits per call and its response example contains completed-game status, score and result fields in addition to movement data. See https://strikerapi.com/docs/get-line-movement.
+
+The documentation page now describes the `get_line_at_time` prices field as a string, but this run did not obtain a live wire response or a current OpenAPI schema that independently proves schema parity. The #1149 candidate therefore remains unchanged: `get_line_at_time_prices_contract_consistent=false` and `get_line_at_time_live_response_verified=false`. The runtime gate continues to deny quote capture. The older `get_line_movement` endpoint is denied regardless, because the current candidate does not select it as the point-in-time quote endpoint.
+
+No StrikerAPI request, estimate-only call, API-key operation or credit spend was performed. These public docs are evidence for the audit only; they do not override the candidate's explicit HOLD decision or its missing project-specific upstream-rights clearance.
