@@ -27,6 +27,7 @@ from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL,
     MANIFEST_FILENAME, MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
     REQUIRED_COLUMNS, validate_current_season_csv,
+    current_season_source_identity_sha256,
 )
 from serie_a_v2_frozen_shadow_preview import (
     FROZEN_SHA, fetch_saved_upcoming_serie_a_quotes, parse_utc, shadow_preview, _guard_outcome_free,
@@ -40,7 +41,7 @@ ARTIFACT_NAME = "serie-a-v2-current-form-source-capture"
 SOURCE_WORKFLOW_PATH = ".github/workflows/serie-a-v2-current-form-source-capture.yml"
 SOURCE_CAPTURE_SCRIPT_PATH = "serie_a_v2_current_form_source_capture.py"
 EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1 = "7629ee5bc8cd87d76452ca455c41092a30a49811"
-EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "71f1f0f612e76372c712f382dbfa39fc45abf813"
+EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1 = "dfe52972b93b6677ae7b0fad10919db46da2a9e0"
 SCHEMA_VERSION = "SERIE_A_V2_CURRENT_FORM_FORWARD_CAPTURE_V1"
 MAX_QUOTE_AGE = timedelta(hours=24)
 MAX_SOURCE_AGE = timedelta(hours=24)
@@ -198,8 +199,32 @@ def verify_and_load_archive(
                 or not isinstance(gate.get("observed_completed_primary_events"), int)
                 or gate["observed_completed_primary_events"] < MIN_COMPLETED_FEATURE_SOURCE_EVENTS
                 or gate.get("score_or_result_fields_selected_for_gate") is not False
-                or gate.get("passed") is not True):
-            raise ValueError("current-form feature input gate is not authenticated/open")
+                or gate.get("passed") is not True
+                or not isinstance(gate.get("completed_fixture_identity_sha256"), str)
+                or re.fullmatch(r"[0-9a-f]{64}", gate["completed_fixture_identity_sha256"]) is None
+                or gate.get("gate_identity_subset_verified") is not True
+                or gate.get("gate_identities_missing_from_source") != 0
+                or not isinstance(gate.get("source_fixture_identity_sha256"), str)
+                or re.fullmatch(r"[0-9a-f]{64}", gate["source_fixture_identity_sha256"]) is None
+                or type(gate.get("source_fixture_identity_count")) is not int
+                or gate["source_fixture_identity_count"] < gate["observed_completed_primary_events"]
+                or type(gate.get("source_only_fixture_count")) is not int
+                or gate["source_only_fixture_count"] != (
+                    gate["source_fixture_identity_count"] - gate["observed_completed_primary_events"]
+                )):
+
+            raise ValueError("current-form feature input gate or fixture identity attestation is not authenticated/open")
+        source_identity_sha256 = manifest.get("current_season_source_identity_sha256")
+        source_identity_count = manifest.get("current_season_source_identity_count")
+        if (
+            not isinstance(source_identity_sha256, str)
+            or re.fullmatch(r"[0-9a-f]{64}", source_identity_sha256) is None
+            or type(source_identity_count) is not int
+            or source_identity_count < MIN_COMPLETED_FEATURE_SOURCE_EVENTS
+            or gate.get("source_fixture_identity_sha256") != source_identity_sha256
+            or gate.get("source_fixture_identity_count") != source_identity_count
+        ):
+            raise ValueError("current-form source identity manifest is malformed or inconsistent")
         evaluation_gate = manifest.get("target_outcome_evaluation_gate")
         if (not isinstance(evaluation_gate, dict)
                 or evaluation_gate.get("minimum_completed_eligible_prospective_forecasts") != 30
@@ -258,6 +283,8 @@ def verify_and_load_archive(
             or current_item.get("csv_sha256") != archived_current_sha256
             or current_item.get("source_response_sha256") != source_response_sha256
             or current_item.get("source_response_bytes") != source_response_bytes
+            or current_item.get("source_identity_sha256") != source_identity_sha256
+            or current_item.get("source_identity_count") != source_identity_count
             or current_item.get("source_observed_at_utc") != manifest.get("current_season_source_observed_at_utc")
             or not isinstance(source_response_sha256, str)
             or re.fullmatch(r"[0-9a-f]{64}", source_response_sha256) is None
@@ -305,6 +332,13 @@ def verify_and_load_archive(
             or archived_excluded_rows != 0
         ):
             raise ValueError("archived current-form CSV contains non-lagged or incomplete rows")
+        actual_source_identity_sha256 = current_season_source_identity_sha256(current_frame)
+        if (
+            actual_source_identity_sha256 != source_identity_sha256
+            or actual_source_identity_sha256 != gate["source_fixture_identity_sha256"]
+            or len(current_frame) != source_identity_count
+        ):
+            raise ValueError("current-season archived fixture identity SHA/count mismatch")
         current_dates = pd.to_datetime(current_frame["Date"], dayfirst=True, format="mixed", errors="raise")
         if current_dates.empty or (current_dates < OLD_CUTOFF).any():
             raise ValueError("current-season archive contains pre-2026/27 rows or no usable rows")
