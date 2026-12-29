@@ -105,3 +105,13 @@ PRs #657, #659 and #660 are already merged. #1130 is an older overlapping root-h
 ## Non-negotiable guardrails
 
 No old XGBoost production model; no paid The Odds API calls or cron; no production `.pkl` changes; no Supabase writes/DDL; no auto-promotion, bets or fabricated forecasts; no protected 2026/27 target-outcome reads before the preregistered gate; no threshold tuning or changes to original V2 weights/contract; no merge by automation; no schedule or other-agent setting changes.
+
+## 2026-12-29 run 11 — point-in-time quote evidence regression
+
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; no main mutation.
+- New Draft child PR [#1314](https://github.com/MaksimBlud/football-ai/pull/1314) pins all four point-in-time quote authorization flags independently: non-null `captured_at`, `minutes_before_scheduled_start > 0`, consistent `get_line_at_time` prices schema, and verified live response.
+- Exact HEAD: `0a5f943ff0af783a69b8922129b0e85ea988200d`, based on #1313 HEAD `36baead62cf0e60b7e7fca24c5f22460764a84e3`.
+- Exact-head push run [#52611561191](https://github.com/MaksimBlud/football-ai/actions/runs/52611561191) and PR run [#52611571020](https://github.com/MaksimBlud/football-ai/actions/runs/52611571020): both SUCCESS. The rights-gate suite passed 16 tests; the four existing client suites ran 37 + 22 + 50 + 6 tests: 131 offline tests total. Exact checkout SHA and frozen-candidate / production-artifact immutability checks passed.
+- The current public `get_line_at_time` page documents `books[].at_time.prices` as a string, while the linked OpenAPI response schema declares an object. No live response has been verified; the rights gate must remain fail-closed. Strict point-in-time use also requires non-null `captured_at` and `minutes_before_scheduled_start > 0`; `is_pregame` alone is not sufficient. The provider states it does not retain per-record revision history for ordinary corrected stats/plays.
+- Current main's original forward reader still calls the saved-quote reader before archive discovery. Draft #1188 contains the source-first lazy-reader repair, but it is stacked on #1186 -> #1120 -> #1119 and is not in main. Current scheduled forward runs had zero quotes, so they did not exercise a positive source-before-quote case.
+- No StrikerAPI request, credit spend, quote read, target-outcome read, inference, training/refit, Supabase write/DDL, model candidate/weight/lambda/feature-contract change, production `.pkl` change, schedule change, merge, or promotion occurred. #1314 remains Draft / HUMAN-MERGE only.
