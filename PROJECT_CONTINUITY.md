@@ -1,3 +1,16 @@
+# 2026-12-29 17:05 UTC — current StrikerAPI endpoint contract and credit-plan check
+
+The current public endpoint documentation was re-read after the latest main runs. This is documentation-only evidence; no API call or credit was spent.
+
+- `get_game` costs 5 credits per match, accepts `game_ids` batches of up to 10, and is limited on the free plan to the latest two seasons. Its response documents `game.stage`, `game.updated_at`, final scores, and per-team goals, corners, yellow-card and red-card totals. It also contains odds and key-event fields; the V2 source adapter must keep those out of the feature projection. [Endpoint documentation](https://strikerapi.com/docs/get-game).
+- This maps structurally to the original builder's match-level score/points, goals and corners inputs. It does **not** prove actual Serie A field completeness or card semantic parity.
+- `get_team_stats` is not a safe cheap substitute: although it supports `last=N` and home/away splits, the provider explicitly says its averages cover every final match in the season, including league and cup stages alike. It also supplies aggregate averages rather than the original match-level points history. The original V2 builder is league-only and computes points from match results. [Endpoint documentation](https://strikerapi.com/docs/get-team-stats).
+- The four card features remain blocked from provider values by the diagnostic-only card audit (#1310). The adapter path (#1249) discards provider card totals; the separate frozen-median opt-in (#1248) is still Draft. No feature, weight, imputer median, order or lambda was changed.
+
+The exact push run for the full-window credit planner [#52213858643](https://github.com/MaksimBlud/football-ai/actions/runs/52213858643) passed **82 tests** on HEAD `f781c77567682143079b86ae69059fbd846b435d`. Its synthetic 30-primary-event test uses the frozen 30-match state window and 5/10 plus venue-5 feature IDs, with 8/8/8/6 target events across four nominal monthly windows: source credits 456/456/456/356, schedule credits 8 total, quote credits 150, **1,882 total**, and monthly totals 498/498/498/388. It explicitly asserts no provider calls, no quote capture, no inference, no market anchor and no target-outcome reads. This is a synthetic planner regression, not measured provider coverage or account balance. The provider confirms monthly non-rollover credits but not an exact UTC reset boundary, so the four-window budget is still nominal until the account cycle is verified. [Usage rights and credit terms](https://strikerapi.com/docs/usage-rights).
+
+---
+
 # 2026-12-29 16:50 UTC — second same-day original V2 runtime verification
 
 Main is still `84c9f61e0750e73d052a600b201c04a912edb5ae`. The frozen candidate remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features, 3,799 training rows, `active_lambda=0`, `shadow_residual_lambda=1`, failed stability gate. No candidate, weight, feature, imputer/scaler or production `.pkl` changed.
