@@ -21,6 +21,10 @@ from serie_a_v2_strikerapi_quote_receipt import (
     API_PATH as QUOTE_API_PATH,
     validate_strikerapi_target_quote_receipt,
 )
+from serie_a_v2_strikerapi_rights_gate import (
+    StrikerApiRightsGateError,
+    require_strikerapi_quote_capture_authorized,
+)
 
 API_URL = "https://mcp.strikerapi.com/v1/get_line_movement"
 API_PATH = "/v1/get_line_movement"
@@ -426,6 +430,10 @@ def capture_strikerapi_target_quote(
     bundle is re-verified before any network call. No workflow or cron invokes
     this function.
     """
+    try:
+        require_strikerapi_quote_capture_authorized(f"POST {API_PATH}")
+    except StrikerApiRightsGateError as exc:
+        raise TargetQuoteCaptureError(f"StrikerAPI quote rights gate denied request: {exc}") from exc
     if (not isinstance(api_key, str) or not api_key.strip()
             or "\r" in api_key or "\n" in api_key):
         raise TargetQuoteCaptureError("an explicit non-empty StrikerAPI API key is required")
