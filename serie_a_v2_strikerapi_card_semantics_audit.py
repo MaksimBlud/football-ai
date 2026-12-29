@@ -241,7 +241,7 @@ def _extract_event_counts(payload: Mapping[str, Any], *, home_id: str, away_id: 
             raise CardSemanticsAuditError("get_events contains duplicate event sequence numbers")
         seen_seq.add(seq)
         event_type = _text(event.get("type"), f"events[{index}].type").casefold()
-        normalized = re.sub(r"[-_\\s]+", "-", event_type).strip("-")
+        normalized = re.sub(r"[-_\s]+", "-", event_type).strip("-")
         team_id = _text(event.get("team_id"), f"events[{index}].team_id")
         if team_id not in {home_id, away_id}:
             raise CardSemanticsAuditError("get_events card event belongs to an unexpected team")
