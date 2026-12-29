@@ -342,3 +342,33 @@ def test_dec29_provider_rights_recheck_preserves_upstream_hold():
     assert data["frozen_inference_allowed"] is False
     assert data["project_model_training_allowed"] is False
     assert data["decision"] == "HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UNVERIFIED"
+
+
+
+def test_dec29_get_line_at_time_openapi_mismatch_fails_closed():
+    data = candidate()
+    review = data["provider_doc_review_2026_12_29"]
+    raw = (ROOT / review["openapi_evidence_note_file"]).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == review["openapi_evidence_note_sha256"]
+    assert review["openapi_version"] == "3.1.0"
+    assert review["get_line_at_time_openapi_at_time_prices_schema_type"] == "object"
+    assert review["get_line_at_time_openapi_example_at_time_prices_type"] == "string"
+    assert review["get_line_at_time_docs_example_at_time_prices_type"] == "string"
+    assert review["get_line_at_time_prices_schema_example_consistent"] is False
+    assert review["get_line_at_time_live_response_verified"] is False
+    assert review["get_line_at_time_at_time_captured_at_required"] is True
+    assert review["get_line_at_time_game_scheduled_start_nullable"] is True
+    assert review["get_line_at_time_minutes_before_time_relative_to_requested_at"] is True
+    assert review["strict_quote_gate_requires_captured_at_lt_game_scheduled_start"] is True
+    assert review["strict_quote_gate_requires_both_timestamps_nonnull"] is True
+    assert review["strict_quote_gate_uses_is_pregame"] is False
+    assert review["strict_quote_gate_uses_minutes_before_time"] is False
+    assert review["closing_block_excluded_from_asof_quote"] is True
+    source_time = data["source_time"]
+    assert source_time["get_line_at_time_prices_contract_consistent"] is False
+    assert source_time["get_line_at_time_live_response_verified"] is False
+    assert source_time["strict_quote_gate"] == "captured_at < game.scheduled_start; both UTC timestamps must be non-null"
+    assert data["source_capture_allowed"] is False
+    assert data["frozen_inference_allowed"] is False
+    assert data["project_model_training_allowed"] is False
+    assert data["decision"] == "HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UNVERIFIED"
