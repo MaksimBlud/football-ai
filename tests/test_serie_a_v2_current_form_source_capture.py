@@ -152,6 +152,20 @@ def test_current_csv_rejects_missing_prior_day_statistics():
         )
 
 
+def test_current_csv_rejects_prior_day_populated_stats_without_valid_result():
+    raw = current_csv(n=30).decode().replace(
+        "01/08/2026,Home 0,Away 0,1,0,H,5,3,2,1,0,0",
+        "01/08/2026,Home 0,Away 0,1,0,X,5,3,2,1,0,0",
+    ).encode()
+    with pytest.raises(
+        ValueError,
+        match="populated score/stat fields but no valid H/D/A result",
+    ):
+        validate_current_season_csv(
+            raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+        )
+
+
 def test_closed_feature_source_gate_stops_before_any_public_download(tmp_path):
     calls = []
     def forbidden_history(**_kwargs):
