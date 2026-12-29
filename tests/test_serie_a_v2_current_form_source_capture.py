@@ -239,7 +239,7 @@ def test_gate_open_archives_only_prior_day_rows_and_keeps_target_evaluation_clos
     expected_frame, expected_excluded, expected_total = validate_current_season_csv(
         raw, captured_at=datetime(2026, 10, 18, 8, 1, tzinfo=timezone.utc)
     )
-    expected_archived_csv = expected_frame.to_csv(index=False, lineterminator="\\n").encode("utf-8")
+    expected_archived_csv = expected_frame.to_csv(index=False, lineterminator="\n").encode("utf-8")
     archived_csv = (tmp_path / CURRENT_FILENAME).read_bytes()
 
     assert report["feature_source_gate"]["passed"] is True
