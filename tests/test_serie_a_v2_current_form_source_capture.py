@@ -18,6 +18,9 @@ from serie_a_v2_current_form_source_capture import (
     REQUIRED_COLUMNS,
     capture_source_archive,
     count_unique_completed_primary_events,
+    completed_primary_event_identity_set,
+    current_season_source_identity_set,
+    read_completed_primary_event_identity_set,
     read_completed_primary_event_count,
     validate_current_season_csv,
 )
@@ -96,10 +99,13 @@ def test_gate_counts_unique_primary_fixture_metadata_only_and_normalizes_aliases
 
 def test_live_feature_gate_query_selects_only_fixture_metadata_not_scores():
     client = FakeQuery(event_rows(30))
-    count = read_completed_primary_event_count(
+    identities = read_completed_primary_event_identity_set(
         client, now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
     )
-    assert count == 30
+    assert len(identities) == 30
+    assert read_completed_primary_event_count(
+        FakeQuery(event_rows(30)), now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+    ) == 30
     assert client.selected == "match_date,home_team,away_team"
 
 
@@ -370,6 +376,18 @@ def test_gate_open_archives_only_prior_day_rows_and_keeps_target_evaluation_clos
     assert report["feature_source_gate"]["passed"] is True
     assert report["feature_source_gate"]["observed_completed_primary_events"] == 30
     assert report["feature_source_gate"]["score_or_result_fields_selected_for_gate"] is False
+    assert report["feature_source_gate"]["gate_identity_subset_verified"] is True
+    assert report["feature_source_gate"]["gate_identities_missing_from_source"] == 0
+    assert report["feature_source_gate"]["observed_completed_primary_events"] == 30
+    assert report["feature_source_gate"]["source_fixture_identity_count"] == 30
+    assert report["feature_source_gate"]["source_only_fixture_count"] == 0
+    assert report["feature_source_gate"]["completed_fixture_identity_sha256"] == (
+        report["feature_source_gate"]["source_fixture_identity_sha256"]
+    )
+    assert report["current_season_source_identity_count"] == 30
+    assert report["current_season_source_identity_sha256"] == (
+        report["feature_source_gate"]["source_fixture_identity_sha256"]
+    )
     assert report["historical_old_season_file_count"] == 10
     assert report["source_file_count"] == 11
     assert report["current_season_code"] == CURRENT_CODE == "2627"
@@ -400,3 +418,53 @@ def test_gate_open_archives_only_prior_day_rows_and_keeps_target_evaluation_clos
     assert report["target_outcome_evaluation_gate"]["outcome_gate_open"] is False
     assert report["paid_provider_calls"] == report["supabase_writes"] == 0
     assert report["model_refit_or_promotion"] is False
+
+
+def test_source_capture_fails_closed_when_supabase_gate_identity_is_missing_from_public_source(tmp_path, monkeypatch):
+    raw = current_csv(n=30)
+    source_frame, _, _ = validate_current_season_csv(
+        raw, captured_at=datetime(2026, 10, 18, 8, 1, tzinfo=timezone.utc)
+    )
+    identities = set(current_season_source_identity_set(source_frame))
+    first = next(iter(identities))
+    identities.remove(first)
+    identities.add((first[0], first[1], "Mismatched Away"))
+    monkeypatch.setattr(
+        source_capture,
+        "read_completed_primary_event_identity_set",
+        lambda *_args, **_kwargs: frozenset(identities),
+    )
+
+    class Response:
+        status_code = 200
+        url = CURRENT_URL
+        history = []
+        headers = {"Content-Length": str(len(raw))}
+
+        def iter_content(self, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield raw
+
+        def close(self):
+            return None
+
+    def fake_get(url, *, timeout, allow_redirects, stream, headers):
+        assert url == CURRENT_URL
+        assert timeout == 30
+        assert allow_redirects is False
+        assert stream is True
+        assert headers == {"Accept-Encoding": "identity"}
+        return Response()
+
+    with pytest.raises(RuntimeError, match="missing .* completed fixture identities"):
+        capture_source_archive(
+            output_dir=tmp_path,
+            client=object(),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=fake_get,
+            history_fetch=lambda **_kwargs: (pd.DataFrame({"x": [1]}), [{} for _ in _source_codes()]),
+            clock=lambda: datetime(2026, 10, 18, 8, 1, tzinfo=timezone.utc),
+        )
+
+    assert not (tmp_path / MANIFEST_FILENAME).exists()
+    assert not (tmp_path / CURRENT_FILENAME).exists()
