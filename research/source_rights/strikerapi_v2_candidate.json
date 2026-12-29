@@ -431,7 +431,13 @@
     "provider_game_revisions_response_has_team_scope_stat_changes": true,
     "provider_team_stat_revision_retrieval_contract_verified": false,
     "provider_data_timing_guide_mentions_team_counting_stat_changes": true,
-    "provider_team_revision_documentation_gap": true
+    "provider_team_revision_documentation_gap": true,
+    "get_line_at_time_prices_contract_consistent": false,
+    "get_line_at_time_live_response_verified": false,
+    "strict_quote_requires_captured_at_and_game_scheduled_start": true,
+    "strict_quote_gate": "captured_at < game.scheduled_start; both UTC timestamps must be non-null",
+    "strict_quote_gate_uses_is_pregame": false,
+    "strict_quote_gate_uses_minutes_before_time": false
   },
   "license": {
     "terms_explicitly_allow_research": true,
@@ -586,6 +592,23 @@
     "target_outcomes_read": false,
     "evidence_note_file": "research/source_rights/evidence/strikerapi_usage_rights_timing_20261229.md",
     "evidence_note_sha256": "34291fe0664bec2d7b663d5a3ac9abd29f12731b2889b51bfa6795dfb0e52ef3",
-    "decision": "HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UNVERIFIED"
+    "decision": "HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UNVERIFIED",
+    "openapi_document_url": "https://mcp.strikerapi.com/openapi.json",
+    "openapi_version": "3.1.0",
+    "get_line_at_time_openapi_at_time_prices_schema_type": "object",
+    "get_line_at_time_openapi_example_at_time_prices_type": "string",
+    "get_line_at_time_docs_example_at_time_prices_type": "string",
+    "get_line_at_time_prices_schema_example_consistent": false,
+    "get_line_at_time_live_response_verified": false,
+    "get_line_at_time_at_time_captured_at_required": true,
+    "get_line_at_time_game_scheduled_start_nullable": true,
+    "get_line_at_time_minutes_before_time_relative_to_requested_at": true,
+    "strict_quote_gate_requires_captured_at_lt_game_scheduled_start": true,
+    "strict_quote_gate_requires_both_timestamps_nonnull": true,
+    "strict_quote_gate_uses_is_pregame": false,
+    "strict_quote_gate_uses_minutes_before_time": false,
+    "closing_block_excluded_from_asof_quote": true,
+    "openapi_evidence_note_file": "research/source_rights/evidence/strikerapi_get_line_at_time_openapi_20261229.md",
+    "openapi_evidence_note_sha256": "8e6901000f0cc841a3978351d38b0f1682ddfdac73ba0b0be1c3433466388995"
   }
 }
