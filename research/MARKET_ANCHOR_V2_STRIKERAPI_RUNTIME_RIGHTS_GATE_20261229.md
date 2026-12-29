@@ -85,3 +85,19 @@ No StrikerAPI request, estimate-only call, API-key operation or credit spend was
 The current docs advertise 500 free credits per month and no card, but the reviewed candidate's detailed free-plan evidence says the top-up is a conditional total-balance target after the signup anniversary (verified email, no active/past-due paid subscription, and only if the total balance is below 500); it is not a guaranteed fresh 500-credit grant on each UTC month boundary. No account balance or plan was inspected. The runtime rights gate is not a live balance meter, so this PR must not be interpreted as permission to spend credits.
 
 A rights nuance: the current provider terms explicitly permit storing, deriving, researching, backtesting, training one's own models, and showing individual odds in one's own app on every plan. They prohibit re-serving the data as a standalone dataset/feed/file/API and prohibit raw/bulk odds redistribution; they do not grant league marks/rights and do not publish a source list per dataset. Therefore the current project HOLD is **not** a claim that StrikerAPI categorically forbids private model training. It is the candidate's unresolved source-lineage/upstream-clearance, per-fixture completeness, card-semantics and point-in-time contract state. This PR preserves that explicit project HOLD rather than weakening it.
+
+
+## Follow-up regression — closed provider-client inventory
+
+The exact-head rights-gate suite now also scans every root-level
+`serie_a_v2_strikerapi_*.py` module for the StrikerAPI provider URL and parses
+each direct `.post()` call with Python AST. It requires the complete provider
+client set to remain exactly the four reviewed capture modules and requires the
+correct source/quote rights-gate call to occur earlier in the same function
+before every provider POST. GitHub schedule-witness POSTs are not classified as
+StrikerAPI because they target GitHub, not the provider host.
+
+This is an offline static regression only: no network call, manifest change,
+candidate/weight change, schedule change, or live inference. The test is included
+in the existing exact-head workflow. Re-run exact-head push and PR CI before
+manual review.
