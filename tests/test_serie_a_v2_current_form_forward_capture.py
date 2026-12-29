@@ -23,6 +23,7 @@ from serie_a_v2_current_form_forward_capture import (
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL, REQUIRED_COLUMNS,
     validate_current_season_csv,
+    current_season_source_identity_sha256,
 )
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes
@@ -92,6 +93,7 @@ def make_archive():
     current = current_frame.to_csv(index=False, lineterminator="\n").encode("utf-8")
     source_response_sha256 = hashlib.sha256(source_response).hexdigest()
     archived_current_sha256 = hashlib.sha256(current).hexdigest()
+    source_identity_sha256 = current_season_source_identity_sha256(current_frame)
     files[CURRENT_FILENAME] = current
     source_files.append({
         "season_code": CURRENT_CODE,
@@ -110,6 +112,8 @@ def make_archive():
         "excluded_incomplete_same_day_or_future_rows": source_excluded_rows,
         "parser_mode": "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE",
         "same_day_or_future_row_tails_tokenized": False,
+        "source_identity_sha256": source_identity_sha256,
+        "source_identity_count": len(current_frame),
     })
     manifest = {
         "schema_version": "SERIE_A_V2_CURRENT_FORM_SOURCE_CAPTURE_V1",
@@ -128,6 +132,8 @@ def make_archive():
         "current_season": CURRENT_SEASON,
         "current_season_source_url": CURRENT_URL,
         "current_season_source_sha256": source_response_sha256,
+        "current_season_source_identity_sha256": source_identity_sha256,
+        "current_season_source_identity_count": len(current_frame),
         "current_season_source_response_bytes": len(source_response),
         "current_season_raw_source_response_archived": False,
         "current_season_same_day_or_future_result_fields_archived": False,
@@ -146,6 +152,12 @@ def make_archive():
             "season": CURRENT_SEASON,
             "minimum_completed_primary_events": 30,
             "observed_completed_primary_events": 30,
+            "completed_fixture_identity_sha256": source_identity_sha256,
+            "source_fixture_identity_sha256": source_identity_sha256,
+            "source_fixture_identity_count": len(current_frame),
+            "source_only_fixture_count": 0,
+            "gate_identities_missing_from_source": 0,
+            "gate_identity_subset_verified": True,
             "checked_at_utc": "2026-10-18T06:00:00+00:00",
             "metadata_fields_read": ["match_date", "home_team", "away_team"],
             "score_or_result_fields_selected_for_gate": False,
@@ -477,3 +489,30 @@ def test_forward_reader_pins_exact_source_script_and_workflow_blobs():
     source_workflow = repo_root / SOURCE_WORKFLOW_PATH
     assert git_blob_sha1(source_script) == EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1
     assert git_blob_sha1(source_workflow) == EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1
+
+
+def test_current_form_forward_rejects_tampered_fixture_identity_sha_after_archive_rehash():
+    raw, archives = make_archive()
+    with zipfile.ZipFile(BytesIO(raw), "r") as source_zip:
+        entries = {name: source_zip.read(name) for name in source_zip.namelist()}
+    manifest = json.loads(entries[MANIFEST_FILENAME])
+    bad_identity_sha = "0" * 64
+    manifest["current_season_source_identity_sha256"] = bad_identity_sha
+    manifest["feature_source_gate"]["source_fixture_identity_sha256"] = bad_identity_sha
+    manifest["source_files"][-1]["source_identity_sha256"] = bad_identity_sha
+    entries[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\n").encode()
+    bio = BytesIO()
+    with zipfile.ZipFile(bio, "w", zipfile.ZIP_DEFLATED) as target_zip:
+        for name, body in entries.items():
+            target_zip.writestr(name, body)
+    tampered_archive = bio.getvalue()
+    tampered_meta = {**archives[0], "sha256": hashlib.sha256(tampered_archive).hexdigest()}
+    with pytest.raises(ValueError, match="fixture identity SHA/count mismatch"):
+        forward_module.verify_and_load_archive(
+            tampered_archive,
+            tampered_meta,
+            valid_parent(
+                tampered_meta,
+                quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            ),
+        )
