@@ -1,12 +1,14 @@
 """Offline regressions for the StrikerAPI source candidate; no network or credentials."""
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CANDIDATE_PATH = ROOT / "research" / "source_rights" / "strikerapi_v2_candidate.json"
 FROZEN_PATH = ROOT / "research" / "models" / "market_anchor_v2_serie_a_frozen_candidate.json"
+EVIDENCE_PATH = ROOT / "research" / "source_rights" / "evidence" / "strikerapi_usage_rights_timing_20261229.md"
 EXPECTED_SHA256 = "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6"
 EXPECTED_FEATURES = [
     "diff_points_5",
@@ -306,3 +308,37 @@ def test_dec25_public_docs_do_not_upgrade_card_or_team_revision_provenance():
     assert data["decision"] == "HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UNVERIFIED"
     assert data["feature_mapping"]["cards_rolling"]["status"] == "POTENTIAL_SEMANTICS_UNVERIFIED"
     assert len(data["feature_names"]) == 19
+
+
+
+def test_dec29_provider_rights_recheck_preserves_upstream_hold():
+    data = candidate()
+    review = data["provider_doc_review_2026_12_29"]
+    raw = EVIDENCE_PATH.read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == review["evidence_note_sha256"]
+    assert review["reviewed_at_utc_date"] == "2026-12-29"
+    assert review["terms_effective_date"] == "2026-10-17"
+    assert review["terms_last_updated_date"] == "2026-12-07"
+    assert review["same_terms_apply_on_free_plan"] is True
+    assert review["storage_while_account_active_allowed"] is True
+    assert review["research_backtesting_and_model_training_allowed"] is True
+    assert review["standalone_dataset_feed_file_or_api_redistribution_prohibited"] is True
+    assert review["raw_bulk_odds_redistribution_prohibited"] is True
+    assert review["third_party_source_restrictions_may_apply"] is True
+    assert review["provider_is_original_data_producer"] is False
+    assert review["upstream_source_list_published_per_dataset"] is False
+    assert review["project_specific_upstream_rights_clearance"] is False
+    assert review["current_records_may_be_corrected_and_overwritten"] is True
+    assert review["complete_per_record_revision_history_available"] is False
+    assert review["strict_pregame_quote_requires_captured_at_nonnull"] is True
+    assert review["strict_pregame_quote_requires_minutes_before_scheduled_start_gt_zero"] is True
+    assert review["is_pregame_alone_sufficient"] is False
+    assert review["list_games_summary_covers_all_final_matches_matching_filters_not_only_page"] is True
+    assert review["get_line_at_time_credits_per_call"] == 5
+    assert review["provider_calls_performed"] == 0
+    assert review["free_credits_spent"] == 0
+    assert review["target_outcomes_read"] is False
+    assert data["source_capture_allowed"] is False
+    assert data["frozen_inference_allowed"] is False
+    assert data["project_model_training_allowed"] is False
+    assert data["decision"] == "HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UNVERIFIED"
