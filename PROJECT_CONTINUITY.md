@@ -1,3 +1,38 @@
+# 2026-12-29 16:50 UTC — second same-day original V2 runtime verification
+
+Main is still `84c9f61e0750e73d052a600b201c04a912edb5ae`. The frozen candidate remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features, 3,799 training rows, `active_lambda=0`, `shadow_residual_lambda=1`, failed stability gate. No candidate, weight, feature, imputer/scaler or production `.pkl` changed.
+
+## New main-branch runtime evidence
+
+- **Original Forward** [run #52563304234](https://github.com/MaksimBlud/football-ai/actions/runs/52563304234), completed 2026-12-29 16:26 UTC on exact main SHA: SUCCESS. It verified the earlier source artifact #18156000497 (10 original pre-prospective CSVs, 3,800 historical rows; source ZIP SHA-256 `9db7095f4450352a1ccc7cc653951f9d84345925a66bd2c6548a3248f58b2ce8`). The forward report says `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `forecasts_created=0`, `paid_provider_calls=0`, `supabase_writes=0`. Its output artifact #18163006927 has SHA-256 `f096167d0ebdc0162e4e5231422c60a00bb6caa549b1bdd31efee77d2b8357a3`. This is source-attestation runtime proof only, not a forecast.
+- **Current-Form Forward** [run #52564639821](https://github.com/MaksimBlud/football-ai/actions/runs/52564639821), completed 2026-12-29 16:33 UTC: SUCCESS. It verified parent source run #52536462542 and artifact #18151271549, SHA-256 `540334bb541c14e60a908532e6236267b0c5641c1948a87026435f695d4dd3ec`; 10 old-season CSVs / 3,800 rows plus 160 prior-day current-season feature-input rows. Verification time 16:33:01 UTC, source age 9,069 seconds. `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, `paid_provider_calls=0`, `production_or_supabase_writes=0`. Output artifact #18163452566 SHA-256 `91e9c42536f50a3bfc83e193975c2485f259f446b330dba621af87375beb88dd`. The 160 rows are feature-input history after the 30-event input gate, not prospective forecasts and not the separate outcome-evaluation gate.
+- The current-form source parent [run #52536462542](https://github.com/MaksimBlud/football-ai/actions/runs/52536462542) had 19 tests PASS and 160 prior-day rows; it used the main-branch full-file parser. Do not treat its `target_outcomes_scored=false` flag as proof that same-day/future row tails were never decoded.
+
+## Fresh all-league Supabase metadata query
+
+Read-only SELECT on `public.odds_snapshots`; selected only league and timestamp metadata, not prices, scores or outcomes. Strict predicate: `snapshot_time_utc < created_at < commence_time_utc`.
+
+- All leagues: **3,915** strict pre-match rows across **327** distinct events; **0** future strict rows/events.
+- Serie A: 620 strict rows / 63 events; latest strict snapshot `2026-10-13 14:48:53 UTC`.
+- No new prospective market snapshot exists in this table. No write or DDL was executed.
+
+## Public source terms rechecked 2026-12-29
+
+- [Football-Data data page](https://football-data.co.uk/data), updated 2026-12-28, now explicitly says its free files are intended for private individuals and not commercial or data-training products using automated bots/scrapers/AI. The current daily automated collector is therefore not a permissible basis for ongoing V2 feature collection under the published terms. Keep the root hold; do not make further source requests until the source plan changes.
+- [StrikerAPI usage rights](https://strikerapi.com/docs/usage-rights) explicitly allow storing data and training one's own models on every plan, including free; raw/bulk dataset or odds-feed redistribution is prohibited, and no league rights are granted. This clarifies provider-level permission but does not establish per-dataset source lineage or completeness.
+- [StrikerAPI get_line_at_time](https://strikerapi.com/docs/get-line-at-time), freshly updated at lookup, documents 5 credits/call and `at_time.prices` as a string. No live response or credit spend was performed; the separate OpenAPI contract mismatch is not claimed resolved.
+
+## Exact-head PR state
+
+- Root hold [#1119](https://github.com/MaksimBlud/football-ai/pull/1119), HEAD `e443383c517fcde8176b9d2bf033c47bf646aa07`: **8/8** exact-head checks SUCCESS; still open, HUMAN-MERGE. Main continues to run live source steps until this is manually merged.
+- Byte-level outcome-blind parser [#1308](https://github.com/MaksimBlud/football-ai/pull/1308), HEAD `0db9f442267a41d12e29e4ef4dab8283c4e259aa`: **135 tests PASS** on exact PR run #52453545349; still Draft and based on #1119. It has not been run on main or live-proven.
+- Identity restack [#1312](https://github.com/MaksimBlud/football-ai/pull/1312), HEAD `3406368dee9151cf2cce1bea8605c152029070ec`: dedicated shadow-test workflow SUCCESS; still Draft and stacked on #1308.
+- Continuity update PR #1225 itself is being refreshed with this evidence; its prior HEAD `a107c0dcef824c67535bf2ca4f96f95bbb80b056` had 7/7 repository checks SUCCESS. The new documentation commit requires its own exact-head checks before handoff.
+
+No provider request, credit spend, Supabase write/DDL, model inference, target-outcome read, bet, promotion, main update, merge, schedule change or other-agent setting change occurred in this update.
+
+---
+
 # 2026-12-29 14:56 UTC — fresh original V2 runtime and rights-gate evidence
 
 Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. Frozen candidate remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6` (19 ordered features, 3,799 training rows, `active_lambda=0`, `shadow_residual_lambda=1`, `stability_gate_passed=false`). No model bytes, weights, feature definitions, imputer/scaler or production `.pkl` changed.
