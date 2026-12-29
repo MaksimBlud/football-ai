@@ -141,6 +141,44 @@ def test_current_csv_does_not_tokenize_same_day_or_future_result_tails(monkeypat
     assert not frame["Date"].str.contains("20/10/2026").any()
 
 
+def test_current_csv_does_not_decode_same_day_or_future_result_tails(monkeypatch):
+    raw = current_csv(n=30, same_day=True, future_unplayed=True, future_completed=True)
+    raw = raw.replace(
+        b"18/10/2026,Same Day Home,Same Day Away,1,1,D",
+        b"18/10/2026,Same Day Home,Same Day Away,1,1,\\xffSAME_DAY_OUTCOME_SENTINEL",
+    )
+    raw = raw.replace(
+        b"20/10/2026,Future Home,Future Away,1,0,H",
+        b"20/10/2026,Future Home,Future Away,1,0,\\xffFUTURE_OUTCOME_SENTINEL",
+    )
+    decoded_rows = []
+    decoded_prefix_fields = []
+    original_row_decoder = source_capture._decode_current_source_row
+    original_field_decoder = source_capture._decode_current_source_field
+
+    def guarded_row_decoder(line):
+        assert b"OUTCOME_SENTINEL" not in line
+        decoded_rows.append(line)
+        return original_row_decoder(line)
+
+    def guarded_field_decoder(value):
+        assert b"OUTCOME_SENTINEL" not in value
+        decoded_prefix_fields.append(value)
+        return original_field_decoder(value)
+
+    monkeypatch.setattr(source_capture, "_decode_current_source_row", guarded_row_decoder)
+    monkeypatch.setattr(source_capture, "_decode_current_source_field", guarded_field_decoder)
+    frame, excluded, total = validate_current_season_csv(
+        raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+    )
+    assert len(frame) == 30
+    assert excluded == 3
+    assert total == 33
+    assert len(decoded_rows) == 30
+    assert all(b"OUTCOME_SENTINEL" not in line for line in decoded_rows)
+    assert all(b"OUTCOME_SENTINEL" not in field for field in decoded_prefix_fields)
+
+
 def test_current_csv_rejects_missing_prior_day_statistics():
     broken = current_csv(n=30).decode().replace(
         "01/08/2026,Home 0,Away 0,1,0,H,5,3,2,1,0,0",
