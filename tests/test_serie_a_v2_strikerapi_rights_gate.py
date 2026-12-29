@@ -144,6 +144,24 @@ class StrikerApiRightsGateTests(unittest.TestCase):
         with self.assertRaisesRegex(gate.StrikerApiRightsGateError, "prices_contract_consistent"):
             self.validate(document, endpoint="POST /v1/get_line_at_time", purpose="quote")
 
+    def test_quote_requires_each_point_in_time_attestation_flag(self):
+        required_flags = (
+            "strict_point_in_time_odds_require_nonnull_captured_at",
+            "strict_point_in_time_odds_require_minutes_before_scheduled_start_gt_zero",
+            "get_line_at_time_prices_contract_consistent",
+            "get_line_at_time_live_response_verified",
+        )
+        for key in required_flags:
+            with self.subTest(key=key):
+                document = manifest()
+                document["source_time"][key] = False
+                with self.assertRaisesRegex(gate.StrikerApiRightsGateError, key):
+                    self.validate(
+                        document,
+                        endpoint="POST /v1/get_line_at_time",
+                        purpose="quote",
+                    )
+
     def test_hold_manifest_is_rejected_even_when_its_own_sha_is_correct(self):
         document = manifest(
             decision="HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UNVERIFIED",
