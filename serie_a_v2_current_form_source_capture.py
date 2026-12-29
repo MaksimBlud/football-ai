@@ -163,6 +163,7 @@ def current_season_event_identities(frame: pd.DataFrame) -> set[tuple[str, str, 
     if not isinstance(frame, pd.DataFrame) or not required.issubset(frame.columns):
         raise ValueError("current-season CSV lacks fixture identity fields")
     identities = []
+    identity_set: set[tuple[str, str, str]] = set()
     raw_identities = set()
     team_fixture_by_day: dict[tuple[str, str], tuple[str, str, str]] = {}
     for _, row in frame.iterrows():
@@ -180,7 +181,7 @@ def current_season_event_identities(frame: pd.DataFrame) -> set[tuple[str, str, 
             raise ValueError("current-season CSV contains an exact duplicate source identity")
         raw_identities.add(raw_identity)
         identity = (match_day.isoformat(), home, away)
-        if (identity[0], away, home) in set(identities) and (identity[0], away, home) != identity:
+        if (identity[0], away, home) in identity_set and (identity[0], away, home) != identity:
             raise ValueError("current-season CSV contains a reversed duplicate fixture identity")
         for team in (home, away):
             team_key = (identity[0], team.casefold())
@@ -189,7 +190,7 @@ def current_season_event_identities(frame: pd.DataFrame) -> set[tuple[str, str, 
                 raise ValueError("current-season CSV contains a team in multiple fixtures on one day")
             team_fixture_by_day[team_key] = identity
         identities.append(identity)
-    identity_set = set(identities)
+        identity_set.add(identity)
     if len(identity_set) != len(frame):
         raise ValueError("current-season CSV identity set is not unique")
     return identity_set
