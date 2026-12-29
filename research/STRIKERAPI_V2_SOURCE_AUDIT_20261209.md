@@ -258,3 +258,12 @@ The OpenAPI schema requires `at_time.captured_at` and makes `game.scheduled_star
 This is an additional technical HOLD, not a reason to spend credits testing blindly. No live call, key use, free-credit spend, source capture, feature calculation, inference, training, Supabase write, or target-outcome read occurred. The original Bet365/Pinnacle/Avg anchor remains unproven against this provider.
 
 Evidence note: `research/source_rights/evidence/strikerapi_get_line_at_time_openapi_20261229.md`, SHA-256 `8e6901000f0cc841a3978351d38b0f1682ddfdac73ba0b0be1c3433466388995`.
+
+
+## 29 December 2026 — free-credit top-up is conditional, not a guaranteed monthly grant
+
+The current [Terms, section 4](https://strikerapi.com/terms) say a new account starts with 500 free credits. After each monthly signup anniversary, within about three days, the total balance is topped up to 500 only if the email is verified, there is no active or past-due paid subscription, and the balance is below 500. Credits do not stack or roll over. Thus the planner's 500-credit monthly figure is a conditional balance ceiling/top-up target, not a guaranteed new grant of 500 credits each month. No account balance was inspected and no credits were spent.
+
+The offline credit estimates remain unchanged; their free-plan budget should be interpreted as a maximum available balance after the terms' conditional top-up, before retries and other usage. The 30-event cohort is not authorized by this budget estimate.
+
+Evidence note updated: `research/source_rights/evidence/strikerapi_usage_rights_timing_20261229.md`, SHA-256 `93e731e3860a9885666dbae6be57b5108bf02964ed60ae1acbd43b7958df5ca8`.
