@@ -100,7 +100,11 @@ jobs:
             echo "FAIL: frozen V2 candidate changed"
             exit 1
           fi
-          changed_pkl="$(printf '%s\n' "$changed" | grep -E '\\.pkl$' || true)"
+          if ! printf '%s\n' 'synthetic-production-model.pkl' | grep -Eq '\.pkl$'; then
+            echo "FAIL: .pkl guard self-test did not match a synthetic model path"
+            exit 1
+          fi
+          changed_pkl="$(printf '%s\n' "$changed" | grep -E '\.pkl$' || true)"
           if [[ -n "$changed_pkl" ]]; then
             echo "FAIL: production .pkl changed"
             printf '%s\n' "$changed_pkl"
