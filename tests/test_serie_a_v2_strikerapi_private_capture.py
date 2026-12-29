@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 
 import serie_a_v2_strikerapi_private_capture as capture
 from serie_a_v2_strikerapi_rate_limit import (
@@ -212,6 +213,13 @@ class StrikerApiRateLimiterTests(unittest.TestCase):
 
 class PrivateCaptureClientTests(unittest.TestCase):
     def setUp(self):
+        self.rights_gate_patch = patch.object(
+            capture,
+            "require_strikerapi_source_capture_authorized",
+            return_value={"test_only_authorized": True},
+        )
+        self.rights_gate_patch.start()
+        self.addCleanup(self.rights_gate_patch.stop)
         self.expected = {
             "740916": {
                 "expected_season": 2026,
