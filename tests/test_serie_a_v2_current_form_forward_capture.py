@@ -88,7 +88,7 @@ def make_archive():
     current_frame, source_excluded_rows, source_total_rows = validate_current_season_csv(
         source_response, captured_at=datetime.fromisoformat(SOURCE_OBSERVED)
     )
-    current = current_frame.to_csv(index=False, lineterminator="\\n").encode("utf-8")
+    current = current_frame.to_csv(index=False, lineterminator="\n").encode("utf-8")
     source_response_sha256 = hashlib.sha256(source_response).hexdigest()
     archived_current_sha256 = hashlib.sha256(current).hexdigest()
     files[CURRENT_FILENAME] = current
@@ -180,7 +180,7 @@ def make_archive():
         "target_outcomes_scored": False,
         "model_refit_or_promotion": False,
     }
-    files[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\\n").encode()
+    files[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\n").encode()
     bio = BytesIO()
     with zipfile.ZipFile(bio, "w", zipfile.ZIP_DEFLATED) as z:
         for name, body in files.items():
@@ -236,13 +236,13 @@ def test_current_form_forward_rejects_reintroduced_future_row_after_recomputed_h
         entries = {name: source_zip.read(name) for name in source_zip.namelist()}
     manifest = json.loads(entries[MANIFEST_FILENAME])
     bad_current = entries[CURRENT_FILENAME] + (
-        b"20/10/2026,Future Home,Future Away,1,0,FUTURE_OUTCOME_SENTINEL,4,2,1,0,0,0\\n"
+        b"20/10/2026,Future Home,Future Away,1,0,FUTURE_OUTCOME_SENTINEL,4,2,1,0,0,0\n"
     )
     bad_digest = hashlib.sha256(bad_current).hexdigest()
     entries[CURRENT_FILENAME] = bad_current
     manifest["current_season_archived_csv_sha256"] = bad_digest
     manifest["source_files"][-1]["csv_sha256"] = bad_digest
-    entries[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\\n").encode()
+    entries[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\n").encode()
     bio = BytesIO()
     with zipfile.ZipFile(bio, "w", zipfile.ZIP_DEFLATED) as target_zip:
         for name, body in entries.items():
