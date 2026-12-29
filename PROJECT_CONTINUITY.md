@@ -1,3 +1,18 @@
+
+
+## 2026-12-29 17:51 UTC — exact runtime and database re-verification
+
+This is an incremental evidence update on the documentation branch, not a main-branch change.
+
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; repository visibility is still public. The main continuity file is still the older 279,733-character append-only file; this compact snapshot remains in open PR #1225.
+- Re-read main workflow `.github/workflows/serie-a-v2-forward-preview.yml`, blob SHA-1 `48ce3b0d8e31c4cf293b94500e9c320047311467`. It still has the daily `8 8 * * *` schedule and job-wide masked `SUPABASE_URL` / `SUPABASE_KEY` environment entries. The latest Original Forward job log confirms those secrets are injected into the job environment (values remained masked). Root-hold PR #1119 is still open, not merged; exact head `e443383c517fcde8176b9d2bf033c47bf646aa07`, 8/8 pull-request workflows successful. HUMAN-MERGE remains required.
+- Original Forward run [#52563304234](https://github.com/MaksimBlud/football-ai/actions/runs/52563304234) completed successfully: 71 tests passed; the independently verified parent source artifact was #18156000497, SHA-256 `9db7095f4450352a1ccc7cc653951f9d84345925a66bd2c6548a3248f58b2ce8`; 3,800 historical results across 10 pre-prospective CSVs. The forward reader reported `quotes_seen=0`, `future_quotes_checked=0`, `forecasts_created=0`, `paid_provider_calls=0`, and `supabase_writes=0`. Its output artifact #18163006927 has ZIP SHA-256 `f096167d0ebdc0162e4e5231422c60a00bb6caa549b1bdd31efee77d2b8357a3`.
+- Current-Form Forward run [#52564639821](https://github.com/MaksimBlud/football-ai/actions/runs/52564639821) completed successfully: 53 tests passed. It authenticated parent run #52536462542 and source artifact #18151271549, SHA-256 `540334bb541c14e60a908532e6236267b0c5641c1948a87026435f695d4dd3ec`; 3,960 historical rows and 160 lagged current-season feature-input rows. It reported `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, no paid provider calls and no production/Supabase writes. Its output artifact #18163452566 has ZIP SHA-256 `91e9c42536f50a3bfc83e193975c2485f259f446b330dba621af87375beb88dd`.
+- A fresh read-only Supabase aggregate of `public.odds_snapshots` used only league, event ID and timestamps, with strict predicate `snapshot_time_utc < created_at < commence_time_utc`. It returned 3,915 rows and 327 unique events across the listed leagues, with **zero** strict rows/events whose kickoff is after 2026-12-29 17:51:19 UTC. Latest strict Serie A snapshot remains 2026-10-13 14:48:53 UTC. No prices, scores or outcomes were selected.
+- Security Advisor still reports five critical `rls_disabled_in_public` findings on `teams`, `predictions`, `match_statistics`, `league_prediction_ledger` and `epl_ai_market_pair_ledger`. No RLS change or SQL write was performed.
+
+These results confirm technical execution and source SHA checks only. They do not constitute a new quote, V2 forecast, opened outcome, prospective event, or model-quality result. The original candidate, 19-feature order, weights, `active_lambda=0`, `shadow_lambda=1`, and 0/30 gate remain unchanged.
+
 # MARKET_ANCHOR_1X2_V2 — current project continuity
 
 **Snapshot verified:** 2026-12-29 UTC  
