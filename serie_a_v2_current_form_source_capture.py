@@ -370,7 +370,7 @@ def capture_source_archive(
             "public current-season source has fewer completed prior-day matches than the feature-source gate"
         )
     current_source_sha256 = hashlib.sha256(raw).hexdigest()
-    archived_current_csv = current_rows.to_csv(index=False, lineterminator="\\n").encode("utf-8")
+    archived_current_csv = current_rows.to_csv(index=False, lineterminator="\n").encode("utf-8")
     if tuple(current_rows.columns) != REQUIRED_COLUMNS or not archived_current_csv:
         raise ValueError("current-form safe archive serialization failed")
     archived_current_sha256 = hashlib.sha256(archived_current_csv).hexdigest()
