@@ -1,0 +1,113 @@
+name: MARKET_ANCHOR V2 StrikerAPI Runtime Rights Gate Exact Head
+
+on:
+  push:
+    branches:
+      - research/v2-strikerapi-runtime-rights-gate-on-1302-20261229-run11
+    paths:
+      - "serie_a_v2_strikerapi_rights_gate.py"
+      - "serie_a_v2_strikerapi_private_capture.py"
+      - "serie_a_v2_strikerapi_target_quote_capture.py"
+      - "serie_a_v2_strikerapi_at_time_quote_capture.py"
+      - "serie_a_v2_strikerapi_list_games_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_rights_gate.py"
+      - "tests/test_serie_a_v2_strikerapi_private_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_target_quote_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_at_time_quote_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_list_games_capture.py"
+      - "research/MARKET_ANCHOR_V2_STRIKERAPI_RUNTIME_RIGHTS_GATE_20261229.md"
+      - ".github/workflows/serie-a-v2-strikerapi-runtime-rights-gate-exact-head.yml"
+  pull_request:
+    branches:
+      - research/v2-list-games-private-schedule-capture-20261228-run11
+    paths:
+      - "serie_a_v2_strikerapi_rights_gate.py"
+      - "serie_a_v2_strikerapi_private_capture.py"
+      - "serie_a_v2_strikerapi_target_quote_capture.py"
+      - "serie_a_v2_strikerapi_at_time_quote_capture.py"
+      - "serie_a_v2_strikerapi_list_games_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_rights_gate.py"
+      - "tests/test_serie_a_v2_strikerapi_private_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_target_quote_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_at_time_quote_capture.py"
+      - "tests/test_serie_a_v2_strikerapi_list_games_capture.py"
+      - "research/MARKET_ANCHOR_V2_STRIKERAPI_RUNTIME_RIGHTS_GATE_20261229.md"
+      - ".github/workflows/serie-a-v2-strikerapi-runtime-rights-gate-exact-head.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  rights-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact branch head
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned offline test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy==1.26.4 pandas==2.2.3 scipy==1.13.1 scikit-learn==1.5.2 requests==2.32.5 pytest==8.3.5
+
+      - name: Verify exact checked-out SHA
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          actual="$(git rev-parse HEAD)"
+          if [[ "$actual" != "$EXPECTED_HEAD" ]]; then
+            echo "FAIL_CLOSED: checkout does not match exact PR/push head"
+            exit 1
+          fi
+          echo "PASS: exact HEAD $actual"
+
+      - name: Compile every guarded StrikerAPI client
+        run: |
+          python -m py_compile \
+            serie_a_v2_strikerapi_rights_gate.py \
+            serie_a_v2_strikerapi_private_capture.py \
+            serie_a_v2_strikerapi_target_quote_capture.py \
+            serie_a_v2_strikerapi_at_time_quote_capture.py \
+            serie_a_v2_strikerapi_list_games_capture.py
+
+      - name: Test SHA-pinned rights gate and no-HTTP failure paths
+        run: |
+          python -m pytest -q tests/test_serie_a_v2_strikerapi_rights_gate.py
+
+      - name: Run existing offline client regressions with explicit synthetic test-only authorization
+        run: |
+          python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_private_capture.py" -v
+          python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_target_quote_capture.py" -v
+          python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_at_time_quote_capture.py" -v
+          python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_list_games_capture.py" -v
+
+      - name: Enforce frozen V2 candidate and production artifact immutability
+        env:
+          BASE_REF: research/v2-list-games-private-schedule-capture-20261228-run11
+        run: |
+          git fetch origin "$BASE_REF"
+          changed="$(git diff --name-only "origin/$BASE_REF...HEAD")"
+          if printf '%s\n' "$changed" | grep -Fx 'research/models/market_anchor_v2_serie_a_frozen_candidate.json'; then
+            echo "FAIL: frozen V2 candidate changed"
+            exit 1
+          fi
+          if ! printf '%s\n' 'synthetic-production-model.pkl' | grep -Eq '\.pkl$'; then
+            echo "FAIL: .pkl guard self-test did not match a synthetic model path"
+            exit 1
+          fi
+          changed_pkl="$(printf '%s\n' "$changed" | grep -E '\.pkl$' || true)"
+          if [[ -n "$changed_pkl" ]]; then
+            echo "FAIL: production .pkl changed"
+            printf '%s\n' "$changed_pkl"
+            exit 1
+          fi
+          echo "PASS: frozen candidate and production artifacts unchanged"

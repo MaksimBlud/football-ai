@@ -119,6 +119,13 @@ class FakeSession:
 
 class TargetQuoteCaptureTests(unittest.TestCase):
     def setUp(self):
+        self.rights_gate_patch = patch.object(
+            capture,
+            "require_strikerapi_quote_capture_authorized",
+            return_value={"test_only_authorized": True},
+        )
+        self.rights_gate_patch.start()
+        self.addCleanup(self.rights_gate_patch.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.source_bundle = self.root / "source-bundle"

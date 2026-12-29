@@ -9,6 +9,7 @@ import shutil
 import stat
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timezone
 
 import serie_a_v2_strikerapi_at_time_quote_capture as quote_capture
@@ -503,6 +504,13 @@ class FakeSession:
 
 class PrivateAtTimeCaptureTests(unittest.TestCase):
     def setUp(self):
+        self.rights_gate_patch = patch.object(
+            quote_capture,
+            "require_strikerapi_quote_capture_authorized",
+            return_value={"test_only_authorized": True},
+        )
+        self.rights_gate_patch.start()
+        self.addCleanup(self.rights_gate_patch.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.private_dir = Path(self.temp.name) / "private"
         self.response_body = canonical(base_response())

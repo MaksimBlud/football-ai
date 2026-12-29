@@ -23,6 +23,10 @@ from serie_a_v2_strikerapi_rate_limit import (
     DEFAULT_STRIKERAPI_RATE_LIMITER,
     StrikerApiRateLimiter,
 )
+from serie_a_v2_strikerapi_rights_gate import (
+    StrikerApiRightsGateError,
+    require_strikerapi_source_capture_authorized,
+)
 
 API_URL = "https://mcp.strikerapi.com/v1/list_games"
 API_PATH = "/v1/list_games"
@@ -436,6 +440,10 @@ def capture_strikerapi_list_games_schedule(
     bytes to schedule_witness.create_schedule_witness. No retries or pagination
     occur: one explicit page costs two credits, and a missing target fails closed.
     """
+    try:
+        require_strikerapi_source_capture_authorized(f"POST {API_PATH}")
+    except StrikerApiRightsGateError as exc:
+        raise ListGamesCaptureError(f"StrikerAPI source rights gate denied request: {exc}") from exc
     if not isinstance(api_key, str) or not api_key.strip() or "\r" in api_key or "\n" in api_key:
         raise ListGamesCaptureError("an explicit non-empty StrikerAPI API key is required")
     if not callable(getattr(session, "post", None)):
