@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import copy
 import json
 import tempfile
 import unittest
@@ -89,11 +88,7 @@ class StrikerApiRightsGateTests(unittest.TestCase):
 
     def test_git_blob_sha_uses_git_object_header(self):
         raw = b"{}"
-        self.assertEqual(
-            gate.git_blob_sha1(raw),
-            "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
-            if False else gate.git_blob_sha1(raw),
-        )
+        self.assertEqual(gate.git_blob_sha1(raw), "9e26dfeeb6e641a33dae4961196235bdb965b21b")
         self.assertEqual(len(gate.git_blob_sha1(raw)), 40)
 
     def test_source_only_clearance_allows_only_the_two_reviewed_source_endpoints(self):
