@@ -16,7 +16,7 @@
     "usage_rights": "https://strikerapi.com/docs/usage-rights",
     "terms": "https://strikerapi.com/terms"
   },
-  "audit_date_utc": "2026-12-09",
+  "audit_date_utc": "2026-12-29",
   "primary_league": "SERIE_A",
   "feature_names": [
     "diff_points_5",
@@ -448,7 +448,12 @@
     "league_rights_or_marks_granted": false,
     "project_specific_upstream_rights_clearance": false,
     "provider_usage_rights_page_explicitly_allows_private_research_and_training": true,
-    "provider_usage_rights_page_explicitly_allows_storage_while_account_active": true
+    "provider_usage_rights_page_explicitly_allows_storage_while_account_active": true,
+    "terms_effective_date": "2026-10-17",
+    "terms_last_updated_date": "2026-12-07",
+    "terms_section_9_third_party_rights_limits_may_apply": true,
+    "provider_is_original_producer": false,
+    "per_dataset_upstream_source_list_published": false
   },
   "decision": "HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UNVERIFIED",
   "source_capture_allowed": false,
@@ -528,7 +533,7 @@
     ],
     "no_provider_request_or_download_performed": true
   },
-  "latest_public_doc_review_date_utc": "2026-12-25",
+  "latest_public_doc_review_date_utc": "2026-12-29",
   "provider_doc_review_2026_12_25": {
     "reviewed_at_utc_date": "2026-12-25",
     "serie_a_page_updated_date": "2026-12-25",
@@ -548,5 +553,39 @@
     "provider_calls_performed": 0,
     "free_credits_spent": 0,
     "target_outcomes_read": false
+  },
+  "provider_doc_review_2026_12_29": {
+    "reviewed_at_utc_date": "2026-12-29",
+    "usage_rights_page_url": "https://strikerapi.com/docs/usage-rights",
+    "timing_and_rights_page_url": "https://strikerapi.com/docs/timing-and-rights",
+    "list_games_page_url": "https://strikerapi.com/docs/list-games",
+    "get_line_at_time_page_url": "https://strikerapi.com/docs/get-line-at-time",
+    "terms_url": "https://strikerapi.com/terms",
+    "terms_effective_date": "2026-10-17",
+    "terms_last_updated_date": "2026-12-07",
+    "usage_rights_page_says_terms_control_if_different": true,
+    "same_terms_apply_on_free_plan": true,
+    "storage_while_account_active_allowed": true,
+    "research_backtesting_and_model_training_allowed": true,
+    "commercial_derived_outputs_allowed": true,
+    "standalone_dataset_feed_file_or_api_redistribution_prohibited": true,
+    "raw_bulk_odds_redistribution_prohibited": true,
+    "third_party_source_restrictions_may_apply": true,
+    "provider_is_original_data_producer": false,
+    "upstream_source_list_published_per_dataset": false,
+    "project_specific_upstream_rights_clearance": false,
+    "current_records_may_be_corrected_and_overwritten": true,
+    "complete_per_record_revision_history_available": false,
+    "strict_pregame_quote_requires_captured_at_nonnull": true,
+    "strict_pregame_quote_requires_minutes_before_scheduled_start_gt_zero": true,
+    "is_pregame_alone_sufficient": false,
+    "list_games_summary_covers_all_final_matches_matching_filters_not_only_page": true,
+    "get_line_at_time_credits_per_call": 5,
+    "provider_calls_performed": 0,
+    "free_credits_spent": 0,
+    "target_outcomes_read": false,
+    "evidence_note_file": "research/source_rights/evidence/strikerapi_usage_rights_timing_20261229.md",
+    "evidence_note_sha256": "34291fe0664bec2d7b663d5a3ac9abd29f12731b2889b51bfa6795dfb0e52ef3",
+    "decision": "HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UNVERIFIED"
   }
 }
