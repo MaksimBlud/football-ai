@@ -52,7 +52,15 @@
     "serie_a_2025_26_free_entitlement_verified": true,
     "entitlement_evidence_url": "https://strikerapi.com/serie-a",
     "entitlement_verified_at_utc": "2026-12-23",
-    "entitlement_basis": "The Serie A page explicitly states that free-plan history covers the latest season and the one before it; on 2026-12-23 those seasons are 2026-27 and 2025-26."
+    "entitlement_basis": "The Serie A page explicitly states that free-plan history covers the latest season and the one before it; on 2026-12-23 those seasons are 2026-27 and 2025-26.",
+    "monthly_credits_semantics": "Conditional total-balance top-up target of 500 after signup anniversary; not a guaranteed fresh grant of 500 credits each month.",
+    "monthly_credit_top_up_target": 500,
+    "monthly_credit_top_up_is_guaranteed": false,
+    "monthly_credit_top_up_requires_verified_email": true,
+    "monthly_credit_top_up_requires_no_active_or_past_due_paid_subscription": true,
+    "monthly_credit_top_up_within_days_after_signup_anniversary": 3,
+    "monthly_credit_top_up_only_if_total_balance_below_target": true,
+    "monthly_credit_top_up_does_not_stack_or_roll_over": true
   },
   "credit_costs": {
     "POST /v1/list_games": 2,
@@ -244,6 +252,17 @@
         "No account, key, API request, download, paid top-up, target-outcome read, feature calculation, inference or Supabase write occurred.",
         "Provider match IDs, per-fixture completeness, null rates, second-yellow accounting, red-card semantics and upstream rights remain unverified."
       ]
+    },
+    "free_monthly_credit_top_up": {
+      "new_account_initial_free_credits": 500,
+      "total_balance_top_up_target": 500,
+      "top_up_is_guaranteed": false,
+      "requires_verified_email": true,
+      "requires_no_active_or_past_due_paid_subscription": true,
+      "occurs_within_days_after_monthly_signup_anniversary": 3,
+      "only_if_total_balance_below_target": true,
+      "does_not_stack_or_roll_over": true,
+      "no_account_balance_inspected": true
     }
   },
   "coverage": {
@@ -591,7 +610,7 @@
     "free_credits_spent": 0,
     "target_outcomes_read": false,
     "evidence_note_file": "research/source_rights/evidence/strikerapi_usage_rights_timing_20261229.md",
-    "evidence_note_sha256": "34291fe0664bec2d7b663d5a3ac9abd29f12731b2889b51bfa6795dfb0e52ef3",
+    "evidence_note_sha256": "93e731e3860a9885666dbae6be57b5108bf02964ed60ae1acbd43b7958df5ca8",
     "decision": "HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UNVERIFIED",
     "openapi_document_url": "https://mcp.strikerapi.com/openapi.json",
     "openapi_version": "3.1.0",
@@ -609,6 +628,14 @@
     "strict_quote_gate_uses_minutes_before_time": false,
     "closing_block_excluded_from_asof_quote": true,
     "openapi_evidence_note_file": "research/source_rights/evidence/strikerapi_get_line_at_time_openapi_20261229.md",
-    "openapi_evidence_note_sha256": "8e6901000f0cc841a3978351d38b0f1682ddfdac73ba0b0be1c3433466388995"
+    "openapi_evidence_note_sha256": "8e6901000f0cc841a3978351d38b0f1682ddfdac73ba0b0be1c3433466388995",
+    "free_credits_new_account_initial_balance": 500,
+    "free_credits_monthly_top_up_target": 500,
+    "free_credits_monthly_top_up_is_guaranteed": false,
+    "free_credits_top_up_requires_verified_email": true,
+    "free_credits_top_up_requires_no_active_or_past_due_paid_subscription": true,
+    "free_credits_top_up_within_days_after_signup_anniversary": 3,
+    "free_credits_top_up_only_if_total_balance_below_500": true,
+    "free_credits_do_not_stack_or_roll_over": true
   }
 }
