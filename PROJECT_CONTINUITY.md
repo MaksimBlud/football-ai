@@ -1,3 +1,31 @@
+# 2026-12-29 14:56 UTC — fresh original V2 runtime and rights-gate evidence
+
+Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. Frozen candidate remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6` (19 ordered features, 3,799 training rows, `active_lambda=0`, `shadow_residual_lambda=1`, `stability_gate_passed=false`). No model bytes, weights, feature definitions, imputer/scaler or production `.pkl` changed.
+
+## New on-main runs
+
+- **Free Real-Quote Diagnostic** [run #52546275892](https://github.com/MaksimBlud/football-ai/actions/runs/52546275892), completed 2026-12-29 14:55 UTC on exact main SHA: **53 tests PASS**; 10 public HTTP requests to Football-Data; 3,800 historical rows; 0 quoted fixtures; 0 diagnostic-scored rows; `RESEARCH_ONLY_UNVERIFIED_PROVENANCE_NO_BET`; 0 paid-provider requests and 0 Supabase writes. Artifact #18156000497, ZIP SHA-256 `9db7095f4450352a1ccc7cc653951f9d84345925a66bd2c6548a3248f58b2ce8`. This is not a prospective observation or V2-vs-market result.
+- **Current-Form Source Capture** [run #52536462542](https://github.com/MaksimBlud/football-ai/actions/runs/52536462542), completed 14:01 UTC: **19 tests PASS**; feature-input metadata gate 160 prior-day completed fixtures; 10 frozen historical CSVs plus one 2026/27 current-season CSV; candidate SHA unchanged; 0 paid calls, 0 Supabase writes, `target_outcomes_scored=false`. Artifact #18151271549, ZIP SHA-256 `540334bb541c14e60a908532e6236267b0c5641c1948a87026435f695d4dd3ec`.
+- **Current-Form Forward-Only Preview** [run #52536631702](https://github.com/MaksimBlud/football-ai/actions/runs/52536631702), completed 14:02 UTC: **53 tests PASS**; authenticated source parent #52536462542 and artifact #18151271549, source age 41 seconds, 3,960 historical rows plus 160 current-season feature-input rows; 0 saved quotes, 0 V2 shadows, 0 target-outcome reads/scoring, 0 paid calls and 0 writes. Artifact #18149229986, ZIP SHA-256 `7b19724d79d6b4bb55ee51413e1b9e7766e14d02c0c896974099177da0163ffe`.
+
+The current-form source run is not yet a byte-level outcome-blind proof: main still uses full-file pandas parsing before date filtering. Draft #1308 contains the byte-prefix parser/opaque future-tail regression; until it is integrated and live-proven, the current-season archive must not be represented as proof that same-day/future outcome bytes were never decoded.
+
+## Read-only odds audit
+
+A fresh SELECT on `public.odds_snapshots` queried only league, event identity and timestamps. Serie A: 625 total rows; 620 satisfy `snapshot_time_utc < created_at < commence_time_utc`; 63 distinct events; 0 future rows; latest strict snapshot 2026-10-13 14:48:53 UTC. This time filter is not itself source-before-quote proof; that requires the separate authenticated source-artifact witness. No database writes or DDL.
+
+## Current blockers and PR evidence
+
+- Root hold [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open against main at exact HEAD `e443383c517fcde8176b9d2bf033c47bf646aa07`; all 8 exact-head checks pass. It gates all six original-V2 source/forward/recovery workflows (including the daily Football-Data diagnostic) behind `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`, removes job-wide Supabase credentials, and preserves existing schedules. The 14:55 diagnostic still ran because this PR is not merged. HUMAN-MERGE only.
+- Runtime rights gate [#1313](https://github.com/MaksimBlud/football-ai/pull/1313) exact HEAD `36baead62cf0e60b7e7fca24c5f22460764a84e3`: exact PR and push CI pass; 15 new rights-gate tests plus 115 client regressions (**130 total**). It is stacked on #1302 and does not enable calls: the source-rights manifest remains HOLD.
+- Card semantics audit [#1310](https://github.com/MaksimBlud/football-ai/pull/1310) remains diagnostic-only; the four frozen card features are still ineligible pending verified taxonomy and second-yellow semantics.
+
+Football-Data's official data/contact pages were rechecked 2026-12-29; they still limit free use to private personal/academic research, manual or at most twice-weekly light automation, and exclude AI data-training products. The daily main collector is therefore not admissible V2 training/source evidence; #1119 is the existing fail-closed remedy and no schedule was changed. StrikerAPI's current Usage Rights page permits private storage/research/training one's own models on the Free plan, but no per-dataset upstream source list is published; project-specific source lineage, card completeness and quote-time contract remain unresolved.
+
+No prospective V2 forecast was created in these runs. The 30-primary-completed-event outcome-read gate remains CLOSED; no protected 2026/27 target outcomes were read or scored. No paid API request, model refit, bet, promotion, Supabase write/DDL, production artifact change, main update or merge occurred.
+
+---
+
 # 2026-12-28 17:56 UTC — fresh V2 runtime, strict pre-match odds and PR-chain recheck
 
 This update is on the existing documentation branch for PR #1225 only. Current main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; no main write or merge.
