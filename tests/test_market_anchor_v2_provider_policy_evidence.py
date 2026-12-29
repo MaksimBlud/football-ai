@@ -11,7 +11,7 @@ from market_anchor_v2_provider_policy_evidence import (
 )
 from market_anchor_v2_source_rights import DEFAULT_RIGHTS_MANIFEST_PATH
 
-NOW = datetime(2026, 12, 24, 22, 52, 25, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 28, 23, 53, 52, tzinfo=timezone.utc)
 
 
 def _write_note(root: Path, name: str, content: bytes) -> str:
@@ -19,8 +19,8 @@ def _write_note(root: Path, name: str, content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
-def _manifest(root: Path, *, data_date="2026-12-21", fair_date="2026-12-21",
-              data_checked="2026-12-23T15:52:34Z", fair_checked="2026-12-23T15:52:34Z"):
+def _manifest(root: Path, *, data_date="2026-12-21", fair_date="2026-12-24",
+              data_checked="2026-12-23T15:52:34Z", fair_checked="2026-12-26T19:54:09Z"):
     data = b"synthetic data-page policy note"
     fair = b"synthetic fair-use policy note"
     data_sha = _write_note(root, "data.md", data)
@@ -44,10 +44,20 @@ def _manifest(root: Path, *, data_date="2026-12-21", fair_date="2026-12-21",
 def test_checked_in_policy_pages_are_current_sha_pinned_and_still_deny_access():
     manifest = __import__("json").loads(DEFAULT_RIGHTS_MANIFEST_PATH.read_text(encoding="utf-8"))
     result = verify_checked_in_policy_evidence(now_utc=NOW)
-    assert result["policy_page_updated_date"] == "2026-12-24"
-    assert result["fair_use_policy_page_updated_date"] == "2026-12-21"
+    assert result["policy_page_updated_date"] == "2026-12-28"
+    assert result["fair_use_policy_page_updated_date"] == "2026-12-28"
+    assert result["fair_use_policy_checked_at_utc"] == "2026-12-28T23:53:52+00:00"
     assert result["policy_evidence_sha256"] == manifest["policy_evidence_sha256"]
     assert result["fair_use_policy_evidence_sha256"] == manifest["fair_use_policy_evidence_sha256"]
+    data_note_path = DEFAULT_RIGHTS_MANIFEST_PATH.parents[2] / manifest["policy_evidence_file"]
+    data_note_text = data_note_path.read_text(encoding="utf-8")
+    assert "The page header displayed `Updated: 28/12/26`" in data_note_text
+    assert "Retrieved and reviewed: 2026-12-28T23:53:52Z." in data_note_text
+    note_path = DEFAULT_RIGHTS_MANIFEST_PATH.parents[2] / manifest["fair_use_policy_evidence_file"]
+    note_text = note_path.read_text(encoding="utf-8")
+    assert "The contact page header displayed `Updated: 28/12/26`" in note_text
+    assert "Retrieved and reviewed: 2026-12-28T23:53:52Z." in note_text
+    assert "did not expose a page-header update date" not in note_text
     assert manifest["research_source_capture_permitted"] is False
     assert manifest["research_inference_permitted"] is False
     assert manifest["ai_model_training_permitted"] is False
