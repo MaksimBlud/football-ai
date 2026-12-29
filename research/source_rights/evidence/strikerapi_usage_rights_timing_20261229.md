@@ -39,3 +39,8 @@ Keep `decision=HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UN
 This is not a claim that StrikerAPI forbids model training; its public Terms expressly permit research and training within the stated limits. The HOLD is caused by unresolved third-party source rights and technical/source-timing parity, not by the provider's general Free-plan permission.
 
 No raw odds, source data, match scores, results, settlement, or protected 2026/27 outcomes are included in this note.
+
+
+## Free-credit top-up semantics clarified 2026-12-29
+
+Terms section 4 says a new account starts with 500 free credits. After each monthly signup anniversary, within about three days, the balance is topped up to 500 only if the email is verified, there is no active or past-due paid subscription, and the total balance is below 500. The allowance does not stack or roll over. Therefore `500 monthly credits` is a conditional balance top-up target/cap, not a guaranteed fresh grant of 500 credits each month. No account balance was inspected and no credits were spent.
