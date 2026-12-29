@@ -83,14 +83,16 @@ def _canonical_team(value: Any) -> str:
     return V2_ONLY_ALIASES.get(known, known)
 
 
-def count_unique_completed_primary_events(
+def completed_primary_event_identities(
     rows: list[Mapping[str, Any]], *, before_date: date
-) -> int:
-    """Count fixture identities only; never request or inspect goal/result fields."""
+) -> set[tuple[str, str, str]]:
+    """Canonical completed-fixture identities only; never inspect outcome fields."""
     unique: set[tuple[str, str, str]] = set()
     for row in rows:
         match_date = row.get("match_date")
-        if isinstance(match_date, date):
+        if isinstance(match_date, datetime):
+            parsed_date = match_date.date()
+        elif isinstance(match_date, date):
             parsed_date = match_date
         elif isinstance(match_date, str):
             try:
@@ -106,14 +108,50 @@ def count_unique_completed_primary_events(
         if home == away:
             raise ValueError("invalid primary event identity in gate metadata")
         unique.add((parsed_date.isoformat(), home, away))
-    return len(unique)
+    return unique
 
 
-def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
-    """Read only event date/team metadata; no goals, result or settlement columns."""
-    if now.tzinfo is None:
-        raise ValueError("feature-source gate clock must be timezone-aware")
-    cutoff = now.astimezone(timezone.utc).date().isoformat()
+def count_unique_completed_primary_events(
+    rows: list[Mapping[str, Any]], *, before_date: date
+) -> int:
+    return len(completed_primary_event_identities(rows, before_date=before_date))
+
+
+def current_season_event_identities(frame: pd.DataFrame) -> set[tuple[str, str, str]]:
+    """Extract canonical completed fixture identities from validated prior-day CSV rows."""
+    required = {"Date", "HomeTeam", "AwayTeam"}
+    if not isinstance(frame, pd.DataFrame) or not required.issubset(frame.columns):
+        raise ValueError("current-season CSV lacks fixture identity fields")
+    identities = []
+    for _, row in frame.iterrows():
+        match_day = _parse_current_season_date(row["Date"])
+        if match_day < date(2026, 7, 1):
+            raise ValueError("current-season CSV identity date is before the frozen season")
+        home = _canonical_team(row["HomeTeam"])
+        away = _canonical_team(row["AwayTeam"])
+        if home == away:
+            raise ValueError("current-season CSV has identical canonical teams")
+        identities.append((match_day.isoformat(), home, away))
+    identity_set = set(identities)
+    if len(identity_set) != len(frame):
+        raise ValueError("current-season CSV identity set is not unique")
+    return identity_set
+
+
+def event_identity_set_sha256(identities: set[tuple[str, str, str]]) -> str:
+    """Hash sorted canonical fixture identities without including outcome fields."""
+    payload = json.dumps(sorted(identities), separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(payload.encode("ascii")).hexdigest()
+
+
+def read_completed_primary_event_identity_set(
+    client: Any, *, now: datetime
+) -> set[tuple[str, str, str]]:
+    """Read only match_date/home_team/away_team metadata from the feature-input gate."""
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("feature-source gate clock must have a real UTC offset")
+    at = now.astimezone(timezone.utc)
+    cutoff = at.date().isoformat()
     rows: list[dict[str, Any]] = []
     start = 0
     page_size = 1000
@@ -130,14 +168,18 @@ def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
         )
         page = response.data or []
         if not isinstance(page, list):
-            raise ValueError("Supabase feature-source gate returned malformed event metadata")
+            raise ValueError("Supabase feature-source gate returned malformed metadata")
         rows.extend(page)
         if len(page) < page_size:
             break
         start += page_size
         if start > 10000:
             raise ValueError("Supabase feature-source gate pagination exceeded safety bound")
-    return count_unique_completed_primary_events(rows, before_date=now.astimezone(timezone.utc).date())
+    return completed_primary_event_identities(rows, before_date=at.date())
+
+
+def read_completed_primary_event_count(client: Any, *, now: datetime) -> int:
+    return len(read_completed_primary_event_identity_set(client, now=now))
 
 
 def _decode_current_source_field(value: bytes) -> str:
@@ -420,17 +462,14 @@ def capture_source_archive(
     if now.tzinfo is None:
         raise ValueError("source capture clock must be timezone-aware")
     at = now.astimezone(timezone.utc)
-    gate_count = read_completed_primary_event_count(client, now=at)
+    metadata_identities = read_completed_primary_event_identity_set(client, now=at)
+    gate_count = len(metadata_identities)
     if gate_count < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:
         raise RuntimeError(
             "current-form feature-source gate closed: "
             f"{gate_count} completed primary events < {MIN_COMPLETED_FEATURE_SOURCE_EVENTS}; "
             "no current-season source request was made"
         )
-    output_dir.mkdir(parents=True, exist_ok=True)
-    old_history, old_audit = history_fetch(get=get, capture_dir=output_dir)
-    if old_history.empty or len(old_audit) != len(_source_codes()):
-        raise ValueError("original frozen historical source archive incomplete")
     response = get(
         CURRENT_URL,
         timeout=30,
@@ -445,12 +484,36 @@ def capture_source_archive(
         close = getattr(response, "close", None)
         if callable(close):
             close()
-    observed_at = clock().astimezone(timezone.utc)
+    observed_raw = clock()
+    if not isinstance(observed_raw, datetime) or observed_raw.tzinfo is None or observed_raw.utcoffset() is None:
+        raise ValueError("current-season source observation clock must have a real UTC offset")
+    observed_at = observed_raw.astimezone(timezone.utc)
     current_rows, excluded_rows, total_source_rows = validate_current_season_csv(raw, captured_at=observed_at)
     if len(current_rows) < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:
         raise RuntimeError(
             "public current-season source has fewer completed prior-day matches than the feature-source gate"
         )
+    csv_identities = current_season_event_identities(current_rows)
+    if metadata_identities != csv_identities:
+        missing_from_csv = len(metadata_identities - csv_identities)
+        extra_in_csv = len(csv_identities - metadata_identities)
+        raise RuntimeError(
+            "current-form source fixture identity mismatch: "
+            f"{missing_from_csv} Supabase metadata fixtures absent from CSV; "
+            f"{extra_in_csv} CSV fixtures absent from Supabase metadata"
+        )
+    metadata_identity_sha256 = event_identity_set_sha256(metadata_identities)
+    csv_identity_sha256 = event_identity_set_sha256(csv_identities)
+
+    output_dir = Path(output_dir)
+    if output_dir.is_symlink():
+        raise ValueError("source archive output directory cannot be a symlink")
+    if output_dir.exists() and (not output_dir.is_dir() or any(output_dir.iterdir())):
+        raise ValueError("source archive output directory must be empty")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    old_history, old_audit = history_fetch(get=get, capture_dir=output_dir)
+    if old_history.empty or len(old_audit) != len(_source_codes()):
+        raise ValueError("original frozen historical source archive incomplete")
     current_source_sha256 = hashlib.sha256(raw).hexdigest()
     archived_current_csv = current_rows.to_csv(index=False, lineterminator="\n").encode("utf-8")
     if tuple(current_rows.columns) != REQUIRED_COLUMNS or not archived_current_csv:
@@ -478,6 +541,10 @@ def capture_source_archive(
     }]
     if any(item["season_code"] == CURRENT_CODE for item in old_audit):
         raise ValueError("current season unexpectedly appeared in frozen old-season source list")
+    archive_created_raw = clock()
+    if not isinstance(archive_created_raw, datetime) or archive_created_raw.tzinfo is None or archive_created_raw.utcoffset() is None:
+        raise ValueError("source archive creation clock must have a real UTC offset")
+    archive_created_at = archive_created_raw.astimezone(timezone.utc)
     report = {
         "schema_version": SCHEMA_VERSION,
         "experiment_id": "MARKET_ANCHOR_1X2_V2_CURRENT_FORM_FORWARD_ONLY",
@@ -486,7 +553,7 @@ def capture_source_archive(
         "workflow_path": WORKFLOW_PATH,
         "git_sha": os.environ.get("GITHUB_SHA", ""),
         "workflow_run_id": os.environ.get("GITHUB_RUN_ID", ""),
-        "source_archive_created_at_utc": clock().astimezone(timezone.utc).isoformat(),
+        "source_archive_created_at_utc": archive_created_at.isoformat(),
         "frozen_candidate_sha256": FROZEN_SHA,
         "original_feature_builder_git_blob_sha1": "401b3a0893371bfa4a488ec92a4a54af2678c8f7",
         "feature_count": len(FEATURE_SETS["ALL_FOOTBALL"]),
@@ -516,6 +583,11 @@ def capture_source_archive(
             "checked_at_utc": at.isoformat(),
             "metadata_fields_read": ["match_date", "home_team", "away_team"],
             "score_or_result_fields_selected_for_gate": False,
+            "metadata_event_identity_sha256": metadata_identity_sha256,
+            "csv_event_identity_sha256": csv_identity_sha256,
+            "gate_fixture_identity_count": gate_count,
+            "gate_fixture_identity_sha256": metadata_identity_sha256,
+            "event_identity_sets_match": True,
             "passed": True,
         },
         "feature_policy": {
