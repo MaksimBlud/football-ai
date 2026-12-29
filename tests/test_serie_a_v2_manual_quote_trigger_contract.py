@@ -96,3 +96,14 @@ def test_current_form_source_capture_and_forward_preview_never_trigger_paid_odds
     assert 'workflow_dispatch:' in forward
     assert 'push:' in forward
     assert '"serie_a_v2_current_form_forward_capture.py"' in forward
+
+
+def test_original_v2_workflow_run_requires_exact_paid_workflow_file():
+    """A matching display name is insufficient; require the exact trusted workflow path."""
+    free = FREE.read_text(encoding="utf-8")
+    job_condition = next(
+        line.strip()
+        for line in free.splitlines()
+        if line.strip().startswith("if:") and "github.event_name != 'workflow_run'" in line
+    )
+    assert "github.event.workflow.path == '.github/workflows/serie-a-odds-snapshots.yml'" in job_condition

@@ -40,9 +40,9 @@ env:
 
 jobs:
   original-v2-forward-preview:
-    # Ignore failed or non-main upstream runs and forbid triggering through
-    # unrelated paid-provider schedules or untrusted branches.
-    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'workflow_dispatch') }}
+    # Ignore failed/non-main upstream runs and require the exact trusted
+    # paid workflow file, not just a matching display name.
+    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow.path == '.github/workflows/serie-a-odds-snapshots.yml') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
