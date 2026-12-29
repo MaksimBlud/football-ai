@@ -22,7 +22,7 @@ A fresh SELECT on `public.odds_snapshots` queried only league, event identity an
 
 Football-Data's official data/contact pages were rechecked 2026-12-29; they still limit free use to private personal/academic research, manual or at most twice-weekly light automation, and exclude AI data-training products. The daily main collector is therefore not admissible V2 training/source evidence; #1119 is the existing fail-closed remedy and no schedule was changed. StrikerAPI's current Usage Rights page permits private storage/research/training one's own models on the Free plan, but no per-dataset upstream source list is published; project-specific source lineage, card completeness and quote-time contract remain unresolved.
 
-No prospective V2 forecast was created in these runs. The 30-primary-completed-event outcome-read gate remains CLOSED; no protected 2026/27 target outcomes were read or scored. No paid API request, model refit, bet, promotion, Supabase write/DDL, production artifact change, main update or merge occurred.
+No prospective V2 forecast was created in these runs. The 30-primary-completed-event outcome-read gate remains CLOSED. The forward preview reports `target_outcomes_read=false` and `target_outcomes_scored=false`; the separate current-form source collector still parsed the complete current-season CSV before filtering, as noted above, so that source run is not byte-level proof that future result-bearing bytes were never decoded. No paid API request, model refit, bet, promotion, Supabase write/DDL, production artifact change, main update or merge occurred.
 
 ---
 
