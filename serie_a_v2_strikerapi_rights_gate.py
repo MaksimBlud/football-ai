@@ -95,7 +95,7 @@ def validate_strikerapi_rights_manifest_bytes(
 
     decision = document.get("decision")
     if purpose == "source":
-        if decision not in {"ALLOW_SOURCE_ONLY", "ALLOW"}:
+        if decision not in ("ALLOW_SOURCE_ONLY", "ALLOW"):
             raise StrikerApiRightsGateError(f"StrikerAPI source rights decision is not allowed: {decision!r}")
     elif decision != "ALLOW":
         raise StrikerApiRightsGateError(f"StrikerAPI quote/inference rights decision is not ALLOW: {decision!r}")
