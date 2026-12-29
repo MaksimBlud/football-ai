@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import ast
 import json
+from pathlib import Path
 import tempfile
 import unittest
 
@@ -240,3 +242,66 @@ class StrikerApiRightsGateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StrikerApiProviderClientInventoryTests(unittest.TestCase):
+    def test_every_direct_provider_post_is_in_the_closed_guarded_inventory(self):
+        root = Path(__file__).resolve().parents[1]
+        expected = {
+            "serie_a_v2_strikerapi_private_capture.py": "require_strikerapi_source_capture_authorized",
+            "serie_a_v2_strikerapi_list_games_capture.py": "require_strikerapi_source_capture_authorized",
+            "serie_a_v2_strikerapi_at_time_quote_capture.py": "require_strikerapi_quote_capture_authorized",
+            "serie_a_v2_strikerapi_target_quote_capture.py": "require_strikerapi_quote_capture_authorized",
+        }
+        provider_files = {
+            path.name: path.read_text(encoding="utf-8")
+            for path in root.glob("serie_a_v2_strikerapi_*.py")
+            if "https://mcp.strikerapi.com/v1/" in path.read_text(encoding="utf-8")
+        }
+        self.assertEqual(set(provider_files), set(expected))
+
+        class PostVisitor(ast.NodeVisitor):
+            def __init__(self):
+                self.functions = []
+                self.posts = []
+
+            def visit_FunctionDef(self, node):
+                self.functions.append(node)
+                self.generic_visit(node)
+                self.functions.pop()
+
+            visit_AsyncFunctionDef = visit_FunctionDef
+
+            def visit_Call(self, node):
+                if isinstance(node.func, ast.Attribute) and node.func.attr == "post":
+                    owner = self.functions[-1] if self.functions else None
+                    self.posts.append((owner, node.lineno))
+                self.generic_visit(node)
+
+        def walk_scope(node, *, root_scope=False):
+            if not root_scope and isinstance(
+                node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
+            ):
+                return
+            yield node
+            for child in ast.iter_child_nodes(node):
+                yield from walk_scope(child)
+
+        for filename, source in provider_files.items():
+            visitor = PostVisitor()
+            visitor.visit(ast.parse(source, filename=filename))
+            self.assertTrue(visitor.posts, f"{filename} declares a provider URL but no auditable POST")
+            expected_gate = expected[filename]
+            for owner, post_line in visitor.posts:
+                self.assertIsNotNone(owner, f"{filename}:{post_line} provider POST is outside a function")
+                gate_lines = [
+                    node.lineno
+                    for node in walk_scope(owner, root_scope=True)
+                    if isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Name)
+                    and node.func.id == expected_gate
+                ]
+                self.assertTrue(
+                    any(gate_line < post_line for gate_line in gate_lines),
+                    f"{filename}:{post_line} has no earlier {expected_gate} call in the same function",
+                )
