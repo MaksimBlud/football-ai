@@ -6,6 +6,8 @@ import hashlib
 import pandas as pd
 import pytest
 
+import serie_a_v2_current_form_source_capture as source_capture
+
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE,
     CURRENT_FILENAME,
@@ -103,22 +105,43 @@ def test_live_feature_gate_query_selects_only_fixture_metadata_not_scores():
 
 def test_current_csv_uses_only_completed_rows_strictly_before_capture_day():
     raw = current_csv(n=30, same_day=True, future_unplayed=True)
-    frame, excluded = validate_current_season_csv(
+    frame, excluded, total = validate_current_season_csv(
         raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
     )
     assert len(frame) == 30
     assert set(frame.columns) == set(REQUIRED_COLUMNS)
     assert excluded == 2
+    assert total == 32
     assert not frame["Date"].str.contains("18/10/2026").any()
     assert not frame["Date"].str.contains("20/10/2026").any()
 
 
-def test_current_csv_rejects_completed_future_result_and_missing_stats():
-    with pytest.raises(ValueError, match="completed result after capture date"):
-        validate_current_season_csv(
-            current_csv(n=30, future_completed=True),
-            captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
-        )
+def test_current_csv_does_not_tokenize_same_day_or_future_result_tails(monkeypatch):
+    raw = current_csv(n=30, same_day=True, future_unplayed=True, future_completed=True)
+    raw = raw.replace(
+        b"20/10/2026,Future Home,Future Away,1,0,H",
+        b"20/10/2026,Future Home,Future Away,1,0,FUTURE_OUTCOME_SENTINEL",
+    )
+    original_reader = source_capture.csv.reader
+
+    def guarded_reader(rows, *args, **kwargs):
+        materialized = list(rows)
+        if any("FUTURE_OUTCOME_SENTINEL" in line for line in materialized):
+            pytest.fail("future result tail reached csv.reader")
+        return original_reader(materialized, *args, **kwargs)
+
+    monkeypatch.setattr(source_capture.csv, "reader", guarded_reader)
+    frame, excluded, total = validate_current_season_csv(
+        raw, captured_at=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+    )
+    assert len(frame) == 30
+    assert excluded == 3
+    assert total == 33
+    assert not frame["Date"].str.contains("18/10/2026").any()
+    assert not frame["Date"].str.contains("20/10/2026").any()
+
+
+def test_current_csv_rejects_missing_prior_day_statistics():
     broken = current_csv(n=30).decode().replace(
         "01/08/2026,Home 0,Away 0,1,0,H,5,3,2,1,0,0",
         "01/08/2026,Home 0,Away 0,1,0,H,,,,,,",
@@ -148,12 +171,17 @@ def test_closed_feature_source_gate_stops_before_any_public_download(tmp_path):
     assert calls == []
 
 
-def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_path):
-    raw = current_csv(n=30)
+def test_gate_open_archives_only_prior_day_rows_and_keeps_target_evaluation_closed(tmp_path, monkeypatch):
+    raw = current_csv(n=30, same_day=True, future_unplayed=True, future_completed=True)
+    raw = raw.replace(
+        b"20/10/2026,Future Home,Future Away,1,0,H",
+        b"20/10/2026,Future Home,Future Away,1,0,FUTURE_OUTCOME_SENTINEL",
+    )
     source_times = iter([
         datetime(2026, 10, 18, 8, 1, tzinfo=timezone.utc),
         datetime(2026, 10, 18, 8, 2, tzinfo=timezone.utc),
     ])
+
     def fake_history(*, get, capture_dir):
         audits = []
         for code in _source_codes():
@@ -177,9 +205,15 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
         status_code = 200
         url = CURRENT_URL
         content = raw
+
         def raise_for_status(self):
             return None
 
+    monkeypatch.setattr(
+        source_capture.pd,
+        "read_csv",
+        lambda *_args, **_kwargs: pytest.fail("raw current-season CSV must not be parsed by pandas"),
+    )
     report = capture_source_archive(
         output_dir=tmp_path,
         client=FakeQuery(event_rows(30)),
@@ -188,6 +222,12 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
         history_fetch=fake_history,
         clock=lambda: next(source_times),
     )
+    expected_frame, expected_excluded, expected_total = validate_current_season_csv(
+        raw, captured_at=datetime(2026, 10, 18, 8, 1, tzinfo=timezone.utc)
+    )
+    expected_archived_csv = expected_frame.to_csv(index=False, lineterminator="\\n").encode("utf-8")
+    archived_csv = (tmp_path / CURRENT_FILENAME).read_bytes()
+
     assert report["feature_source_gate"]["passed"] is True
     assert report["feature_source_gate"]["observed_completed_primary_events"] == 30
     assert report["feature_source_gate"]["score_or_result_fields_selected_for_gate"] is False
@@ -196,8 +236,25 @@ def test_gate_open_captures_11_sources_and_keeps_target_evaluation_closed(tmp_pa
     assert report["current_season_code"] == CURRENT_CODE == "2627"
     assert report["current_season"] == CURRENT_SEASON == "2026-2027"
     assert report["current_season_completed_prior_day_rows"] == 30
+    assert report["current_season_total_csv_rows"] == expected_total == 33
+    assert report["current_season_excluded_incomplete_same_day_or_future_rows"] == expected_excluded == 3
+    assert report["current_season_archived_csv_rows"] == 30
+    assert report["current_season_parser_mode"] == "DATE_PREFIX_ONLY_BEFORE_FULL_ROW_PARSE"
+    assert report["same_day_or_future_result_fields_tokenized"] is False
+    assert report["current_season_raw_source_response_archived"] is False
+    assert report["current_season_same_day_or_future_result_fields_archived"] is False
+    assert report["current_season_archive_policy"] == "COMPLETED_PRIOR_DAY_ROWS_ONLY"
     assert report["current_season_source_sha256"] == hashlib.sha256(raw).hexdigest()
-    assert (tmp_path / CURRENT_FILENAME).read_bytes() == raw
+    assert report["current_season_source_response_bytes"] == len(raw)
+    assert report["current_season_archived_csv_sha256"] == hashlib.sha256(archived_csv).hexdigest()
+    assert archived_csv == expected_archived_csv
+    assert b"FUTURE_OUTCOME_SENTINEL" not in archived_csv
+    assert b"18/10/2026" not in archived_csv
+    assert report["source_files"][-1]["source_response_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert report["source_files"][-1]["csv_sha256"] == report["current_season_archived_csv_sha256"]
+    assert report["source_files"][-1]["raw_source_response_archived"] is False
+    assert report["source_files"][-1]["same_day_or_future_result_fields_archived"] is False
+    assert report["source_files"][-1]["same_day_or_future_row_tails_tokenized"] is False
     assert (tmp_path / MANIFEST_FILENAME).exists()
     assert report["target_outcomes_read"] is False
     assert report["target_outcomes_scored"] is False
