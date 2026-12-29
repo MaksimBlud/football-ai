@@ -18,6 +18,10 @@ from serie_a_v2_current_form_source_capture import (
     REQUIRED_COLUMNS,
     capture_source_archive,
     count_unique_completed_primary_events,
+    completed_primary_event_identities,
+    current_season_event_identities,
+    event_identity_set_sha256,
+    read_completed_primary_event_identity_set,
     read_completed_primary_event_count,
     validate_current_season_csv,
 )
@@ -96,10 +100,13 @@ def test_gate_counts_unique_primary_fixture_metadata_only_and_normalizes_aliases
 
 def test_live_feature_gate_query_selects_only_fixture_metadata_not_scores():
     client = FakeQuery(event_rows(30))
-    count = read_completed_primary_event_count(
+    identities = read_completed_primary_event_identity_set(
         client, now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
     )
-    assert count == 30
+    assert len(identities) == 30
+    assert read_completed_primary_event_count(
+        FakeQuery(event_rows(30)), now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc)
+    ) == 30
     assert client.selected == "match_date,home_team,away_team"
 
 
@@ -370,6 +377,14 @@ def test_gate_open_archives_only_prior_day_rows_and_keeps_target_evaluation_clos
     assert report["feature_source_gate"]["passed"] is True
     assert report["feature_source_gate"]["observed_completed_primary_events"] == 30
     assert report["feature_source_gate"]["score_or_result_fields_selected_for_gate"] is False
+    assert report["feature_source_gate"]["event_identity_sets_match"] is True
+    assert report["feature_source_gate"]["gate_fixture_identity_count"] == 30
+    assert report["feature_source_gate"]["metadata_event_identity_sha256"] == (
+        report["feature_source_gate"]["csv_event_identity_sha256"]
+    )
+    assert report["feature_source_gate"]["gate_fixture_identity_sha256"] == (
+        report["feature_source_gate"]["metadata_event_identity_sha256"]
+    )
     assert report["historical_old_season_file_count"] == 10
     assert report["source_file_count"] == 11
     assert report["current_season_code"] == CURRENT_CODE == "2627"
@@ -400,3 +415,45 @@ def test_gate_open_archives_only_prior_day_rows_and_keeps_target_evaluation_clos
     assert report["target_outcome_evaluation_gate"]["outcome_gate_open"] is False
     assert report["paid_provider_calls"] == report["supabase_writes"] == 0
     assert report["model_refit_or_promotion"] is False
+
+
+def test_source_capture_rejects_same_count_different_fixture_set_before_history_download_or_output_dir(tmp_path):
+    raw = current_csv(n=30)
+    gate_rows = event_rows(30)
+    gate_rows[0] = {**gate_rows[0], "away_team": "Different Away"}
+
+    class Response:
+        status_code = 200
+        url = CURRENT_URL
+        history = []
+        headers = {"Content-Length": str(len(raw))}
+
+        def iter_content(self, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield raw
+
+        def close(self):
+            return None
+
+    def fake_get(url, *, timeout, allow_redirects, stream, headers):
+        assert url == CURRENT_URL
+        assert timeout == 30
+        assert allow_redirects is False
+        assert stream is True
+        assert headers == {"Accept-Encoding": "identity"}
+        return Response()
+
+    def forbidden_history_fetch(**_kwargs):
+        pytest.fail("historical CSV downloads must not start before fixture identity parity")
+
+    with pytest.raises(RuntimeError, match="fixture identity mismatch"):
+        capture_source_archive(
+            output_dir=tmp_path / "not-created-before-parity",
+            client=FakeQuery(gate_rows),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=fake_get,
+            history_fetch=forbidden_history_fetch,
+            clock=lambda: datetime(2026, 10, 18, 8, 1, tzinfo=timezone.utc),
+        )
+
+    assert not (tmp_path / "not-created-before-parity").exists()
