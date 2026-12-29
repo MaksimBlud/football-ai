@@ -336,6 +336,58 @@ def validate_current_season_csv(
     return result, excluded_rows, total_source_rows
 
 
+def _validate_current_source_response(response: Any) -> None:
+    """Require the exact source URL and an unredirected HTTP 200 response."""
+    history = getattr(response, "history", None)
+    if (
+        getattr(response, "status_code", None) != 200
+        or getattr(response, "url", None) != CURRENT_URL
+        or not isinstance(history, (list, tuple))
+        or history
+    ):
+        raise ValueError("current-season source response must be exact HTTP 200 without redirects")
+
+
+def _read_bounded_current_source_response(response: Any) -> bytes:
+    """Read only identity-encoded bytes under the fixed source-size limit."""
+    headers = getattr(response, "headers", {})
+    if not isinstance(headers, Mapping):
+        raise ValueError("current-season source response headers are malformed")
+    content_encoding = headers.get("Content-Encoding")
+    if content_encoding is not None:
+        encoding_token = str(content_encoding).strip().lower()
+        if encoding_token not in ("", "identity"):
+            raise ValueError("current-season source response has unsupported Content-Encoding")
+
+    declared_length = headers.get("Content-Length")
+    expected_length: int | None = None
+    if declared_length is not None:
+        length_token = str(declared_length).strip()
+        if not length_token.isascii() or not length_token.isdecimal():
+            raise ValueError("current-season source response has invalid Content-Length")
+        expected_length = int(length_token)
+        if expected_length > MAX_CURRENT_CSV_BYTES:
+            raise ValueError("current-season source response exceeds byte limit")
+
+    iter_content = getattr(response, "iter_content", None)
+    if not callable(iter_content):
+        raise ValueError("current-season source response does not support bounded streaming")
+    body = bytearray()
+    for chunk in iter_content(chunk_size=64 * 1024):
+        if not chunk:
+            continue
+        if not isinstance(chunk, (bytes, bytearray)):
+            raise ValueError("current-season source response chunk is not bytes")
+        if len(body) + len(chunk) > MAX_CURRENT_CSV_BYTES:
+            raise ValueError("current-season source response exceeds byte limit")
+        body.extend(chunk)
+    if not body:
+        raise ValueError("current-season source response is empty")
+    if expected_length is not None and len(body) != expected_length:
+        raise ValueError("current-season source response Content-Length does not match received bytes")
+    return bytes(body)
+
+
 def capture_source_archive(
     *,
     output_dir: Path,
@@ -360,9 +412,20 @@ def capture_source_archive(
     old_history, old_audit = history_fetch(get=get, capture_dir=output_dir)
     if old_history.empty or len(old_audit) != len(_source_codes()):
         raise ValueError("original frozen historical source archive incomplete")
-    response = get(CURRENT_URL, timeout=30)
-    response.raise_for_status()
-    raw = response.content
+    response = get(
+        CURRENT_URL,
+        timeout=30,
+        allow_redirects=False,
+        stream=True,
+        headers={"Accept-Encoding": "identity"},
+    )
+    try:
+        _validate_current_source_response(response)
+        raw = _read_bounded_current_source_response(response)
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
     observed_at = clock().astimezone(timezone.utc)
     current_rows, excluded_rows, total_source_rows = validate_current_season_csv(raw, captured_at=observed_at)
     if len(current_rows) < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:

@@ -166,6 +166,74 @@ def test_current_csv_rejects_prior_day_populated_stats_without_valid_result():
         )
 
 
+
+@pytest.mark.parametrize(
+    ("status_code", "url", "history"),
+    [
+        (302, CURRENT_URL, [object()]),
+        (200, "https://redirect.invalid/serie-a.csv", []),
+        (200, CURRENT_URL, [object()]),
+        (404, CURRENT_URL, []),
+    ],
+)
+def test_current_source_requires_exact_unredirected_http_200(status_code, url, history):
+    response = SimpleNamespace(status_code=status_code, url=url, history=history)
+    with pytest.raises(ValueError, match="exact HTTP 200 without redirects"):
+        source_capture._validate_current_source_response(response)
+
+
+def test_current_source_rejects_encoded_body_before_streaming():
+    class Response:
+        headers = {"Content-Encoding": "gzip"}
+
+        def iter_content(self, chunk_size):
+            pytest.fail("encoded source body must be rejected before reading")
+
+    with pytest.raises(ValueError, match="unsupported Content-Encoding"):
+        source_capture._read_bounded_current_source_response(Response())
+
+
+@pytest.mark.parametrize(("body", "declared_length"), [(b"abc", "2"), (b"ab", "3")])
+def test_current_source_rejects_content_length_mismatch(body, declared_length):
+    class Response:
+        headers = {"Content-Length": declared_length}
+
+        def iter_content(self, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield body
+
+    with pytest.raises(ValueError, match="Content-Length does not match received bytes"):
+        source_capture._read_bounded_current_source_response(Response())
+
+
+def test_current_source_rejects_malformed_or_oversized_content_length_before_streaming():
+    class Response:
+        headers = {"Content-Length": str(source_capture.MAX_CURRENT_CSV_BYTES + 1)}
+
+        def iter_content(self, chunk_size):
+            pytest.fail("oversized source must be rejected before reading")
+
+    with pytest.raises(ValueError, match="exceeds byte limit"):
+        source_capture._read_bounded_current_source_response(Response())
+
+    Response.headers = {"Content-Length": "2.5"}
+    with pytest.raises(ValueError, match="invalid Content-Length"):
+        source_capture._read_bounded_current_source_response(Response())
+
+
+def test_current_source_rejects_oversized_chunked_body_at_first_excess_chunk():
+    class Response:
+        headers = {}
+
+        def iter_content(self, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield b"x" * source_capture.MAX_CURRENT_CSV_BYTES
+            yield b"y"
+
+    with pytest.raises(ValueError, match="exceeds byte limit"):
+        source_capture._read_bounded_current_source_response(Response())
+
+
 def test_closed_feature_source_gate_stops_before_any_public_download(tmp_path):
     calls = []
     def forbidden_history(**_kwargs):
@@ -218,10 +286,28 @@ def test_gate_open_archives_only_prior_day_rows_and_keeps_target_evaluation_clos
     class Response:
         status_code = 200
         url = CURRENT_URL
-        content = raw
+        history = []
+        headers = {"Content-Length": str(len(raw))}
 
-        def raise_for_status(self):
-            return None
+        def __init__(self):
+            self.closed = False
+
+        def iter_content(self, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield raw
+
+        def close(self):
+            self.closed = True
+
+    response = Response()
+
+    def fake_get(url, *, timeout, allow_redirects, stream, headers):
+        assert url == CURRENT_URL
+        assert timeout == 30
+        assert allow_redirects is False
+        assert stream is True
+        assert headers == {"Accept-Encoding": "identity"}
+        return response
 
     monkeypatch.setattr(
         source_capture.pd,
@@ -232,10 +318,11 @@ def test_gate_open_archives_only_prior_day_rows_and_keeps_target_evaluation_clos
         output_dir=tmp_path,
         client=FakeQuery(event_rows(30)),
         now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
-        get=lambda url, timeout: Response(),
+        get=fake_get,
         history_fetch=fake_history,
         clock=lambda: next(source_times),
     )
+    assert response.closed is True
     expected_frame, expected_excluded, expected_total = validate_current_season_csv(
         raw, captured_at=datetime(2026, 10, 18, 8, 1, tzinfo=timezone.utc)
     )
