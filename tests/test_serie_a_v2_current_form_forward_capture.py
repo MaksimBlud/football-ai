@@ -23,6 +23,8 @@ from serie_a_v2_current_form_forward_capture import (
 from serie_a_v2_current_form_source_capture import (
     CURRENT_CODE, CURRENT_FILENAME, CURRENT_SEASON, CURRENT_URL, REQUIRED_COLUMNS,
     validate_current_season_csv,
+    current_season_event_identities,
+    event_identity_set_sha256,
 )
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_live_diagnostic_report import PUBLIC_BASE, _source_codes
@@ -92,6 +94,8 @@ def make_archive():
     current = current_frame.to_csv(index=False, lineterminator="\n").encode("utf-8")
     source_response_sha256 = hashlib.sha256(source_response).hexdigest()
     archived_current_sha256 = hashlib.sha256(current).hexdigest()
+    current_identities = current_season_event_identities(current_frame)
+    current_identity_sha256 = event_identity_set_sha256(current_identities)
     files[CURRENT_FILENAME] = current
     source_files.append({
         "season_code": CURRENT_CODE,
@@ -146,6 +150,11 @@ def make_archive():
             "season": CURRENT_SEASON,
             "minimum_completed_primary_events": 30,
             "observed_completed_primary_events": 30,
+            "metadata_event_identity_sha256": current_identity_sha256,
+            "csv_event_identity_sha256": current_identity_sha256,
+            "gate_fixture_identity_count": len(current_identities),
+            "gate_fixture_identity_sha256": current_identity_sha256,
+            "event_identity_sets_match": True,
             "checked_at_utc": "2026-10-18T06:00:00+00:00",
             "metadata_fields_read": ["match_date", "home_team", "away_team"],
             "score_or_result_fields_selected_for_gate": False,
@@ -477,3 +486,27 @@ def test_forward_reader_pins_exact_source_script_and_workflow_blobs():
     source_workflow = repo_root / SOURCE_WORKFLOW_PATH
     assert git_blob_sha1(source_script) == EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1
     assert git_blob_sha1(source_workflow) == EXPECTED_CURRENT_FORM_SOURCE_WORKFLOW_BLOB_SHA1
+
+
+def test_current_form_forward_rejects_forged_metadata_csv_identity_attestation():
+    raw, archives = make_archive()
+    with zipfile.ZipFile(BytesIO(raw), "r") as source_zip:
+        entries = {name: source_zip.read(name) for name in source_zip.namelist()}
+    manifest = json.loads(entries[MANIFEST_FILENAME])
+    manifest["feature_source_gate"]["metadata_event_identity_sha256"] = "0" * 64
+    entries[MANIFEST_FILENAME] = (json.dumps(manifest, sort_keys=True) + "\n").encode()
+    bio = BytesIO()
+    with zipfile.ZipFile(bio, "w", zipfile.ZIP_DEFLATED) as target_zip:
+        for name, body in entries.items():
+            target_zip.writestr(name, body)
+    tampered = bio.getvalue()
+    tampered_meta = {**archives[0], "sha256": hashlib.sha256(tampered).hexdigest()}
+    with pytest.raises(ValueError, match="fixture identity attestation"):
+        forward_module.verify_and_load_archive(
+            tampered,
+            tampered_meta,
+            valid_parent(
+                tampered_meta,
+                quote_time=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+            ),
+        )
