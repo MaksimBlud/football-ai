@@ -319,6 +319,22 @@ def test_dec29_provider_rights_recheck_preserves_upstream_hold():
     assert review["reviewed_at_utc_date"] == "2026-12-29"
     assert review["terms_effective_date"] == "2026-10-17"
     assert review["terms_last_updated_date"] == "2026-12-07"
+    assert data["free_plan"]["monthly_credit_top_up_target"] == 500
+    assert data["free_plan"]["monthly_credit_top_up_is_guaranteed"] is False
+    assert data["free_plan"]["monthly_credit_top_up_requires_verified_email"] is True
+    assert data["free_plan"]["monthly_credit_top_up_requires_no_active_or_past_due_paid_subscription"] is True
+    assert data["free_plan"]["monthly_credit_top_up_within_days_after_signup_anniversary"] == 3
+    assert data["free_plan"]["monthly_credit_top_up_only_if_total_balance_below_target"] is True
+    assert data["free_plan"]["monthly_credit_top_up_does_not_stack_or_roll_over"] is True
+    assert data["credit_budget"]["free_monthly_credit_top_up"]["new_account_initial_free_credits"] == 500
+    assert data["credit_budget"]["free_monthly_credit_top_up"]["top_up_is_guaranteed"] is False
+    assert review["free_credits_monthly_top_up_target"] == 500
+    assert review["free_credits_monthly_top_up_is_guaranteed"] is False
+    assert review["free_credits_top_up_requires_verified_email"] is True
+    assert review["free_credits_top_up_requires_no_active_or_past_due_paid_subscription"] is True
+    assert review["free_credits_top_up_within_days_after_signup_anniversary"] == 3
+    assert review["free_credits_top_up_only_if_total_balance_below_500"] is True
+    assert review["free_credits_do_not_stack_or_roll_over"] is True
     assert review["same_terms_apply_on_free_plan"] is True
     assert review["storage_while_account_active_allowed"] is True
     assert review["research_backtesting_and_model_training_allowed"] is True
