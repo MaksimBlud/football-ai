@@ -247,3 +247,14 @@ The current [data timing guide](https://strikerapi.com/docs/timing-and-rights) c
 **Decision remains HOLD** for the original V2 source candidate. Storage/research/model training are permitted under StrikerAPI's general terms, but per-dataset upstream rights, per-fixture/per-field completeness, card/second-yellow semantics, provider first-observed/revision provenance, and a real private source-before-quote SHA chain remain unverified. No account/key, API call, download, credit spend, feature calculation, inference, training, Supabase operation, or target-outcome read occurred. The original 19-feature candidate, weights, imputer/scaler, `active_lambda=0`, `shadow_lambda=1`, production files and evaluation gates remain unchanged.
 
 Evidence note: `research/source_rights/evidence/strikerapi_usage_rights_timing_20261229.md`, SHA-256 `34291fe0664bec2d7b663d5a3ac9abd29f12731b2889b51bfa6795dfb0e52ef3`.
+
+
+## 29 December 2026 — get_line_at_time OpenAPI schema/example mismatch
+
+The current [OpenAPI 3.1 document](https://mcp.strikerapi.com/openapi.json) declares `books[].at_time.prices` as an object of numeric/null values, while its response example renders the field as a string; the [endpoint guide example](https://strikerapi.com/docs/get-line-at-time) also renders a string. No live response was requested, so the response contract remains unverified. Keep the parser fail-closed; do not silently accept either type.
+
+The OpenAPI schema requires `at_time.captured_at` and makes `game.scheduled_start` nullable. `minutes_before_time` is measured relative to the requested `at` time, not scheduled kickoff. A strict pre-kickoff quote gate must require both timestamps and compare `captured_at < game.scheduled_start` in UTC; do not substitute `is_pregame` or `minutes_before_time`. Exclude `closing` from the as-of quote.
+
+This is an additional technical HOLD, not a reason to spend credits testing blindly. No live call, key use, free-credit spend, source capture, feature calculation, inference, training, Supabase write, or target-outcome read occurred. The original Bet365/Pinnacle/Avg anchor remains unproven against this provider.
+
+Evidence note: `research/source_rights/evidence/strikerapi_get_line_at_time_openapi_20261229.md`, SHA-256 `8e6901000f0cc841a3978351d38b0f1682ddfdac73ba0b0be1c3433466388995`.
