@@ -286,6 +286,14 @@ def validate_current_season_csv(
             raise ValueError("completed current-season source date prefix is inconsistent")
         result_code = row[positions["FTR"]].strip().upper()
         if result_code not in ("H", "D", "A"):
+            populated = any(
+                row[positions[field]].strip()
+                for field in ("FTHG", "FTAG", "HC", "AC", "HY", "AY", "HR", "AR")
+            )
+            if populated:
+                raise ValueError(
+                    "prior-day source row has populated score/stat fields but no valid H/D/A result"
+                )
             continue
         record = {
             field: row[index].strip()
