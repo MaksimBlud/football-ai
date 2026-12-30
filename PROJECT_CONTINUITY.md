@@ -405,3 +405,40 @@ The original V2 feature builder uses rolling **means**, not sums, over the last 
 - [#1294](https://github.com/MaksimBlud/football-ai/pull/1294) remains the single canonical direct-main test PR for the original frozen candidate and exact Bet365 → Pinnacle → Avg fallback. Narrower duplicate PRs #1214 and #1295 were closed without merge after confirming their assertions are included in #1294.
 
 No live endpoint call, credit spend, quote retrieval, inference, training, promotion or target-outcome access was performed for this mapping audit.
+
+
+## 2026-12-30 09:57 UTC — exact-head, current-main and rights recheck
+
+This addendum supersedes the earlier #1316 entry that recorded head `955ae25bdc7636eeeec2955f8f2796306be23ebe` and 22 tests. The current #1316 head is `ac404c8e04b774cee2d4838fefb48f7a2f41d346`.
+
+### Fresh exact V2 PR state
+
+- [PR #1316](https://github.com/MaksimBlud/football-ai/pull/1316) is Draft/HUMAN-MERGE at exact head `ac404c8e04b774cee2d4838fefb48f7a2f41d346`. The offline schedule-first witness verifier now rejects empty schedule request, schedule response, source archive and quote archive bytes even when hashes are internally consistent. Exact Research PR Validation [#52716584813](https://github.com/MaksimBlud/football-ai/actions/runs/52716584813) completed SUCCESS and logged 26 passing schedule-first witness tests plus the production-`.pkl` diff guard. The six applicable PR workflow checks on this head are SUCCESS. It remains a proof primitive only; the #1297 planner is not integrated with the source-first #1302/#1313 runtime.
+- [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains the direct-main default-deny root hold at exact head `e443383c517fcde8176b9d2bf033c47bf646aa07`: 8/8 PR checks plus the exact push check PASS. It preserves all existing cron expressions and sets live V2 access to false, gating source/quote/inference steps and artifact uploads. HUMAN-MERGE only.
+- [PR #1225](https://github.com/MaksimBlud/football-ai/pull/1225) is this documentation branch; this addendum creates a new commit and requires fresh exact-head CI before handoff.
+- [PR #1294](https://github.com/MaksimBlud/football-ai/pull/1294) remains the canonical direct-main frozen-candidate/market-anchor contract test at exact head `3529d645d066575e141bd3695301b8894405c7f0`; all seven applicable PR checks PASS.
+- [PR #1304](https://github.com/MaksimBlud/football-ai/pull/1304) remains Draft and stacked on #1119. Its exact head `9df223826177f6f8976f8cda03b8eb06c0c5e2f1` has the applicable Serie A Frozen V2 Shadow Tests PASS on both PR and push events; it is not in main and is not represented as a full seven-workflow CI pass.
+
+### Fresh main runtime evidence
+
+- Default branch remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; main `PROJECT_CONTINUITY.md` remains unchanged and this refreshed continuity file is not yet in main.
+- Main source/forward workflow blobs remain:
+  - current-form source capture `9722416862b42d55ff7181003353c39620f23cf2`, cron `50 5 * * *`;
+  - free diagnostic `60bd304153e5c731ff6246c76fe2f3ace1bc0dcb`, cron `13 6 * * *`;
+  - original forward `48ce3b0d8e31c4cf293b94500e9c320047311467`, cron `8 8 * * *`.
+- Latest successful scheduled runs for these workflows remain on 2026-12-29: Source Capture #52536462542 (14:01:02 UTC), Free Diagnostic #52546275892 (14:54:52 UTC), Original Forward #52563304234 (16:25:11 UTC), Current-Form Forward #52564639821 (16:32:22 UTC). No newer scheduled run for these four workflows was found by 2026-12-30 09:57 UTC; this is not labelled a workflow failure.
+- Original Forward logged `quotes_seen=0`, `future_quotes_checked=0`, `forecasts_created=0`. Current-Form Forward logged `quotes_seen=0`, `v2_current_form_shadow_captured=0`, and `target_outcomes_read=false` for that forward process. Neither produced a forecast.
+- Main `serie_a_v2_forward_capture.py` blob `5db02cbd1367ed25b994b152acf371421859a014` still calls `fetch_saved_upcoming_serie_a_quotes()` at line 278 before `discover_archives()` at line 279. The workflow has a separate source-attestation step, but the direct Python entrypoint remains incorrectly ordered; #1304 contains the code-level fix.
+- Main `serie_a_v2_current_form_source_capture.py` blob `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4` still parses the entire current-season CSV with `pandas.read_csv(BytesIO(raw))` before date filtering and writes the unfiltered raw response. Therefore the existing main artifact SHA proves byte integrity only, not outcome-blind parsing. Do not treat it as protected-tail-safe evidence. The filtered prefix-first parser is in Draft #1191, stacked on #1190 and its rights/source chain; it is not in main. No protected CSV rows were opened in this audit.
+- The current main source-capture and free-diagnostic workflows remain capable of daily automated Football-Data access. The default-deny workflow hold is still not in main.
+
+### Fresh Supabase and security read-only evidence
+
+- Exact read-only `public.odds_snapshots` aggregate remains 3,966 total rows, 3,915 satisfying `snapshot_time_utc < created_at < commence_time_utc`, 327 unique events, and zero future strict pre-match rows/events. Latest saved snapshot remains 2026-10-13 14:48:53 UTC.
+- Supabase Security Advisor observed at 2026-12-30 09:57:43 UTC reports five ERROR findings for public tables with RLS disabled: `league_prediction_ledger`, `teams`, `predictions`, `match_statistics`, and `epl_ai_market_pair_ledger`. It also reports four INFO findings for RLS enabled without policies: `competitions`, `match_stats`, `matches`, and `standings`. No schema or policy changes were made. Remediation references: https://supabase.com/docs/guides/database/database-linter?lint=0013_rls_disabled_in_public and https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy.
+
+### Rights boundary and scientific status
+
+- The official Football-Data data and contact pages both display `Updated: 28/12/26`. Their stated free-use scope remains private personal/academic research with manual or light automated access no more than twice weekly; commercial or AI data-training projects involving automated bots/scrapers are excluded. This does not authorize the project's daily source collector. No provider-issued project authorization is recorded; keep source capture and inference fail-closed. Sources: https://football-data.co.uk/data and https://football-data.co.uk/contact.php.
+- No StrikerAPI or The Odds API request, account/key use, credit spend, target-outcome read, feature calculation, inference, training/refit, production artifact change, Supabase write/DDL, schedule change, main update or merge occurred.
+- Original candidate, 19-feature order, weights, medians/scaler, `active_lambda=0`, and `shadow_lambda=1` remain unchanged. Prospective evaluation gate remains 0/30; Brier/LogLoss are unavailable and no superiority claim is made.
