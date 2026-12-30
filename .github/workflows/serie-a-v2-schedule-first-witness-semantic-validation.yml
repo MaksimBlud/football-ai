@@ -1,4 +1,5 @@
 name: V2 Schedule-First Witness Semantic Validation
+# Kept on the parent branch so stacked V2 child PRs receive exact-head semantic CI.
 
 on:
   workflow_dispatch:
