@@ -718,7 +718,7 @@ def test_2026_12_30_audit_document_matches_pinned_recheck_and_keeps_hold():
     ).read_text(encoding="utf-8")
 
     assert "bigballs_official_recheck_20261230.json" in audit_doc
-    assert "0328c76f51723a8f80b59302a9222c43b7bd86e3" in audit_doc
+    assert "74eedd4eb53a29d4723afe1dff7a916109531d5d" in audit_doc
     assert "pinned by the fail-closed archive gate" in audit_doc
     assert "2026-12-30" in audit_doc
     assert "HOLD" in audit_doc
