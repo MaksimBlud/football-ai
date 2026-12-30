@@ -1,3 +1,29 @@
+## 2026-12-30 04:55 UTC — fresh main, exact V2 runs, revision semantics and live-source hold
+
+- Fresh default-branch SHA remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; main `PROJECT_CONTINUITY.md` blob remains `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`. This open documentation PR is separate: exact HEAD before this note `22153a5d11f283f44043481558935bd0fc3ab7af`, with 7/7 PR validation workflows successful.
+- Current main V2 workflow blobs remain:
+  - original forward `48ce3b0d8e31c4cf293b94500e9c320047311467`, scheduled 08:08 UTC;
+  - current-form source capture `9722416862b42d55ff7181003353c39620f23cf2`, scheduled 05:50 UTC;
+  - current-form forward `6ebbcaff290a78e9ccffa4ac9a09bc0982eaff35`, scheduled 08:18 UTC.
+  Main still has job-wide Supabase secrets and ungated live capture/forward steps. The next source-capture schedule is 05:50 UTC; no schedule was changed in this audit.
+- Root hold PR #1119 is still open, non-Draft and mergeable. Exact head `e443383c517fcde8176b9d2bf033c47bf646aa07`, base main above; exact-head Actions: 8/8 PR workflows PASS plus the separate Serie A Frozen V2 Shadow Tests push run PASS. It defaults `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`, scopes credentials to guarded steps, gates live access and artifact upload, and preserves existing schedules. HUMAN-MERGE only; no merge was performed.
+- Fresh main V2 run logs:
+  - Source Capture #52536462542: 19 tests PASS; 160 completed prior-day 2026/27 feature-input rows; 3,960 total history rows (3,800 old-season + 160 current-season); candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 0 paid calls and 0 Supabase writes. Artifact #18151271549 SHA-256 `540334bb541c14e60a908532e6236267b0c5641c1948a87026435f695d4dd3ec`.
+  - Original Forward #52563304234: 71 tests PASS, but `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`.
+  - Current-Form Forward #52564639821: 53 tests PASS, but `quotes_seen=0`, `v2_current_form_shadow_captured=0`, target outcomes not read/scored.
+  These are successful safety/test executions, not new forecasts or quality evidence.
+- Read-only `public.odds_snapshots` aggregate: 3,966 total rows; 3,915 satisfying `snapshot_time_utc < created_at < commence_time_utc`; 327 distinct events; 0 future strict pre-match rows / 0 future events with such rows; latest strict snapshot `2026-10-13 14:48:53.04262+00`. No price or result fields were selected.
+- Current StrikerAPI documentation (checked 2026-12-30):
+  - `get_game` costs 5 credits per match (up to 10 IDs per call, still charged per match). Its example contains `team_stats[].red_cards`, but the formal response-field list documents `team_stats[].yellow_cards` and omits `red_cards`; therefore the original HR/AR feature inputs remain unverified.
+  - `get_game_revisions` costs 2 credits; its log began in December 2026 and records changes to finished-game score/status, with timing/rights docs also describing post-final team-counting-stat changes. It is a supplementary correction monitor, not a complete historical revision history or a substitute for pre-quote byte capture.
+  - `get_line_at_time` costs 5 credits; `at_time.prices` is documented as a string. Strict scheduled-time eligibility requires a known capture timestamp before scheduled kickoff (and `minutes_before_scheduled_start > 0`).
+  - Provider terms permit internal storage, derived values, research, backtesting and training own models on the free plan; they prohibit redistributing raw datasets/feeds/odds exports and grant no league rights. Free allowance is 500 credits/month with no rollover. No API request or credit spend occurred.
+- PR #1302 is a manual-only, one-page `list_games` capture (2 credits) requiring an already verified private source bundle and owner-authored server-time witness; no retries/pagination, quote, inference, upload or Supabase write. Exact PR and push validation runs both PASS. PR #1303's publisher is dry-run by default; only explicit `publish=True` creates one hash-only GitHub comment; its two PR and two push checks PASS. Neither PR was executed against the provider.
+- Exact-head correction: #1304 currently reports head `9df223826177f6f897f8cda03b8eb06c0c5e2f1` on #1119, but this run's exact-head workflow-run lookup returned no PR or push runs. Do not carry forward earlier PASS claims to this SHA without a fresh check record. #1308 head `0db9f442267a41d12e29e4ef4dab8283c4e259aa` has its exact PR and push workflow runs PASS.
+- Supabase Security Advisor still reports five critical public tables with RLS disabled: `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, `epl_ai_market_pair_ledger`. No DDL or policy changes were made.
+
+Binding V2 state unchanged: original candidate SHA above; 19 frozen features/weights; `active_lambda=0`, `shadow_lambda=1`; 0/30 eligible completed prospective events; no Brier/LogLoss claim. No protected target outcomes were read.
+
 ## 2026-12-30 03:49 UTC — exact-head feature-manifest bridge and free-credit terms recheck
 
 - Re-read the current main SHA: `84c9f61e0750e73d052a600b201c04a912edb5ae`. No newer original-forward/current-form/source-capture run exists on this main SHA than #52563304234, #52564639821 and #52536462542. The fresh read-only `public.odds_snapshots` aggregate remains 3,966 rows total, 3,915 satisfying `snapshot_time_utc < created_at < commence_time_utc`, 327 strict events, and zero future events/rows with a strict saved quote. No prices, scores or outcomes were selected.
