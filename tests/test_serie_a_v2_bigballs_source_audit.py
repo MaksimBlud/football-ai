@@ -649,3 +649,60 @@ def test_2026_12_09_official_contract_is_free_route_but_upstream_and_coverage_re
     assert frozen["prospective_completed_event_gate"] == "CLOSED_0_OF_30"
     assert frozen["automatic_promotion"] is False
     assert recheck["decision"] == "HOLD_UPSTREAM_FIELD_RIGHTS_AND_CURRENT_SEASON_COVERAGE_UNRESOLVED"
+
+
+def test_2026_12_30_official_recheck_keeps_bigballs_held_and_records_fresh_public_scope():
+    recheck_path = (
+        ROOT / "research" / "source_rights" / "bigballs_official_recheck_20261230.json"
+    )
+    recheck = json.loads(recheck_path.read_text(encoding="utf-8"))
+
+    assert recheck["provider"] == "Big Balls Sports Data"
+    assert recheck["decision"] == (
+        "HOLD_UPSTREAM_FIELD_RIGHTS_PLAN_AND_CURRENT_SEASON_COVERAGE_UNRESOLVED"
+    )
+    assert recheck["official_sources"]["serie_a_page_checked_at_utc"] == (
+        "2026-12-30T16:24:00Z"
+    )
+    assert recheck["free_plan"]["serie_a_page_season_scope"] == "CURRENT_SEASON_ONLY"
+    assert recheck["free_plan"]["season_scope_conflict"] is True
+
+    endpoint = recheck["statistics_endpoint"]
+    assert endpoint["openapi_minimum_plan"] == "free"
+    assert endpoint["league_registry_minimum_plan"] == "free"
+    assert endpoint["serie_a_capability_matrix_claim"] == "edge"
+    assert endpoint["plan_entitlement_resolved"] is False
+    assert endpoint["stats_as_of_is_first_observed"] is False
+    assert endpoint["stats_as_of_is_per_field"] is False
+    assert endpoint["documented_required_fields"] == [
+        "corner_kicks",
+        "yellow_cards",
+        "red_cards",
+    ]
+
+    coverage = recheck["coverage"]
+    assert coverage["coverage_page_soccer_team_stats_status"] == "PARTIAL"
+    assert coverage["current_2026_27_per_fixture_and_per_field_completeness_after_2026_11_29"] == "UNKNOWN"
+    assert coverage["exact_original_19_feature_parity_verified"] is False
+
+    rights = recheck["upstream_rights"]
+    assert rights["upstream_field_level_rights_independently_verified"] is False
+    assert rights["bigballs_sublicensing_authority_for_required_fields_independently_verified"] is False
+
+    actions = recheck["project_actions"]
+    assert actions["provider_api_requests"] == 0
+    assert actions["source_data_downloads"] == 0
+    assert actions["supabase_writes"] == 0
+    assert actions["supabase_ddl"] == 0
+    assert actions["protected_target_outcome_values_transcribed_or_used"] is False
+    assert actions["public_outcome_snippet_exposure_recorded_as_access_control_incident"] is True
+
+    frozen = recheck["frozen_v2"]
+    assert frozen["candidate_sha256"] == (
+        "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6"
+    )
+    assert frozen["feature_count"] == 19
+    assert frozen["weight_shape"] == [20, 2]
+    assert frozen["active_lambda"] == 0
+    assert frozen["shadow_residual_lambda"] == 1
+    assert frozen["prospective_completed_event_gate"] == "CLOSED_0_OF_30"
