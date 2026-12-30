@@ -346,3 +346,28 @@ No provider request, paid The Odds API call, inference, training/refit, promotio
 - No endpoint call, account lookup or credit use was made.
 
 No main mutation, PR merge, Supabase write/DDL, provider call, paid The Odds API call, production `.pkl` change, target-outcome read, training, inference, promotion, bet, schedule change or other-agent setting change occurred.
+
+
+## 2026-12-30 rights and exact-byte follow-up — final PR #1316 head
+
+### Final schedule-first proof PR
+
+- Updated [PR #1316](https://github.com/MaksimBlud/football-ai/pull/1316) to final HEAD `955ae25bdc7636eeeec2955f8f2796306be23ebe`, base main `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- The validator now recomputes SHA-256 from exact schedule request/response bytes, source archive bytes, source manifest bytes, quote archive bytes and quote manifest bytes. It also binds a canonical quote-snapshot projection to the exact target fixture and capture timestamps. It never reads odds/outcome fields from the projection.
+- Local pytest: 22 passed. All six applicable PR validations on the exact final HEAD completed SUCCESS. Research run [#52713397116](https://github.com/MaksimBlud/football-ai/actions/runs/52713397116) explicitly passed module compilation, the V2 schedule-first witness-chain test step and the no-production-artifact check.
+- PR #1316 remains Draft/HUMAN-MERGE. It is an offline proof primitive only; the live #1302/#1303/#1307/#1313 capture runtime is still source-first and is not yet compatible with the schedule-first plan in #1297. No provider rights gate was opened.
+
+### Fresh source-rights audit (official pages checked 2026-12-30)
+
+- **Football-Data.co.uk:** its contact page says free CSV/Excel data is for private personal betting and/or academic research only, with manual download or at most twice-weekly light automation. It explicitly excludes commercial or AI data-training projects and says users should assume no permission is granted for those uses. The page shows `Updated: 28/12/26`. This is a direct blocker for using the current daily Football-Data CSV source-capture workflow as a commercial/AI training source. Keep #1119 default-deny root hold in place until a separately licensed source is established. Source: https://football-data.co.uk/contact.php
+- **API-Football:** current free plan lists 100 requests/day and all endpoints, but free data is season-limited. Its statistics endpoint lists shots, fouls, corners, yellow and red cards. However its terms state data comes from partners, resale is prohibited, no license is provided for use/publication in user apps/websites/products, and some competition data may require third-party authorization; it grants no commercial rights on competitions. Treat it as not cleared for a commercial prediction site. No account or API request was made. Sources: https://www.api-football.com/pricing ; https://www.api-football.com/documentation-v3 ; https://www.api-football.com/terms
+- **OpenLigaDB:** its data is explicitly under ODbL 1.0, allowing commercial use with attribution and share-alike if a modified database is redistributed. The API terms recommend only a few requests/day outside live play and central caching. But data is user-entered, unreviewed, selectively covered, and has no public change history or immutable snapshots. Its match schema provides fixtures/results/goals, not the detailed shots/corners/cards required to reproduce all original 19 V2 features. It may be a lawful schedule/identity candidate, not a full feature-source replacement. Sources: https://openligadb.de/en/license ; https://openligadb.de/en/terms-of-use ; https://api.openligadb.de/
+- **StrikerAPI:** provider terms allow research/model training, but its upstream source list and league rights remain unresolved. The card-field and revision-schema contradictions and `get_line_at_time` prices string-vs-object mismatch remain open. No API call or credit spend occurred.
+
+### Unchanged scientific/runtime status
+
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; no merge occurred.
+- Read-only Supabase pre-match aggregate remains 3,966 total snapshots, 3,915 strict pre-match rows, 327 events, 0 future strict rows/events, latest strict snapshot `2026-10-13 14:48:53 UTC`.
+- Latest successful original V2 source/diagnostic/forward/current-form runs remain Dec 29; no newer run was observed by 08:38 UTC on Dec 30. Original Forward and Current-Form Forward still had 0 eligible quote inputs and 0 shadow forecasts.
+- Prospective gate remains 0/30; historical stability gate FAILED; Brier/LogLoss not available; no V2 superiority claim.
+- No provider requests, credit use, Supabase writes/DDL, target-outcome reads, model inference, production `.pkl` changes, weight/feature-contract changes, schedule changes, merge or other-agent setting changes.
