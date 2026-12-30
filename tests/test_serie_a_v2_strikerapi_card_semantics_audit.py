@@ -194,7 +194,7 @@ class CardSemanticsAuditTests(unittest.TestCase):
         self.assertFalse(report["v2_card_fields_written"])
         self.assertFalse(report["eligible_for_v2_card_features"])
         self.assertFalse(report["eligible_for_frozen_19_feature_cohort"])
-        self.assertFalse(report["target_outcomes_read"])
+        self.assertFalse(report["target_outcomes_interpreted"])
         self.assertFalse(report["target_market_data_read"])
         self.assertFalse(report["model_inference"])
         self.assertEqual(report["api_calls_made"], 0)
