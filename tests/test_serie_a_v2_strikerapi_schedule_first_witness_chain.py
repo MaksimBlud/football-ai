@@ -178,7 +178,7 @@ class ScheduleFirstTests(unittest.TestCase):
  def _github_comment(self, witness, witness_kind, *, author="MaksimBlud", issue_url=None, updated_at=None, body=None):
   marker=c.WITNESS_COMMENT_MARKERS[witness_kind]
   created=witness["created_at_utc"]
-  payload_body=marker+"\\n"+canon(witness["payload"]).decode("utf-8")
+  payload_body=marker+"\n"+canon(witness["payload"]).decode("utf-8")
   return {
    "id":witness["comment_id"],
    "created_at":created,
@@ -236,14 +236,14 @@ class ScheduleFirstTests(unittest.TestCase):
 
  def test_witness_comment_json_must_be_canonical(self):
   marker=c.WITNESS_COMMENT_MARKERS["schedule"]
-  body=marker+"\\n"+json.dumps(self.sp,sort_keys=True,indent=2)
+  body=marker+"\n"+json.dumps(self.sp,sort_keys=True,indent=2)
   comment=self._github_comment(self.s,"schedule",body=body)
   with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"not canonical JSON"):
    c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="MaksimBlud",witness_kind="schedule")
 
  def test_witness_comment_duplicate_json_keys_are_rejected(self):
   marker=c.WITNESS_COMMENT_MARKERS["schedule"]
-  body=marker+'\\n{"kind":"SCHEDULE_RESPONSE","kind":"SCHEDULE_RESPONSE"}'
+  body=marker+'\n{"kind":"SCHEDULE_RESPONSE","kind":"SCHEDULE_RESPONSE"}'
   comment=self._github_comment(self.s,"schedule",body=body)
   with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"duplicate JSON key"):
    c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="MaksimBlud",witness_kind="schedule")
@@ -251,7 +251,7 @@ class ScheduleFirstTests(unittest.TestCase):
  def test_witness_comment_extra_payload_fields_are_rejected(self):
   marker=c.WITNESS_COMMENT_MARKERS["schedule"]
   payload={**self.sp,"result":"H"}
-  body=marker+"\\n"+canon(payload).decode("utf-8")
+  body=marker+"\n"+canon(payload).decode("utf-8")
   comment=self._github_comment(self.s,"schedule",body=body)
   with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"payload fields differ"):
    c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="MaksimBlud",witness_kind="schedule")
@@ -259,7 +259,7 @@ class ScheduleFirstTests(unittest.TestCase):
  def test_witness_comment_target_outcome_flag_must_remain_false(self):
   marker=c.WITNESS_COMMENT_MARKERS["schedule"]
   payload={**self.sp,"target_outcomes_read":True}
-  body=marker+"\\n"+canon(payload).decode("utf-8")
+  body=marker+"\n"+canon(payload).decode("utf-8")
   comment=self._github_comment(self.s,"schedule",body=body)
   with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"not outcome-blind"):
    c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="MaksimBlud",witness_kind="schedule")
