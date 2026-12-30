@@ -1,6 +1,17 @@
 ## 2026-12-30 16:48 UTC — later Original Forward and Current-Form Forward recheck; pre-match database refresh
 
 
+## 2026-12-30 22:00 UTC — dependency-chain clarification
+
+- [PR #1305](https://github.com/MaksimBlud/football-ai/pull/1305) is a separate required child of #1304: exact HEAD `0aca02a39b4cffcc039f1c9de833d7f286e62149`, two exact-head checks SUCCESS, 132 dedicated tests. It adds fail-closed GitHub artifact-catalog pagination: exact page cardinality, stable `total_count`, duplicate IDs, bounded pages and valid SHA metadata. #1304 alone does not yet include this complete-catalog guard.
+- [PR #1306](https://github.com/MaksimBlud/football-ai/pull/1306), exact HEAD `9c39fc8c4ea503dcbe4331f3ff73ff1ceb57534d`, two checks SUCCESS, adds bounded artifact transport/ZIP expansion and rejects source-artifact download while the repository is public. Repository metadata still says `private=false`; do not fetch or inspect current raw source artifacts. #1306 is Draft and stacked on #1305.
+- [PR #1309](https://github.com/MaksimBlud/football-ai/pull/1309) is closed/merged into the #1308 working branch, not main; exact HEAD `c0b443283d868968a96a444312b0fe2d06231bb7`, 134 tests passed, exact-head CI SUCCESS. #1312 remains the separate identity-restack PR on the #1308 branch.
+- The rights/schedule witness chain remains separate: #1298 is still `mergeable=false` on stale base `f781c775` while main is `84c9f61e`; #1299/#1300/#1302/#1303/#1307 and dependent #1313/#1314/#1320 must not be treated as main-integrated. #1313 has 3/3 checks SUCCESS, #1314 2/2, #1320 1/1, but their branch dependency chain is not resolved.
+- [PR #1310](https://github.com/MaksimBlud/football-ai/pull/1310) final exact HEAD is now `7809dc513fb53f77afcf7cbf36d4eb320415df04`; all 8 exact-head checks SUCCESS, including the 32-test dedicated card audit on both PR and push. It remains Draft/HUMAN-MERGE; the new correction-feed helper remains offline-only and does not enable any frozen card input.
+- No branch in this dependency chain was merged into main during this update. No live provider request, raw artifact download, Supabase write/DDL, production artifact change, protected target-outcome read, schedule edit or automatic promotion occurred.
+
+
+
 ## 2026-12-30 21:50 UTC — fresh runtime, correction-feed audit and exact-head CI recheck
 
 - Re-read public `main` and this file before work. Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae` (commit 2026-12-06 11:05:01 UTC); main `PROJECT_CONTINUITY.md` blob remains `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`. This entry is committed only to this existing continuity PR branch. No main update or merge.
