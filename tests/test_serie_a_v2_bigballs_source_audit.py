@@ -707,3 +707,16 @@ def test_2026_12_30_official_recheck_keeps_bigballs_held_and_records_fresh_publi
     assert frozen["active_lambda"] == 0
     assert frozen["shadow_residual_lambda"] == 1
     assert frozen["prospective_completed_event_gate"] == "CLOSED_0_OF_30"
+
+
+def test_2026_12_30_audit_document_matches_pinned_recheck_and_keeps_hold():
+    audit_doc = (
+        ROOT / "research" / "MARKET_ANCHOR_1X2_V2_BIGBALLS_FREE_SOURCE_AUDIT_20261124.md"
+    ).read_text(encoding="utf-8")
+
+    assert "bigballs_official_recheck_20261230.json" in audit_doc
+    assert "0328c76f51723a8f80b59302a9222c43b7bd86e3" in audit_doc
+    assert "2026-12-30" in audit_doc
+    assert "HOLD" in audit_doc
+    assert "No score value was transcribed, saved, calculated, or used" in audit_doc
+    assert "no further public team-result pages were opened" in audit_doc
