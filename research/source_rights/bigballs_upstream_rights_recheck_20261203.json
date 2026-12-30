@@ -1,0 +1,127 @@
+{
+  "schema_version": "MARKET_ANCHOR_1X2_V2_BIGBALLS_UPSTREAM_RIGHTS_RECHECK_V1",
+  "provider": "Big Balls Sports Data",
+  "reviewed_at_utc": "2026-12-03T18:56:40Z",
+  "evidence_type": "PUBLIC_OFFICIAL_DOCUMENTATION_ONLY",
+  "decision": "HOLD_NO_INTEGRATION",
+  "bigballs": {
+    "terms": {
+      "url": "https://bigballsdata.com/legal/terms",
+      "effective_date": "2026-08-10",
+      "private_storage": true,
+      "internal_model_training_evaluation_backtesting": true,
+      "derived_outputs_permitted": true,
+      "raw_feed_redistribution": false
+    },
+    "licence_notices": {
+      "url": "https://bigballsdata.com/attribution",
+      "football_attribution": "Football data provided by the Football-Data.org API",
+      "field_level_source_mapping": false
+    },
+    "about": {
+      "url": "https://bigballsdata.com/about",
+      "free_tier_commercial_use_claim": true,
+      "claims_industry_relationships_and_data_licensing": true
+    },
+    "statistics_endpoint": {
+      "url": "https://bigballsdata.com/openapi.json",
+      "path": "/v1/matches/{id}/statistics",
+      "minimum_plan": "free",
+      "expected_goals_minimum_plan": "solo",
+      "stored_only": true,
+      "persistence_cadence": "hourly",
+      "upstream_availability_after_full_time_minutes_approx": 30,
+      "stats_as_of": "per-team last-written timestamp",
+      "stats_as_of_first_observed": false,
+      "fields": [
+        "corner_kicks",
+        "yellow_cards",
+        "red_cards"
+      ],
+      "no_stats_response": "200 meta.available=false"
+    },
+    "changelog": {
+      "url": "https://bigballsdata.com/whats-new",
+      "statistics_free_since": "2026-11-11",
+      "stats_as_of_added": "2026-11-29",
+      "last_reviewed": "2026-12-01"
+    },
+    "coverage": {
+      "all_history_finished_matches": 4591,
+      "all_history_matches_with_team_stats": 4210,
+      "all_history_coverage": 0.917,
+      "current_season_snapshot_date": "2026-11-29",
+      "current_season_finished_matches": 110,
+      "current_season_field_coverage_percent": {
+        "corners": 100,
+        "half_time_corners": 100,
+        "corner_line": 100,
+        "odds": 100,
+        "events": 100,
+        "live_stats": 100,
+        "cards": 100
+      },
+      "current_2026_27_completeness_after_2026_11_29": "UNKNOWN"
+    }
+  },
+  "upstream": {
+    "provider": "Football-Data.org API",
+    "licence_notice_source_mapping_field_level": false,
+    "free_tier": {
+      "competitions": 12,
+      "serie_a_included": true,
+      "features": [
+        "fixtures",
+        "results",
+        "league tables"
+      ],
+      "calls_per_minute": 10,
+      "statistics_addon_included": false
+    },
+    "statistics_addon": {
+      "price_eur_per_month": 15,
+      "requires_regular_plan": true,
+      "fields": [
+        "corners",
+        "free-kicks",
+        "goal-kicks",
+        "offsides",
+        "fouls",
+        "ball possession",
+        "saves",
+        "throw-ins",
+        "shots on/off goal",
+        "cards"
+      ]
+    },
+    "terms_url": "https://www.football-data.org/client/register",
+    "pricing_url": "https://www.football-data.org/pricing",
+    "coverage_url": "https://www.football-data.org/coverage",
+    "policies_url": "https://docs.football-data.org/general/v4/policies.html",
+    "bigballs_field_level_sublicense_independently_verified": false,
+    "interpretation": "BigBalls may have a separate licence or another upstream for statistics; the public docs do not map fields or prove sublicense. Do not infer a violation or clearance."
+  },
+  "source_before_quote": {
+    "source_match_must_be_finished": true,
+    "stats_as_of_must_not_exceed_local_receipt_time": true,
+    "exact_raw_response_body_sha256_required": true,
+    "local_receipt_time_utc_required": true,
+    "source_receipt_must_precede_target_quote_snapshot": true,
+    "quote_snapshot_and_quote_created_at_must_precede_target_kickoff": true,
+    "stats_as_of_is_last_written_not_first_observed": true,
+    "feature_calculation_or_inference_authorized": false
+  },
+  "project_authorization": {
+    "account_created": false,
+    "api_key_created": false,
+    "provider_api_requests": 0,
+    "source_data_downloads": 0,
+    "supabase_accessed": false,
+    "supabase_writes": 0,
+    "supabase_ddl": 0,
+    "feature_calculation_performed": false,
+    "inference_performed": false,
+    "protected_target_outcomes_read": false,
+    "model_or_production_artifact_changed": false
+  }
+}
