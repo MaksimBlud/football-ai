@@ -719,5 +719,5 @@ def test_2026_12_30_audit_document_matches_pinned_recheck_and_keeps_hold():
     assert "pinned by the fail-closed archive gate" in audit_doc
     assert "2026-12-30" in audit_doc
     assert "HOLD" in audit_doc
-    assert "No score value was transcribed, saved, calculated, or used" in audit_doc
+    assert "Those values were not transcribed, saved, calculated, or used" in audit_doc
     assert "no further public team-result pages were opened" in audit_doc
