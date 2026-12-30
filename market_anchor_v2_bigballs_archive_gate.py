@@ -39,7 +39,7 @@ LATEST_OFFICIAL_RECHECK_PATH = (
     / "source_rights"
     / "bigballs_official_recheck_20261230.json"
 )
-LATEST_OFFICIAL_RECHECK_GIT_BLOB_SHA1 = "84c7ce3f1722dc596d94d298c5d2ffd2f2b06e51"
+LATEST_OFFICIAL_RECHECK_GIT_BLOB_SHA1 = "0328c76f51723a8f80b59302a9222c43b7bd86e3"
 
 
 def _git_blob_sha1(raw: bytes) -> str:
