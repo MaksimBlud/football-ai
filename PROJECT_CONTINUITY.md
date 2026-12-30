@@ -1,3 +1,41 @@
+## 2026-12-30 23:56 UTC — exact-head CI and pre-match runtime reconciliation
+
+- Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. Main's own `PROJECT_CONTINUITY.md` is still the older 2026-10-18 snapshot; this documentation PR is the current replacement and remains HUMAN-MERGE only.
+- [PR #1312](https://github.com/MaksimBlud/football-ai/pull/1312) now has exact HEAD `372fe8c065b9464dec7944295d939971a96f2300`. Both [PR run #52858291903](https://github.com/MaksimBlud/football-ai/actions/runs/52858291903) and [push run #52858282606](https://github.com/MaksimBlud/football-ai/actions/runs/52858282606) completed SUCCESS on that exact SHA. Their job logs show **142/142 tests passed each**, exact-source-HEAD assertions passed, and no production `.pkl` changes. The tests use synthetic fixture identities and actual restored frozen V2 weights; they prove the metadata/CSV identity mismatch fails closed, not that the live 163-vs-160 sets match. #1312 is Draft and stacked on #1308, which is stacked on root hold #1119.
+- [PR #1310](https://github.com/MaksimBlud/football-ai/pull/1310), exact HEAD `2e940d47f70173c31e2cbbeae19dbbcf7cd98bb8`, has [PR run #52848938971](https://github.com/MaksimBlud/football-ai/actions/runs/52848938971) and [push run #52848926729](https://github.com/MaksimBlud/football-ai/actions/runs/52848926729) SUCCESS. Both exact-head logs show **32/32 tests passed** and no production `.pkl` changes. This remains diagnostic-only: no card field is admitted to the original 19-feature vector.
+- Before this update, documentation PR #1225 HEAD was `fce229e45c3c9868517d826841ad7d0104d27f1f`; all seven applicable PR validation workflows completed SUCCESS on that exact SHA: Research #52858295180, Serie A #52858295191, Bundesliga #52858295199, Eredivisie #52858295204, La Liga Market Anchor #52858295233, Ligue 1 #52858295257 and Product #52858295319. This update creates a new documentation HEAD and therefore requires its own fresh exact-head validation.
+
+### Main-branch workflow evidence (metadata/logs only; no source archive downloaded)
+
+- Current-Form Source Capture [run #52757254420](https://github.com/MaksimBlud/football-ai/actions/runs/52757254420), 2026-12-30 13:12 UTC: 19 tests passed; reported 160 current-season prior-day rows and 10 old-season files; artifact #18244211061, SHA-256 `4c673756a693963e041400d1068a45a26efdd94b7ecda82bdfc8910d4854409f`. Main's `validate_current_season_csv` still calls `pd.read_csv(BytesIO(raw), low_memory=False)` before filtering and parses the full raw CSV again for total-row count. Therefore this main artifact is **not accepted as outcome-blind evidence**; it was not downloaded/opened. #1308 is the byte-prefix correction.
+- Free Real-Quote Diagnostic [run #52766785625](https://github.com/MaksimBlud/football-ai/actions/runs/52766785625): 53 tests passed; public-only source/no paid-provider key; artifact #18247832452, SHA-256 `a50d4d2daa44938313a36c9b59faf028ae41c6c68b23167e1a3c8612d6b9a90d`.
+- Original Forward [run #52786161615](https://github.com/MaksimBlud/football-ai/actions/runs/52786161615): 71 tests passed; source archive SHA verified, 3,800 historical rows / 10 pre-prospective source files; `quotes_seen=0`, `future_quotes_checked=0`, `forecasts_created=0`, paid calls 0 and Supabase writes 0. Main's `main()` still calls `fetch_saved_upcoming_serie_a_quotes` before `discover_archives`; #1304 is the source-before-quote fix.
+- Current-Form Forward [run #52787742417](https://github.com/MaksimBlud/football-ai/actions/runs/52787742417): 53 tests passed; it verified artifact #18244211061 and reported 160 current-season rows / 3,960 combined historical rows, but `quotes_seen=0` and `v2_current_form_shadow_captured=0`. Target outcomes were not read/scored. Because the source artifact came from the pre-fix full-file parser, this is not accepted as outcome-blind current-form runtime proof.
+
+### Fresh read-only pre-match Supabase aggregate
+
+Query selected only `league`, `event_id` and timestamps from `public.odds_snapshots`; no prices, score, results or settlement fields were selected.
+
+- Total rows: **3,966**.
+- `snapshot_time_utc < created_at`: **3,966**.
+- `created_at < commence_time_utc`: **3,915**.
+- Strict `snapshot_time_utc < created_at < commence_time_utc`: **3,915 rows / 327 events**.
+- **51** rows have `created_at >= commence_time_utc` and are excluded from strict pre-match evidence; zero rows have null timing fields or `snapshot_time_utc >= created_at`.
+- Serie A: **620 strict rows / 63 events**; latest strict snapshot **2026-10-13 14:48:53 UTC**. Every league has zero future events with a strict saved quote.
+- This is a timestamp-only audit. It does not create forecasts or open any target outcome.
+
+### Independent free-source recheck
+
+The current Big Balls terms (effective 2026-08-10) allow private storage and internal model training/evaluation/backtesting while prohibiting raw-feed resale/redistribution ([terms](https://bigballsdata.com/legal/terms)). The current Serie A page is still internally inconsistent: its capability matrix says advanced match statistics `/v1/matches/{id}/statistics` starts at Edge, while the FAQ says the route is Free but `expected_goals` is Solo+ ([capability matrix and FAQ](https://bigballsdata.com/serie-a-api)). The route's Free entitlement and current per-fixture/per-field coverage remain unverified; PR #952 stays HOLD_NO_INTEGRATION. No account, key, API request, download or credit spend occurred.
+
+### Binding V2 status
+
+- Original frozen candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19-feature order and 20×2 weights remain frozen.
+- `active_lambda=0` remains market; `shadow_lambda=1` remains research-only. Historical stability gate remains FAILED. Eligible prospective completed forecasts remain **0/30**; no admissible independent Brier/LogLoss comparison exists.
+- Five public tables remain RLS-disabled per Supabase schema advisory; no RLS/DDL change was made under the no-write/no-DDL constraint.
+- No main update, merge, production `.pkl` change, provider call, paid API call, Supabase write/DDL, target-outcome read, inference, training/refit, bet or promotion occurred. HUMAN-MERGE remains mandatory.
+
+
 ## 2026-12-30 22:59 UTC — metadata/source identity count discrepancy
 
 - Re-read fresh main at `84c9f61e0750e73d052a600b201c04a912edb5ae` and inspected the exact main Current-Form Source Capture run [#52757254420](https://github.com/MaksimBlud/football-ai/actions/runs/52757254420). Its safe log summary reports 160 current-season prior-day CSV rows and `feature_source_gate_passed=true`; artifact #18244211061 remains uninspected because main archived the unfiltered CSV.
