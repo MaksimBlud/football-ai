@@ -419,3 +419,23 @@ A new pure adapter and offline regression test now exercise the documented Big B
 - The test does not call the provider, read real match data, write Supabase, run V2 inference, or inspect target outcomes. The synthetic target row is only a placeholder used to ask the original builder for its pre-match feature snapshot.
 
 **Interpretation:** the documented field families can be structurally mapped to the frozen V2 source columns when an explicit, independently verified date is supplied. This is not evidence of authenticated Free-plan entitlement, upstream field rights, real per-fixture completeness, date-semantics alignment, or prospective feature availability. The source remains **HOLD_NO_INTEGRATION**; the live archive gate remains fail-closed.
+
+
+## Official-source recheck — 2026-12-30 (public documentation only)
+
+The current public pages were re-read without creating an account/key or calling the provider API.
+
+- The Terms of Service remain effective 2026-08-10 and continue to permit private API-response storage and internal model training, evaluation and backtesting, while prohibiting raw-feed resale and republication of raw field values.
+- The current OpenAPI and generated league endpoint registry still mark `GET /v1/matches/{id}/statistics` Free. The OpenAPI describes `stats_as_of` as a per-team last-written timestamp describing the data (not response cache age), and `expected_goals_as_of` separately. The Serie A page's capability matrix still labels the broader advanced-statistics capability Edge. The route-level entitlement conflict remains unresolved without an authenticated Free response or written provider clarification.
+- The Serie A page now reports its served-source check at 2026-12-30 16:24 UTC and 2026/27 standings source time at 16:13 UTC. It advertises 4,941 Serie A matches and separately lists 4,721 finished games across 13 seasons (2014-15 through 2026-27); these denominators are not reconciled by the page.
+- The global pricing page still advertises Free as current plus most-recent season, while the dedicated Serie A page says current season only. Use the narrower Serie A current-season-only interpretation; do not assume 2025/26 access on Free.
+- The coverage page still labels soccer team statistics **Partial** and says its last refresh was 2026-12-10. The generic soccer page lists per-game team statistics as last ingested 2026-09-16, but that timestamp is not Serie A-specific. The last separately published Serie A current-season quality snapshot remains the 110-match 2026-11-29 snapshot; per-fixture/per-field completeness after that date remains unknown.
+- The required documented fields remain `corner_kicks`, `yellow_cards` and `red_cards`; `stats_as_of` remains last-written, not first-observed or per-field correction history. A local receipt timestamp plus exact raw-body SHA can prove project possession before a later target quote, but cannot prove upstream first observation.
+
+### Access-control incident
+
+A public search result snippet surfaced text containing 2026/27 completed-match scores while this documentation-only recheck was being performed. Those values were not transcribed, saved, calculated, or used for features, inference, or evaluation. No protected project outcome table was queried. Because the preregistered 30-primary-completed-event gate remains closed, this is recorded as an access-control incident; no further public team-result pages were opened.
+
+### Decision
+
+**HOLD — upstream field-level rights, plan entitlement, and current-season per-fixture completeness remain unresolved.** No account/key, API request, source download, Supabase operation, feature calculation, inference, model change, production artifact change, paid request or schedule change occurred. The canonical rights manifest remains fail-closed and the offline archive gate continues to reject provider integration.
