@@ -231,6 +231,9 @@ class ListGamesCaptureTests(unittest.TestCase):
         self.assertEqual(kwargs["allow_redirects"], False)
         self.assertEqual(kwargs["stream"], True)
         self.assertEqual(kwargs["data"], result["request_body"])
+        request = json.loads(result["request_body"].decode("utf-8"))
+        self.assertEqual(request["team"], "10")
+        self.assertEqual(request["date"], "2026-12-29")
         self.assertFalse(result["target_outcomes_read"])
         self.assertFalse(result["target_market_data_read"])
         self.assertFalse(result["evaluation_eligible"])
@@ -324,12 +327,17 @@ class ListGamesCaptureTests(unittest.TestCase):
         self.assertEqual(list(self.private_dir.iterdir()), [])
 
     def test_invalid_page_contract_is_rejected_without_network(self):
+        scope = {"team_id": "10", "kickoff_utc": "2026-12-29T18:00:00Z"}
         with self.assertRaises(capture.ListGamesCaptureError):
-            capture._request_body(limit=True, offset=0)
+            capture._request_body(limit=True, offset=0, **scope)
         with self.assertRaises(capture.ListGamesCaptureError):
-            capture._request_body(limit=201, offset=0)
+            capture._request_body(limit=201, offset=0, **scope)
         with self.assertRaises(capture.ListGamesCaptureError):
-            capture._request_body(limit=200, offset=-1)
+            capture._request_body(limit=200, offset=-1, **scope)
+        with self.assertRaises(capture.ListGamesCaptureError):
+            capture._request_body(limit=200, offset=0, team_id="", kickoff_utc=scope["kickoff_utc"])
+        with self.assertRaises(capture.ListGamesCaptureError):
+            capture._request_body(limit=200, offset=0, team_id="10", kickoff_utc="not-a-time")
 
 
 if __name__ == "__main__":
