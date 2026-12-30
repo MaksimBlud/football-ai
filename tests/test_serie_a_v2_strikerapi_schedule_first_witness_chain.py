@@ -152,7 +152,7 @@ class ScheduleFirstTests(unittest.TestCase):
  def test_schedule_response_target_identity_must_match_witness(self):
   envelope=json.loads(self.resp); envelope["data"]["games"][0]["away"]["team_id"]="other-team"
   self.resp=canon(envelope); self.sp["response_sha256"]=sha(self.resp); self._rebind_chain()
-  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"outcome-blind list_games fixture projection"): self.check()
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"schedule response target fixture differs"): self.check()
 
  def test_schedule_response_target_must_be_present_exactly_once(self):
   envelope=json.loads(self.resp); envelope["data"]["games"]=[]
