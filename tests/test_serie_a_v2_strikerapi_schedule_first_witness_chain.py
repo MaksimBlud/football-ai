@@ -88,9 +88,23 @@ class ScheduleFirstTests(unittest.TestCase):
  def test_quote_projection_sha_is_exact(self):
   badqm={**self.qm,"quote_snapshot_projection_sha256":"9"*64}; bad=w(12,"2026-12-30T12:00:00Z",{**self.qp,"quote_snapshot_projection_sha256":"9"*64,"quote_bundle_manifest_sha256":sha(canon(badqm))})
   with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"quote snapshot projection SHA mismatch"): self.check(q=bad,qmb=canon(badqm))
- def test_quote_rows_are_read_only_for_capture_time_and_identity(self):
-  rows=[{**self.rows[0],"home_odds":1.8,"result":"H"},self.rows[1]]
-  r=self.check(rows=rows); self.assertTrue(r["source_before_quote_server_time_attested"]); self.assertFalse(r["target_outcomes_read"])
+ def test_witness_comment_ids_must_be_distinct(self):
+  cases = (
+   ("schedule-source", {"x": {**self.x, "comment_id": self.s["comment_id"]}}),
+   ("schedule-quote", {"q": {**self.q, "comment_id": self.s["comment_id"]}}),
+   ("source-quote", {"q": {**self.q, "comment_id": self.x["comment_id"]}}),
+  )
+  for label, kwargs in cases:
+   with self.subTest(pair=label):
+    with self.assertRaisesRegex(c.ScheduleFirstWitnessError, "must have distinct GitHub comment IDs"):
+     self.check(**kwargs)
+
+ def test_quote_snapshot_projection_rejects_unbound_market_or_outcome_fields(self):
+  for field, value in (("home_odds", 1.8), ("result", "H")):
+   rows = [{**self.rows[0], field: value}, self.rows[1]]
+   with self.subTest(field=field):
+    with self.assertRaisesRegex(c.ScheduleFirstWitnessError, "only target_fixture and captured_at_utc"):
+     self.check(rows=rows)
 
  def test_empty_schedule_request_bytes_are_rejected_even_when_sha_matches(self):
   self.req=b""
