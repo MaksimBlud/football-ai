@@ -1,4 +1,4 @@
-"""Offline rolling-cohort planner for source-first StrikerAPI at-time receipts.
+"""Offline rolling-cohort planner for schedule-first StrikerAPI at-time receipts.
 
 This is a budget/timestamp planner only. It never calls StrikerAPI, reads odds,
 reads target outcomes, runs V2 inference, writes Supabase, or creates a market
@@ -496,13 +496,13 @@ def plan_at_time_rolling_cohort_capture_budget(
             raise AtTimeRollingCohortPlanError(
                 f"{window_id}: latest source capture must fall inside the source capture window"
             )
-        if not source_end < source_witness < schedule_start <= schedule_end <= schedule_witness:
+        if not schedule_start <= schedule_end < schedule_witness < source_start <= source_end < source_witness:
             raise AtTimeRollingCohortPlanError(
-                f"{window_id}: source witness must precede schedule discovery and its server witness"
+                f"{window_id}: schedule discovery and its server witness must precede source capture and its witness"
             )
-        if not schedule_witness < quote_as_of:
+        if not source_witness < quote_as_of:
             raise AtTimeRollingCohortPlanError(
-                f"{window_id}: schedule server witness must precede quote_as_of_utc"
+                f"{window_id}: source server witness must precede quote_as_of_utc"
             )
         if not quote_as_of <= quote_request_start <= quote_request_end:
             raise AtTimeRollingCohortPlanError(
@@ -594,6 +594,7 @@ def plan_at_time_rolling_cohort_capture_budget(
             "quote_month_utc": quote_month,
             "quote_as_of_utc": quote_as_of.isoformat(),
             "earliest_kickoff_utc": min(row["kickoff_utc"] for row in normalized_targets).isoformat(),
+            "schedule_before_source_order_planned": True,
             "source_before_quote_order_planned": True,
             "source_freshness_planned": True,
         })
@@ -643,6 +644,9 @@ def plan_at_time_rolling_cohort_capture_budget(
         "source_freshness_limit_seconds": MAX_SOURCE_AGE_SECONDS,
         "source_recapture_required_per_window": True,
         "cross_window_source_cache_assumed": False,
+        "schedule_before_source_order_planned": True,
+        "schedule_before_source_runtime_verified": False,
+        "runtime_capture_order_compatible": False,
         "source_before_quote_order_planned": True,
         "source_before_quote_runtime_verified": False,
         "source_freshness_planned": True,

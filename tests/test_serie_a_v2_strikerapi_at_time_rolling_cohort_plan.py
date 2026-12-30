@@ -137,15 +137,15 @@ def window(
     kickoff_days: int = 8,
     schedule_pages: int = 1,
 ):
+    schedule_start = source_start - timedelta(minutes=3)
+    schedule_end = schedule_start + timedelta(minutes=1)
+    schedule_witness = schedule_end + timedelta(minutes=1)
     latest = source_start + timedelta(minutes=30)
     source_end = latest + timedelta(minutes=1)
     source_witness = source_end + timedelta(minutes=1)
-    schedule_start = source_witness + timedelta(minutes=1)
-    schedule_end = schedule_start + timedelta(minutes=1)
-    schedule_witness = schedule_end + timedelta(minutes=1)
     quote_as_of = latest + timedelta(seconds=source_age_seconds)
-    if schedule_witness >= quote_as_of:
-        raise AssertionError("synthetic schedule witness must precede quote_as_of")
+    if source_witness >= quote_as_of:
+        raise AssertionError("synthetic source witness must precede quote_as_of")
     quote_request_start = quote_as_of + timedelta(minutes=1)
     quote_request_end = quote_request_start + timedelta(minutes=1)
     kickoff = quote_as_of + timedelta(days=kickoff_days)
@@ -201,6 +201,9 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         self.assertTrue(plan["source_recapture_required_per_window"])
         self.assertFalse(plan["provider_calls_performed"])
         self.assertFalse(plan["provider_calls_authorized"])
+        self.assertTrue(plan["schedule_before_source_order_planned"])
+        self.assertFalse(plan["schedule_before_source_runtime_verified"])
+        self.assertFalse(plan["runtime_capture_order_compatible"])
         self.assertFalse(plan["source_before_quote_runtime_verified"])
         self.assertFalse(plan["source_freshness_verified"])
         self.assertFalse(plan["source_archive_sha256_verified"])
@@ -233,15 +236,18 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "24-hour freshness"):
             plan_at_time_rolling_cohort_capture_budget([stale])
 
-    def test_source_schedule_and_quote_witness_order_is_mandatory(self):
+    def test_schedule_source_and_quote_witness_order_is_mandatory(self):
         bad = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
-        bad["schedule_witness_created_at_utc"] = bad["quote_as_of_utc"]
-        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "schedule server witness"):
+        bad["schedule_witness_created_at_utc"] = bad["source_capture_started_at_utc"]
+        with self.assertRaisesRegex(
+            AtTimeRollingCohortPlanError,
+            "schedule discovery and its server witness must precede source capture",
+        ):
             plan_at_time_rolling_cohort_capture_budget([bad])
 
         bad = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
-        bad["schedule_discovery_started_at_utc"] = bad["source_witness_created_at_utc"]
-        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "source witness"):
+        bad["source_witness_created_at_utc"] = bad["quote_as_of_utc"]
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "source server witness"):
             plan_at_time_rolling_cohort_capture_budget([bad])
 
     def test_quote_request_must_follow_asof_and_finish_before_every_kickoff(self):
@@ -269,15 +275,15 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         self.assertFalse(plan["provider_96h_limit_applied"])
         self.assertEqual(plan["windows"][0]["quote_endpoint"], "POST /v1/get_line_at_time")
 
-    def test_source_and_quote_credits_are_allocated_to_actual_utc_request_months(self):
-        source_start = datetime(2026, 12, 31, 22, 0, tzinfo=UTC)
+    def test_schedule_source_and_quote_credits_are_allocated_to_actual_utc_request_months(self):
+        schedule_start = datetime(2026, 12, 31, 23, 58, tzinfo=UTC)
+        schedule_end = schedule_start + timedelta(minutes=1)
+        schedule_witness = schedule_end + timedelta(minutes=1)
+        source_start = datetime(2027, 1, 1, 0, 1, tzinfo=UTC)
         latest = source_start + timedelta(minutes=30)
         source_end = latest + timedelta(minutes=1)
         source_witness = source_end + timedelta(minutes=1)
-        schedule_start = datetime(2027, 1, 1, 0, 1, tzinfo=UTC)
-        schedule_end = schedule_start + timedelta(minutes=1)
-        schedule_witness = schedule_end + timedelta(minutes=1)
-        quote_as_of = schedule_witness + timedelta(minutes=1)
+        quote_as_of = source_witness + timedelta(minutes=1)
         quote_start = quote_as_of + timedelta(minutes=1)
         quote_end = quote_start + timedelta(minutes=1)
         kickoff = quote_as_of + timedelta(days=8)
@@ -304,7 +310,7 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         plan = plan_at_time_rolling_cohort_capture_budget([row])
         self.assertEqual(
             [(x["month_utc"], x["total_credits"]) for x in plan["monthly_usage"]],
-            [("2026-12", 306), ("2027-01", 152)],
+            [("2026-12", 2), ("2027-01", 456)],
         )
         self.assertEqual(plan["total_credits"], 458)
 
@@ -648,6 +654,9 @@ class AtTimeRollingCohortPlanTests(unittest.TestCase):
         self.assertTrue(all(row["within_free_allowance"] for row in result["monthly_usage"]))
         self.assertFalse(result["provider_calls_performed"])
         self.assertFalse(result["provider_calls_authorized"])
+        self.assertTrue(result["schedule_before_source_order_planned"])
+        self.assertFalse(result["schedule_before_source_runtime_verified"])
+        self.assertFalse(result["runtime_capture_order_compatible"])
         self.assertFalse(result["source_before_quote_runtime_verified"])
         self.assertFalse(result["source_archive_sha256_verified"])
         self.assertFalse(result["target_outcomes_read"])
