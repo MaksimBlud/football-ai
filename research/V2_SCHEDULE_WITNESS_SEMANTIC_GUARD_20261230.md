@@ -23,3 +23,8 @@ The offline verifier now:
 Offline regression tests only. No StrikerAPI or The Odds API request, no credit spend, no Supabase access/write/DDL, no workflow schedule, no production model artifact, no original V2 feature/weight/lambda change, no target-outcome read, no inference, no bet, and no merge.
 
 The parent schedule capture chain remains manual-only and source-first until a separately reviewed schedule-first runtime adapter is implemented. This guard validates raw schedule semantics; it does not claim that runtime integration is complete.
+
+
+## 2026-12-30 — owner-authenticated schedule-first witness comments
+
+The schedule-first chain's lower-level verifier accepts normalized witness mappings under the explicit precondition that GitHub comments have already been authenticated. That precondition now has an offline implementation in the same V2-only module: each schedule/source/quote comment must be authored by the repository owner, belong to the exact issue URL, remain unedited (updated_at equals created_at), carry its dedicated marker, and contain canonical strict JSON with the exact frozen schema and outcome-blind flags. A convenience verifier authenticates all three raw GitHub comment objects before checking the existing SHA/chronology chain. This performs no GitHub request; callers supply the already-fetched comment objects. Regression coverage includes wrong author/issue, edits, missing marker, noncanonical/duplicate-key JSON, extra fields, outcome-read flag, naive timestamp, invalid ID and schema-kind mismatch. The verifier still does not grant evaluation eligibility or perform inference.
