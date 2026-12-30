@@ -7,6 +7,7 @@ on:
     paths:
       - "serie_a_v2_strikerapi_card_semantics_audit.py"
       - "tests/test_serie_a_v2_strikerapi_card_semantics_audit.py"
+      - "research/MARKET_ANCHOR_V2_STRIKERAPI_CARD_SEMANTICS_AUDIT_20261229.md"
       - ".github/workflows/serie-a-v2-strikerapi-card-semantics-audit.yml"
   pull_request:
     branches: [main]
