@@ -1,3 +1,11 @@
+## 2026-12-30 08:14 UTC — planner chronology correction
+
+- Follow-up to the schedule/source-order audit above: the #1297 PR description already stated `scheduled-fixture discovery → historical source capture → target quote capture`, but its actual validator still enforced source-before-schedule. Corrected the code and tests on exact HEAD `c2637a29cdda549a0bd83d00276dbb7fae1025c7`.
+- The planner now requires strict order `schedule request start ≤ schedule response receipt < schedule server witness < source capture start ≤ latest source capture ≤ source capture completion < source server witness < quote_as_of ≤ quote request start ≤ quote request completion < kickoff`. The 24-hour source freshness rule remains unchanged. UTC month-boundary accounting now allocates schedule-discovery credits to the schedule month and source/quote credits to their actual request months.
+- Added explicit flags `schedule_before_source_order_planned=true`, `schedule_before_source_runtime_verified=false`, and `runtime_capture_order_compatible=false`. This is deliberate: the current #1302/#1313 list_games runtime still requires a source bundle/witness before its request, and the schedule-witness builder still requires a source witness. The planner is now internally correct but not executable until that separate runtime path is refactored. PR #1297 remains Draft.
+- Exact push workflow [#52709507563](https://github.com/MaksimBlud/football-ai/actions/runs/52709507563) completed SUCCESS on `c2637a29cdda549a0bd83d00276dbb7fae1025c7`; its offline test suite reported `82 passed`. No API call, credit spend, quote capture, target-outcome read, inference, or production mutation occurred.
+- The prior #1225 documentation commit `e3d97b510d495cc3d98d5169e1745a24af23aa1d` completed all 7 PR validation workflows successfully (runs #52708706150, #52708706344, #52708706180, #52708706177, #52708706064, #52708706081, #52708706140). This new documentation commit will require its own exact-head CI.
+
 ## 2026-12-30 07:53 UTC — schedule/source ordering conflict and refreshed get_odds contract
 
 - Re-read default `main` at `84c9f61e0750e73d052a600b201c04a912edb5ae`; main `PROJECT_CONTINUITY.md` remains blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`. This entry is confined to the existing documentation PR #1225 branch; no main update or merge.
