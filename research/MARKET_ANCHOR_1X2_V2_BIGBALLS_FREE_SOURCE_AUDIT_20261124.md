@@ -425,7 +425,7 @@ A new pure adapter and offline regression test now exercise the documented Big B
 
 The current public pages were re-read without creating an account/key or calling the provider API.
 
-- Current recheck JSON: `research/source_rights/bigballs_official_recheck_20261230.json`; exact Git blob SHA-1 `0328c76f51723a8f80b59302a9222c43b7bd86e3` is pinned by the fail-closed archive gate.
+- Current recheck JSON: `research/source_rights/bigballs_official_recheck_20261230.json`; exact Git blob SHA-1 `74eedd4eb53a29d4723afe1dff7a916109531d5d` is pinned by the fail-closed archive gate.
 
 - The Terms of Service remain effective 2026-08-10 and continue to permit private API-response storage and internal model training, evaluation and backtesting, while prohibiting raw-feed resale and republication of raw field values.
 - The current OpenAPI and generated league endpoint registry still mark `GET /v1/matches/{id}/statistics` Free. The OpenAPI describes `stats_as_of` as a per-team last-written timestamp describing the data (not response cache age), and `expected_goals_as_of` separately. The Serie A page's capability matrix still labels the broader advanced-statistics capability Edge. The route-level entitlement conflict remains unresolved without an authenticated Free response or written provider clarification.
