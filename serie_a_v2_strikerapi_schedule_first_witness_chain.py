@@ -52,7 +52,7 @@ def _exact_nonempty_bytes(value: Any, expected_sha: Any, label: str) -> bytes:
     if not isinstance(value, bytes) or not value:
         raise ScheduleFirstWitnessError(f"{label} exact non-empty bytes are required")
     if hashlib.sha256(value).hexdigest() != _sha(expected_sha, f"{label} SHA"):
-        raise ScheduleFirstWitnessError(f"{label} exact-byte SHA mismatch")
+        raise ScheduleFirstWitnessError(f"{label} bytes SHA mismatch")
     return value
 
 def _target(value: Any) -> dict[str, str]:
