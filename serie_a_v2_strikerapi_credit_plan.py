@@ -749,6 +749,9 @@ def plan_feature_window_calls(
         "provider_calls_performed": False,
         "odds_fields_projected": False,
         "model_contract_changed": False,
+        "target_outcomes_read": False,
+        "model_inference_performed": False,
+        "market_anchor_available": False,
     }
 
 

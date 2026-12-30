@@ -4,8 +4,11 @@ on:
   push:
     branches:
       - research/v2-at-time-rolling-cohort-plan-20261228-run11
+      - research/v2-at-time-rolling-cohort-plan-source-plan-integrity-20261228-run11
     paths:
       - "serie_a_v2_strikerapi_at_time_rolling_cohort_plan.py"
+      - "serie_a_v2_strikerapi_credit_plan.py"
+      - "tests/test_serie_a_v2_strikerapi_credit_plan.py"
       - "tests/test_serie_a_v2_strikerapi_at_time_rolling_cohort_plan.py"
       - "research/MARKET_ANCHOR_V2_STRIKERAPI_AT_TIME_ROLLING_COHORT_PLAN_20261228.md"
       - "serie_a_v2_asof_feature_manifest.py"
