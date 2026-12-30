@@ -459,3 +459,109 @@ def audit_strikerapi_card_semantics(
         "production_artifact_changes": 0,
         "no_bet": True,
     }
+
+
+def audit_get_changes_since_correction_metadata(
+    request_bytes: bytes,
+    request_sha256: str,
+    response_bytes: bytes,
+    response_sha256: str,
+) -> dict[str, Any]:
+    """Summarize correction-only feed metadata without treating it as card evidence.
+
+    The current public get_changes_since schema leaves events[].detail opaque.
+    This helper deliberately never inspects summary/detail values: a correction
+    may concern a score, status, or a counted team/player statistic. The feed
+    is therefore a correction signal only, not a per-field first-seen source
+    archive or proof of the original HY/AY/HR/AR semantics.
+    """
+    request_digest = _verified_sha(
+        request_bytes, request_sha256, "get_changes_since request"
+    )
+    request = _json(request_bytes, "get_changes_since request")
+    expected_request = {
+        "scope": "league",
+        "league": SERIE_A_LEAGUE,
+        "types": ["correction"],
+        "since_hours": 24,
+        "limit": 200,
+    }
+    if dict(request) != expected_request:
+        raise CardSemanticsAuditError(
+            "get_changes_since request does not match the exact correction-only Serie A audit contract"
+        )
+
+    response_digest = _verified_sha(
+        response_bytes, response_sha256, "get_changes_since response"
+    )
+    payload = _payload(
+        _json(response_bytes, "get_changes_since response"),
+        "get_changes_since",
+    )
+    if _text(payload.get("scope"), "get_changes_since.scope") != "league":
+        raise CardSemanticsAuditError("get_changes_since response is not league-scoped")
+    since = _utc(payload.get("since"), "get_changes_since.since")
+    as_of = _utc(payload.get("as_of"), "get_changes_since.as_of")
+    if as_of < since:
+        raise CardSemanticsAuditError("get_changes_since as_of precedes since")
+    events = payload.get("events")
+    if not isinstance(events, list):
+        raise CardSemanticsAuditError("get_changes_since events must be an array")
+    count = _count(payload.get("count"), "get_changes_since.count")
+    if count != len(events):
+        raise CardSemanticsAuditError("get_changes_since count must equal returned events")
+    if payload.get("truncated") is not False:
+        raise CardSemanticsAuditError(
+            "get_changes_since correction page must be complete and not truncated"
+        )
+
+    event_ids: set[str] = set()
+    game_ids: set[str] = set()
+    team_scoped_corrections = 0
+    for index, item in enumerate(events):
+        event = _mapping(item, f"get_changes_since.events[{index}]")
+        if _text(event.get("type"), "correction event type") != "correction":
+            raise CardSemanticsAuditError(
+                "get_changes_since correction-only response contains a non-correction event"
+            )
+        event_id = _text(event.get("id"), "correction event id")
+        if event_id in event_ids:
+            raise CardSemanticsAuditError("get_changes_since contains a duplicate correction event id")
+        event_ids.add(event_id)
+        _utc(event.get("at"), "correction event at")
+        entity = _mapping(event.get("entity"), "correction event entity")
+        if _text(entity.get("league"), "correction event league") != SERIE_A_LEAGUE:
+            raise CardSemanticsAuditError("get_changes_since correction event is not Serie A")
+        game_ids.add(_text(entity.get("game_id"), "correction event game_id"))
+        team = entity.get("team")
+        if team is not None:
+            _text(team, "correction event team")
+            team_scoped_corrections += 1
+        # Do not access event["summary"] or event["detail"]. The OpenAPI
+        # describes detail as an arbitrary object and does not define the
+        # corrected team-stat field/value schema.
+
+    return {
+        "schema_version": "MARKET_ANCHOR_V2_STRIKERAPI_CORRECTION_SIGNAL_AUDIT_V1",
+        "request_sha256": request_digest,
+        "response_sha256": response_digest,
+        "scope": "league",
+        "league": SERIE_A_LEAGUE,
+        "since_utc": since.isoformat(),
+        "as_of_utc": as_of.isoformat(),
+        "correction_event_count": len(events),
+        "team_scoped_correction_event_count": team_scoped_corrections,
+        "unique_game_count": len(game_ids),
+        "correction_detail_read": False,
+        "correction_detail_schema_documented": False,
+        "per_field_first_seen_verified": False,
+        "source_before_quote_verified": False,
+        "source_parity_status": "UNVERIFIED",
+        "eligible_for_v2_card_features": False,
+        "eligible_for_frozen_19_feature_cohort": False,
+        "target_outcomes_read": False,
+        "model_inference": False,
+        "api_calls_made": 0,
+        "credits_spent": 0,
+        "no_bet": True,
+    }
