@@ -278,7 +278,8 @@ class ScheduleFirstTests(unittest.TestCase):
    c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="MaksimBlud",witness_kind="schedule")
 
  def test_witness_comment_payload_schema_is_bound_to_witness_kind(self):
-  comment=self._github_comment(self.s,"schedule")
+  body=c.WITNESS_COMMENT_MARKERS["source"]+"\n"+canon(self.sp).decode("utf-8")
+  comment=self._github_comment(self.s,"schedule",body=body)
   with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"schema/kind mismatch"):
    c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="MaksimBlud",witness_kind="source")
 
