@@ -8,25 +8,26 @@ def w(cid,t,p): return {"comment_id":cid,"created_at_utc":t,"payload":p,"payload
 class ScheduleFirstTests(unittest.TestCase):
  def setUp(self):
   common={"repository":REPO,"issue_number":ISSUE,"target_outcomes_read":False,"no_bet":True,"evaluation_eligible":False}
-  self.sp={**common,"schema_version":c.SCHEDULE_SCHEMA,"kind":"SCHEDULE_RESPONSE","request_sha256":"1"*64,"response_sha256":"2"*64,"target_fixture":TARGET}; self.s=w(10,"2026-12-30T10:00:00Z",self.sp)
-  self.sm={"source_archive_sha256":"4"*64,"schedule_witness_comment_id":10,"schedule_witness_payload_sha256":self.s["payload_sha256"],"target_fixture":TARGET,"target_outcomes_read":False,"no_bet":True,"evaluation_eligible":False}; self.smb=canon(self.sm)
+  self.req=b"schedule-request"; self.resp=b"schedule-response"; self.archive=b"source-archive"; self.qarchive=b"quote-archive"
+  self.sp={**common,"schema_version":c.SCHEDULE_SCHEMA,"kind":"SCHEDULE_RESPONSE","request_sha256":sha(self.req),"response_sha256":sha(self.resp),"target_fixture":TARGET}; self.s=w(10,"2026-12-30T10:00:00Z",self.sp)
+  self.sm={"source_archive_sha256":sha(self.archive),"schedule_witness_comment_id":10,"schedule_witness_payload_sha256":self.s["payload_sha256"],"target_fixture":TARGET,"target_outcomes_read":False,"no_bet":True,"evaluation_eligible":False}; self.smb=canon(self.sm)
   self.xp={**common,"schema_version":c.SOURCE_SCHEMA,"kind":"SOURCE_BUNDLE","bundle_manifest_sha256":sha(self.smb),**self.sm}; self.x=w(11,"2026-12-30T11:00:00Z",self.xp)
-  self.qm={"source_archive_sha256":"4"*64,"schedule_witness_comment_id":10,"schedule_witness_payload_sha256":self.s["payload_sha256"],"source_witness_comment_id":11,"source_witness_payload_sha256":self.x["payload_sha256"],"target_fixture":TARGET,"target_outcomes_read":False,"no_bet":True,"evaluation_eligible":False}; self.qmb=canon(self.qm)
+  self.rows=[{"target_fixture":TARGET,"captured_at_utc":"2026-12-30T11:30:00Z"},{"target_fixture":TARGET,"captured_at_utc":"2026-12-30T11:45:00Z"}]
+  self.projection=[{"target_fixture":c._target(TARGET),"captured_at_utc":c._utc(r["captured_at_utc"],"test capture").isoformat()} for r in self.rows]
+  self.qm={"source_archive_sha256":sha(self.archive),"quote_archive_sha256":sha(self.qarchive),"quote_snapshot_projection_sha256":sha(canon(self.projection)),"schedule_witness_comment_id":10,"schedule_witness_payload_sha256":self.s["payload_sha256"],"source_witness_comment_id":11,"source_witness_payload_sha256":self.x["payload_sha256"],"target_fixture":TARGET,"target_outcomes_read":False,"no_bet":True,"evaluation_eligible":False}; self.qmb=canon(self.qm)
   self.qp={**common,"schema_version":c.QUOTE_SCHEMA,"kind":"QUOTE_BUNDLE","quote_bundle_manifest_sha256":sha(self.qmb),**self.qm}; self.q=w(12,"2026-12-30T12:00:00Z",self.qp)
-  self.rows=[{"captured_at_utc":"2026-12-30T11:30:00Z"},{"captured_at_utc":"2026-12-30T11:45:00Z"}]
- def check(self,s=None,x=None,q=None,rows=None,smb=None,qmb=None,kick=KICK): return c.verify_schedule_first_chain(s or self.s,x or self.x,q or self.q,self.rows if rows is None else rows,source_manifest_bytes=self.smb if smb is None else smb,quote_manifest_bytes=self.qmb if qmb is None else qmb,kickoff_utc=kick)
+ def check(self,s=None,x=None,q=None,rows=None,req=None,resp=None,archive=None,qarchive=None,smb=None,qmb=None,kick=KICK): return c.verify_schedule_first_chain(s or self.s,x or self.x,q or self.q,self.rows if rows is None else rows,schedule_request_bytes=self.req if req is None else req,schedule_response_bytes=self.resp if resp is None else resp,source_archive_bytes=self.archive if archive is None else archive,source_manifest_bytes=self.smb if smb is None else smb,quote_archive_bytes=self.qarchive if qarchive is None else qarchive,quote_manifest_bytes=self.qmb if qmb is None else qmb,kickoff_utc=kick)
  def test_valid_schedule_source_quote_order_and_closed_evaluation(self):
   r=self.check(); self.assertTrue(r["schedule_before_source_server_time_attested"]); self.assertTrue(r["source_before_quote_server_time_attested"]); self.assertFalse(r["quote_receipt_eligible_for_evaluation"]); self.assertFalse(r["target_outcomes_read"]); self.assertFalse(r["model_inference_performed"]); self.assertTrue(r["no_bet"])
  def test_source_must_reference_exact_schedule_id_and_sha(self):
-  bad=w(11,"2026-12-30T11:00:00Z",{**self.xp,"schedule_witness_comment_id":99})
-  badqm={**self.qm,"source_witness_payload_sha256":bad["payload_sha256"]}; badq=w(12,"2026-12-30T12:00:00Z",{**self.qp,"source_witness_payload_sha256":bad["payload_sha256"],"quote_bundle_manifest_sha256":sha(canon(badqm))})
+  bad=w(11,"2026-12-30T11:00:00Z",{**self.xp,"schedule_witness_comment_id":99}); badqm={**self.qm,"source_witness_payload_sha256":bad["payload_sha256"]}; badq=w(12,"2026-12-30T12:00:00Z",{**self.qp,"source_witness_payload_sha256":bad["payload_sha256"],"quote_bundle_manifest_sha256":sha(canon(badqm))})
   with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"exact schedule witness"): self.check(x=bad,q=badq,qmb=canon(badqm))
  def test_quote_must_reference_exact_source_id_and_sha(self):
-  bad=w(12,"2026-12-30T12:00:00Z",{**self.qp,"source_witness_comment_id":99})
-  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"exact source witness"): self.check(q=bad)
+  badqm={**self.qm,"source_witness_comment_id":99}; bad=w(12,"2026-12-30T12:00:00Z",{**self.qp,"source_witness_comment_id":99,"quote_bundle_manifest_sha256":sha(canon(badqm))})
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"quote manifest bytes do not bind"): self.check(q=bad,qmb=canon(badqm))
  def test_source_and_quote_must_share_source_archive_sha(self):
-  bad=w(12,"2026-12-30T12:00:00Z",{**self.qp,"source_archive_sha256":"9"*64})
-  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"different source archive"): self.check(q=bad)
+  badqm={**self.qm,"source_archive_sha256":"9"*64}; bad=w(12,"2026-12-30T12:00:00Z",{**self.qp,"source_archive_sha256":"9"*64,"quote_bundle_manifest_sha256":sha(canon(badqm))})
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"quote manifest bytes do not bind"): self.check(q=bad,qmb=canon(badqm))
  def test_server_order_must_be_strict(self):
   bad=w(11,"2026-12-30T09:59:59Z",self.xp)
   with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"schedule < source < quote"): self.check(x=bad)
@@ -34,12 +35,16 @@ class ScheduleFirstTests(unittest.TestCase):
   bad=w(12,"2026-12-30T10:59:59Z",self.qp)
   with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"schedule < source < quote"): self.check(q=bad)
  def test_quote_snapshot_must_follow_source(self):
-  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"outside source-witnessed"): self.check(rows=[{"captured_at_utc":"2026-12-30T10:59:59Z"}])
+  bad=[{"target_fixture":TARGET,"captured_at_utc":"2026-12-30T10:59:59Z"}]
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"outside source-witnessed"): self.check(rows=bad)
  def test_quote_snapshot_must_precede_kickoff(self):
-  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"outside source-witnessed"): self.check(rows=[{"captured_at_utc":KICK}])
+  bad=[{"target_fixture":TARGET,"captured_at_utc":KICK}]
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"outside source-witnessed"): self.check(rows=bad)
+ def test_quote_snapshot_must_match_target_fixture(self):
+  bad=[{"target_fixture":{**TARGET,"away_team_id":"other"},"captured_at_utc":"2026-12-30T11:30:00Z"}]
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"target fixture differs"): self.check(rows=bad)
  def test_target_identity_must_match(self):
-  bad_target={**TARGET,"away_team_id":"other"}; bad_sm={**self.sm,"target_fixture":bad_target}; bad_smb=canon(bad_sm)
-  badxp={**self.xp,"bundle_manifest_sha256":sha(bad_smb),"target_fixture":bad_target}; badx=w(11,"2026-12-30T11:00:00Z",badxp)
+  bad_target={**TARGET,"away_team_id":"other"}; bad_sm={**self.sm,"target_fixture":bad_target}; bad_smb=canon(bad_sm); badxp={**self.xp,"bundle_manifest_sha256":sha(bad_smb),"target_fixture":bad_target}; badx=w(11,"2026-12-30T11:00:00Z",badxp)
   bad_qm={**self.qm,"source_witness_payload_sha256":badx["payload_sha256"]}; bad_qmb=canon(bad_qm); bad_qp={**self.qp,"quote_bundle_manifest_sha256":sha(bad_qmb),"source_witness_payload_sha256":badx["payload_sha256"]}; badq=w(12,"2026-12-30T12:00:00Z",bad_qp)
   with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"source manifest bytes do not bind"): self.check(x=badx,q=badq,smb=bad_smb,qmb=bad_qmb)
  def test_requested_kickoff_must_match(self):
@@ -59,6 +64,18 @@ class ScheduleFirstTests(unittest.TestCase):
  def test_quote_manifest_bytes_must_bind_source(self):
   bad=canon({**self.qm,"source_witness_comment_id":99}); badq=w(12,"2026-12-30T12:00:00Z",{**self.qp,"quote_bundle_manifest_sha256":sha(bad)})
   with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"quote manifest bytes do not bind"): self.check(q=badq,qmb=bad)
- def test_quote_rows_are_read_only_for_capture_time(self):
-  r=self.check(rows=[{"captured_at_utc":"2026-12-30T11:30:00Z","home_odds":1.8,"result":"H"}]); self.assertTrue(r["source_before_quote_server_time_attested"]); self.assertFalse(r["target_outcomes_read"])
+ def test_schedule_request_bytes_sha_is_exact(self):
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"schedule request bytes SHA mismatch"): self.check(req=b"different")
+ def test_schedule_response_bytes_sha_is_exact(self):
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"schedule response bytes SHA mismatch"): self.check(resp=b"different")
+ def test_source_archive_bytes_sha_is_exact(self):
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"source archive bytes SHA mismatch"): self.check(archive=b"different")
+ def test_quote_archive_bytes_sha_is_exact(self):
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"quote archive bytes SHA mismatch"): self.check(qarchive=b"different")
+ def test_quote_projection_sha_is_exact(self):
+  badqm={**self.qm,"quote_snapshot_projection_sha256":"9"*64}; bad=w(12,"2026-12-30T12:00:00Z",{**self.qp,"quote_snapshot_projection_sha256":"9"*64,"quote_bundle_manifest_sha256":sha(canon(badqm))})
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"quote snapshot projection SHA mismatch"): self.check(q=bad,qmb=canon(badqm))
+ def test_quote_rows_are_read_only_for_capture_time_and_identity(self):
+  rows=[{**self.rows[0],"home_odds":1.8,"result":"H"},self.rows[1]]
+  r=self.check(rows=rows); self.assertTrue(r["source_before_quote_server_time_attested"]); self.assertFalse(r["target_outcomes_read"])
 if __name__=="__main__": unittest.main()
