@@ -525,8 +525,10 @@ def test_current_season_source_identity_rejects_same_day_team_collision():
 
 
 def test_source_capture_rejects_metadata_csv_count_mismatch_before_history_download_or_output_dir(tmp_path):
-    # Synthetic reproduction of the observed count mismatch only:
-    # 163 metadata identities versus 160 prior-day CSV identities.
+    # Synthetic fail-closed regression for a count divergence seen across separate snapshots:
+    # the fresh Supabase metadata query returned 163 identities, while the
+    # 13:12 UTC source-capture log reported 160 metadata-gate identities and
+    # 160 prior-day CSV rows. This does not claim a same-time identity mismatch.
     # No real fixture rows, scores, results, odds or protected outcomes are used.
     raw = current_csv(n=160)
     gate_rows = event_rows(163)
