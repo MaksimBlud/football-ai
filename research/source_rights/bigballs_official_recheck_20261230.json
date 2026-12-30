@@ -29,7 +29,9 @@
     "serie_a_current_season": "2026-27",
     "global_pricing_free_bullet_season_scope": "CURRENT_PLUS_MOST_RECENT",
     "season_scope_conflict": true,
-    "account_or_key_created": false
+    "account_or_key_created": false,
+    "global_pricing_summary_scope": "CURRENT_SEASON_ONLY",
+    "global_pricing_page_internal_scope_conflict": true
   },
   "statistics_endpoint": {
     "path": "/v1/matches/{id}/statistics",
@@ -122,7 +124,10 @@
     "training_fingerprint_sha256": "f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098",
     "training_rows": 3799,
     "feature_count": 19,
-    "weight_shape": [20, 2],
+    "weight_shape": [
+      20,
+      2
+    ],
     "active_lambda": 0,
     "shadow_residual_lambda": 1,
     "historical_stability_gate_passed": false,
