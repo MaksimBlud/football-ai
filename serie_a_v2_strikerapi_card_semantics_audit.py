@@ -187,7 +187,7 @@ def _extract_game_record(
     rows = payload.get("team_stats")
     if not isinstance(rows, Sequence) or isinstance(rows, (str, bytes, bytearray)) or len(rows) != 2:
         raise CardSemanticsAuditError("get_game team_stats must contain exactly two rows")
-    by_id: dict[str, dict[str, int]] = {}
+    by_id: dict[str, int] = {}
     for index, raw_row in enumerate(rows):
         row = _mapping(raw_row, f"team_stats[{index}]")
         team_id = _text(row.get("team_id"), f"team_stats[{index}].team_id")
@@ -198,10 +198,11 @@ def _extract_game_record(
         is_home = row.get("home")
         if type(is_home) is not bool or is_home != (team_id == home_id):
             raise CardSemanticsAuditError("get_game team_stats home flag does not match team identity")
-        by_id[team_id] = {
-            "yellow_cards": _count(row.get("yellow_cards"), f"team_stats[{index}].yellow_cards"),
-            "red_cards": _count(row.get("red_cards"), f"team_stats[{index}].red_cards"),
-        }
+        # The public response-field list documents yellow_cards, not red_cards.
+        # Never depend on the example-only red_cards field for this audit.
+        by_id[team_id] = _count(
+            row.get("yellow_cards"), f"team_stats[{index}].yellow_cards"
+        )
     if set(by_id) != {home_id, away_id}:
         raise CardSemanticsAuditError("get_game team_stats does not contain both expected teams")
 
@@ -213,7 +214,7 @@ def _extract_game_record(
         "provider_updated_at": provider_updated,
         "home_team_id": home_id,
         "away_team_id": away_id,
-        "provider_cards": {"home": by_id[home_id], "away": by_id[away_id]},
+        "provider_yellow_cards": {"home": by_id[home_id], "away": by_id[away_id]},
     }
 
 
@@ -397,17 +398,17 @@ def audit_strikerapi_card_semantics(
 
     events_payload = _payload(_json(get_events_response_bytes, "get_events response"), "get_events")
     event_audit = _extract_event_counts(events_payload, home_id=home_id, away_id=away_id)
-    provider_cards = game["provider_cards"]
+    provider_yellow_cards = game["provider_yellow_cards"]
     yellow_comparable = not event_audit["unknown_yellow_event_type_present"]
     yellow_comparison = None
     if yellow_comparable:
         yellow_comparison = {
             "home_matches": (
-                provider_cards["home"]["yellow_cards"]
+                provider_yellow_cards["home"]
                 == event_audit["yellow_card_event_counts"]["home"]
             ),
             "away_matches": (
-                provider_cards["away"]["yellow_cards"]
+                provider_yellow_cards["away"]
                 == event_audit["yellow_card_event_counts"]["away"]
             ),
         }
@@ -430,7 +431,7 @@ def audit_strikerapi_card_semantics(
         "events_dataset_cadence": dataset_status["cadence"],
         "request_sha256": request_shas,
         "response_sha256": response_shas,
-        "provider_team_card_totals": provider_cards,
+        "provider_team_yellow_card_totals": provider_yellow_cards,
         "yellow_card_event_counts_candidate": event_audit["yellow_card_event_counts"],
         "yellow_count_comparable": yellow_comparable,
         "yellow_count_match_diagnostic": yellow_comparison,

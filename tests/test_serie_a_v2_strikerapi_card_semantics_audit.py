@@ -346,5 +346,42 @@ class CardSemanticsAuditTests(unittest.TestCase):
             audit_strikerapi_card_semantics(**item["args"])
 
 
+
+    def test_undocumented_get_game_red_cards_field_is_not_required_or_read(self):
+        item = bundle()
+        root = json.loads(item["args"]["get_game_response_bytes"])
+        for row in root["data"]["team_stats"]:
+            row.pop("red_cards", None)
+        response = raw(root)
+        item["args"]["get_game_response_bytes"] = response
+        item["args"]["get_game_response_sha256"] = sha(response)
+
+        report = audit_strikerapi_card_semantics(**item["args"])
+
+        self.assertEqual(report["provider_team_yellow_card_totals"], {"home": 2, "away": 1})
+        self.assertFalse(report["red_count_comparable"])
+        self.assertIsNone(report["red_count_match_diagnostic"])
+        self.assertEqual(report["source_parity_status"], "UNVERIFIED")
+        self.assertFalse(report["eligible_for_v2_card_features"])
+        self.assertFalse(report["eligible_for_frozen_19_feature_cohort"])
+
+    def test_season_aggregate_get_team_stats_payload_cannot_replace_match_level_get_game(self):
+        item = bundle()
+        aggregate = raw({
+            "data": {
+                "season": 2026,
+                "teams": [
+                    {"team_id": "A", "games": 10, "yellow_cards": 1.6, "red_cards_total": 0.1},
+                    {"team_id": "B", "games": 10, "yellow_cards": 1.2, "red_cards_total": 0.0},
+                ],
+                "count": 2,
+                "method": "Per-match averages over every final match in the season (league and cup stages alike).",
+            }
+        })
+        item["args"]["get_game_response_bytes"] = aggregate
+        item["args"]["get_game_response_sha256"] = sha(aggregate)
+        with self.assertRaisesRegex(CardSemanticsAuditError, "get_game.game must be an object"):
+            audit_strikerapi_card_semantics(**item["args"])
+
 if __name__ == "__main__":
     unittest.main()

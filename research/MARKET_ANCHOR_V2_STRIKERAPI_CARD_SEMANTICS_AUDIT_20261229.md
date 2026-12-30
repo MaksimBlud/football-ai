@@ -2,11 +2,17 @@
 
 ## Purpose
 
-This is an offline parser for private, SHA-bound historical source bundles. It compares candidate StrikerAPI card event counts with the same match's get_game.team_stats card totals. It does not write HY/AY/HR/AR, does not change the frozen 19-feature contract, and never makes the four original card features eligible for V2.
+This is an offline parser for private, SHA-bound historical source bundles. It compares candidate yellow-card event counts with the same match's documented get_game.team_stats.yellow_cards value. It deliberately does not read the example-only get_game.team_stats.red_cards field because the formal response-field list does not document it. It does not write HY/AY/HR/AR, does not change the frozen 19-feature contract, and never makes the four original card features eligible for V2.
 
 ## Why this remains blocked
 
-The original Serie A source uses Football-Data HY/AY/HR/AR. Its official notes state that European games count the first yellow plus red for a second-yellow dismissal, while English/Scottish data exclude the first yellow in that case. StrikerAPI exposes team-level yellow_cards/red_cards, but its public get_events schema documents events[].type only as a string, without an event-type enum or a second-yellow mapping. The audit therefore treats yellow-card as a candidate event type only, treats red/second-yellow types as unverified, and always returns source_parity_status=UNVERIFIED.
+The original Serie A source uses Football-Data HY/AY/HR/AR. Its official notes state that European games count the first yellow plus red for a second-yellow dismissal, while English/Scottish data exclude the first yellow in that case. Current StrikerAPI documentation (checked 2026-12-30) has three material limits:
+
+- The get_game example contains team_stats[].red_cards, but the formal response-field list documents team_stats[].yellow_cards and omits red_cards. The parser therefore does not read or require the undocumented field.
+- get_team_stats exposes red_cards_total, but the endpoint is a per-match aggregate over final league and cup matches; it does not provide the exact per-match, league-only event sequence required to reconstruct the original last-5/last-10 rolling history. It also cannot supply the original points history.
+- get_game_revisions documents finished-game score/status revisions and optional player-specific stat changes, not team-level card-total revisions. get_events documents events[].type only as a string, without an event-type enum or second-yellow mapping.
+
+The audit therefore treats yellow-card events as a candidate diagnostic only, treats red/second-yellow semantics as unverified, and always returns source_parity_status=UNVERIFIED. None of these aggregate or event endpoints currently proves all four original HY/AY/HR/AR values.
 
 ## Local inputs and chronology
 
