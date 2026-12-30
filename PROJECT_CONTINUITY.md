@@ -311,3 +311,38 @@ Official endpoint pages were re-read on 2026-12-30:
 Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 features and original weights remain unchanged; `active_lambda=0`, `shadow_lambda=1` research-only; historical stability gate FAILED; prospective outcome evaluation remains 0/30. No production `.pkl`, Supabase data/schema, schedules, model weights, feature order, thresholds or other-agent settings changed.
 
 No provider request, paid The Odds API call, inference, training/refit, promotion, bet, target-outcome read, main update or PR merge occurred in this follow-up.
+
+
+## 2026-12-30 follow-up — schedule-first witness proof and refreshed runtime audit
+
+### New independent offline PR
+
+- Opened [PR #1316](https://github.com/MaksimBlud/football-ai/pull/1316), direct on main and intentionally Draft, exact HEAD `cf0d7db0f5ba14c5919c1e0d09bd676009f19011`, base main `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- Added `serie_a_v2_strikerapi_schedule_first_witness_chain.py` and `tests/test_serie_a_v2_strikerapi_schedule_first_witness_chain.py`. The offline verifier binds exact canonical source/quote manifest bytes and SHA-256, rejects duplicate JSON keys, checks schedule/source/quote witness cross-references, and enforces server chronology `schedule < source < quote < kickoff` plus quote-capture bounds.
+- It explicitly returns `target_outcomes_read=false`, `model_inference_performed=false`, `quote_receipt_eligible_for_evaluation=false`, `no_bet=true`. It performs no network, provider, Supabase or model call and does not change any original V2 weight or feature.
+- Added the new module compile and test command to `.github/workflows/research-pr-validation.yml` (workflow blob `15d79acc2e95d45cfd3a6cd9cff31cc4de0e1037`). Local pytest: 16 passed. Exact PR Research CI run [#52712553496](https://github.com/MaksimBlud/football-ai/actions/runs/52712553496) completed SUCCESS and its job step `Run V2 schedule-first witness-chain tests` completed SUCCESS. All six applicable PR validation runs on the same HEAD completed SUCCESS (Product, Research, Bundesliga, Ligue 1, Serie A, Eredivisie). The PR remains Draft/HUMAN-MERGE; it is a proof primitive only, not a live schedule-first runtime integration. The initial stacked duplicate #1315 was closed unmerged.
+- This PR does not resolve the runtime incompatibility in #1297. Re-read #1302/#1303/#1307/#1313: their current `list_games` capture path still requires a source bundle/source witness before schedule discovery, while #1297's planner specifies schedule-first. Existing `verify_source_schedule_quote_order` still enforces source-before-schedule. A separate runtime refactor and exact tests are still required; provider rights remain HOLD/deny.
+
+### Exact checks re-read
+
+- [#1294](https://github.com/MaksimBlud/football-ai/pull/1294) exact HEAD `3529d645d066575e141bd3695301b8894405c7f0`: all seven applicable PR checks SUCCESS. Dedicated [Market Anchor 1X2 V2 Shadow Validation #52698987995](https://github.com/MaksimBlud/football-ai/actions/runs/52698987995) checked exact HEAD and reported 16 passed; no production `.pkl` changes.
+- [#1310](https://github.com/MaksimBlud/football-ai/pull/1310) exact HEAD `c072953fd3f918e69ff0b2d0d6ffd243b1844c30`: all seven applicable PR checks SUCCESS. Dedicated push [card audit #52690489968](https://github.com/MaksimBlud/football-ai/actions/runs/52690489968) checked exact HEAD and reported 26 tests passed; the card audit remains diagnostic-only and does not emit HY/AY/HR/AR.
+- [#1225](https://github.com/MaksimBlud/football-ai/pull/1225) documentation HEAD `7e29ecd260d625d7f1de285bb0994421fcca0404) had all seven applicable checks SUCCESS. This follow-up adds a new commit and therefore needs a fresh exact-head CI run before handoff.
+- [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains the direct-main root hold, open/non-Draft/mergeable at exact HEAD `e443383c517fcde8176b9d2bf033c47bf646aa07`; all eight PR checks and the exact push check passed. It remains manual-merge only. No PR was merged.
+
+### Main runtime and current data
+
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; main `PROJECT_CONTINUITY.md` blob remains `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`. This document is still only in PR #1225.
+- The four active original V2 workflows were re-read on main. Latest observed successful scheduled runs remain: source capture #52536462542 (2026-12-29 14:01:02 UTC), free diagnostic #52546275892 (14:54:52 UTC), Original Forward #52563304234 (16:25:11 UTC), Current-Form Forward #52564639821 (16:32:22 UTC). No newer scheduled run for these four workflows was present by 2026-12-30 08:33 UTC; workflows report state active. The source run's 160 current-season rows are lagged feature inputs, not target evaluation outcomes. Original Forward logged 0 quotes / 0 forecasts; Current-Form Forward logged 0 quotes / 0 shadow forecasts. Free diagnostic reports `eligible_for_frozen_prospective_cohort=false` and `paid_provider_requests=0`.
+- Read-only Supabase pre-match aggregate unchanged: 3,966 odds snapshots; 3,915 strict `snapshot_time_utc < created_at < commence_time_utc`; 327 unique events; 0 future strict snapshots/events; latest strict snapshot `2026-10-13 14:48:53 UTC`. No outcome/settlement columns were selected.
+- No provider requests or credit spend occurred. The 30-primary-completed-event prospective gate remains 0/30; historical stability gate remains FAILED; no Brier/LogLoss comparison is authorized.
+
+### Refreshed public StrikerAPI documentation (2026-12-30)
+
+- Current terms allow storing provider data for research and training one's own models, but the provider says it combines public sources, open datasets and paid providers, does not own underlying facts, and does not publish per-dataset source lists. This does not resolve upstream provenance/league-rights evidence; project HOLD remains.
+- `get_game` formal response fields enumerate team `yellow_cards`, but the example also contains `red_cards`, which is still absent from the formal field list.
+- The data timing/rights page says team counting stats can be corrected after a game, while `get_game_revisions` endpoint documentation describes score/status revisions and optional player-specific stat changes, without a documented team-stat/card revision payload. Treat this as an unresolved documentation mismatch; do not infer HR/AR or second-yellow semantics.
+- `get_line_at_time` documentation/example serializes `at_time.prices` as a string, while the OpenAPI response schema declares an object. Keep the endpoint/parser unapproved until the wire contract is verified without spending credits.
+- No endpoint call, account lookup or credit use was made.
+
+No main mutation, PR merge, Supabase write/DDL, provider call, paid The Odds API call, production `.pkl` change, target-outcome read, training, inference, promotion, bet, schedule change or other-agent setting change occurred.
