@@ -201,6 +201,8 @@ def test_durable_candidate_matches_exact_frozen_19_feature_contract():
 
     # Validate the persisted research artifact against the live original V2 recipe,
     # including the exact ordered feature list, 20x2 weights, medians and scaler.
+    # This combines the candidate-integrity assertions previously split across
+    # overlapping direct-main PRs #1214 and #1294.
     v2.validate_candidate_artifact(candidate)
 
     assert candidate["artifact_sha256"] == (
@@ -210,8 +212,17 @@ def test_durable_candidate_matches_exact_frozen_19_feature_contract():
         "f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098"
     )
     assert candidate["training_rows"] == 3799
+    assert candidate["training_data_through_utc"] == "2026-06-30T23:59:59+00:00"
     assert candidate["features"] == list(v2.FEATURE_SETS[v2.FEATURE_VARIANT])
     assert len(candidate["features"]) == 19
+    assert len(candidate["weights"]) == 20
+    assert all(len(row) == 2 for row in candidate["weights"])
     assert candidate["active_lambda"] == 0.0
     assert candidate["shadow_residual_lambda"] == 1.0
     assert candidate["stability_gate_passed"] is False
+    assert candidate["research_only"] is True
+    assert candidate["automatic_promotion"] is False
+    assert candidate["opened_2026_27_outcomes_used"] is False
+    assert not {
+        "result", "outcome", "home_goals", "away_goals", "score", "final_score"
+    }.intersection(candidate)
