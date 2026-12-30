@@ -522,3 +522,48 @@ def test_current_season_source_identity_rejects_same_day_team_collision():
     )
     with pytest.raises(ValueError, match="multiple fixtures"):
         current_season_event_identities(frame)
+
+
+def test_source_capture_rejects_metadata_csv_count_mismatch_before_history_download_or_output_dir(tmp_path):
+    # Synthetic reproduction of the observed count mismatch only:
+    # 163 metadata identities versus 160 prior-day CSV identities.
+    # No real fixture rows, scores, results, odds or protected outcomes are used.
+    raw = current_csv(n=160)
+    gate_rows = event_rows(163)
+
+    class Response:
+        status_code = 200
+        url = CURRENT_URL
+        history = []
+        headers = {"Content-Length": str(len(raw))}
+
+        def iter_content(self, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield raw
+
+        def close(self):
+            return None
+
+    def fake_get(url, *, timeout, allow_redirects, stream, headers):
+        assert url == CURRENT_URL
+        assert timeout == 30
+        assert allow_redirects is False
+        assert stream is True
+        assert headers == {"Accept-Encoding": "identity"}
+        return Response()
+
+    def forbidden_history_fetch(**_kwargs):
+        pytest.fail("historical CSV downloads must not start before fixture identity parity")
+
+    output_dir = tmp_path / "count-mismatch-must-fail-closed"
+    with pytest.raises(RuntimeError, match="fixture identity mismatch"):
+        capture_source_archive(
+            output_dir=output_dir,
+            client=FakeQuery(gate_rows),
+            now=datetime(2027, 2, 1, 8, tzinfo=timezone.utc),
+            get=fake_get,
+            history_fetch=forbidden_history_fetch,
+            clock=lambda: datetime(2027, 2, 1, 8, 1, tzinfo=timezone.utc),
+        )
+
+    assert not output_dir.exists()
