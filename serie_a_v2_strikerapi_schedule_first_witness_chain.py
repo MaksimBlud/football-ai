@@ -158,10 +158,12 @@ def verify_schedule_first_witness_comment(
     except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         raise ScheduleFirstWitnessError("witness comment payload is not strict JSON") from exc
     schema, kind, fields = WITNESS_COMMENT_CONFIG[witness_kind]
-    if not isinstance(payload, dict) or set(payload) != fields:
-        raise ScheduleFirstWitnessError("witness comment payload fields differ from the frozen schema")
+    if not isinstance(payload, dict):
+        raise ScheduleFirstWitnessError("witness comment payload must be a JSON object")
     if payload.get("schema_version") != schema or payload.get("kind") != kind:
         raise ScheduleFirstWitnessError("witness comment schema/kind mismatch")
+    if set(payload) != fields:
+        raise ScheduleFirstWitnessError("witness comment payload fields differ from the frozen schema")
     if (
         payload.get("repository") != repository
         or type(payload.get("issue_number")) is not int
