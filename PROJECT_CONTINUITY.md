@@ -155,3 +155,44 @@ No old XGBoost production model; no paid The Odds API calls or cron; no producti
 - Rechecked current StrikerAPI public terms and endpoint docs. Terms effective 2026-10-17 / last updated 2026-12-07 allow storage, research and training one's own models, but section 9 says StrikerAPI combines public sources, open datasets and paid providers, does not own underlying facts and does not publish per-dataset source lists. It grants no league rights. The project-specific upstream-source and completeness evidence remains unresolved, so the #1149 manifest HOLD and #1313 runtime deny remain in force. The endpoint costs 5 credits; current endpoint docs show `at_time.prices` as a string while the OpenAPI response schema declares an object, so the live contract mismatch remains. No request or credit spend occurred.
 - Supabase Security Advisor still reports 5 critical public RLS-disabled tables: `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, and `epl_ai_market_pair_ledger`. No RLS change was made; enabling RLS without reviewed policies would break access.
 - No main mutation, PR merge, Supabase write/DDL, provider call, paid The Odds API call, production `.pkl` change, model inference, training, promotion, bet, target-outcome read or model-contract/weight change occurred. Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 features, `active_lambda=0`, `shadow_lambda=1`; historical stability gate FAILED.
+
+## 2026-12-30 follow-up — exact pre-match inventory, provider schema and PR ancestry
+
+Fresh main was re-read at `84c9f61e0750e73d052a600b201c04a912edb5ae`; main continuity blob is `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`. No main mutation or merge occurred.
+
+### Supabase — read-only pre-match metadata only
+
+Exact aggregate queries selected no scores, results, goals, settlement or target-outcome fields:
+
+- `public.odds_snapshots`: 3,966 total rows; **3,915** satisfy the strict chronology `snapshot_time_utc < created_at < commence_time_utc`; 327 unique event IDs. Latest strict snapshot remains `2026-10-13 14:48:53.04262+00`.
+- Future-event query (`commence_time_utc > now()`): **0** rows and 0 unique events.
+- Strict future pre-match query: **0** rows and 0 unique events.
+- `public.matches` metadata query (`match_date >= current_date`): **0** rows. This is specific to this table, not a claim that no fixture exists at an external provider.
+- The query did not select or inspect any protected 2026/27 outcome.
+
+The absence of future quotes remains the immediate blocker for any new prospective forward capture.
+
+### Corrected PR ancestry / HUMAN-MERGE order
+
+A direct changed-file/patch review of #1119 and #1130 corrected the earlier handoff interpretation:
+
+- **#1119 is the broad direct-main root hold**. It already gates all four active original-V2 source/forward entrypoints and additionally covers recovery-candidate and frozen-shadow workflows. Exact HEAD `e443383c517fcde8176b9d2bf033c47bf646aa07`: all 8 PR checks SUCCESS plus exact push run #52384459946 SUCCESS.
+- **#1130 is supplemental, not a second root**. Its own description confirms overlap with #1119's four workflow patches. Do not merge #1130 as a competing root; carry its unique offline validation assertions onto a child after #1119 is integrated.
+- #1304/#1305/#1306/#1308 and #1312 remain stacked on the #1119/#1308 line. They must not be merged before their parent chain.
+- #1313/#1314 remain on the separate #1302 schedule-capture ancestry and do not target main.
+- #1241 is an independent direct-main offline credit planner. Exact HEAD `a0eb451cb414ee613cb358b4aca019254f1b8ee5`: dedicated planner push SUCCESS and all 7 PR checks SUCCESS. It makes no provider request, spends no credits and performs no feature calculation or inference. Its 581-credit estimate is explicitly a synthetic feature-window plan spread over two nominal free-credit periods, not a measured live account balance or authorization to call the provider.
+
+### StrikerAPI schema re-check — card inputs remain ineligible
+
+Official endpoint pages were re-read on 2026-12-30:
+
+- `get_game` costs 5 credits per match, accepts up to 10 game IDs per call, and its example response contains team-level `yellow_cards` and `red_cards`. However, the formal response-field list documents `team_stats[].yellow_cards` but does not enumerate `team_stats[].red_cards`.
+- `get_events` costs 10 credits. Its formal schema exposes `events[].type` as an unconstrained string and `events[].text`; it does not define a card-type enum or a second-yellow mapping.
+- Therefore the public schema still does not establish exact HY/AY/HR/AR parity with the original Football-Data fields. Do not map the four frozen card features from this source, infer second-yellow semantics from free text, or substitute season aggregates.
+- Diagnostic-only PR #1310 remains Draft and explicitly refuses to emit card features. No API key, account, endpoint or credit was used in this audit.
+
+### Frozen V2 invariants
+
+Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 features and original weights remain unchanged; `active_lambda=0`, `shadow_lambda=1` research-only; historical stability gate FAILED; prospective outcome evaluation remains 0/30. No production `.pkl`, Supabase data/schema, schedules, model weights, feature order, thresholds or other-agent settings changed.
+
+No provider request, paid The Odds API call, inference, training/refit, promotion, bet, target-outcome read, main update or PR merge occurred in this follow-up.
