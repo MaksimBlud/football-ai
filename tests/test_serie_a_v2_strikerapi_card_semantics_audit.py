@@ -9,6 +9,7 @@ from serie_a_v2_strikerapi_card_semantics_audit import (
     _extract_event_counts,
     _extract_game_record,
     audit_strikerapi_card_semantics,
+    audit_get_changes_since_correction_metadata,
 )
 
 UTC_TIMES = {
@@ -120,6 +121,49 @@ def bundle(events=None, *, game_changes=None, status_changes=None, events_change
             "expected_away_team_id": "B",
         },
     }
+
+
+def correction_feed_bundle(events=None, *, truncated=False):
+    if events is None:
+        events = [{
+            "id": "correction:hist-1:team-stats:1",
+            "type": "correction",
+            "at": "2026-12-30T10:00:00Z",
+            "entity": {
+                "league": "seriea",
+                "team": "ATA",
+                "player": None,
+                "game_id": "hist-1",
+            },
+            "summary": "opaque correction summary; deliberately not interpreted",
+            "detail": {
+                "field": "red_cards",
+                "old_value": 0,
+                "new_value": 1,
+                "home_score": 99,
+                "away_score": 98,
+            },
+        }]
+    request = raw({
+        "scope": "league",
+        "league": "seriea",
+        "types": ["correction"],
+        "since_hours": 24,
+        "limit": 200,
+    })
+    response = raw({
+        "scope": "league",
+        "as_of": "2026-12-30T12:00:00Z",
+        "since": "2026-12-29T12:00:00Z",
+        "next_cursor": "synthetic-next-cursor",
+        "etag": "synthetic-etag",
+        "not_modified": False,
+        "empty": not events,
+        "events": events,
+        "count": len(events),
+        "truncated": truncated,
+    })
+    return request, response
 
 
 class NoReadMapping(dict):
@@ -382,6 +426,70 @@ class CardSemanticsAuditTests(unittest.TestCase):
         item["args"]["get_game_response_sha256"] = sha(aggregate)
         with self.assertRaisesRegex(CardSemanticsAuditError, "get_game.game must be an object"):
             audit_strikerapi_card_semantics(**item["args"])
+
+
+    def test_get_changes_since_correction_signal_never_enables_card_features(self):
+        request, response = correction_feed_bundle()
+        report = audit_get_changes_since_correction_metadata(
+            request, sha(request), response, sha(response)
+        )
+        self.assertEqual(report["correction_event_count"], 1)
+        self.assertEqual(report["team_scoped_correction_event_count"], 1)
+        self.assertEqual(report["unique_game_count"], 1)
+        self.assertFalse(report["correction_detail_read"])
+        self.assertFalse(report["correction_detail_schema_documented"])
+        self.assertFalse(report["per_field_first_seen_verified"])
+        self.assertFalse(report["source_before_quote_verified"])
+        self.assertEqual(report["source_parity_status"], "UNVERIFIED")
+        self.assertFalse(report["eligible_for_v2_card_features"])
+        self.assertFalse(report["eligible_for_frozen_19_feature_cohort"])
+        self.assertFalse(report["target_outcomes_read"])
+        self.assertEqual(report["credits_spent"], 0)
+
+    def test_get_changes_since_correction_feed_rejects_truncated_page(self):
+        request, response = correction_feed_bundle(truncated=True)
+        with self.assertRaisesRegex(CardSemanticsAuditError, "not truncated"):
+            audit_get_changes_since_correction_metadata(
+                request, sha(request), response, sha(response)
+            )
+
+    def test_get_changes_since_correction_feed_rejects_non_correction_event(self):
+        request, response = correction_feed_bundle()
+        payload = json.loads(response)
+        payload["events"][0]["type"] = "final"
+        response = raw(payload)
+        with self.assertRaisesRegex(CardSemanticsAuditError, "non-correction"):
+            audit_get_changes_since_correction_metadata(
+                request, sha(request), response, sha(response)
+            )
+
+    def test_get_changes_since_correction_feed_rejects_duplicate_event_ids(self):
+        request, response = correction_feed_bundle()
+        payload = json.loads(response)
+        payload["events"].append(dict(payload["events"][0]))
+        payload["count"] = 2
+        response = raw(payload)
+        with self.assertRaisesRegex(CardSemanticsAuditError, "duplicate correction event id"):
+            audit_get_changes_since_correction_metadata(
+                request, sha(request), response, sha(response)
+            )
+
+    def test_get_changes_since_correction_feed_rejects_wrong_league(self):
+        request, response = correction_feed_bundle()
+        payload = json.loads(response)
+        payload["events"][0]["entity"]["league"] = "epl"
+        response = raw(payload)
+        with self.assertRaisesRegex(CardSemanticsAuditError, "not Serie A"):
+            audit_get_changes_since_correction_metadata(
+                request, sha(request), response, sha(response)
+            )
+
+    def test_get_changes_since_correction_feed_rejects_response_sha_mismatch(self):
+        request, response = correction_feed_bundle()
+        with self.assertRaisesRegex(CardSemanticsAuditError, "SHA-256 mismatch"):
+            audit_get_changes_since_correction_metadata(
+                request, sha(request), response, "0" * 64
+            )
 
 if __name__ == "__main__":
     unittest.main()
