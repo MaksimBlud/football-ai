@@ -371,3 +371,23 @@ No main mutation, PR merge, Supabase write/DDL, provider call, paid The Odds API
 - Latest successful original V2 source/diagnostic/forward/current-form runs remain Dec 29; no newer run was observed by 08:38 UTC on Dec 30. Original Forward and Current-Form Forward still had 0 eligible quote inputs and 0 shadow forecasts.
 - Prospective gate remains 0/30; historical stability gate FAILED; Brier/LogLoss not available; no V2 superiority claim.
 - No provider requests, credit use, Supabase writes/DDL, target-outcome reads, model inference, production `.pkl` changes, weight/feature-contract changes, schedule changes, merge or other-agent setting changes.
+
+
+## 2026-12-30 feature-source compatibility audit — original 19-feature semantics
+
+### Frozen feature semantics re-read from main
+
+The original V2 feature builder uses rolling **means**, not sums, over the last 5 matches, last 10 matches, and last 5 matches at the relevant venue; its history buffer is capped at 30 matches. The 19-field order remains unchanged:
+
+`diff_points_5, diff_points_10, diff_points_venue5, diff_goals_for_5, diff_goals_for_10, diff_goals_against_5, diff_goals_against_10, diff_corners_for_5, diff_corners_for_10, diff_corners_against_5, diff_corners_against_10, diff_yellow_5, diff_yellow_10, diff_red_5, diff_red_10, diff_goals_for_venue5, diff_goals_against_venue5, diff_corners_for_venue5, diff_corners_against_venue5`.
+
+### StrikerAPI endpoint mapping — documentation only, no calls
+
+- `get_game` formally documents per-match result and team statistics including goals, corners and yellow cards. Its example also shows `red_cards`, but that field is absent from the formal response-field list. It can provide a basis for deriving points and for/against goals/corners from complete, league-filtered match rows; red-card semantics are not formally verified. Its response example also contains bookmaker odds, which must be discarded from the stats archive and never substituted for the original market anchor.
+- `get_team_stats` documents `last` and `venue` filters and per-match averages for goals for/against, corners, yellow cards and red-card totals. It does **not** document points or corners-against. Its method note says averages include all final matches in the season, including league and cup stages alike. That is not proven equivalent to the original league-only 5/10/venue5 rolling means.
+- Therefore the provider documentation does not currently prove an exact 19/19 feature mapping. Do not silently fill points/corners-against or accept cup-contaminated averages. The existing [#1249 adapter](https://github.com/MaksimBlud/football-ai/pull/1249) is a partial, offline-only path: 15 observed features plus four original-imputer values; it remains Draft/stacked and is not a full 19-observed feature proof.
+- [#1241 credit planner](https://github.com/MaksimBlud/football-ai/pull/1241) is direct-main, offline-only and estimates 115 unique match-detail lookups / 581 credits for the exact 30-match history window, requiring two 500-credit free periods. Its dedicated run [#52135659220](https://github.com/MaksimBlud/football-ai/actions/runs/52135659220) passed 8 tests and its push run [#52135653655](https://github.com/MaksimBlud/football-ai/actions/runs/52135653655) passed 10 tests. No provider request was made.
+- [#1291 pre-match odds parser](https://github.com/MaksimBlud/football-ai/pull/1291) is direct-main and offline-only. Exact PR run [#52191763902](https://github.com/MaksimBlud/football-ai/actions/runs/52191763902) and push run [#52191755441](https://github.com/MaksimBlud/football-ai/actions/runs/52191755441) both passed 43 tests. It parses Bet365/Pinnacle closing triples and enforces source-before-quote witnesses, but does not implement the original Avg fallback or prove an opening line; it explicitly keeps `market_anchor_available=false` and `source_compatibility_status=UNVERIFIED`. It is not a replacement market anchor.
+- [#1294](https://github.com/MaksimBlud/football-ai/pull/1294) remains the single canonical direct-main test PR for the original frozen candidate and exact Bet365 → Pinnacle → Avg fallback. Narrower duplicate PRs #1214 and #1295 were closed without merge after confirming their assertions are included in #1294.
+
+No live endpoint call, credit spend, quote retrieval, inference, training, promotion or target-outcome access was performed for this mapping audit.
