@@ -552,7 +552,7 @@ def audit_get_changes_since_correction_metadata(
         "correction_event_count": len(events),
         "team_scoped_correction_event_count": team_scoped_corrections,
         "unique_game_count": len(game_ids),
-        "correction_detail_read": False,
+        "correction_detail_interpreted": False,
         "correction_detail_schema_documented": False,
         "per_field_first_seen_verified": False,
         "source_before_quote_verified": False,
