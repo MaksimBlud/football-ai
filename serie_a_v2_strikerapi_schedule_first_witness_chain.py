@@ -19,6 +19,19 @@ SCHEDULE_FIELDS = {"schema_version", "kind", "repository", "issue_number", "requ
 SOURCE_FIELDS = {"schema_version", "kind", "repository", "issue_number", "bundle_manifest_sha256", "source_archive_sha256", "schedule_witness_comment_id", "schedule_witness_payload_sha256", "target_fixture", "target_outcomes_read", "no_bet", "evaluation_eligible"}
 QUOTE_FIELDS = {"schema_version", "kind", "repository", "issue_number", "quote_bundle_manifest_sha256", "quote_archive_sha256", "quote_snapshot_projection_sha256", "source_archive_sha256", "schedule_witness_comment_id", "schedule_witness_payload_sha256", "source_witness_comment_id", "source_witness_payload_sha256", "target_fixture", "target_outcomes_read", "no_bet", "evaluation_eligible"}
 
+GITHUB_API_BASE = "https://api.github.com"
+MAX_WITNESS_COMMENT_BYTES = 32_768
+WITNESS_COMMENT_MARKERS = {
+    "schedule": "<!-- MARKET_ANCHOR_V2_SCHEDULE_FIRST_SCHEDULE_WITNESS_V1 -->",
+    "source": "<!-- MARKET_ANCHOR_V2_SCHEDULE_FIRST_SOURCE_WITNESS_V1 -->",
+    "quote": "<!-- MARKET_ANCHOR_V2_SCHEDULE_FIRST_QUOTE_WITNESS_V1 -->",
+}
+WITNESS_COMMENT_CONFIG = {
+    "schedule": (SCHEDULE_SCHEMA, "SCHEDULE_RESPONSE", SCHEDULE_FIELDS),
+    "source": (SOURCE_SCHEMA, "SOURCE_BUNDLE", SOURCE_FIELDS),
+    "quote": (QUOTE_SCHEMA, "QUOTE_BUNDLE", QUOTE_FIELDS),
+}
+
 class ScheduleFirstWitnessError(ValueError):
     """Invalid schedule-first chronology, identity, or SHA binding."""
 
@@ -74,6 +87,158 @@ def _witness(value: Any, schema: str, kind: str, fields: set[str], label: str) -
     digest = hashlib.sha256(_canonical(dict(p))).hexdigest()
     if digest != _sha(value.get("payload_sha256"), f"{label} payload SHA"): raise ScheduleFirstWitnessError(f"{label} payload SHA mismatch")
     return {"id": value["comment_id"], "time": _utc(value.get("created_at_utc"), f"{label} server time"), "payload": dict(p), "sha": digest}
+
+
+def verify_schedule_first_witness_comment(
+    comment: Mapping[str, Any],
+    *,
+    repository: str,
+    issue_number: int,
+    expected_author: str,
+    witness_kind: str,
+) -> dict[str, Any]:
+    """Authenticate one owner-authored, unedited GitHub issue comment witness.
+
+    The GitHub API comment object is supplied by the caller. This function
+    performs no network access and fails closed on author, issue, edit-time,
+    marker, canonical JSON, schema, or outcome-blind flag mismatches.
+    """
+    if not isinstance(repository, str) or not re.fullmatch(
+        r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository
+    ):
+        raise ScheduleFirstWitnessError("witness repository must be owner/name")
+    if type(issue_number) is not int or issue_number <= 0:
+        raise ScheduleFirstWitnessError("witness issue number must be positive")
+    owner = repository.split("/", 1)[0]
+    if (
+        not isinstance(expected_author, str)
+        or expected_author.casefold() != owner.casefold()
+    ):
+        raise ScheduleFirstWitnessError("expected author must be the repository owner")
+    if witness_kind not in WITNESS_COMMENT_CONFIG:
+        raise ScheduleFirstWitnessError("unknown schedule-first witness kind")
+    if not isinstance(comment, Mapping) or not isinstance(comment.get("user"), Mapping):
+        raise ScheduleFirstWitnessError("GitHub witness comment is malformed")
+    author = comment["user"].get("login")
+    if not isinstance(author, str) or author.casefold() != owner.casefold():
+        raise ScheduleFirstWitnessError("witness comment author is not the repository owner")
+    comment_id = comment.get("id")
+    if type(comment_id) is not int or comment_id <= 0:
+        raise ScheduleFirstWitnessError("witness comment ID is invalid")
+    expected_issue_url = (
+        f"{GITHUB_API_BASE}/repos/{repository}/issues/{issue_number}"
+    )
+    if comment.get("issue_url") != expected_issue_url:
+        raise ScheduleFirstWitnessError("witness comment belongs to another issue")
+    created_at = comment.get("created_at")
+    updated_at = comment.get("updated_at")
+    if (
+        not isinstance(created_at, str)
+        or not isinstance(updated_at, str)
+        or updated_at != created_at
+    ):
+        raise ScheduleFirstWitnessError("witness comment is missing timestamps or was edited")
+    created = _utc(created_at, "witness comment server time")
+    body = comment.get("body")
+    marker = WITNESS_COMMENT_MARKERS[witness_kind]
+    if not isinstance(body, str) or not body.startswith(marker + "\n"):
+        raise ScheduleFirstWitnessError("witness comment marker is missing")
+    payload_text = body[len(marker) + 1:]
+    payload_bytes = payload_text.encode("utf-8")
+    if not payload_bytes or len(payload_bytes) > MAX_WITNESS_COMMENT_BYTES:
+        raise ScheduleFirstWitnessError("witness comment payload is empty or exceeds the fixed byte limit")
+    try:
+        payload = json.loads(
+            payload_text,
+            object_pairs_hook=_unique_pairs,
+            parse_constant=_reject_constant,
+        )
+    except ScheduleFirstWitnessError:
+        raise
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ScheduleFirstWitnessError("witness comment payload is not strict JSON") from exc
+    schema, kind, fields = WITNESS_COMMENT_CONFIG[witness_kind]
+    if not isinstance(payload, dict) or set(payload) != fields:
+        raise ScheduleFirstWitnessError("witness comment payload fields differ from the frozen schema")
+    if payload.get("schema_version") != schema or payload.get("kind") != kind:
+        raise ScheduleFirstWitnessError("witness comment schema/kind mismatch")
+    if (
+        payload.get("repository") != repository
+        or type(payload.get("issue_number")) is not int
+        or payload.get("issue_number") != issue_number
+    ):
+        raise ScheduleFirstWitnessError("witness comment repository/issue mismatch")
+    if (
+        payload.get("target_outcomes_read") is not False
+        or payload.get("no_bet") is not True
+        or payload.get("evaluation_eligible") is not False
+    ):
+        raise ScheduleFirstWitnessError("witness comment is not outcome-blind, NO_BET and evaluation-ineligible")
+    _target(payload.get("target_fixture"))
+    canonical = _canonical(payload)
+    if canonical != payload_bytes:
+        raise ScheduleFirstWitnessError("witness comment payload is not canonical JSON")
+    return {
+        "comment_id": comment_id,
+        "created_at_utc": created.isoformat(),
+        "payload": payload,
+        "payload_sha256": hashlib.sha256(canonical).hexdigest(),
+    }
+
+
+def verify_schedule_first_chain_from_comments(
+    schedule_comment: Mapping[str, Any],
+    source_comment: Mapping[str, Any],
+    quote_comment: Mapping[str, Any],
+    quote_snapshots: Sequence[Mapping[str, Any]],
+    *,
+    repository: str,
+    issue_number: int,
+    expected_author: str,
+    schedule_request_bytes: bytes,
+    schedule_response_bytes: bytes,
+    source_archive_bytes: bytes,
+    source_manifest_bytes: bytes,
+    quote_archive_bytes: bytes,
+    quote_manifest_bytes: bytes,
+    kickoff_utc: str,
+) -> dict[str, Any]:
+    """Authenticate all three GitHub comments, then verify the frozen witness chain."""
+    schedule = verify_schedule_first_witness_comment(
+        schedule_comment,
+        repository=repository,
+        issue_number=issue_number,
+        expected_author=expected_author,
+        witness_kind="schedule",
+    )
+    source = verify_schedule_first_witness_comment(
+        source_comment,
+        repository=repository,
+        issue_number=issue_number,
+        expected_author=expected_author,
+        witness_kind="source",
+    )
+    quote = verify_schedule_first_witness_comment(
+        quote_comment,
+        repository=repository,
+        issue_number=issue_number,
+        expected_author=expected_author,
+        witness_kind="quote",
+    )
+    return verify_schedule_first_chain(
+        schedule,
+        source,
+        quote,
+        quote_snapshots,
+        schedule_request_bytes=schedule_request_bytes,
+        schedule_response_bytes=schedule_response_bytes,
+        source_archive_bytes=source_archive_bytes,
+        source_manifest_bytes=source_manifest_bytes,
+        quote_archive_bytes=quote_archive_bytes,
+        quote_manifest_bytes=quote_manifest_bytes,
+        kickoff_utc=kickoff_utc,
+    )
+
 
 def _manifest_bytes(raw: bytes, expected_sha: str, label: str) -> dict[str, Any]:
     if not isinstance(raw, bytes) or not raw:
