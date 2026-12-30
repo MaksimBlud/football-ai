@@ -217,7 +217,7 @@ class CardSemanticsAuditTests(unittest.TestCase):
             expected_match_date="2026-12-28",
             expected_home_team_id="A", expected_away_team_id="B",
         )
-        self.assertEqual(record["provider_cards"]["home"]["yellow_cards"], 2)
+        self.assertEqual(record["provider_yellow_cards"]["home"], 2)
 
     def test_event_text_shot_and_outcome_fields_are_never_accessed(self):
         event = NoReadMapping(
