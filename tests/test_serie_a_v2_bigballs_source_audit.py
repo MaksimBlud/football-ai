@@ -664,6 +664,7 @@ def test_2026_12_30_official_recheck_keeps_bigballs_held_and_records_fresh_publi
     assert recheck["official_sources"]["serie_a_page_checked_at_utc"] == (
         "2026-12-30T16:24:00Z"
     )
+    assert recheck["official_sources"]["flagship_league_cards_last_updated_date"] == "2026-12-30"
     assert recheck["free_plan"]["serie_a_page_season_scope"] == "CURRENT_SEASON_ONLY"
     assert recheck["free_plan"]["season_scope_conflict"] is True
 
