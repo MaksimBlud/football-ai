@@ -525,3 +525,36 @@ This addendum supersedes the earlier #1316 entry that recorded head `955ae25bdc7
 - Frozen candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 features and original weights unchanged.
 - `active_lambda=0` remains the market fallback; `shadow_lambda=1` remains research-only.
 - Prospective outcome gate remains 0/30; original stability gate remains FAILED; Brier and LogLoss are not available. No superiority claim, inference, promotion, bet, provider request, Supabase write/DDL, production `.pkl` change, main update or merge occurred.
+
+
+## 2026-12-30 16:02 UTC — exact-head owner-authenticated witness recheck and source-rights audit
+
+### Schedule-first witness verifier — new exact-head result
+
+- Extended existing Draft [PR #1320](https://github.com/MaksimBlud/football-ai/pull/1320), without changing its base or creating a duplicate PR. The verifier now accepts raw GitHub issue-comment objects only after offline authentication of the exact repository owner, exact issue URL, positive comment ID, timezone-aware server creation timestamp, unchanged edit timestamp, dedicated witness marker, canonical strict JSON, exact witness schema and outcome-blind / NO_BET / evaluation-ineligible flags. A wrapper authenticates schedule, source and quote comments before calling the existing SHA/chronology verifier. No GitHub network call is performed by the module.
+- Latest exact HEAD: `53089c7a874fcf09840f4640e744f5c80126d9c9`. [PR CI #52787012453](https://github.com/MaksimBlud/football-ai/actions/runs/52787012453) completed SUCCESS: **49 tests passed, 5 subtests passed**, Python compilation passed, and the production-model-artifact diff guard passed. Earlier intermediate heads had failing assertion-order tests; those were corrected before this exact-head PASS.
+- #1320 remains Draft and stacked on #1307. It is still an offline proof primitive, not an integrated schedule → source → quote runtime and not a V2 inference. No provider request, quote read, target-outcome read, Supabase write, production artifact change or merge occurred.
+
+### Fresh original frozen candidate verification
+
+- Re-read main `market_anchor_1x2_v2_shadow.py`, `historical_football_signal_lab.py`, `experiments/market_anchor_1x2_v2_protocol.json`, `experiments/market_anchor_1x2_v2_current_form_policy.json`, and `research/models/market_anchor_v2_serie_a_frozen_candidate.json`.
+- Frozen candidate path is `research/models/market_anchor_v2_serie_a_frozen_candidate.json`; its Git blob SHA-1 is `ac1303f6b096664983fbf52443bd0a381b23ba21`, and its embedded artifact SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
+- Candidate still has 3,799 training rows, exactly 19 features in the original order, 19 imputer medians, 19 scaler means, 19 scaler scales, and a 20×2 residual-weight matrix. Refit seasons remain 2016/17 through 2025/26, cutoff 2026-06-30 23:59:59 UTC. `active_lambda=0`, `shadow_residual_lambda=1`, `stability_gate_passed=false`. No artifact bytes, weights or model files were changed.
+- The 19-feature builder requires lagged points, goals for/against, corners for/against, yellow cards and red cards. Missing red-card semantics cannot be filled with zero or a season aggregate.
+
+### Current Free Real-Quote Diagnostic details
+
+- [Run #52766785625](https://github.com/MaksimBlud/football-ai/actions/runs/52766785625) exact log reports 53 tests PASS, 3,800 historical source rows, 19 declared features, 10 public HTTP requests to Football-Data, 0 quoted fixtures, 0 diagnostic-scored rows, 0 paid-provider requests and 0 Supabase writes. It reports 0 feature rows with all 19 observed; because there were no quote rows, this is **not** a feature-completeness result. The source-order counter is also vacuous with zero quotes. No forecast was produced.
+
+### New free-provider candidates — rights and feature-fit rejection
+
+- PitchAPI publishes a free plan with 15,000 requests/day and current/previous season coverage, including Serie A finished-match endpoints. However its Terms, last updated 2026-12-28, expressly prohibit use of the Service or Output directly or indirectly in connection with gambling, betting, wagering or prediction-market products, including betting models and betting-related analytics. The Terms also state they grant no underlying competition-data rights. This project is a betting-related market-anchored prediction model, so PitchAPI is **not an admissible source** for this V2 work despite the free quota. No key was created and no request was made. Sources: https://pitchapi.dev/pricing and https://pitchapi.dev/terms (sections 4–6).
+- StrikerAPI's current Usage Rights page says the same terms apply on Free and paid plans and permits storage, model training, backtesting and betting research. It also says upstream sources are not disclosed and the provider does not grant league/competition rights; the user remains responsible for any third-party permissions. Its current `get_game` example contains `team_stats[].red_cards`, but the formal response-field list still documents `yellow_cards` and omits `red_cards`; `get_events` documents `events[].type` only as a string and publishes no red-card / second-yellow enum. The existing diagnostic-only [#1310 card semantics audit](https://github.com/MaksimBlud/football-ai/pull/1310) therefore correctly remains fail-closed and does not make the original card features eligible. No StrikerAPI call or credit spend occurred. Sources: https://strikerapi.com/docs/usage-rights, https://strikerapi.com/docs/get-game, https://strikerapi.com/docs/get-events.
+- The DataHub Serie A mirror labels its dataset ODC-PDDL but names Football-Data.co.uk as its source and was last updated 2026-05-12. It is not a fresh 2026/27 source and does not resolve the upstream Football-Data automation restriction. No mirrored dataset was downloaded or used. Source: https://datahub.io/football/italian-serie-a.
+
+### Current handoff and scientific boundary
+
+- Direct-main [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains Open, non-Draft, mergeable, exact HEAD `e443383c517fcde8176b9d2bf033c47bf646aa07`, with 8/8 applicable PR checks PASS. It is still the first HUMAN-MERGE safety action because current main's daily Football-Data workflows remain live until the default-deny hold reaches main.
+- Direct-main [#1294](https://github.com/MaksimBlud/football-ai/pull/1294) remains Open, non-Draft, mergeable, exact HEAD `3529d645d066575e141bd3695301b8894405c7f0`, with 7/7 applicable PR checks PASS. Documentation PR #1225 remains Open, non-Draft, mergeable, and must be rechecked at its new exact head after this addendum.
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; no PR was merged. The original 19-feature candidate, weights, feature order and lambda values remain unchanged. The feature-input gate has prior completed-event metadata, but the separate prospective target-outcome evaluation gate remains 0/30. No Brier/LogLoss comparison or V2-over-market claim is available.
+- No paid The Odds API request, paid provider request, StrikerAPI/PitchAPI request, API key use, credit spend, target-outcome read, inference, training/refit, betting, production `.pkl` change, Supabase write/DDL, cron change, main update or merge occurred.
