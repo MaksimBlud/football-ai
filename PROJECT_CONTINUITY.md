@@ -699,3 +699,26 @@ This checkpoint is documentation-only and preserves the existing frozen V2 contr
 - New official-doc detail: the Big Balls global pricing page itself conflicts—its summary says Free covers the current season, while its Free-tier bullet says current plus most-recent season. The dedicated Serie A page says current season only. Separately, OpenAPI/registry/FAQ say the match-statistics route is Free, while the Serie A capability matrix lists advanced match statistics under Edge. No entitlement or wider season access is assumed.
 - Coverage remains Partial; the endpoint-serving census last refreshed 2026-12-10, and per-fixture/per-field completeness after the 2026-11-29 snapshot is unknown. Upstream field-level rights remain unverified. No account/key/API call/download, provider integration, Supabase write/DDL, feature calculation, inference or model change occurred.
 - PR #952 remains Draft and compares 102 commits ahead / 2 behind current main. It is not a merge candidate; no merge or main update was performed.
+
+
+## 2026-12-30 19:05 UTC — final exact-head CI completion and access blockers
+
+The pending checks from the 18:55Z refresh completed. Exact PR heads now verified:
+
+- #1241 HEAD `6ab1822c5bc47b703a2bfbfd45ed52a55771cb09`: **7/7 PR workflows SUCCESS**, dedicated offline credit planner ran 59 and 16 unit tests, exact-head assertion and frozen candidate / production `.pkl` guard passed; exact-head Push workflow also SUCCESS.
+- #1310 HEAD `6e3be017ee0f1cdd1c63250b5b9bd7886bb4b960`: **7/7 PR workflows SUCCESS**, dedicated card audit ran 26 tests, exact-head assertion and production `.pkl` guard passed. The report-path filter now triggers this offline audit when the card-semantics report changes.
+- #1225 HEAD `481c786f316ad1bc8ba564587727fda0758dab15`: **7/7 PR workflows SUCCESS** on the updated continuity document.
+- #1119 remains open, READY, mergeable/clean at `e443383c517fcde8176b9d2bf033c47bf646aa07`; its 8/8 exact-head CI is green. No merge was performed.
+- #1094 remains open, READY, mergeable/clean at `bf9a7308bf85a7074246c60c0b523b9e68eec107`; its 14/14 exact-head PR+Push checks are green. It enforces persisted quote time strictly after snapshot time and before kickoff. No merge was performed.
+
+### Public repository artifact constraint
+
+GitHub confirms the repository is public (`private=false`). The current #1306 bounded source-artifact transport guard deliberately requires the exact repository to be private before it downloads source ZIP bytes; it therefore fails closed on the current public repository. #1306 is Draft and stacked on #1305 → #1304 → #1119. Do not weaken the private-repository check or download source artifacts from the public repository. No repository visibility change or external storage write was made.
+
+### Paid provider and security status
+
+All six odds-snapshot workflows (Serie A, EPL, Bundesliga, Eredivisie, Ligue 1, RPL) are `workflow_dispatch` only; none has a cron trigger. No The Odds API workflow was dispatched and no paid request occurred. The separate free Football-Data source-capture workflow remains scheduled on main, and its root default-deny hold #1119 is still unmerged; do not treat its current daily runs as authorized source evidence.
+
+Supabase `list_tables` continues to warn that five public tables have RLS disabled. No policy, grant, DDL or data mutation was performed. Strict pre-match quote counts remain 3,915 snapshots / 327 events, with zero future events and no new Serie A quote after 2026-10-13 14:48:53.157404Z.
+
+The original frozen V2 contract remains unchanged: 19 features, candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, `active_lambda=0`, `shadow_lambda=1`, first outcome-read gate 30 primary completed events. No prospective quote, forecast or eligible outcome sample exists. No production `.pkl`, Supabase write, cron, model inference, training/refit, bet, promotion, main update or merge occurred.
