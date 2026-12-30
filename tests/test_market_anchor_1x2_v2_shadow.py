@@ -226,3 +226,63 @@ def test_durable_candidate_matches_exact_frozen_19_feature_contract():
     assert not {
         "result", "outcome", "home_goals", "away_goals", "score", "final_score"
     }.intersection(candidate)
+
+
+
+def _devigged(odds):
+    inverse = 1.0 / np.asarray(odds, dtype=float)
+    return inverse / inverse.sum()
+
+
+def test_original_market_source_priority_is_frozen_b365_then_pinnacle_then_average():
+    from historical_football_signal_lab import MARKET_TRIPLETS
+
+    assert MARKET_TRIPLETS == [
+        ("B365H", "B365D", "B365A"),
+        ("PSH", "PSD", "PSA"),
+        ("AvgH", "AvgD", "AvgA"),
+    ]
+
+
+def test_original_market_builder_prefers_complete_bet365_triple():
+    from historical_football_signal_lab import _market_probabilities
+
+    row = pd.Series({
+        "B365H": 2.0, "B365D": 4.0, "B365A": 5.0,
+        "PSH": 1.8, "PSD": 3.6, "PSA": 4.8,
+        "AvgH": 2.1, "AvgD": 3.8, "AvgA": 4.7,
+    })
+    np.testing.assert_allclose(_market_probabilities(row), _devigged([2.0, 4.0, 5.0]), atol=1e-12)
+
+
+def test_original_market_builder_falls_back_to_pinnacle_when_bet365_is_incomplete():
+    from historical_football_signal_lab import _market_probabilities
+
+    row = pd.Series({
+        "B365H": 2.0, "B365D": np.nan, "B365A": 5.0,
+        "PSH": 1.8, "PSD": 3.6, "PSA": 4.8,
+        "AvgH": 2.1, "AvgD": 3.8, "AvgA": 4.7,
+    })
+    np.testing.assert_allclose(_market_probabilities(row), _devigged([1.8, 3.6, 4.8]), atol=1e-12)
+
+
+def test_original_market_builder_uses_average_only_after_bet365_and_pinnacle_fail():
+    from historical_football_signal_lab import _market_probabilities
+
+    row = pd.Series({
+        "B365H": 2.0, "B365D": 3.0, "B365A": np.inf,
+        "PSH": 1.0, "PSD": 3.0, "PSA": 4.0,
+        "AvgH": 2.2, "AvgD": 3.5, "AvgA": 4.0,
+    })
+    np.testing.assert_allclose(_market_probabilities(row), _devigged([2.2, 3.5, 4.0]), atol=1e-12)
+
+
+def test_original_market_builder_returns_missing_when_all_market_triplets_are_invalid():
+    from historical_football_signal_lab import _market_probabilities
+
+    row = pd.Series({
+        "B365H": 2.0, "B365D": 3.0, "B365A": np.nan,
+        "PSH": 1.0, "PSD": 3.0, "PSA": 4.0,
+        "AvgH": 2.0, "AvgD": 3.0, "AvgA": 1.0,
+    })
+    assert np.isnan(np.asarray(_market_probabilities(row), dtype=float)).all()
