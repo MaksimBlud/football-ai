@@ -1,3 +1,14 @@
+## 2026-12-30 22:59 UTC — metadata/source identity count discrepancy
+
+- Re-read fresh main at `84c9f61e0750e73d052a600b201c04a912edb5ae` and inspected the exact main Current-Form Source Capture run [#52757254420](https://github.com/MaksimBlud/football-ai/actions/runs/52757254420). Its safe log summary reports 160 current-season prior-day CSV rows and `feature_source_gate_passed=true`; artifact #18244211061 remains uninspected because main archived the unfiltered CSV.
+- A new read-only Supabase query selected only `match_date, home_team, away_team` metadata from `public.league_finished_results` for `league='SERIE_A'`, `season='2026-2027'`. It returned **163 unique fixture identities**, from 2026-08-22 through 2026-12-20. `source_updated_at_utc` is NULL for all 163; `persisted_at_utc` is populated for all 163. No score, result, odds, settlement or target-outcome columns were selected.
+- The observed metadata count (163) and source-capture CSV count (160) differ. The counts alone prove that the two identity sets cannot be equal. Main's current source-capture gate checks a minimum metadata count and separately validates CSV rows; it does not compare the exact fixture identity sets. Therefore the successful 160-row capture is not accepted as exact source/metadata parity.
+- Added a synthetic regression to existing [PR #1312](https://github.com/MaksimBlud/football-ai/pull/1312): 163 metadata identities versus 160 CSV identities must fail closed before historical downloads or output-directory creation. No real fixture rows, protected outcomes, scores, results or odds were used in the test. New commit `91a8a50c57204b6377afca93a2ee5576e2d22a21`; exact-head push and PR checks #52857831897/#52857837170 were queued/in progress at this note. Do not call this CI-passed until both finish on that exact SHA.
+- The 30-event feature-input gate is numerically exceeded, but exact identity parity remains blocked. This does not open the separate target-outcome evaluation gate, which remains 0/30. No protected target outcomes were read.
+- No main update or merge, provider request/credit spend, raw artifact download, Supabase write/DDL, production `.pkl` change, schedule change, inference, training/refit, betting or promotion occurred. HUMAN-MERGE remains mandatory.
+
+---
+
 ## 2026-12-30 16:48 UTC — later Original Forward and Current-Form Forward recheck; pre-match database refresh
 
 
