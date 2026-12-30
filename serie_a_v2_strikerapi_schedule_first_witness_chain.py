@@ -190,6 +190,8 @@ def verify_schedule_first_chain(schedule_witness: Mapping[str, Any], source_witn
     s = _witness(schedule_witness, SCHEDULE_SCHEMA, "SCHEDULE_RESPONSE", SCHEDULE_FIELDS, "schedule")
     src = _witness(source_witness, SOURCE_SCHEMA, "SOURCE_BUNDLE", SOURCE_FIELDS, "source")
     q = _witness(quote_witness, QUOTE_SCHEMA, "QUOTE_BUNDLE", QUOTE_FIELDS, "quote")
+    if len({s["id"], src["id"], q["id"]}) != 3:
+        raise ScheduleFirstWitnessError("schedule, source and quote witnesses must have distinct GitHub comment IDs")
     sp, xp, qp = s["payload"], src["payload"], q["payload"]
     repo, issue = sp.get("repository"), sp.get("issue_number")
     if not isinstance(repo, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) or type(issue) is not int or issue <= 0: raise ScheduleFirstWitnessError("schedule repository/issue is invalid")
@@ -227,6 +229,8 @@ def verify_schedule_first_chain(schedule_witness: Mapping[str, Any], source_witn
     times=[]; projection=[]
     for i, row in enumerate(quote_snapshots):
         if not isinstance(row, Mapping): raise ScheduleFirstWitnessError(f"quote snapshot {i} is malformed")
+        if set(row) != {"target_fixture", "captured_at_utc"}:
+            raise ScheduleFirstWitnessError("quote snapshot projection must contain only target_fixture and captured_at_utc")
         if _target(row.get("target_fixture")) != target: raise ScheduleFirstWitnessError("quote snapshot target fixture differs from witnessed fixture")
         t=_utc(row.get("captured_at_utc"), f"quote snapshot {i} capture time")
         if not src["time"] < t <= q["time"] or t >= kickoff: raise ScheduleFirstWitnessError("quote capture is outside source-witnessed pre-kickoff window")
