@@ -47,6 +47,14 @@ def _sha(value: Any, label: str) -> str:
     if not isinstance(value, str) or not SHA.fullmatch(value): raise ScheduleFirstWitnessError(f"{label} is not lowercase SHA-256")
     return value
 
+def _exact_nonempty_bytes(value: Any, expected_sha: Any, label: str) -> bytes:
+    """Require a non-empty exact byte payload and bind it to its frozen SHA."""
+    if not isinstance(value, bytes) or not value:
+        raise ScheduleFirstWitnessError(f"{label} exact non-empty bytes are required")
+    if hashlib.sha256(value).hexdigest() != _sha(expected_sha, f"{label} SHA"):
+        raise ScheduleFirstWitnessError(f"{label} exact-byte SHA mismatch")
+    return value
+
 def _target(value: Any) -> dict[str, str]:
     if not isinstance(value, Mapping) or set(value) != TARGET_FIELDS: raise ScheduleFirstWitnessError("target fixture schema mismatch")
     ids = [value.get("game_id"), value.get("home_team_id"), value.get("away_team_id")]
@@ -90,14 +98,14 @@ def verify_schedule_first_chain(schedule_witness: Mapping[str, Any], source_witn
     repo, issue = sp.get("repository"), sp.get("issue_number")
     if not isinstance(repo, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) or type(issue) is not int or issue <= 0: raise ScheduleFirstWitnessError("schedule repository/issue is invalid")
     if any(p.get("repository") != repo or p.get("issue_number") != issue for p in (xp, qp)): raise ScheduleFirstWitnessError("witnesses belong to different repositories or issues")
-    if not isinstance(schedule_request_bytes, bytes) or hashlib.sha256(schedule_request_bytes).hexdigest() != _sha(sp.get("request_sha256"), "request SHA"): raise ScheduleFirstWitnessError("exact schedule request bytes SHA mismatch")
-    if not isinstance(schedule_response_bytes, bytes) or hashlib.sha256(schedule_response_bytes).hexdigest() != _sha(sp.get("response_sha256"), "response SHA"): raise ScheduleFirstWitnessError("exact schedule response bytes SHA mismatch")
+    _exact_nonempty_bytes(schedule_request_bytes, sp.get("request_sha256"), "schedule request")
+    _exact_nonempty_bytes(schedule_response_bytes, sp.get("response_sha256"), "schedule response")
     source_manifest = _manifest_bytes(source_manifest_bytes, xp.get("bundle_manifest_sha256"), "source manifest")
     quote_manifest = _manifest_bytes(quote_manifest_bytes, qp.get("quote_bundle_manifest_sha256"), "quote manifest")
     source_archive = _sha(xp.get("source_archive_sha256"), "source archive SHA")
-    if not isinstance(source_archive_bytes, bytes) or hashlib.sha256(source_archive_bytes).hexdigest() != source_archive: raise ScheduleFirstWitnessError("exact source archive bytes SHA mismatch")
+    _exact_nonempty_bytes(source_archive_bytes, source_archive, "source archive")
     quote_archive = _sha(qp.get("quote_archive_sha256"), "quote archive SHA")
-    if not isinstance(quote_archive_bytes, bytes) or hashlib.sha256(quote_archive_bytes).hexdigest() != quote_archive: raise ScheduleFirstWitnessError("exact quote archive bytes SHA mismatch")
+    _exact_nonempty_bytes(quote_archive_bytes, quote_archive, "quote archive")
     source_required = {"source_archive_sha256": source_archive, "schedule_witness_comment_id": s["id"], "schedule_witness_payload_sha256": s["sha"], "target_outcomes_read": False, "no_bet": True, "evaluation_eligible": False}
     quote_required = {"source_archive_sha256": source_archive, "quote_archive_sha256": quote_archive, "quote_snapshot_projection_sha256": _sha(qp.get("quote_snapshot_projection_sha256"), "quote snapshot projection SHA"), "schedule_witness_comment_id": s["id"], "schedule_witness_payload_sha256": s["sha"], "source_witness_comment_id": src["id"], "source_witness_payload_sha256": src["sha"], "target_outcomes_read": False, "no_bet": True, "evaluation_eligible": False}
     if any(source_manifest.get(k) != v for k, v in source_required.items()) or _target(source_manifest.get("target_fixture")) != _target(sp.get("target_fixture")): raise ScheduleFirstWitnessError("source manifest bytes do not bind the exact schedule witness and frozen target")

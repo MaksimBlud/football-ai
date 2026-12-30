@@ -7,15 +7,26 @@ def sha(v): return hashlib.sha256(v).hexdigest()
 def w(cid,t,p): return {"comment_id":cid,"created_at_utc":t,"payload":p,"payload_sha256":sha(canon(p))}
 class ScheduleFirstTests(unittest.TestCase):
  def setUp(self):
-  common={"repository":REPO,"issue_number":ISSUE,"target_outcomes_read":False,"no_bet":True,"evaluation_eligible":False}
+  self.common={"repository":REPO,"issue_number":ISSUE,"target_outcomes_read":False,"no_bet":True,"evaluation_eligible":False}
   self.req=b"schedule-request"; self.resp=b"schedule-response"; self.archive=b"source-archive"; self.qarchive=b"quote-archive"
-  self.sp={**common,"schema_version":c.SCHEDULE_SCHEMA,"kind":"SCHEDULE_RESPONSE","request_sha256":sha(self.req),"response_sha256":sha(self.resp),"target_fixture":TARGET}; self.s=w(10,"2026-12-30T10:00:00Z",self.sp)
+  self.sp={**self.common,"schema_version":c.SCHEDULE_SCHEMA,"kind":"SCHEDULE_RESPONSE","request_sha256":sha(self.req),"response_sha256":sha(self.resp),"target_fixture":TARGET}; self.s=w(10,"2026-12-30T10:00:00Z",self.sp)
   self.sm={"source_archive_sha256":sha(self.archive),"schedule_witness_comment_id":10,"schedule_witness_payload_sha256":self.s["payload_sha256"],"target_fixture":TARGET,"target_outcomes_read":False,"no_bet":True,"evaluation_eligible":False}; self.smb=canon(self.sm)
-  self.xp={**common,"schema_version":c.SOURCE_SCHEMA,"kind":"SOURCE_BUNDLE","bundle_manifest_sha256":sha(self.smb),**self.sm}; self.x=w(11,"2026-12-30T11:00:00Z",self.xp)
+  self.xp={**self.common,"schema_version":c.SOURCE_SCHEMA,"kind":"SOURCE_BUNDLE","bundle_manifest_sha256":sha(self.smb),**self.sm}; self.x=w(11,"2026-12-30T11:00:00Z",self.xp)
   self.rows=[{"target_fixture":TARGET,"captured_at_utc":"2026-12-30T11:30:00Z"},{"target_fixture":TARGET,"captured_at_utc":"2026-12-30T11:45:00Z"}]
   self.projection=[{"target_fixture":c._target(TARGET),"captured_at_utc":c._utc(r["captured_at_utc"],"test capture").isoformat()} for r in self.rows]
   self.qm={"source_archive_sha256":sha(self.archive),"quote_archive_sha256":sha(self.qarchive),"quote_snapshot_projection_sha256":sha(canon(self.projection)),"schedule_witness_comment_id":10,"schedule_witness_payload_sha256":self.s["payload_sha256"],"source_witness_comment_id":11,"source_witness_payload_sha256":self.x["payload_sha256"],"target_fixture":TARGET,"target_outcomes_read":False,"no_bet":True,"evaluation_eligible":False}; self.qmb=canon(self.qm)
-  self.qp={**common,"schema_version":c.QUOTE_SCHEMA,"kind":"QUOTE_BUNDLE","quote_bundle_manifest_sha256":sha(self.qmb),**self.qm}; self.q=w(12,"2026-12-30T12:00:00Z",self.qp)
+  self.qp={**self.common,"schema_version":c.QUOTE_SCHEMA,"kind":"QUOTE_BUNDLE","quote_bundle_manifest_sha256":sha(self.qmb),**self.qm}; self.q=w(12,"2026-12-30T12:00:00Z",self.qp)
+ def _rebind_chain(self):
+  self.s=w(10,"2026-12-30T10:00:00Z",self.sp)
+  self.sm.update({"source_archive_sha256":sha(self.archive),"schedule_witness_comment_id":self.s["comment_id"],"schedule_witness_payload_sha256":self.s["payload_sha256"]})
+  self.smb=canon(self.sm)
+  self.xp.update({"bundle_manifest_sha256":sha(self.smb),"source_archive_sha256":sha(self.archive),"schedule_witness_comment_id":self.s["comment_id"],"schedule_witness_payload_sha256":self.s["payload_sha256"]})
+  self.x=w(11,"2026-12-30T11:00:00Z",self.xp)
+  self.qm.update({"source_archive_sha256":sha(self.archive),"quote_archive_sha256":sha(self.qarchive),"schedule_witness_comment_id":self.s["comment_id"],"schedule_witness_payload_sha256":self.s["payload_sha256"],"source_witness_comment_id":self.x["comment_id"],"source_witness_payload_sha256":self.x["payload_sha256"]})
+  self.qmb=canon(self.qm)
+  self.qp={**self.common,"schema_version":c.QUOTE_SCHEMA,"kind":"QUOTE_BUNDLE","quote_bundle_manifest_sha256":sha(self.qmb),**self.qm}
+  self.q=w(12,"2026-12-30T12:00:00Z",self.qp)
+
  def check(self,s=None,x=None,q=None,rows=None,req=None,resp=None,archive=None,qarchive=None,smb=None,qmb=None,kick=KICK): return c.verify_schedule_first_chain(s or self.s,x or self.x,q or self.q,self.rows if rows is None else rows,schedule_request_bytes=self.req if req is None else req,schedule_response_bytes=self.resp if resp is None else resp,source_archive_bytes=self.archive if archive is None else archive,source_manifest_bytes=self.smb if smb is None else smb,quote_archive_bytes=self.qarchive if qarchive is None else qarchive,quote_manifest_bytes=self.qmb if qmb is None else qmb,kickoff_utc=kick)
  def test_valid_schedule_source_quote_order_and_closed_evaluation(self):
   r=self.check(); self.assertTrue(r["schedule_before_source_server_time_attested"]); self.assertTrue(r["source_before_quote_server_time_attested"]); self.assertFalse(r["quote_receipt_eligible_for_evaluation"]); self.assertFalse(r["target_outcomes_read"]); self.assertFalse(r["model_inference_performed"]); self.assertTrue(r["no_bet"])
@@ -78,4 +89,27 @@ class ScheduleFirstTests(unittest.TestCase):
  def test_quote_rows_are_read_only_for_capture_time_and_identity(self):
   rows=[{**self.rows[0],"home_odds":1.8,"result":"H"},self.rows[1]]
   r=self.check(rows=rows); self.assertTrue(r["source_before_quote_server_time_attested"]); self.assertFalse(r["target_outcomes_read"])
+
+ def test_empty_schedule_request_bytes_are_rejected_even_when_sha_matches(self):
+  self.req=b""
+  self.sp["request_sha256"]=sha(self.req)
+  self._rebind_chain()
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"schedule request exact non-empty bytes are required"): self.check()
+
+ def test_empty_schedule_response_bytes_are_rejected_even_when_sha_matches(self):
+  self.resp=b""
+  self.sp["response_sha256"]=sha(self.resp)
+  self._rebind_chain()
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"schedule response exact non-empty bytes are required"): self.check()
+
+ def test_empty_source_archive_bytes_are_rejected_even_when_sha_matches(self):
+  self.archive=b""
+  self._rebind_chain()
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"source archive exact non-empty bytes are required"): self.check()
+
+ def test_empty_quote_archive_bytes_are_rejected_even_when_sha_matches(self):
+  self.qarchive=b""
+  self._rebind_chain()
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"quote archive exact non-empty bytes are required"): self.check()
+
 if __name__=="__main__": unittest.main()
