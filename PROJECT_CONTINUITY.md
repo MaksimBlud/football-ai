@@ -643,3 +643,13 @@ During the public documentation recheck, a search-result snippet surfaced text c
 - No paid The Odds API request, new cron, Supabase write/DDL, inference, bet, automatic promotion, main update or PR merge occurred.
 
 This checkpoint is documentation-only and preserves the existing frozen V2 contract and HUMAN-MERGE boundary.
+
+
+## Superseding correction — Big Balls recheck and source-capture admissibility (2026-12-30 18:03 UTC)
+
+- [PR #952](https://github.com/MaksimBlud/football-ai/pull/952) advanced beyond the earlier `7bbfe...` checkpoint. Current exact HEAD is `6ce85a416d9ce21f7d10c86dde9cfe43820a84fc`; current official recheck JSON Git blob SHA-1 is `0328c76f51723a8f80b59302a9222c43b7bd86e3`.
+- On that exact head, **7/7 PR workflows SUCCESS**; the dedicated Original V2 Big Balls audit passed **59 tests on Python 3.11 and 59 on Python 3.12**, and both push/PR matrix jobs passed the no-production-`.pkl` guard. An intermediate superseded head failed a documentation-string assertion; the assertion and documentation were corrected, and the final exact head passed.
+- PR #952 remains Draft, compares **101 commits ahead / 2 behind** current main, and remains HOLD because upstream field rights, Free/Edge entitlement, season scope and current per-fixture completeness are unresolved. Do not merge or treat it as provider authorization.
+- The current-main Current-Form Source Capture run [#52757254420](https://github.com/MaksimBlud/football-ai/actions/runs/52757254420) used the pre-fix parser that loads the full raw CSV before filtering and archives the raw response bytes. Therefore its reported 160 prior-day rows are **not admissible proof of outcome-blind capture**; the workflow may have parsed same-day/future result columns before filtering. The run's `target_outcomes_read=false` flag is not sufficient to prove otherwise. Do not use its raw archive for the frozen prospective cohort. [PR #1308](https://github.com/MaksimBlud/football-ai/pull/1308) is the existing byte-level outcome-blind fix; it remains Draft/stacked and must pass fresh-main exact-head CI before use.
+- The current-main Original Forward entrypoint still invokes quote reading before source-archive discovery; [PR #1304](https://github.com/MaksimBlud/football-ai/pull/1304) is the existing source-first fix, still Draft/stacked.
+- No current-main source artifact is admitted to the prospective cohort. The 30-primary-completed-event outcome gate remains CLOSED 0/30.
