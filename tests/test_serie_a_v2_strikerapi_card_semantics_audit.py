@@ -436,7 +436,7 @@ class CardSemanticsAuditTests(unittest.TestCase):
         self.assertEqual(report["correction_event_count"], 1)
         self.assertEqual(report["team_scoped_correction_event_count"], 1)
         self.assertEqual(report["unique_game_count"], 1)
-        self.assertFalse(report["correction_detail_read"])
+        self.assertFalse(report["correction_detail_interpreted"])
         self.assertFalse(report["correction_detail_schema_documented"])
         self.assertFalse(report["per_field_first_seen_verified"])
         self.assertFalse(report["source_before_quote_verified"])
