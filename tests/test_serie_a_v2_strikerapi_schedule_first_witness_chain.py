@@ -174,4 +174,112 @@ class ScheduleFirstTests(unittest.TestCase):
   self.resp=canon(envelope); self.sp["response_sha256"]=sha(self.resp); self._rebind_chain()
   with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"no scheduled fixtures"): self.check()
 
+
+ def _github_comment(self, witness, witness_kind, *, author="MaksimBlud", issue_url=None, updated_at=None, body=None):
+  marker=c.WITNESS_COMMENT_MARKERS[witness_kind]
+  created=witness["created_at_utc"]
+  payload_body=marker+"\\n"+canon(witness["payload"]).decode("utf-8")
+  return {
+   "id":witness["comment_id"],
+   "created_at":created,
+   "updated_at":created if updated_at is None else updated_at,
+   "issue_url":f"https://api.github.com/repos/{REPO}/issues/{ISSUE}" if issue_url is None else issue_url,
+   "user":{"login":author},
+   "body":payload_body if body is None else body,
+  }
+
+ def test_owner_authenticated_comment_chain_passes_without_network_access(self):
+  result=c.verify_schedule_first_chain_from_comments(
+   self._github_comment(self.s,"schedule"),
+   self._github_comment(self.x,"source"),
+   self._github_comment(self.q,"quote"),
+   self.rows,
+   repository=REPO,
+   issue_number=ISSUE,
+   expected_author="MaksimBlud",
+   schedule_request_bytes=self.req,
+   schedule_response_bytes=self.resp,
+   source_archive_bytes=self.archive,
+   source_manifest_bytes=self.smb,
+   quote_archive_bytes=self.qarchive,
+   quote_manifest_bytes=self.qmb,
+   kickoff_utc=KICK,
+  )
+  self.assertTrue(result["schedule_before_source_server_time_attested"])
+  self.assertTrue(result["source_before_quote_server_time_attested"])
+  self.assertFalse(result["quote_receipt_eligible_for_evaluation"])
+
+ def test_witness_comment_from_non_owner_is_rejected(self):
+  comment=self._github_comment(self.s,"schedule",author="not-owner")
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"author is not the repository owner"):
+   c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="MaksimBlud",witness_kind="schedule")
+
+ def test_expected_author_must_be_repository_owner(self):
+  comment=self._github_comment(self.s,"schedule")
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"expected author must be the repository owner"):
+   c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="other-owner",witness_kind="schedule")
+
+ def test_witness_comment_from_another_issue_is_rejected(self):
+  comment=self._github_comment(self.s,"schedule",issue_url="https://api.github.com/repos/MaksimBlud/football-ai/issues/778")
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"another issue"):
+   c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="MaksimBlud",witness_kind="schedule")
+
+ def test_edited_witness_comment_is_rejected(self):
+  comment=self._github_comment(self.s,"schedule",updated_at="2026-12-30T10:01:00Z")
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"was edited"):
+   c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="MaksimBlud",witness_kind="schedule")
+
+ def test_witness_comment_marker_is_required(self):
+  comment=self._github_comment(self.s,"schedule",body="unmarked")
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"marker is missing"):
+   c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="MaksimBlud",witness_kind="schedule")
+
+ def test_witness_comment_json_must_be_canonical(self):
+  marker=c.WITNESS_COMMENT_MARKERS["schedule"]
+  body=marker+"\\n"+json.dumps(self.sp,sort_keys=True,indent=2)
+  comment=self._github_comment(self.s,"schedule",body=body)
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"not canonical JSON"):
+   c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="MaksimBlud",witness_kind="schedule")
+
+ def test_witness_comment_duplicate_json_keys_are_rejected(self):
+  marker=c.WITNESS_COMMENT_MARKERS["schedule"]
+  body=marker+'\\n{"kind":"SCHEDULE_RESPONSE","kind":"SCHEDULE_RESPONSE"}'
+  comment=self._github_comment(self.s,"schedule",body=body)
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"duplicate JSON key"):
+   c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="MaksimBlud",witness_kind="schedule")
+
+ def test_witness_comment_extra_payload_fields_are_rejected(self):
+  marker=c.WITNESS_COMMENT_MARKERS["schedule"]
+  payload={**self.sp,"result":"H"}
+  body=marker+"\\n"+canon(payload).decode("utf-8")
+  comment=self._github_comment(self.s,"schedule",body=body)
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"payload fields differ"):
+   c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="MaksimBlud",witness_kind="schedule")
+
+ def test_witness_comment_target_outcome_flag_must_remain_false(self):
+  marker=c.WITNESS_COMMENT_MARKERS["schedule"]
+  payload={**self.sp,"target_outcomes_read":True}
+  body=marker+"\\n"+canon(payload).decode("utf-8")
+  comment=self._github_comment(self.s,"schedule",body=body)
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"not outcome-blind"):
+   c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="MaksimBlud",witness_kind="schedule")
+
+ def test_witness_comment_requires_aware_server_timestamp(self):
+  comment=self._github_comment(self.s,"schedule")
+  comment["created_at"]="2026-12-30T10:00:00"
+  comment["updated_at"]=comment["created_at"]
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"lacks timezone"):
+   c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="MaksimBlud",witness_kind="schedule")
+
+ def test_witness_comment_id_must_be_positive_integer(self):
+  comment=self._github_comment(self.s,"schedule")
+  comment["id"]=True
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"comment ID is invalid"):
+   c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="MaksimBlud",witness_kind="schedule")
+
+ def test_witness_comment_payload_schema_is_bound_to_witness_kind(self):
+  comment=self._github_comment(self.s,"schedule")
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"schema/kind mismatch"):
+   c.verify_schedule_first_witness_comment(comment,repository=REPO,issue_number=ISSUE,expected_author="MaksimBlud",witness_kind="source")
+
 if __name__=="__main__": unittest.main()
