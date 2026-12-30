@@ -12,6 +12,43 @@
 
 ---
 
+
+## 2026-12-30 18:55 UTC — fresh workflow, Supabase and provider-schema recheck
+
+This entry records only the new checks from this run. Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; no main update or merge was performed.
+
+### Exact scheduled V2 runs on main
+
+- Current-Form Source Capture #52757254420: 2026-12-30 13:12:52Z, SUCCESS, 19/19 tests; 160 current-season prior-day rows were reported. The current main parser still parses the full raw CSV before filtering, so this artifact is **not** accepted as outcome-blind proof.
+- Free Real-Quote Diagnostic #52766785625: 2026-12-30 14:09:34Z, SUCCESS, 53/53 tests; zero quotes, so source-before-quote chronology was not exercised.
+- Original Forward-Only Preview #52786161615: 2026-12-30 15:57:38Z, SUCCESS, 71/71 tests; source artifact SHA verified, but zero quotes, zero forecasts and zero V2 previews.
+- Current-Form Forward-Only Preview #52787742417: 2026-12-30 16:06:15Z, SUCCESS, 53/53 tests; source SHA verified, zero quotes and zero shadow forecasts, target outcomes not read.
+
+No later V2 scheduled run was present in the main schedule-run inventory at 18:55Z. These are successful integrity/regression runs, not successful live predictions. The main `serie-a-v2-forward-preview.yml` still schedules at 08:08 UTC and its current entrypoint calls the saved-quote reader before source-archive discovery; #1304 is the unmerged source-preflight fix. The current-form forward workflow remains separate at 08:18 UTC; no cron was changed.
+
+### Fresh read-only Supabase pre-match snapshot
+
+Only `public.odds_snapshots` rows satisfying `snapshot_time_utc < created_at < commence_time_utc` were aggregated. Result: 3,915 strict pre-match snapshots, 327 distinct events, zero events with future strict quotes, and the latest strict Serie A persisted snapshot remains 2026-10-13 14:48:53.157404Z. No odds values, scores, result fields, settlement fields or other tables were selected. No writes or DDL occurred.
+
+### Provider documentation recheck — no API calls
+
+Official StrikerAPI docs and the current OpenAPI spec were read on 2026-12-30; no account, key, API request, estimate-only call, download or credit spend occurred.
+
+- `get_team_stats` now documents `last=1..20` and `venue=home|away`, at 5 credits/call. It returns per-match averages and includes goals for/against, corners, yellow cards and `red_cards_total`, but no `corners_against`, points or exact match-level identities/timestamps. It cannot replace the frozen 19-feature detail history; the existing 115-match synthetic detail union / 581-credit two-period plan remains unchanged.
+- `get_game` still shows `team_stats[].red_cards` in an example, but the formal endpoint response-field list does not enumerate that field. `get_events[].type` is an un-enumerated string. Direct-red versus second-yellow semantics therefore remain unverified for the four card-derived frozen inputs.
+- The current OpenAPI for `get_game_revisions` includes `stat_changes[]` with `scope=team|player`, but no team-ID request filter. The endpoint page documents score/status revisions and omits that response block; the timing page says team counting-stat changes are logged. The log began in December 2026 and is not a complete historical version store. Treat it as a correction signal only, not a first-seen source timestamp.
+- `get_line_at_time` remains on HOLD: the docs page types `at_time.prices` as a string while OpenAPI types it as an object, and the response also includes a later `closing` block. Only a strictly pre-scheduled `at_time` projection may be retained after the schema is reconciled; never use closing data for point-in-time inference.
+- Usage rights allow private storage, research, backtesting and model training on every plan while the account remains open, but prohibit raw dataset/feed and raw/bulk odds redistribution, grant no league rights and publish no per-dataset upstream source list. The docs advertise 500 free credits/month with no card. Rights language does not prove upstream lineage, field completeness or live entitlement.
+
+### PR updates and exact-head state
+
+- #1241 received a documentation-only endpoint-schema refresh at new HEAD `6ab1822c5bc47b703a2bfbfd45ed52a55771cb09`. Its push credit-plan check and dedicated PR credit-plan check passed; six repository PR validations were started, with Research PR Validation still in progress at the last poll. Do not mark the full 7/7 gate complete until that exact check finishes.
+- #1320 remains Draft at `53089c7a874fcf09840f4640e744f5c80126d9c9`; its exact semantic witness run reported 49 tests and 5 subtests PASS. It is an offline verifier, not an integrated live capture.
+- #1119 remains open and unmerged at `e443383c517fcde8176b9d2bf033c47bf646aa07`; its 8/8 exact-head CI remains the first manual-review priority because it supplies the default-deny root hold.
+- #1304, #1308 and #1312 remain stacked on #1119; each exact-head PR and Push CI passed. They are not active on main.
+
+No original V2 feature, candidate weight, scaler/imputer, `active_lambda=0`, `shadow_lambda=1`, production `.pkl`, Supabase object, cron or agent setting changed. No target outcome was opened, no model inference was performed, no paid provider request or bet occurred, and no PR was merged.
+
 ## 2026-12-30 13:49 UTC — first same-day current-form source/forward execution and raw-response audit
 
 - Re-read default `main` at `84c9f61e0750e73d052a600b201c04a912edb5ae`; it is unchanged. The main `PROJECT_CONTINUITY.md` remains blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`. This entry is committed only to this existing documentation PR branch; no main update or merge.
