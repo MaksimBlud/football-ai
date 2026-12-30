@@ -47,3 +47,12 @@ Fresh official pages and OpenAPI were re-read on 2026-12-30. No API request, est
 - `get_events[].type` remains an un-enumerated string. Direct red, second-yellow, and provider-specific event mapping are still unresolved.
 
 The audit remains diagnostic-only: `source_parity_status=UNVERIFIED`; all four frozen card-derived inputs remain ineligible. No feature, weight, imputer, scaler, threshold, lambda, candidate or production artifact changed.
+
+
+## 2026-12-30 addendum — new get_changes_since correction feed
+
+The official StrikerAPI updates page says that, from 2026-12-23, corrections in every league include counted player and team statistics. The newly documented `get_changes_since` endpoint costs 1 credit, supports `scope=league`, `types=["correction"]`, a cursor, and a 24-hour default window. Its OpenAPI response still defines `events[].detail` only as an arbitrary object; the public example shows final-score and line events, not a typed team-stat correction. It does not define the exact corrected team field, old/new value semantics, or a per-field first-observed source timestamp.
+
+This is a useful correction signal for a future, separately authorized source audit, but it is **not** a substitute for the original per-match source record and cannot establish HY/AY/HR/AR parity or source-before-quote. A correction event may concern a score, status, player statistic or team counting statistic. The diagnostic helper added in this PR verifies only the exact correction-only request/response SHA, complete page, event IDs, league/game metadata and timestamps. It deliberately does not inspect correction `summary` or `detail`, and always returns `source_parity_status=UNVERIFIED`, `source_before_quote_verified=false`, and both card-feature eligibility flags false.
+
+No StrikerAPI request, estimate-only call, API-key operation or credit spend occurred. The endpoint remains blocked by the separate project-specific rights manifest and private-storage requirements. No model feature, weight, imputer, scaler, threshold, lambda, candidate or production artifact changed.
