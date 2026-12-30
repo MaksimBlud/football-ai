@@ -10,7 +10,7 @@ The original Serie A source uses Football-Data HY/AY/HR/AR. Its official notes s
 
 - The get_game example contains team_stats[].red_cards, but the formal response-field list documents team_stats[].yellow_cards and omits red_cards. The parser therefore does not read or require the undocumented field.
 - get_team_stats exposes red_cards_total, but the endpoint is a per-match aggregate over final league and cup matches; it does not provide the exact per-match, league-only event sequence required to reconstruct the original last-5/last-10 rolling history. It also cannot supply the original points history.
-- get_game_revisions documents finished-game score/status revisions and optional player-specific stat changes, not team-level card-total revisions. get_events documents events[].type only as a string, without an event-type enum or second-yellow mapping.
+- The current get_game_revisions OpenAPI schema includes stat_changes[] with scope=team|player and a team field, but the request has no team-ID filter; the endpoint page describes score/status revisions plus player_id-specific stat changes and omits the stat_changes response block. The timing page says team counting-stat changes are logged. This documentation mismatch and the December 2026 log start mean it is only a possible correction signal, not a complete team-card revision history or first-seen timestamp. get_events still documents events[].type only as a string, without an event-type enum or second-yellow mapping.
 
 The audit therefore treats yellow-card events as a candidate diagnostic only, treats red/second-yellow semantics as unverified, and always returns source_parity_status=UNVERIFIED. None of these aggregate or event endpoints currently proves all four original HY/AY/HR/AR values.
 
@@ -35,3 +35,15 @@ Current official documentation lists 5 credits per get_game match (up to 10 IDs 
 - No original feature, weight, median, threshold, scaler, imputer, lambda, or candidate change.
 - eligible_for_v2_card_features and eligible_for_frozen_19_feature_cohort are always false.
 - active_lambda=0 remains the market; shadow_lambda=1 remains research-only.
+
+
+## 2026-12-30 documentation recheck — card gate unchanged
+
+Fresh official pages and OpenAPI were re-read on 2026-12-30. No API request, estimate-only call, API-key operation, account creation, download or credit spend occurred.
+
+- `get_game` still shows `team_stats[].red_cards` in an example, but its formal response-field list does not enumerate that field. This audit therefore continues to read only documented `yellow_cards` and never uses the example-only red-card field.
+- `get_team_stats` now supports `last=1..20` and `venue=home|away`, and documents `red_cards_total`; however it returns per-match aggregates rather than the exact match-level, league-only event sequence required for the frozen rolling features, and it lacks the original points and corners-against history. It cannot certify HY/AY/HR/AR parity.
+- `get_game_revisions` OpenAPI includes team-scoped `stat_changes[]`, but no team-ID request filter; the endpoint page omits that response block and describes score/status revisions plus player-specific changes. The data-timing page says team counting-stat changes are logged, but the log began in December 2026 and is not a complete revision history. Do not treat it as a complete card-source witness.
+- `get_events[].type` remains an un-enumerated string. Direct red, second-yellow, and provider-specific event mapping are still unresolved.
+
+The audit remains diagnostic-only: `source_parity_status=UNVERIFIED`; all four frozen card-derived inputs remain ineligible. No feature, weight, imputer, scaler, threshold, lambda, candidate or production artifact changed.
