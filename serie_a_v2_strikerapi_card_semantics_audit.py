@@ -450,7 +450,7 @@ def audit_strikerapi_card_semantics(
         "v2_card_fields_written": False,
         "eligible_for_v2_card_features": False,
         "eligible_for_frozen_19_feature_cohort": False,
-        "target_outcomes_read": False,
+        "target_outcomes_interpreted": False,
         "target_market_data_read": False,
         "model_inference": False,
         "api_calls_made": 0,
