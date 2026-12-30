@@ -117,7 +117,7 @@ class ScheduleFirstTests(unittest.TestCase):
  def test_schedule_response_market_fields_are_rejected_even_with_matching_sha(self):
   envelope=json.loads(self.resp); envelope["data"]["games"][0]["win_prob"]={"home":0.5,"draw":0.2,"away":0.3}
   self.resp=canon(envelope); self.sp["response_sha256"]=sha(self.resp); self._rebind_chain()
-  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"outcome-blind list_games fixture projection"): self.check()
+  with self.assertRaisesRegex(c.ScheduleFirstWitnessError,"schedule response target fixture differs"): self.check()
 
  def test_schedule_response_nonzero_completed_match_summary_is_rejected(self):
   envelope=json.loads(self.resp); envelope["data"]["summary"]["games"]=1; envelope["data"]["summary"]["home_win"]=1.0
