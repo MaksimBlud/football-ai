@@ -1215,3 +1215,16 @@ No main update, merge, production model change, Supabase write/DDL, paid request
 - Exact-head continuity Push [#52944937933](https://github.com/MaksimBlud/football-ai/actions/runs/52944937933) passed 5 documentation tests, verified the exact SHA and passed the production `.pkl` diff guard.
 - The full PR validation matrix on this new HEAD has 3/8 SUCCESS and 5/8 still in progress at the time of this checkpoint; no failures reported. Earlier 8/8 success was on prior HEAD `0319a4c` and is not substituted for this new SHA.
 - PR remains open, non-Draft and mergeable. HUMAN-MERGE only; no main update or merge.
+
+
+## 2026-12-31 10:08 UTC — Soccer Data Free statistics entitlement nuance corrected
+
+This correction supersedes the 10:05 checkpoint's claim that Free definitely lacks per-match statistics and therefore can only supply 9/19 V2 inputs.
+
+- The current Soccer Data Terms confirm that a Free plan exists. The current pricing page says every plan has the same team/player statistics endpoints. Read together, this **implies** Free-key access to match-statistics endpoints, but no actual Free response has been tested. The match-stats schema documents corners, yellow cards and red cards; the coverage endpoint reports competition/season coverage.
+- The current public pricing/rate-limit tables omit the Free daily quota and history range. The earlier 50 requests/day and current-season-only claims are not corroborated. Do not budget against them.
+- Odds endpoints require Pro, Growth or Business, so Free cannot supply the bookmaker-market anchor. If Free match-stat access works and Serie A 2026/27 coverage plus card semantics/missingness are complete, the source could potentially supply all 19 frozen V2 inputs. This is a promising candidate, not an approved source.
+- Existing [PR #979](https://github.com/MaksimBlud/football-ai/pull/979) was corrected again in place. New HEAD `3c57131bb978c7a522d4058778ba6e28e486af39`; its two exact-head offline Python 3.11/3.12 checks are queued at this checkpoint. Earlier HEAD `ddd0e51` passed 10/10, but that result does not certify the new SHA. PR remains Draft/open/mergeable. No API key, account or provider request was made.
+- Required next proof is an owner-authorized minimal Free-key response plus coverage response, with exact bytes, `X-Cache`/`X-Cache-Age`, quota headers, local UTC receipt time, SHA-256, source-before-quote chronology, and field-level checks for corners/yellow/red (including second-yellow semantics). No paid plan or odds request.
+
+No main update, merge, production model change, Supabase write/DDL or protected outcome read occurred.
