@@ -911,3 +911,11 @@ The latest Serie A snapshot remains 2026-10-13 14:48:53 UTC. This is a current d
 The official StrikerAPI docs refreshed on 2026-12-31 list `get_game` at 5 credits per match (up to 10 IDs per HTTP request, but each match is billed), `list_games` at 2 credits, `get_team_stats` at 5 credits, `get_data_status` at 1 credit, and `get_line_at_time` at 5 credits. `get_team_stats` is a season-wide average over final league and cup matches, not a target-time snapshot. The Usage Rights page permits private storage, research, backtesting and training one's own models on every plan, but StrikerAPI still does not publish per-dataset upstream source lineage or grant league rights. The project-specific source candidate therefore remains HOLD. No key, API call, estimate-only call, download or credit spend occurred.
 
 The original candidate SHA, 19-feature order, preprocessing, weights, `active_lambda=0`, `shadow_lambda=1`, target-outcome gate 0/30 and HUMAN-MERGE boundary remain unchanged. No main update, merge, production `.pkl` change, Supabase write/DDL, paid request, inference, training, promotion or bet occurred.
+
+
+### Final corrected exact-head CI — 2026-12-31 03:59 UTC
+
+- Final continuity branch HEAD: `9c8f674609f0b3f8d393f38d7167911c3ba5dcc0`.
+- Exact-head push workflow [#52897807642](https://github.com/MaksimBlud/football-ai/actions/runs/52897807642) completed SUCCESS. It checked out the literal SHA above, passed 3 documentation-contract tests and passed the corrected `\.pkl$` production-artifact guard.
+- The earlier run on `0914c31c` is superseded; its over-escaped guard was corrected before this final successful run.
+- The seven general PR checks remain merge-ref validation, not seven independent exact-head checks. This exact push job is the explicit exact-source-head evidence for the continuity branch.
