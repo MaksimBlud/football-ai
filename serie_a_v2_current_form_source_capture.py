@@ -524,8 +524,8 @@ def capture_source_archive(
     clock=lambda: datetime.now(timezone.utc),
 ) -> dict:
     """Capture the ten frozen historical seasons plus the gated current-season source."""
-    if now.tzinfo is None:
-        raise ValueError("source capture clock must be timezone-aware")
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("source capture clock must have a real UTC offset")
     at = now.astimezone(timezone.utc)
     metadata_identities = read_completed_primary_event_identity_set(client, now=at)
     gate_count = len(metadata_identities)
@@ -553,6 +553,8 @@ def capture_source_archive(
     if not isinstance(observed_raw, datetime) or observed_raw.tzinfo is None or observed_raw.utcoffset() is None:
         raise ValueError("current-season source observation clock must have a real UTC offset")
     observed_at = observed_raw.astimezone(timezone.utc)
+    if observed_at < at:
+        raise ValueError("current-season source observation time predates feature-source gate check")
     current_rows, excluded_rows, total_source_rows = validate_current_season_csv(raw, captured_at=observed_at)
     if len(current_rows) < MIN_COMPLETED_FEATURE_SOURCE_EVENTS:
         raise RuntimeError(
@@ -584,8 +586,6 @@ def capture_source_archive(
     if tuple(current_rows.columns) != REQUIRED_COLUMNS or not archived_current_csv:
         raise ValueError("current-form safe archive serialization failed")
     archived_current_sha256 = hashlib.sha256(archived_current_csv).hexdigest()
-    current_path = output_dir / CURRENT_FILENAME
-    current_path.write_bytes(archived_current_csv)
     audits = list(old_audit) + [{
         "season_code": CURRENT_CODE,
         "season": CURRENT_SEASON,
@@ -610,6 +610,10 @@ def capture_source_archive(
     if not isinstance(archive_created_raw, datetime) or archive_created_raw.tzinfo is None or archive_created_raw.utcoffset() is None:
         raise ValueError("source archive creation clock must have a real UTC offset")
     archive_created_at = archive_created_raw.astimezone(timezone.utc)
+    if archive_created_at < observed_at:
+        raise ValueError("source archive creation time predates current-season source observation")
+    current_path = output_dir / CURRENT_FILENAME
+    current_path.write_bytes(archived_current_csv)
     report = {
         "schema_version": SCHEMA_VERSION,
         "experiment_id": "MARKET_ANCHOR_1X2_V2_CURRENT_FORM_FORWARD_ONLY",
