@@ -1498,3 +1498,49 @@ A fresh primary-source read corrected one statement in the earlier OpenPlay audi
 - OpenPlay's team-match schema has candidate inputs for goals, corners and cards, but the release is a static 2025/26 snapshot with no 2026/27 feed. No source was integrated and no model features were calculated from it.
 
 The correction is in [PR #1321](https://github.com/MaksimBlud/football-ai/pull/1321), current HEAD `99d703b1ca4dee00215cd8465d6a8db1f0e3f2c1`. Its dedicated offline audit has **13/13 tests PASS**; the full PR matrix is still running at this checkpoint. The PR remains open, unmerged and on main as base. This audit remains HOLD and is not an ingestion authorization.
+
+
+---
+
+## 2026-12-31 13:32 UTC — exact main current-form source/forward run and rights hold
+
+Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. This checkpoint records the new 2026-12-31 scheduled Current-Form Source Capture and its automatic read-only forward run. It does not treat the source artifact as accepted outcome-blind or rights-cleared evidence.
+
+### New exact main runtime
+
+- [Current-Form Source Capture #52973537752](https://github.com/MaksimBlud/football-ai/actions/runs/52973537752), scheduled on main, created 2026-12-31 13:31:09 UTC and completed 13:32:04 UTC. Exact job log: **19 tests passed**. It reports `completed_primary_events=160`, `current_season_completed_prior_day_rows=160`, ten old-season CSVs, eleven files total, `feature_source_gate_passed=true`, and the unchanged candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`. Uploaded artifact #18333427450 (445,436 bytes); GitHub's uploaded ZIP SHA-256 is `87c8ea76a4e8cbdee5f5a4a4617114c7ee53af64f0935d3bfc4a3807b60afe2b`.
+- [Current-Form Forward-Only Preview #52973675138](https://github.com/MaksimBlud/football-ai/actions/runs/52973675138), created 13:32:06 UTC and completed 13:32:58 UTC. Exact job log: **53 tests passed**. It verified the successful main parent run #52973537752, artifact #18333427450, the ZIP SHA above, ten old-season files plus 160 current-season history rows, and 3,960 combined historical/current rows. The source artifact was 50 seconds old at verification. Actual forward result: `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, `target_outcome_evaluation_gate_open=false`, `paid_provider_calls=0`, and `production_or_supabase_writes=0`. Output artifact #18333930866 has ZIP SHA-256 `81004d66338d184837fbddd489577fa3606b0d23eb854a7de7cc5904820f842e`.
+- This proves the workflow-to-workflow artifact handoff and source ZIP digest verification, but **not** a quote, forecast, source-rights clearance, or accepted outcome-blind source capture. No raw source artifact was downloaded or opened in this checkpoint.
+
+### Why the source artifact is not accepted
+
+- Current main source script blob remains `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4`. Its `validate_current_season_csv` still calls full-file `pd.read_csv(BytesIO(raw), low_memory=False)` before date filtering, and the capture manifest hashes/archives the raw upstream current-season response. This does not prove same-day/future result tails were not parsed or archived. Do not download or inspect this main artifact's CSV.
+- Current main Original Forward script blob remains `5db02cbd1367ed25b994b152acf371421859a014`; its `main()` still calls `fetch_saved_upcoming_serie_a_quotes` before `discover_archives`. The reader-level source-preflight fix remains in stacked PR #1304, not main.
+- The feature-input gate is distinct from the evaluation gate. The observed 160 metadata/source count is not 160 eligible forecasts and does not open target-outcome evaluation. The evaluation gate remains **0/30 eligible prospective completed forecasts**.
+- A fresh public recheck on 2026-12-31 confirms the Football-Data data page still says its free files are intended for private individuals and not commercial or AI data-training projects involving automated bots/scrapers ([data page](https://football-data.co.uk/data)); its fair-use page limits use to personal betting/academic research by manual download or at most light automated download twice per week ([contact/fair-use](https://football-data.co.uk/contact.php)). The daily automated V2 source workflow is not cleared by those published terms. The source run occurred on main, but it is not treated as authorized evidence. No provider request was made by this research run.
+- The existing default-deny [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) is still the direct-main manual root hold; it preserves schedule declarations while setting live access false and removing job-wide credentials. HUMAN-MERGE only.
+
+### Pre-match-only Supabase refresh
+
+A read-only aggregate of `public.odds_snapshots` selected only counts and timestamps (no prices, scores, results or settlement):
+
+- 3,966 total rows;
+- 3,915 rows satisfying `snapshot_time_utc < created_at < commence_time_utc`;
+- 327 distinct events with strict pre-match rows;
+- zero future strict pre-match rows;
+- latest strict snapshot `2026-10-13 14:48:53.042620 UTC`;
+- latest strict persisted `created_at` `2026-10-13 14:48:53.157404 UTC`.
+
+No new pre-match quote evidence is present.
+
+### Current V2 dependency and exact-head state
+
+- #1119 remains open, non-Draft, direct to main, HEAD `e443383c517fcde8176b9d2bf033c47bf646aa07`; its dedicated Push run #52384459946 and all eight PR workflows completed SUCCESS. The exact V2 push job is the root-hold test proof; no merge occurred.
+- #1304 (source-before-quote), #1305 (artifact-catalog completeness), and #1306 (bounded artifact transport) remain stacked on #1119. #1322 is stacked on #1306 at HEAD `c835de65e5bacd1d90edea8f0ad5abc88b6c606a`; exact Push #52969214632 and PR #52969222431 both completed SUCCESS. Its dedicated V2 suite reports **150 tests passed**. It adds a strict server-side quote cutoff requiring saved quote snapshot time to be after the verified source archive; it is not integrated into main.
+- #1308 remains the byte-prefix-only current-form parser correction at HEAD `0db9f442267a41d12e29e4ef4dab8283c4e259aa`; exact Push #52453537945 and PR #52453545349 succeeded. #1312 remains the identity/time restack at HEAD `b36deb691ff8e85f3c91aa377a7a2af7e8a384eb`; exact Push #52889691468 and PR #52889696176 succeeded. These fixes remain outside main.
+- #1321 OpenPlay audit remains open at HEAD `99d703b1ca4dee00215cd8465d6a8db1f0e3f2c1`; its dedicated Push #52976928660 and seven PR validation workflows completed SUCCESS. OpenPlay remains HOLD for canonical release identity/assets, upstream rights, card semantics and 2026/27 coverage. No dataset was downloaded.
+- Existing PRs #657, #659 and #660 remain merged; no duplicate work was created.
+
+### Frozen model and safety
+
+Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19-feature order, original 20×2 weights, scaler and imputer are unchanged. `active_lambda=0` remains the market; `shadow_lambda=1` remains research-only. Historical stability remains FAILED; prospective evaluation remains **0/30**; Brier and LogLoss are unavailable. No protected target outcomes were read or scored, no inference/refit/threshold tuning/bet/promotion occurred, and no production `.pkl`, Supabase row/schema, main branch, schedule, cron or other-agent setting was changed.
