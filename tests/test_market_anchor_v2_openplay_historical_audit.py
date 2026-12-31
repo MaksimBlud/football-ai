@@ -131,7 +131,7 @@ class OpenPlayV2HistoricalAuditTests(unittest.TestCase):
         self.assertFalse(safety["production_pkl_changed"])
 
     def test_audit_workflow_is_offline_only_and_has_no_schedule(self) -> None:
-        self.assertIn("documentation-only", self.audit)
+        self.assertIn("Documentation and offline contract tests", self.audit)
         self.assertIn("https://github.com/lmmaster/openplay", self.audit)
         self.assertIn("https://github.com/lmmaster/openplay/blob/main/DATA_DICTIONARY.md", self.audit)
         self.assertIn("research/v2-openplay-historical-source-audit-20261231-run11", self.workflow)
