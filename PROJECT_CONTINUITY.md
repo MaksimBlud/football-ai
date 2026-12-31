@@ -1744,3 +1744,40 @@ Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48f
 - Original candidate remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 19 frozen features, original 20×2 weights, `active_lambda=0`, `shadow_lambda=1`; prospective evaluation remains 0/30, with no Brier/LogLoss evidence.
 
 HUMAN-MERGE only. The root hold and stacked source/quote fixes remain unmerged; the exact-head CI above is research-code validation, not live runtime or model-quality evidence.
+
+---
+
+## 2026-12-31 22:47 UTC — exact-main workflow inventory, root-hold overlap, and fresh provider-contract audit
+
+### Fresh main and workflow inventory
+
+- Re-read the live main ref and the four relevant workflow files. Main remains 84c9f61e0750e73d052a600b201c04a912edb5ae; no main ref was changed.
+- Current main schedules remain: Current-Form Source Capture 50 5 * * *; Free Real-Quote Diagnostic 13 6 * * *; Original Forward 8 8 * * *; Current-Form Forward 18 8 * * *. No schedule was edited.
+- The latest scheduled V2 runs on main still include Source Capture #52973537752, Original Forward #52997862879 and Current-Form Forward #52999199567. All three jobs completed SUCCESS, but the prior exact reports remain: zero saved quotes/zero shadow previews/zero forecasts. No later V2 scheduled run appeared in the current 100-run schedule inventory.
+- Main workflows still expose job-wide Supabase secrets and run their live source/forward steps because the root-hold is not merged. Green workflow status does not mean the data source is rights-cleared or the workflow is safe.
+
+### Root-hold overlap and direct-main PRs
+
+- Re-read the exact PR #1119 branch workflow files. #1119 already gates all four V2 workflows above with MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false, scopes credentials to gated steps, and gates source/artifact upload. It preserves all existing cron expressions.
+- Draft PR #1324 separately modifies the same Free Real-Quote Diagnostic workflow with a second default-deny variable, MARKET_ANCHOR_V2_SOURCE_ACCESS_ALLOWED=false. Its intent is safe, but it overlaps the free-diagnostic hold already present in #1119. Do not merge #1324 independently ahead of #1119; after #1119 is integrated, re-evaluate whether #1324 has any non-duplicate change left.
+- PR #1119 remains direct-to-main, non-Draft, mergeable at e443383c517fcde8176b9d2bf033c47bf646aa07; exact Push #52384459946 and all eight PR workflows completed SUCCESS.
+- PR #1094 remains direct-to-main, non-Draft, mergeable at bf9a7308bf85a7074246c60c0b523b9e68eec107; its two seven-workflow PR validation batches completed SUCCESS. It enforces persisted quote chronology snapshot_time_utc < created_at < commence_time_utc and rejects missing/unproven persistence timestamps before source I/O.
+- PR #1294 is also direct-to-main, non-Draft and mergeable at 3529d645d066575e141bd3695301b8894405c7f0; all seven PR workflows, including the dedicated Market Anchor 1X2 V2 Shadow Validation and production-artifact guard, completed SUCCESS. It pins the frozen candidate/protocol contract; it does not change model weights or production artifacts.
+- PR #1321 is direct-to-main, non-Draft and mergeable at 99d703b1ca4dee00215cd8465d6a8db1f0e3f2c1; its dedicated offline audit and all seven PR workflows completed SUCCESS. It remains a HOLD on OpenPlay's upstream rights chain and 2026/27 coverage, not an ingestion authorization.
+- PR #1313 is non-Draft but stacked on base 5e0ef0e86d1d2e649387bf93c5d717ca6c8ec08e, not current main. Its exact-head Push and two PR workflows succeeded; it remains a rights gate, not permission to call StrikerAPI.
+- PR #1288 is Draft and stacked on base 46cd0822095b54d9b01e18a520486295be76b9d6, not current main. Its exact-head Push/PR validations completed 5/5 SUCCESS. The history adapter uses goals/corners and deliberately leaves all four card-derived V2 inputs missing; no provider call, account access or credit spend occurred.
+
+### Fresh official StrikerAPI contract recheck
+
+- The current official get_game page says up to 10 game IDs may be sent in one request, but the 5-credit cost is charged per held match. Its rendered example includes team-level red_cards, while the formal response-field list documents yellow_cards but does not enumerate red_cards. This remains insufficient to certify all four original HY/AY/HR/AR inputs.
+- The current get_events endpoint costs 10 credits per match, accepts one game_id (not a batch of IDs), and exposes events[].type as a generic string without an event-type enum or a documented second-yellow/red counting convention. No card mapping is approved.
+- get_line_at_time costs 5 credits. The rendered example/field table shows at_time.prices as a string, while the linked OpenAPI response schema declares an object of numeric/null values. PR #1288 safely preserves either shape as raw evidence and does not parse it into probabilities. A real authorized response and stable contract are still required before market-probability calculation.
+- Current Terms of Service (effective 17 October 2026, last updated 7 December 2026) say free accounts start with 500 credits and monthly top-up to 500 is conditional on verified email, no active/past-due paid subscription, and balance below 500 at the signup anniversary. Account entitlement remains unverified. No key/account access, estimate-only call, API request or credit spend occurred.
+
+### Pre-match-only Supabase refresh and frozen candidate
+
+- Read-only Serie A aggregate selected only event IDs and time fields: 625 total rows; 620 satisfy snapshot_time_utc < created_at < commence_time_utc; 63 unique events; zero future strict pre-match rows/events. Latest strict snapshot remains 2026-10-13 14:48:53.042620 UTC; latest strict created_at is 2026-10-13 14:48:53.157404 UTC. No odds values, scores, results or settlement were selected.
+- Main candidate Git blob remains ac1303f6b096664983fbf52443bd0a381b23ba21, with frozen artifact SHA-256 a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6, 19 features and 20×2 weights. Protocol blob remains 65729e9639720e67624c1481190aa22ae606f151; current-form policy blob remains 394a426c7ced81e27e12de61087a349bb972b612.
+- Prospective target-outcome gate remains 0/30. No protected target outcomes, Brier or LogLoss values were read/calculated. No provider request, credit spend, Supabase write/DDL, model refit, threshold change, production artifact change, main merge, schedule edit or other-agent setting change occurred.
+
+HUMAN-MERGE only. The new checks above are evidence for review, not permission to merge automatically or to enable any live data path.
