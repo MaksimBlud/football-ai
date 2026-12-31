@@ -1247,3 +1247,36 @@ The latest Soccer Data audit supersedes the 10:08 and 10:10 notes above:
 - [PR #979](https://github.com/MaksimBlud/football-ai/pull/979) is at HEAD `923b811f8f46bbc1b762d24d47f2ebbf42f8c618`. Exact branch Push [#52951452335](https://github.com/MaksimBlud/football-ai/actions/runs/52951452335) passed the exact checkout, 9 tests on Python 3.11 and 3.12, and the production `.pkl` diff guard. Dedicated source-audit PR run [#52951459353](https://github.com/MaksimBlud/football-ai/actions/runs/52951459353) and all seven general PR validations [Research #52951459320](https://github.com/MaksimBlud/football-ai/actions/runs/52951459320), [Serie A #52951459322](https://github.com/MaksimBlud/football-ai/actions/runs/52951459322), [Product #52951459345](https://github.com/MaksimBlud/football-ai/actions/runs/52951459345), [Ligue 1 #52951459354](https://github.com/MaksimBlud/football-ai/actions/runs/52951459354), [Bundesliga #52951459359](https://github.com/MaksimBlud/football-ai/actions/runs/52951459359), and [Eredivisie #52951459382](https://github.com/MaksimBlud/football-ai/actions/runs/52951459382) all completed SUCCESS. The PR remains Draft/HOLD and unmerged.
 - No account/key, API request, data download, feature calculation, inference, protected outcome read, Supabase access/write/DDL, paid request or production model change occurred.
 
+
+
+## 2026-12-31 10:58 UTC — final provider audit, current V2 chain and pre-match recheck
+
+### Soccer Data source audit supersession
+
+- [PR #979](https://github.com/MaksimBlud/football-ai/pull/979) final HEAD is `100f2cb51cba0b020e1e574dd3110288320eb9e7`; this supersedes `923b811f`.
+- The `soccer-data.co` Terms say Free exists, but pricing lists only paid Pro/Growth/Business and the About FAQ says “No” to a free plan. Free match-stat access, quota and history remain unestablished. The manifest now sets Free stats entitlement and the stale generic `all_stats_endpoints_claimed` flag to false, and keeps unknown fields null.
+- The separate `soccerdataapi.com` / Sports API LLC service says it moved to StatPal and old-account access ends 2027-01-01. Its 75/day and seven-year claims are not transferred to `soccer-data.co`.
+- The #979 manifest previously carried Football Charts-specific 100/200 daily requests, current-and-previous seasons and public model probabilities. Those cross-provider fields were removed and pinned by regressions.
+- Exact branch Push [#52952041322](https://github.com/MaksimBlud/football-ai/actions/runs/52952041322) — SUCCESS, 9 tests on Python 3.11 and 3.12, exact checkout and production `.pkl` guard. Dedicated source-audit PR [#52952044639](https://github.com/MaksimBlud/football-ai/actions/runs/52952044639) and all seven general PR validations [#52952044653](https://github.com/MaksimBlud/football-ai/actions/runs/52952044653), [#52952044620](https://github.com/MaksimBlud/football-ai/actions/runs/52952044620), [#52952044660](https://github.com/MaksimBlud/football-ai/actions/runs/52952044660), [#52952044663](https://github.com/MaksimBlud/football-ai/actions/runs/52952044663), [#52952044760](https://github.com/MaksimBlud/football-ai/actions/runs/52952044760), [#52952044740](https://github.com/MaksimBlud/football-ai/actions/runs/52952044740) all SUCCESS. #979 remains Draft/HOLD.
+
+### Latest source-bundle and forward-runtime status
+
+- [PR #1288](https://github.com/MaksimBlud/football-ai/pull/1288) is now at HEAD `602a623c5b8d26580363e9ba2ad4477279203c29`, not the earlier `03d31b67`. Exact-head source-bundle Push [#52912097142](https://github.com/MaksimBlud/football-ai/actions/runs/52912097142) and verified source-bundle Push [#52912097165](https://github.com/MaksimBlud/football-ai/actions/runs/52912097165) passed nine offline test groups (**339 tests total**) and frozen-candidate/production-artifact guards. Private-capture PR [#52912103039](https://github.com/MaksimBlud/football-ai/actions/runs/52912103039) passed 29 tests; the other two dedicated PR checks [#52912103078](https://github.com/MaksimBlud/football-ai/actions/runs/52912103078) and [#52912103044](https://github.com/MaksimBlud/football-ai/actions/runs/52912103044) passed. This remains synthetic/offline; the four card inputs are still unverified/missing and no full 19-feature inference was run. PR is Draft/stacked.
+- Fresh main still has the unsafe Original Forward order in `serie_a_v2_forward_capture.py` blob `5db02cbd1367ed25b994b152acf371421859a014`: the saved-quote read is line 278 and archive discovery is line 279. Main therefore still fetches quotes before source archive discovery.
+- [PR #1304](https://github.com/MaksimBlud/football-ai/pull/1304), HEAD `9df223826177f6f8976f8cda03b8eb06c0c5e2f1`, has exact Push and PR dedicated runs SUCCESS with 127 tests each; it moves quote retrieval behind source archive verification but is stacked on root hold #1119.
+- [PR #1308](https://github.com/MaksimBlud/football-ai/pull/1308), HEAD `0db9f442267a41d12e29e4ef4dab8283c4e259aa`, and [PR #1312](https://github.com/MaksimBlud/football-ai/pull/1312), HEAD `b36deb691ff8e85f3c91aa377a7a2af7e8a384eb`, retain their successful dedicated exact-head checks (135 and 144 tests respectively). Both are stacked on #1119; none is in main.
+- [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, Ready for Review, mergeable, and HUMAN-MERGE only. Its exact HEAD `e443383c517fcde8176b9d2bf033c47bf646aa07` has 8/8 PR checks plus exact Push SUCCESS. It adds default-deny gating while preserving cron expressions; it has not been merged.
+
+### Read-only pre-match Supabase check
+
+A fresh aggregate selected only rows satisfying `snapshot_time_utc < created_at < commence_time_utc`:
+
+- 3,915 strict pre-match snapshots;
+- 327 distinct events;
+- latest strict snapshot 2026-10-13 14:48:53 UTC;
+- zero strict snapshots/events with future kickoff.
+
+No odds values, scores or outcomes were selected. No Supabase write or DDL occurred.
+
+No main update, merge, production model change, provider API call, paid request, target-outcome read, inference, training/refit or schedule/other-agent setting change occurred. Frozen candidate, original 19-feature order and weights remain unchanged; active lambda remains 0 and shadow lambda 1. The prospective primary outcome-read gate remains 0/30.
+
