@@ -49,6 +49,11 @@ def test_paid_plans_are_not_authorized_and_free_tier_is_not_overstated():
     assert free["shots"] is False
     assert free["bookmaker_odds"] is False
     assert free["requests_per_day_after_email_confirmation"] == 200
+    assert free["permitted_use"] == "personal analysis, research, learning and private projects"
+    assert free["local_response_storage_allowed"] is True
+    assert free["local_response_storage_duration"] == "no_time_limit"
+    assert free["private_model_training_allowed"] is True
+    assert source["terms_last_updated"] == "2026-12-29"
     assert source["paid_tiers"]["personal"]["price_eur_per_month"] == 19
     assert source["paid_tiers"]["personal"]["allowed_by_user"] == "false"
     assert source["paid_tiers"]["commercial"]["price_eur_per_month"] == 39
@@ -96,3 +101,32 @@ def test_continuity_links_this_exact_source_audit_pr():
     continuity = (ROOT / "PROJECT_CONTINUITY.md").read_text(encoding="utf-8")
     assert "[#1147](https://github.com/MaksimBlud/football-ai/pull/1147)" in continuity
     assert "[#TBD]" not in continuity[:3000]
+
+
+def test_paid_serie_a_statistics_do_not_cover_current_v2_seasons():
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    stats = manifest["source"]["serie_a_match_statistics"]
+    assert stats["league_code"] == "italy1"
+    assert stats["coverage_start_season"] == "2015-2016"
+    assert stats["coverage_end_season"] == "2022-2023"
+    assert stats["matches_with_statistics"] == 3959
+    assert stats["matches_total"] == 3960
+    assert stats["current_2025_26_or_2026_27_statistics_documented"] is False
+    red = manifest["source"]["global_red_card_coverage_from_2020"]
+    assert red["matches_with_red_card_field"] == 46309
+    assert red["matches_with_statistics"] == 178378
+    assert red["approximate_coverage_fraction"] == 0.26
+    assert red["null_means"] == "not recorded, not zero"
+
+
+def test_terms_recheck_allows_private_research_storage_and_training_but_not_raw_redistribution():
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    rights = manifest["rights_and_provenance"]
+    assert rights["free_private_research_use_documented"] is True
+    assert rights["private_model_training_allowed"] is True
+    assert rights["local_response_storage_allowed"] is True
+    assert rights["local_response_storage_duration"] == "no_time_limit"
+    assert rights["private_retention_duration_explicitly_documented"] is True
+    assert rights["raw_response_redistribution_permitted"] is False
+    assert rights["upstream_rights_chain_independently_verified"] is False
+    assert rights["source_before_quote_runtime_proven"] is False

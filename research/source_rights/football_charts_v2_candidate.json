@@ -1,7 +1,7 @@
 {
   "schema_version": "MARKET_ANCHOR_V2_SOURCE_CANDIDATE_AUDIT_V1",
   "decision": "HOLD_INSUFFICIENT_FREE_FEATURE_COVERAGE",
-  "reviewed_at_utc": "2026-12-09T14:54:42Z",
+  "reviewed_at_utc": "2026-12-31T09:50:00Z",
   "candidate": {
     "experiment_id": "MARKET_ANCHOR_1X2_V2",
     "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
@@ -18,7 +18,7 @@
     "developer_url": "https://www.football-charts.com/developers",
     "terms_url": "https://www.football-charts.com/terms",
     "open_dataset_url": "https://www.football-charts.com/dataset",
-    "terms_last_updated": "2026-11-09",
+    "terms_last_updated": "2026-12-29",
     "free_tier": {
       "requests_per_day_after_email_confirmation": 200,
       "requests_per_day_before_email_confirmation": 100,
@@ -41,7 +41,10 @@
       "bookmaker_odds": false,
       "permitted_use": "personal analysis, research, learning and private projects",
       "attribution_required": true,
-      "raw_response_redistribution_allowed": false
+      "raw_response_redistribution_allowed": false,
+      "local_response_storage_allowed": true,
+      "local_response_storage_duration": "no_time_limit",
+      "private_model_training_allowed": true
     },
     "paid_tiers": {
       "personal": {
@@ -87,7 +90,24 @@
     "per_record_first_observed_timestamp_documented": false,
     "per_record_correction_timestamp_documented": false,
     "field_level_upstream_mapping_documented": false,
-    "private_retention_duration_explicitly_documented": false
+    "private_retention_duration_explicitly_documented": false,
+    "serie_a_match_statistics": {
+      "league_code": "italy1",
+      "coverage_start_season": "2015-2016",
+      "coverage_end_season": "2022-2023",
+      "matches_with_statistics": 3959,
+      "matches_total": 3960,
+      "current_2025_26_or_2026_27_statistics_documented": false,
+      "source": "https://www.football-charts.com/match-statistics",
+      "reviewed_at_utc": "2026-12-31T09:50:00Z"
+    },
+    "global_red_card_coverage_from_2020": {
+      "matches_with_red_card_field": 46309,
+      "matches_with_statistics": 178378,
+      "approximate_coverage_fraction": 0.26,
+      "null_means": "not recorded, not zero",
+      "source": "https://www.football-charts.com/match-statistics"
+    }
   },
   "schema_level_feature_mapping": {
     "total_original_v2_features": 19,
@@ -128,7 +148,11 @@
     "upstream_rights_chain_independently_verified": false,
     "source_before_quote_runtime_proven": false,
     "local_receipt_sha_archive_implemented": false,
-    "authorization_evidence": null
+    "authorization_evidence": null,
+    "private_model_training_allowed": true,
+    "local_response_storage_allowed": true,
+    "local_response_storage_duration": "no_time_limit",
+    "private_retention_duration_explicitly_documented": true
   },
   "evidence_boundary": {
     "documentation_only_review": true,
@@ -145,16 +169,20 @@
   "reviewed_pages": [
     {
       "url": "https://www.football-charts.com/developers",
-      "reviewed_at_utc": "2026-12-09T14:54:42Z"
+      "reviewed_at_utc": "2026-12-31T09:50:00Z"
     },
     {
       "url": "https://www.football-charts.com/terms",
-      "reviewed_at_utc": "2026-12-09T14:54:42Z",
-      "page_last_updated": "2026-11-09"
+      "reviewed_at_utc": "2026-12-31T09:50:00Z",
+      "page_last_updated": "2026-12-29"
     },
     {
       "url": "https://www.football-charts.com/dataset",
-      "reviewed_at_utc": "2026-12-09T14:54:42Z"
+      "reviewed_at_utc": "2026-12-31T09:50:00Z"
+    },
+    {
+      "url": "https://www.football-charts.com/match-statistics",
+      "reviewed_at_utc": "2026-12-31T09:50:00Z"
     }
   ]
 }
