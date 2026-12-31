@@ -2,7 +2,7 @@
 import hashlib
 from io import BytesIO
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import zipfile
 import inspect
 
@@ -12,7 +12,10 @@ import pytest
 
 from serie_a_v2_artifact_catalog import validate_artifact_catalog_page
 
-from serie_a_v2_frozen_shadow_preview import parse_utc
+from serie_a_v2_frozen_shadow_preview import (
+    fetch_saved_upcoming_serie_a_quotes,
+    parse_utc,
+)
 
 from serie_a_v2_live_diagnostic_report import _source_codes, PUBLIC_BASE
 from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
@@ -40,10 +43,12 @@ def _allow_only_synthetic_forward_access(monkeypatch):
 
 
 def quote(ts="2026-10-14T06:00:00Z"):
+    snapshot = parse_utc(ts)
     return {
         "league": "SERIE_A", "event_id": "new-fixture-original-v2",
         "home_team": "Juventus", "away_team": "Napoli",
         "snapshot_time_utc": ts,
+        "created_at": (snapshot + timedelta(seconds=1)).isoformat(),
         "commence_time_utc": "2026-10-20T18:00:00Z",
         "home_odds": 1.92, "draw_odds": 3.45, "away_odds": 4.22,
     }
@@ -295,9 +300,10 @@ def test_source_preflight_completes_parent_and_archive_proof_before_quote_reader
         assert artifact_id == 123
         return raw
 
-    def fetch_quotes(as_of_utc):
+    def fetch_quotes(as_of_utc, source_after_utc):
         order.append("quotes")
         assert as_of_utc == NOW
+        assert source_after_utc == metadata[0]["created_at"].astimezone(timezone.utc)
         return [quote()]
 
     report = capture_forward_with_source_preflight(
@@ -327,7 +333,7 @@ def test_source_parent_identity_failure_stops_before_archive_or_quote_read():
         capture_forward_with_source_preflight(
             metadata,
             as_of_utc=NOW,
-            fetch_quotes=lambda _as_of_utc: order.append("quotes") or [quote()],
+            fetch_quotes=lambda _as_of_utc, _source_after_utc: order.append("quotes") or [quote()],
             load_archive=lambda _artifact_id: order.append("archive") or b"unused",
             verify_parent_run=lambda _archive, _now: order.append("parent") or {
                 "run_id": 999,
@@ -348,7 +354,7 @@ def test_source_archive_sha_failure_stops_before_quote_read():
         capture_forward_with_source_preflight(
             metadata,
             as_of_utc=NOW,
-            fetch_quotes=lambda _as_of_utc: order.append("quotes") or [quote()],
+            fetch_quotes=lambda _as_of_utc, _source_after_utc: order.append("quotes") or [quote()],
             load_archive=lambda _artifact_id: order.append("archive") or raw + b"tampered",
             verify_parent_run=lambda archive, _now: order.append("parent") or {
                 "run_id": archive["run_id"],
@@ -373,7 +379,7 @@ def test_missing_prior_source_stops_before_quote_read():
         capture_forward_with_source_preflight(
             future_metadata,
             as_of_utc=NOW,
-            fetch_quotes=lambda _as_of_utc: calls.append("quotes") or [quote()],
+            fetch_quotes=lambda _as_of_utc, _source_after_utc: calls.append("quotes") or [quote()],
             load_archive=lambda _artifact_id: calls.append("archive") or b"",
             verify_parent_run=lambda *_args: calls.append("parent") or {},
         )
@@ -381,12 +387,18 @@ def test_missing_prior_source_stops_before_quote_read():
     assert calls == []
 
 
-def test_quote_older_than_verified_source_is_not_backfilled():
+def test_quote_older_than_verified_source_is_excluded_by_quote_reader_cutoff():
     raw, metadata = make_source_archive()
+    stale = quote("2026-10-13T14:48:53Z")
+
+    def fetch_quotes(_as_of_utc, source_after_utc):
+        # The real Supabase reader applies this strict predicate server-side.
+        return [stale] if parse_utc(stale["snapshot_time_utc"]) > source_after_utc else []
+
     report = capture_forward_with_source_preflight(
         metadata,
         as_of_utc=NOW,
-        fetch_quotes=lambda _as_of_utc: [quote("2026-10-13T14:48:53Z")],
+        fetch_quotes=fetch_quotes,
         load_archive=lambda _artifact_id: raw,
         verify_parent_run=lambda archive, _now: {
             "run_id": archive["run_id"],
@@ -395,9 +407,91 @@ def test_quote_older_than_verified_source_is_not_backfilled():
             "run_completed_at_utc": "2026-10-13T15:01:00Z",
         },
     )
-    assert report["v2_diagnostic_previews_captured"] == 0
-    assert report["rows"][0]["status"] == "NO_EARLIER_SOURCE_ARCHIVE"
-    assert report["rows"][0]["v2_preview"] is None
+    assert report["quotes_seen"] == 0
+    assert report["future_quotes_checked"] == 0
+    assert report["rows"] == []
+
+
+def test_preflight_rejects_quote_reader_that_returns_snapshot_at_or_before_source():
+    raw, metadata = make_source_archive()
+    with pytest.raises(ValueError, match="not strictly after the preflighted source archive"):
+        capture_forward_with_source_preflight(
+            metadata,
+            as_of_utc=NOW,
+            fetch_quotes=lambda _as_of_utc, _source_after_utc: [
+                quote("2026-10-13T14:48:53Z")
+            ],
+            load_archive=lambda _artifact_id: raw,
+            verify_parent_run=lambda archive, _now: {
+                "run_id": archive["run_id"],
+                "run_head_sha": archive["head_sha"],
+                "workflow_path": SOURCE_WORKFLOW_PATH,
+                "run_completed_at_utc": "2026-10-13T15:01:00Z",
+            },
+        )
+
+
+def test_prepare_forward_capture_rejects_non_strict_database_prematch_timestamp():
+    bad = quote()
+    bad["created_at"] = bad["snapshot_time_utc"]
+    with pytest.raises(ValueError, match="not strictly pre-match"):
+        prepare_forward_capture(
+            [bad], [], as_of_utc=NOW,
+            load_archive=lambda _artifact_id: b"",
+            verify_parent_run=lambda *_args: {},
+        )
+
+
+def test_saved_quote_reader_applies_source_cutoff_server_side_and_selects_created_at():
+    from types import SimpleNamespace
+
+    class Query:
+        def __init__(self):
+            self.selected = ""
+            self.filters = []
+            self.limit_value = None
+
+        def select(self, fields):
+            self.selected = fields
+            return self
+
+        def eq(self, *args):
+            self.filters.append(("eq", *args))
+            return self
+
+        def gt(self, *args):
+            self.filters.append(("gt", *args))
+            return self
+
+        def order(self, *args, **kwargs):
+            return self
+
+        def limit(self, value):
+            self.limit_value = value
+            return self
+
+        def execute(self):
+            return SimpleNamespace(data=[])
+
+    class Client:
+        def __init__(self):
+            self.query = Query()
+            self.table_name = None
+
+        def table(self, name):
+            self.table_name = name
+            return self.query
+
+    client = Client()
+    rows = fetch_saved_upcoming_serie_a_quotes(
+        client, now=NOW, source_after_utc=AFTER_CAPTURE
+    )
+    assert rows == []
+    assert client.table_name == "odds_snapshots"
+    assert "created_at" in client.query.selected.split(",")
+    assert ("gt", "snapshot_time_utc", AFTER_CAPTURE.isoformat()) in client.query.filters
+    assert ("gt", "commence_time_utc", NOW.isoformat()) in client.query.filters
+    assert client.query.limit_value == 1000
 
 
 def test_live_forward_access_requires_three_explicit_manual_clearances(monkeypatch):
@@ -448,6 +542,7 @@ def test_main_checks_access_then_discovers_and_preflights_source_before_quote_ca
     )
     assert "def fetch_quotes_after_source_preflight" in source
     assert "fetch_saved_upcoming_serie_a_quotes(" in source
+    assert "source_after_utc=source_created_at_utc" in source
     assert "from database import supabase" in source
 
 
