@@ -1,3 +1,48 @@
+## 2026-12-31 01:50 UTC — fresh Original V2 runtime, CI, and source-rights checkpoint
+
+This checkpoint supersedes earlier run summaries only where explicitly stated. Fresh main and the active documentation branch were read before recording it.
+
+### Main and current source/forward runtime
+
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; main `PROJECT_CONTINUITY.md` blob remains `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b` and its top entry is still 2026-10-18. The current continuity snapshot is on this PR branch, not main.
+- Re-read the main workflow `.github/workflows/serie-a-v2-forward-preview.yml`, the free diagnostic workflow, and current-form source-capture workflow. The existing schedules remain 08:08, 06:13 and 05:50 UTC respectively. No schedule was changed.
+- The Original Forward workflow has a separate source-only attestation step before the quote-preview step. The Python reader itself still calls `fetch_saved_upcoming_serie_a_quotes` before local `discover_archives`; PR #1304 makes the reader internally source-first. The most recent Original Forward run had zero quotes, so no real quote-level source-before-quote admission was demonstrated.
+- Main's current-form source parser still uses whole-file `pd.read_csv(BytesIO(raw))` and archives the raw current-season CSV. PR #1308 is the byte-prefix, prior-day-only correction; it remains outside main.
+
+### Actual main workflow logs re-read
+
+- [Current-Form Source Capture #52757254420](https://github.com/MaksimBlud/football-ai/actions/runs/52757254420), 2026-12-30 13:12–13:13 UTC: SUCCESS; 19 tests; feature-input gate 160; 160 current-season prior-day rows; 10 frozen old-season files; 11 files total; artifact SHA-256 `4c673756a693963e041400d1068a45a26efdd94b7ecda82bdfc8910d4854409f`; zero paid calls and Supabase writes; target outcomes not scored.
+- [Free Real-Quote Diagnostic #52766785625](https://github.com/MaksimBlud/football-ai/actions/runs/52766785625), 2026-12-30 14:09–14:10 UTC: SUCCESS; 53 tests; 3,800 historical rows; 19 frozen features; `diagnostic_scored=0`; no paid requests or Supabase writes.
+- [Original Forward-Only #52786161615](https://github.com/MaksimBlud/football-ai/actions/runs/52786161615), 2026-12-30 15:57–15:58 UTC: SUCCESS; 71 tests; real source attestation verified artifact `18247832452`, parent source run `52766785625`, 10 pre-prospective source files and 3,800 historical fixtures; source ZIP SHA-256 `9af8ab4513f04999ae7203b8f417c493367680cae2f4c1d9f819972a8e2c5a85`; `quotes_seen=0`, `future_quotes_checked=0`, `forecasts_created=0`.
+- [Current-Form Forward-Only #52787742417](https://github.com/MaksimBlud/football-ai/actions/runs/52787742417), 2026-12-30 16:06 UTC: SUCCESS; 53 tests; verified source artifact `18244211061`, SHA-256 `4c673756a693963e041400d1068a45a26efdd94b7ecda82bdfc8910d4854409f`; source parent completed 13:13:45 UTC; 160 current-season rows; 3,960 historical + current rows; `quotes_seen=0`, `v2_current_form_shadow_captured=0`, target outcomes not read/scored, evaluation gate closed.
+- The latest 200 scheduled main runs inspected contained no newer Original Forward, current-form source-capture, free diagnostic or current-form forward run after the above Dec 30 sequence. This is an observed run-list window, not a claim that workflows are disabled.
+
+### Strict pre-match Supabase aggregate
+
+Read-only query of `public.odds_snapshots` selected only timestamps and event IDs:
+
+- 3,966 total rows;
+- 3,915 strict pre-match rows under `snapshot_time_utc < created_at < commence_time_utc`;
+- 327 unique events with strict rows;
+- 0 future rows with strict pre-match quotes;
+- latest strict snapshot: 2026-10-13 14:48:53.042620 UTC.
+
+No odds prices, scores, results, settlement or target-outcome fields were selected. No Supabase write/DDL occurred.
+
+### Current PR dependency and CI reconciliation
+
+- [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains the selected root default-deny hold, direct base `main`, exact HEAD `e443383c517fcde8176b9d2bf033c47bf646aa07`, Ready for review and mergeable. Its eight exact-commit PR workflows all completed SUCCESS; dedicated push [#52384459946](https://github.com/MaksimBlud/football-ai/actions/runs/52384459946) also completed SUCCESS. The exact V2 shadow job reports 119 tests and verifies the exact source SHA plus no production `.pkl` changes. HUMAN-MERGE only.
+- [#709](https://github.com/MaksimBlud/football-ai/pull/709) is a direct-main, non-Draft offline-push-validation guard, HEAD `268f3fdc82036fca0e44dc0aef20d39423cfda2d`. Its seven PR validation workflows completed SUCCESS; the dedicated V2 shadow job reports 86 tests and the production `.pkl` diff guard passed. It changes the same `.github/workflows/serie-a-v2-current-form-source-capture.yml` file as #1119. Do not merge the two independently or assume both changes are integrated: review #1119 first, then restack/revalidate #709 on the resulting root-hold base if its offline push job is still desired.
+- [#1304](https://github.com/MaksimBlud/football-ai/pull/1304) is stacked on #1119 and has dedicated exact-head PR + Push tests successful (127 tests per run). [#1305](https://github.com/MaksimBlud/football-ai/pull/1305) and [#1306](https://github.com/MaksimBlud/football-ai/pull/1306) are its artifact-catalog and bounded-transport children.
+- [#1308](https://github.com/MaksimBlud/football-ai/pull/1308) is stacked on #1119; dedicated exact-head PR + Push tests both succeeded (135 tests per run). [#1312](https://github.com/MaksimBlud/football-ai/pull/1312) is stacked on #1308; exact-head PR [#52858291903](https://github.com/MaksimBlud/football-ai/actions/runs/52858291903) and Push [#52858282606](https://github.com/MaksimBlud/football-ai/actions/runs/52858282606) both succeeded with 142 tests each. The 163-vs-160 live identity sets are still not proven equal; the tests prove fail-closed behavior on a synthetic mismatch.
+- [#1310](https://github.com/MaksimBlud/football-ai/pull/1310) is a separate direct-main diagnostic-only StrikerAPI card-semantics audit; exact-head PR and Push runs passed 32 tests each. It does not admit HY/AY/HR/AR into the frozen 19-feature vector.
+- Existing provider audits already cover the newly rechecked free-source candidates: [#1141 SportStatsAPI](https://github.com/MaksimBlud/football-ai/pull/1141) remains Draft/HOLD with 7/7 PR + 1/1 Push checks; [#1229 BALLDONTLIE](https://github.com/MaksimBlud/football-ai/pull/1229) remains Ready for review but GitHub reports mergeable=false, with 7/7 PR checks and seven offline audit tests. Do not create duplicate audits. SportStatsAPI Free still excludes match statistics; BALLDONTLIE Free still excludes match/team match statistics. No account, key, API call, trial or data download was used.
+- [#1225](https://github.com/MaksimBlud/football-ai/pull/1225) remains the documentation branch; the previous exact HEAD `5513c9cd4062e9c8bab5aac587c85a5d3014b96d` had 7/7 exact-commit PR validations SUCCESS. This checkpoint is added only on that documentation branch.
+
+### Frozen model and safety
+
+Original candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, with the original 19-feature order and weights unchanged. `active_lambda=0` remains market; `shadow_lambda=1` remains research-only. Historical stability remains FAILED; eligible prospective forecasts remain 0/30; Brier/LogLoss comparison remains unavailable. No provider request, paid The Odds API call, protected-outcome evaluation read, inference, training/refit, production `.pkl` change, Supabase write/DDL, main update, merge, schedule change or other-agent setting change occurred in this cycle.
+
 ## 2026-12-30 23:56 UTC — exact-head CI and pre-match runtime reconciliation
 
 - Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. Main's own `PROJECT_CONTINUITY.md` is still the older 2026-10-18 snapshot; this documentation PR is the current replacement and remains HUMAN-MERGE only.
