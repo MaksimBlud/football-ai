@@ -505,7 +505,9 @@ def prepare_forward_capture(
             raise ValueError("stored quote lacks database created_at timestamp")
         created_at = parse_utc(q["created_at"])
         kickoff = parse_utc(q["commence_time_utc"])
-        if quote_time > now or not quote_time < created_at < kickoff:
+        if quote_time > now or not quote_time < kickoff:
+            raise ValueError("invalid stored quote timing")
+        if not quote_time < created_at < kickoff:
             raise ValueError("stored quote is not strictly pre-match")
         if not now < kickoff:
             continue
