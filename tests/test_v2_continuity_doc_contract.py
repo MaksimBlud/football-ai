@@ -29,6 +29,21 @@ class OriginalV2ContinuityContractTests(unittest.TestCase):
         self.assertIn("Brier/LogLoss", DOC)
         self.assertIn("HUMAN-MERGE", DOC)
 
+    def test_current_provider_contract_and_card_semantics_are_not_overstated(self):
+        self.assertIn("get_game", DOC)
+        self.assertIn("get_line_at_time", DOC)
+        self.assertIn("get_events", DOC)
+        self.assertIn("team_stats[].red_cards", DOC)
+        self.assertIn("second-yellow counting rule", DOC)
+        self.assertIn("no league rights", DOC.lower())
+        self.assertIn("latest two seasons", DOC)
+
+    def test_full_cohort_credit_plan_remains_synthetic_and_unauthorized(self):
+        self.assertIn("1,882 credits", DOC)
+        self.assertIn("498 / 498 / 498 / 388", DOC)
+        self.assertIn("not a measured live fixture-ID union", DOC)
+        self.assertIn("does not authorize provider calls", DOC)
+
     def test_main_identity_is_explicit(self):
         self.assertIn(
             "84c9f61e0750e73d052a600b201c04a912edb5ae",
