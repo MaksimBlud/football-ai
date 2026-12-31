@@ -119,7 +119,8 @@ class OpenPlayV2HistoricalAuditTests(unittest.TestCase):
     def test_no_download_provider_call_outcome_read_or_model_execution(self) -> None:
         safety = self.manifest["authorization_and_safety"]
         self.assertEqual(safety["supabase_candidate_reads"], 0)
-        self.assertEqual(safety["project_pre_match_timestamp_queries"], 3)
+        self.assertEqual(safety["project_pre_match_timestamp_queries"], 5)
+        self.assertEqual(safety["project_schema_metadata_queries"], 1)
         self.assertTrue(safety["project_pre_match_timestamp_only"])
         self.assertEqual(safety["supabase_writes"], 0)
         self.assertEqual(safety["supabase_ddl"], 0)
