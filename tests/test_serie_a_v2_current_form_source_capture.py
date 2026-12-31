@@ -433,6 +433,88 @@ def test_gate_open_archives_only_prior_day_rows_and_keeps_target_evaluation_clos
     assert report["model_refit_or_promotion"] is False
 
 
+@pytest.mark.parametrize(
+    "clock_values, expected_message",
+    [
+        (
+            [datetime(2026, 10, 18, 7, 59, tzinfo=timezone.utc)],
+            "predates feature-source gate check",
+        ),
+        (
+            [
+                datetime(2026, 10, 18, 8, 1, tzinfo=timezone.utc),
+                datetime(2026, 10, 18, 8, 0, 59, tzinfo=timezone.utc),
+            ],
+            "archive creation time predates current-season source observation",
+        ),
+    ],
+)
+def test_source_capture_rejects_non_monotonic_capture_clocks_before_current_archive_write(
+    tmp_path, clock_values, expected_message
+):
+    raw = current_csv(n=30)
+    output_dir = tmp_path / "non-monotonic-clock"
+
+    class Response:
+        status_code = 200
+        url = CURRENT_URL
+        history = []
+        headers = {"Content-Length": str(len(raw))}
+
+        def iter_content(self, chunk_size):
+            assert chunk_size == 64 * 1024
+            yield raw
+
+        def close(self):
+            return None
+
+    def fake_get(url, *, timeout, allow_redirects, stream, headers):
+        assert url == CURRENT_URL
+        assert timeout == 30
+        assert allow_redirects is False
+        assert stream is True
+        assert headers == {"Accept-Encoding": "identity"}
+        return Response()
+
+    history_calls = []
+
+    def fake_history(*, get, capture_dir):
+        history_calls.append(True)
+        audits = [
+            {
+                "season_code": code,
+                "source_url": f"https://www.football-data.co.uk/mmz4281/{code}/I1.csv",
+                "archived_source_name": f"serie_a_{code}.csv",
+                "csv_sha256": "a" * 64,
+                "source_observed_at_utc": "2026-10-18T08:00:00+00:00",
+                "completed_source_rows": 1,
+            }
+            for code in source_capture._source_codes()
+        ]
+        return pd.DataFrame([{"historical": 1}]), audits
+
+    clock_iter = iter(clock_values)
+    with pytest.raises(ValueError, match=expected_message):
+        capture_source_archive(
+            output_dir=output_dir,
+            client=FakeQuery(event_rows(30)),
+            now=datetime(2026, 10, 18, 8, tzinfo=timezone.utc),
+            get=fake_get,
+            history_fetch=fake_history,
+            clock=lambda: next(clock_iter),
+        )
+
+    assert not (output_dir / CURRENT_FILENAME).exists()
+    assert not (output_dir / MANIFEST_FILENAME).exists()
+    if len(clock_values) == 1:
+        assert history_calls == []
+        assert not output_dir.exists()
+    else:
+        assert history_calls == [True]
+        assert output_dir.is_dir()
+        assert list(output_dir.iterdir()) == []
+
+
 def test_source_capture_rejects_same_count_different_fixture_set_before_history_download_or_output_dir(tmp_path):
     raw = current_csv(n=30)
     gate_rows = event_rows(30)
