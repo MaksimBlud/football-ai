@@ -1,0 +1,152 @@
+from __future__ import annotations
+
+import json
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+AUDIT = ROOT / "research/source_audits/MARKET_ANCHOR_1X2_V2_OPENPLAY_HISTORICAL_AUDIT_20261231.md"
+MANIFEST = ROOT / "research/source_rights/openplay_historical_v2_candidate_20261231.json"
+CANDIDATE = ROOT / "research/models/market_anchor_v2_serie_a_frozen_candidate.json"
+PROTOCOL = ROOT / "experiments/market_anchor_1x2_v2_protocol.json"
+WORKFLOW = ROOT / ".github/workflows/market-anchor-v2-openplay-historical-source-audit.yml"
+
+EXPECTED_CANDIDATE_SHA256 = "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6"
+EXPECTED_FEATURES = [
+    "diff_points_5",
+    "diff_points_10",
+    "diff_points_venue5",
+    "diff_goals_for_5",
+    "diff_goals_for_10",
+    "diff_goals_against_5",
+    "diff_goals_against_10",
+    "diff_corners_for_5",
+    "diff_corners_for_10",
+    "diff_corners_against_5",
+    "diff_corners_against_10",
+    "diff_yellow_5",
+    "diff_yellow_10",
+    "diff_red_5",
+    "diff_red_10",
+    "diff_goals_for_venue5",
+    "diff_goals_against_venue5",
+    "diff_corners_for_venue5",
+    "diff_corners_against_venue5",
+]
+
+
+class OpenPlayV2HistoricalAuditTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.audit = AUDIT.read_text(encoding="utf-8")
+        cls.manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        cls.candidate = json.loads(CANDIDATE.read_text(encoding="utf-8"))
+        cls.protocol = json.loads(PROTOCOL.read_text(encoding="utf-8"))
+        cls.workflow = WORKFLOW.read_text(encoding="utf-8")
+
+    def test_publisher_license_is_recorded_but_upstream_rights_remain_hold(self) -> None:
+        source = self.manifest["source"]
+        rights = self.manifest["rights"]
+        self.assertEqual(self.manifest["decision"], "HOLD_UPSTREAM_PROVENANCE_AND_2026_27_COVERAGE_UNVERIFIED")
+        self.assertEqual(source["publisher_declared_data_license"], "CC-BY-4.0")
+        self.assertTrue(rights["publisher_declares_cc_by_4_0"])
+        self.assertFalse(rights["upstream_source_and_rights_verified"])
+        self.assertFalse(rights["license_scope_to_upstream_source_verified"])
+        self.assertTrue(rights["written_clarification_required_before_integration"])
+        self.assertFalse(self.manifest["integration_allowed"])
+        self.assertFalse(self.manifest["automated_capture_authorized"])
+
+    def test_snapshot_is_historical_and_does_not_cover_2026_27(self) -> None:
+        source = self.manifest["source"]
+        self.assertTrue(source["historical_snapshot_only"])
+        self.assertFalse(source["live_feed"])
+        self.assertEqual(source["latest_season_documented"], "2025/26")
+        self.assertFalse(source["season_2026_27_included"])
+        self.assertEqual(source["serie_a_matches_played_documented"], 4561)
+        self.assertEqual(source["serie_a_matches_with_event_data_documented"], 4549)
+        self.assertEqual(source["serie_a_event_coverage_pct_documented"], 99.74)
+
+    def test_documented_statistics_are_not_mistaken_for_exact_v2_parity(self) -> None:
+        features = self.manifest["feature_coverage"]
+        fields = set(features["team_match_stats_fields_documented"])
+        self.assertTrue(features["team_match_stats_table_documented"])
+        self.assertTrue(features["league_report_layer_documented"])
+        self.assertTrue({"goals_for", "goals_against", "corners_taken"} <= fields)
+        self.assertTrue({"yellow_cards", "second_yellows", "red_cards"} <= fields)
+        self.assertTrue(features["points_derivable_from_goals_as_candidate_mapping"])
+        self.assertFalse(features["yellow_red_exact_mapping_verified"])
+        self.assertFalse(features["card_semantics_parity_verified"])
+        self.assertFalse(features["all_19_feature_fields_exactly_mapped"])
+        self.assertFalse(features["original_19_feature_contract_satisfied"])
+        self.assertFalse(features["zero_imputation_or_feature_substitution_allowed"])
+
+    def test_release_hashes_are_advertised_but_not_locally_verified(self) -> None:
+        source = self.manifest["source"]
+        provenance = self.manifest["data_provenance"]
+        self.assertTrue(source["release_sha256_manifest_published"])
+        self.assertFalse(source["local_release_asset_downloaded"])
+        self.assertFalse(source["local_release_asset_sha256_verified"])
+        self.assertTrue(provenance["release_level_sha256_available"])
+        self.assertFalse(provenance["project_source_before_quote_proven"])
+
+    def test_repository_identity_and_first_seen_provenance_are_unresolved(self) -> None:
+        source = self.manifest["source"]
+        provenance = self.manifest["data_provenance"]
+        self.assertTrue(source["repository_identity_mismatch_requires_maintainer_confirmation"])
+        self.assertFalse(source["canonical_release_repository_verified"])
+        self.assertTrue(provenance["matches_table_has_source_url_field"])
+        self.assertTrue(provenance["matches_table_has_scraped_at_field"])
+        self.assertFalse(provenance["per_field_first_seen_timestamp_documented"])
+        self.assertFalse(provenance["immutable_per_match_source_receipt_documented"])
+        self.assertFalse(provenance["correction_history_documented"])
+
+    def test_original_candidate_and_30_event_gate_are_unchanged(self) -> None:
+        self.assertEqual(self.candidate["artifact_sha256"], EXPECTED_CANDIDATE_SHA256)
+        self.assertEqual(self.candidate["features"], EXPECTED_FEATURES)
+        self.assertEqual(len(self.candidate["weights"]), 20)
+        self.assertTrue(all(len(row) == 2 for row in self.candidate["weights"]))
+        self.assertEqual(self.candidate["active_lambda"], 0)
+        self.assertEqual(self.candidate["shadow_residual_lambda"], 1)
+        self.assertFalse(self.candidate["stability_gate_passed"])
+        self.assertFalse(self.candidate["automatic_promotion"])
+        gate = self.protocol["first_outcome_read_gate"]
+        self.assertEqual(gate["completed_primary_events"], 30)
+        self.assertFalse(gate["outcome_read_before_gate"])
+        self.assertFalse(self.protocol["decision_policy"]["automatic_promotion"])
+        self.assertFalse(self.protocol["decision_policy"]["betting_enabled"])
+        self.assertEqual(self.protocol["decision_policy"]["result"], "NO_BET")
+
+    def test_no_download_provider_call_outcome_read_or_model_execution(self) -> None:
+        safety = self.manifest["authorization_and_safety"]
+        self.assertEqual(safety["supabase_reads"], 0)
+        self.assertEqual(safety["supabase_writes"], 0)
+        self.assertEqual(safety["supabase_ddl"], 0)
+        self.assertEqual(safety["paid_provider_calls"], 0)
+        self.assertEqual(safety["free_provider_calls"], 0)
+        self.assertEqual(safety["dataset_downloads"], 0)
+        self.assertFalse(safety["protected_2026_27_target_outcomes_read"])
+        self.assertFalse(safety["model_inference_performed"])
+        self.assertFalse(safety["model_training_or_refit_performed"])
+        self.assertFalse(safety["candidate_or_protocol_changed"])
+        self.assertFalse(safety["production_pkl_changed"])
+
+    def test_audit_workflow_is_offline_only_and_has_no_schedule(self) -> None:
+        self.assertIn("documentation-only", self.audit)
+        self.assertIn("https://github.com/lmmaster/openplay", self.audit)
+        self.assertIn("https://github.com/lmmaster/openplay/blob/main/DATA_DICTIONARY.md", self.audit)
+        self.assertIn("research/v2-openplay-historical-source-audit-20261231-run11", self.workflow)
+        for forbidden in (
+            "SUPABASE_URL",
+            "SUPABASE_KEY",
+            "STRIKERAPI",
+            "requests.get",
+            "curl ",
+            "wget ",
+            "schedule:",
+            "workflow_dispatch:",
+        ):
+            self.assertNotIn(forbidden, self.workflow)
+
+
+if __name__ == "__main__":
+    unittest.main()
