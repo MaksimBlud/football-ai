@@ -235,3 +235,22 @@ The newer direct-main [PR #1241](https://github.com/MaksimBlud/football-ai/pull/
 A 30-target cohort spread across ten days needs three rolling windows (4 + 4 + 2 days), with a new schedule witness and a refreshed/revalidated source archive before each window so newly completed matches are not omitted. The current planner does not yet budget the incremental source updates or prove source freshness across all three windows. Therefore **there is no complete 30-event end-to-end credit budget yet**. Do not present 881, 683, or 623 as the total cost of the full 30-event cohort; 623 applies only to the synthetic 12-target single-window example.
 
 All figures remain synthetic planning only. No StrikerAPI key, request, download or credit spend occurred; no Supabase operation or target-outcome read occurred.
+
+
+## 2026-12-31 correction — 30-event cohort budget with fresh source per batch
+
+The earlier **881-credit / two-period** section above is not a valid budget for the complete 30-primary prospective cohort. It assumes one 115-detail source capture can be reused for all 30 quote receipts. That conflicts with the planner's 24-hour source-freshness boundary and the current cohort contract, which requires an independent source-first capture batch for each target group. The 881-credit arithmetic is retained as a historical single-source-plan scenario only; it must not be used as the 30-event cohort estimate.
+
+The current `plan_at_time_cohort_capture_budget` regression uses four independent source plans with an 8/8/8/6 target split. It includes one target-fixture discovery call per batch, each batch's source details, and 5-credit `get_line_at_time` quote receipts:
+
+| Free monthly period | Targets | Source plan | Fixture discovery | At-time quote calls | Total |
+|---|---:|---:|---:|---:|---:|
+| 1 | 8 | 456 | 2 | 40 | **498** |
+| 2 | 8 | 456 | 2 | 40 | **498** |
+| 3 | 8 | 456 | 2 | 40 | **498** |
+| 4 | 6 | 356 | 2 | 30 | **388** |
+| **Total** | **30** | **1,724** | **8** | **150** | **1,882** |
+
+The exact offline regression is `test_thirty_event_at_time_cohort_fits_four_free_periods_with_8_8_8_6_split`. It asserts 4 batches / 4 monthly periods, totals `[498, 498, 498, 388]`, 1,882 credits overall, and no provider calls, target-outcome reads or evaluation-gate opening. The estimate is still synthetic, not a measured live fixture-ID union or a guarantee of future free-plan entitlement; retries, missing records, additional discovery, witness work or quota changes can increase the requirement.
+
+This means the current code-tested plan is **four free monthly 500-credit allowances**, not two, if the 30-event cohort is executed with independent fresh source bundles. No API request, key use, estimate-only call, download or credit spend was performed. The 30 quote receipts would not themselves open the separate 30-primary-completed-event evaluation gate, and StrikerAPI quotes remain separate from the original saved/de-vigged market (`active_lambda=0`).
