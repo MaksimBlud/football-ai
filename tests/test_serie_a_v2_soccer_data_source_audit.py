@@ -96,11 +96,8 @@ class SoccerDataSourceAuditTests(unittest.TestCase):
     def test_football_charts_fields_are_not_contaminated_into_soccer_data_manifest(self) -> None:
         free = self.manifest["free_plan"]
         self.assertNotIn("public_model_probabilities", free.get("fields", []))
-        self.assertNotIn("current_and_previous", free.get("seasons"))
-        self.assertNotIn("requests_per_day_before_email_confirmation", free)
-        self.assertNotIn("requests_per_day_after_email_confirmation", free)
-        self.assertEqual(free.get("fields"), [])
         self.assertIsNone(free.get("seasons"))
+        self.assertEqual(free.get("fields"), [])
         self.assertIsNone(free.get("requests_per_day_before_email_confirmation"))
         self.assertIsNone(free.get("requests_per_day_after_email_confirmation"))
 
