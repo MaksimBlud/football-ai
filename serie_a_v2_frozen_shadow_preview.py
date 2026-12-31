@@ -246,12 +246,33 @@ def shadow_preview(
     }
 
 
-def fetch_saved_upcoming_serie_a_quotes(client: Any, *, now: datetime) -> list[dict]:
-    """Read *existing* observations only. No odds provider call or DB write."""
-    items = (
+def fetch_saved_upcoming_serie_a_quotes(
+    client: Any,
+    *,
+    now: datetime,
+    source_after_utc: datetime | None = None,
+) -> list[dict]:
+    """Read only existing strict pre-match observations after a verified source.
+
+    When source_after_utc is supplied, Supabase applies the strict snapshot-time
+    lower bound server-side before returning any odds values.
+    """
+    if (
+        not isinstance(now, datetime)
+        or now.tzinfo is None
+        or now.utcoffset() is None
+    ):
+        raise ValueError("quote reader clock must be timezone-aware")
+    query = (
         client.table("odds_snapshots")
-        .select(",".join(MARKET_KEYS))
+        .select(",".join((*MARKET_KEYS, "created_at")))
         .eq("league", "SERIE_A")
+    )
+    if source_after_utc is not None:
+        source_after = parse_utc(source_after_utc)
+        query = query.gt("snapshot_time_utc", source_after.isoformat())
+    items = (
+        query
         .gt("commence_time_utc", now.astimezone(timezone.utc).isoformat())
         .order("snapshot_time_utc", desc=True)
         .limit(1000).execute().data or []
