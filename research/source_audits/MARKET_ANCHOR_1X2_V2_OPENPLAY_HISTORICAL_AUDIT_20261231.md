@@ -21,6 +21,13 @@ Decision remains HOLD. No dataset asset was downloaded, no API or provider was c
 5. The README says release files have SHA-256 checksums. No asset was downloaded, so no local digest verification is claimed.
 6. The [openplay-py reader](https://github.com/nlbair/openplay-py/blob/main/src/openplay/_data.py) defaults to `nlbair/openplay` and tag `data-v0.1.0`, while the inspected public README is under `lmmaster/openplay`. The canonical release location must be confirmed before retrieval.
 
+
+## Data-integrity reconciliation required before use
+
+The README's all-competition coverage table reports 26,575 matches played and 26,536 with event data (39 gaps). The release file list reports 26,547 rows in `matches.parquet` and 53,094 rows in `team_match_stats.parquet` (two team rows per match-table row). This implies 28 fewer match-table rows than matches played and 11 more match-table rows than event-covered matches. That may reflect match metadata without full event coverage, but the release documentation does not reconcile these denominators. Do not assume the 11 rows have complete feature statistics; reconcile the coverage, match and team-stat rows before any feature ingestion.
+
+The data dictionary says `known_gaps.csv` includes `home_score` and `away_score` columns. That file was not downloaded or opened. No scores, results or target outcomes were inspected.
+
 ## Compatibility with the frozen 19-feature contract
 
 The original feature families are rolling 5-match, 10-match and venue-specific 5-match differences in points, goals for/against, corners for/against, yellow cards and red cards.
