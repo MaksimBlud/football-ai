@@ -1,3 +1,38 @@
+## 2026-12-31 — StrikerAPI official coverage and strict at-time contract recheck
+
+Fresh public documentation and the official Terms were checked on 2026-12-31. This is documentation-only evidence; no account, key, API call, estimate-only call, download or credit spend occurred.
+
+### Rights and free-credit conditions
+
+- Terms effective 2026-10-17, last updated 2026-12-07.
+- A new account starts with 500 free credits and no card. A monthly top-up to 500 is conditional: verified email, no active or past-due paid subscription, and current total balance below 500; it occurs within about three days after the signup anniversary. Credits do not stack or roll over.
+- Terms section 7 permits storage, derived values, research and model training, but prohibits redistribution of raw/bulk odds feeds. Section 9 says StrikerAPI is not the original producer or an official league data provider and that upstream sources may impose additional restrictions. Internal research use is therefore permitted by the provider's terms, but underlying upstream rights and exact source lineage remain unverified.
+
+### Current Serie A coverage — odds positive, feature completeness still unproven
+
+- The public Serie A data page, updated 2026-12-30, reports 9,441 matches and 493,257 match events across 26 seasons, with team box scores from 2007-08 onward. It shows 16 matches played per team in 2026-27, but does not publish per-field completeness for the current season's team box scores.
+- The public Serie A historical-odds page, updated 2026-12-31, reports 160 finished 2026-27 matches, 100% odds coverage and 2,080 rows. It explicitly says those lines are pre-match only, with no in-play prices and no corners/cards markets.
+- This is a promising 1X2 market-data coverage signal, not proof of complete current-season source statistics or compatibility with the original V2 market-input source/time convention.
+
+### Endpoint and chronology constraints
+
+- `get_line_at_time` costs 5 credits per call and is included in the free plan's latest-two-season history. Its response supplies `game.scheduled_start`, `requested_time`, and per-book `at_time.captured_at`. Strict eligibility must be derived from `captured_at < scheduled_start`; `is_pregame` alone is not sufficient. The source archive witness must precede every accepted bookmaker capture, and every accepted capture must precede kickoff.
+- The docs page declares `at_time.prices` as a string, while the current OpenAPI response schema declares it as an object. The #1288 adapter preserves either raw shape and records the payload type without interpreting prices; closing and closing-derived fields are discarded.
+- `get_game` costs 5 credits per match (up to 10 IDs per HTTP request, still billed per match); `get_events` costs 10 credits. `get_season_file` is explicitly paid-plan only, so no free bulk season-file route is available.
+- The `get_game` example contains `team_stats[].red_cards`, but the formal response-field list still omits it. `get_events[].type` is an un-enumerated string. The `get_game_revisions` page documents score/status revisions and player-specific stat changes, while OpenAPI also describes team/player `stat_changes[]`; the log began in December 2026 and is not a complete first-seen team-card history.
+
+### V2 impact — no contract relaxation
+
+- The four frozen card-derived inputs remain blocked. [PR #1310](https://github.com/MaksimBlud/football-ai/pull/1310) still reports `source_parity_status=UNVERIFIED`; no HY/AY/HR/AR values are written.
+- [PR #1288](https://github.com/MaksimBlud/football-ai/pull/1288), exact HEAD `602a623c5b8d26580363e9ba2ad4477279203c29`, has 339 offline tests across its nine exact-head test groups and 29 private-capture tests. It verifies source-before-quote, captured-at-before-kickoff, target identity, raw SHA witnesses, and both prices payload shapes; it deliberately leaves all four card inputs ineligible and does not perform a real API request or inference.
+- [PR #1294](https://github.com/MaksimBlud/football-ai/pull/1294), exact HEAD `3529d645d066575e141bd3695301b8894405c7f0`, is a direct-main, test-only frozen candidate/market contract PR. Its exact-head V2 workflow verifies the source SHA, passes 16 regression tests and the production-`.pkl` guard; all 7 PR checks are SUCCESS. It remains HUMAN-MERGE only.
+- [PR #1241](https://github.com/MaksimBlud/football-ai/pull/1241) is an offline credit planner with passing exact-head CI, but its older quote branch uses `get_odds`; do not treat it as the canonical strict at-time quote plan. The at-time path is the #1275/#1280/#1282/#1283/#1286/#1288 stack.
+- No primary outcome gate was opened: 0/30. No Brier or LogLoss is available. `active_lambda=0` remains the market; `shadow_residual_lambda=1` remains research-only.
+
+No model weights, feature order, imputer, scaler, thresholds, lambda, production artifacts, Supabase rows, schedules, cron or other-agent settings changed.
+
+---
+
 ## 2026-12-31 11:48 UTC — fresh exact-head V2, root-hold topology and pre-match-only audit
 
 This checkpoint follows a fresh read of main, this continuity PR branch, the open Original V2 PR chain, exact-head Actions runs/logs, current public OpenPlay repository metadata, and read-only Supabase pre-match timestamps. It does not open target outcomes or quote prices and does not authorize provider access.
