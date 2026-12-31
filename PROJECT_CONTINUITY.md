@@ -1,3 +1,53 @@
+## 2026-12-31 21:47 UTC — exact-head refresh and source-parser outcome-blindness correction
+
+This checkpoint was verified against current main, exact GitHub Actions run/job logs, current open PR heads and CI, official StrikerAPI endpoint documentation, and a read-only timestamp-only Supabase aggregate. No quote values, target outcomes, score fields or settlement rows were selected or inspected.
+
+### Current main and actual source capture
+
+- Current main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- Current-main `serie_a_v2_current_form_source_capture.py` blob is `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4`. It still calls `pd.read_csv(BytesIO(raw), low_memory=False)` before filtering and evaluates `frame["FTR"]` across the full frame, including rows after the capture-date cutoff. Therefore the main source parser is **not outcome-blind at byte/field level**. The `target_outcomes_read=false` flag in the later forward-only report covers the forward stage, not this source-parser behavior.
+- Scheduled on-main [Current-Form Source Capture run #52973537752](https://github.com/MaksimBlud/football-ai/actions/runs/52973537752) ran on exact main SHA at 2026-12-31 13:31:09–13:32:04 UTC and completed SUCCESS. Its downstream verified source manifest reports 3,960 historical match rows and 160 current-season feature-input rows; source artifact `18333427450`, SHA-256 `87c8ea76a4e8cbdee5f5a4a4617114c7ee53af64f0935d3bfc4a3807b60afe2b`.
+- This checkpoint did not open that archive or inspect any 2026/27 outcome values. The 160 feature-input count is not the 30-primary-event evaluation gate. Because the main parser reads the full CSV and inspects `FTR` before filtering, the workflow's claim of never opening protected future outcome fields is not established; the exact future-row contents remain deliberately uninspected.
+- [PR #1308](https://github.com/MaksimBlud/football-ai/pull/1308), exact HEAD `0db9f442267a41d12e29e4ef4dab8283c4e259aa`, replaces the full-file pandas parse with byte-prefix date parsing. Same-day/future row tails are not passed to `csv.reader`; its regression test injects a `FUTURE_OUTCOME_SENTINEL` and fails if that tail reaches the parser. Exact PR and Push runs passed; 135 tests passed.
+- [PR #1312](https://github.com/MaksimBlud/football-ai/pull/1312), exact HEAD `b36deb691ff8e85f3c91aa377a7a2af7e8a384eb`, adds strict fixture-identity metadata joins on top of #1308. Exact PR and Push runs passed; 144 tests passed. Both remain Draft children of the #1119 root-hold chain. Neither has changed main.
+
+### Actual forward-only runs
+
+- [Original Forward #52997862879](https://github.com/MaksimBlud/football-ai/actions/runs/52997862879), exact main SHA, completed SUCCESS with 71 tests. It verified source artifact `18335524034` from source run `52981000867`, 3,800 historical fixtures and 10 pre-prospective historical CSVs. Runtime summary: `forecasts_created=0`, `paid_provider_calls=0`, source SHA verification true. This is source/test evidence, not a forecast.
+- [Current-Form Forward #52999199567](https://github.com/MaksimBlud/football-ai/actions/runs/52999199567), exact main SHA, completed SUCCESS with 53 tests. It verified source artifact `18333427450` (age 10,433 seconds at verification), but reported `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, `paid_provider_calls=0`, and `production_or_supabase_writes=0`. Again, no prediction was produced.
+- The current-main Original Forward YAML still places masked `SUPABASE_URL` and `SUPABASE_KEY` at job scope. The actual #52997862879 log shows them in the job environment from checkout onward. Root hold [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-Draft and mergeable at exact HEAD `e443383c517fcde8176b9d2bf033c47bf646aa07`; all 8 exact-head PR checks and the exact-head Push run [#52384459946](https://github.com/MaksimBlud/football-ai/actions/runs/52384459946) succeeded. HUMAN-MERGE only; main is unchanged.
+
+### Strict pre-match Supabase refresh
+
+A fresh SELECT-only aggregate read only `league`, `event_id` and timestamp columns from `public.odds_snapshots`, applying `snapshot_time_utc < created_at < commence_time_utc`:
+
+- 3,966 total rows;
+- 3,915 strict pre-match snapshots;
+- 327 distinct events;
+- 0 strict future rows and 0 strict future events;
+- latest strict snapshot timestamp: 2026-10-13 14:48:53.042620 UTC.
+
+No odds, scores, target outcomes or settlement data were selected. No Supabase write or DDL occurred.
+
+### Persisted quote chronology and current PR heads
+
+- [PR #1094](https://github.com/MaksimBlud/football-ai/pull/1094) is a direct-main strict persisted-quote chronology fix, exact HEAD `bf9a7308bf85a7074246c60c0b523b9e68eec107`, base main `84c9f61e0750e73d052a600b201c04a912edb5ae`, open/non-Draft/mergeable. It enforces `snapshot_time_utc < created_at < commence_time_utc` and `created_at <= capture_clock` in the frozen reader and forward helpers. All 14 workflow runs returned for this exact commit succeeded (two batches of the seven distinct PR workflows); the V2 shadow test job passed 102 tests. This is chronology validation, not proof that a privileged database writer cannot alter `created_at`; the database column is not immutable against privileged writes.
+- [PR #1322](https://github.com/MaksimBlud/football-ai/pull/1322) exact HEAD `c835de65e5bacd1d90edea8f0ad5abc88b6c606a` and child [PR #1323](https://github.com/MaksimBlud/football-ai/pull/1323) exact HEAD `da2bfe130d5b20d77b50956930d67df78389f448` both remain Draft and stacked under #1119. #1323's exact PR and Push runs passed; 155 tests passed. It requires the verified source-artifact cutoff before the quote read and disables the standalone unattested CLI. Its quote-reader helper still needs the strict `snapshot_time_utc < created_at` persisted-row check from #1094 integrated into this chain before the combined reader can be called fully strict.
+- [PR #1324](https://github.com/MaksimBlud/football-ai/pull/1324), exact HEAD `d0ee7199b2171412695fd800e0109c9f2827b301`, remains Draft/direct-main and unmerged. Its exact-head diagnostic passed 55 tests and logged the source-fetch and artifact-upload steps as SKIPPED. It does not stop the current-main scheduled source fetch until manually merged.
+- [PR #1294](https://github.com/MaksimBlud/football-ai/pull/1294) exact HEAD `3529d645d066575e141bd3695301b8894405c7f0`: all seven exact-head PR workflows succeeded; frozen contract only.
+- [PR #1241](https://github.com/MaksimBlud/football-ai/pull/1241) exact HEAD `5167bf9f25778fbbfee7e02b9e3fa44d015cebdf`: seven PR workflows and its exact Push planner run succeeded. It is offline-only. The 581-credit figure is a synthetic single-window arithmetic plan, not a real 30-event cohort budget. The rolling 30-event example (254/302/202 credits in three different months) is also synthetic; the real cohort cost remains unknown until eligible fixture windows exist.
+- [PR #1288](https://github.com/MaksimBlud/football-ai/pull/1288) and [PR #1313](https://github.com/MaksimBlud/football-ai/pull/1313) remain Draft/stacked. #1313's SHA-pinned StrikerAPI rights gate still denies all provider requests while project-specific upstream rights, complete 19-feature/card semantics and quote-response contract remain unverified. [PR #1321](https://github.com/MaksimBlud/football-ai/pull/1321) remains an OpenPlay audit HOLD; its exact-head checks succeeded, but source rights and 2026/27 coverage are not established.
+
+### StrikerAPI documentation refresh — no API request
+
+Official documentation updated 2026-12-31 confirms that `get_game` costs 5 credits per match (up to 10 IDs per HTTP request, still billed per match), `list_games` costs 2 credits per paginated call, `get_team_stats` costs 5 credits and returns per-match averages with `last`/venue filters, and `get_events` costs 10 credits with a generic string event type. The current Serie A page lists 160 finished 2026/27 matches and 380 in 2025/26; Free history is the latest two seasons. The `get_game` example shows `team_stats[].red_cards`, but the formal response-field list does not enumerate that field; `get_events` does not publish a card-type enum. Direct-red/second-yellow parity for the frozen card inputs therefore remains unproven. No account, key, API request, estimate-only call, download or credit spend occurred.
+
+### Frozen model and evaluation gate
+
+Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 feature order, 20×2 weights, scaler and imputer are unchanged. `active_lambda=0` remains the market; `shadow_lambda=1` remains research-only. Stability gate remains FAILED. The primary prospective evaluation gate remains **0/30**; no protected target outcomes were inspected in this checkpoint, Brier/LogLoss remain unavailable, and no superiority claim is supported.
+
+No PR was merged; main, production `.pkl`, Supabase, schedules and other agents' settings were not changed.
+
 ## 2026-12-31 18:52 UTC — fresh Original Forward, strict quote ledger and Supabase security recheck
 
 This checkpoint was produced from current main, exact workflow YAML/logs, current open PR metadata, official StrikerAPI documentation, and read-only timestamp-only Supabase queries. It does not read quote prices, match scores, target outcomes or settlement rows.
