@@ -1430,3 +1430,30 @@ All remain open and unmerged. #1288, #1313 and #1320 are stacked on non-main par
 The original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; the ordered 19-feature contract, original weights, imputer, scaler and production artifacts are unchanged. `active_lambda=0`, `shadow_lambda=1`, historical stability remains FAILED, and the preregistered prospective target-outcome gate remains **0/30**. No target outcomes were read or scored, no V2 inference or training/refit occurred, and no Brier/LogLoss comparison or superiority claim is available.
 
 No provider request, API key operation, credit spend, paid The Odds API call, Supabase write/DDL, production `.pkl` change, main update, merge, cron/schedule edit, or other-agent setting change occurred.
+
+
+## 2026-12-31 13:02 UTC — Original Forward quote cutoff is now fail-closed in a child PR
+
+### Newly found gap
+
+A fresh read of #1306 showed that its source ZIP and parent run are SHA-verified before the saved-quote reader is invoked, but the saved-quote query only filtered `commence_time_utc > now`. It did not filter `snapshot_time_utc > source_artifact_created_at`. Consequently, an older saved quote could still be returned after source preflight and only be rejected later by the per-quote archive check. That was not a strict source-before-quote read boundary.
+
+### New child PR #1322
+
+[PR #1322 — require saved quote snapshots strictly after verified source](https://github.com/MaksimBlud/football-ai/pull/1322) is a Draft child of #1306, itself stacked on #1305 → #1304 → #1119. Exact HEAD: `c835de65e5bacd1d90edea8f0ad5abc88b6c606a`.
+
+- The exact SHA-verified source artifact creation time is passed to the saved-quote reader.
+- The Supabase query applies `snapshot_time_utc > source_artifact_created_at` before returning odds values.
+- The query also selects database `created_at`; the forward capture requires `snapshot_time_utc < created_at < commence_time_utc` before diagnostic calculation.
+- A callback that returns any quote at or before the preflighted source fails closed.
+- Only the single preflight-verified source archive is used; there is no fallback to a different archive after the quote query.
+- The workflow path allowlist adds only this child branch and its parent as CI triggers; no cron or schedule changed.
+
+### Exact-head evidence
+
+- [Push exact-head run #52969222431](https://github.com/MaksimBlud/football-ai/actions/runs/52969222431) — SUCCESS.
+- [PR exact-head run #52969214632](https://github.com/MaksimBlud/football-ai/actions/runs/52969214632) — SUCCESS.
+- Each run compiled the relevant modules, ran **150 tests successfully**, and passed the production `.pkl` unchanged guard. One existing ZIP duplicate-name warning is emitted by a negative test; it is not a failure.
+- An earlier attempt at HEAD `af37b9e5` exposed one regression expectation mismatch: the future-quote test expected the old `invalid stored quote timing` message after the new strict timestamp check. The code was corrected to keep future-clock rejection separate from the new database `created_at` check; the final HEAD above passes both exact-head runs.
+
+#1322 remains Draft and stacked on #1306. It is not a main-branch fix and is not independently ready to merge to main. The main helper still lacks this lower-bound filter until the entire parent chain is manually integrated. No provider request, quote read, Supabase write/DDL, model inference, target-outcome read, production artifact change, main update, or merge occurred.
