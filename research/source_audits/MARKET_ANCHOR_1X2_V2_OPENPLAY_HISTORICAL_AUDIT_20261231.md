@@ -10,7 +10,7 @@ OpenPlay is a potentially useful **historical** statistics archive. Its publishe
 
 The release is **not qualified** for V2 ingestion. The publisher does not name the upstream data provider or establish upstream rights; the inspected README repository (`lmmaster/openplay`) differs from the Python reader's default data repository (`nlbair/openplay`); the release bytes and checksums have not been downloaded or verified; exact card mapping to the original Football-Data `HY/AY/HR/AR` convention is unproven; and there is no 2026/27 feed.
 
-Decision remains HOLD. No dataset asset was downloaded, no API or provider was contacted, and no model-facing feature was calculated. No Supabase access was performed for this OpenPlay candidate; a separate project audit used three read-only timestamp/calendar-only queries and selected no odds values or outcomes.
+Decision remains HOLD. No dataset asset was downloaded, no API or provider was contacted, and no model-facing feature was calculated. No Supabase access was performed for this OpenPlay candidate; a separate project audit used five read-only pre-match timestamp/calendar queries plus one schema-metadata query and selected no odds values or outcomes.
 
 ## Public evidence reviewed
 
@@ -78,4 +78,4 @@ The lack of 2026/27 data means OpenPlay cannot independently supply the current-
 
 ## Actions not performed
 
-No dataset download, provider/API call, credential use, OpenPlay-candidate Supabase read, Supabase write/DDL, protected 2026/27 target-outcome read, model inference, training/refit, candidate/protocol change, production `.pkl` change, schedule change, main update or merge. Separate project monitoring was limited to three read-only pre-match timestamp/calendar queries.
+No dataset download, provider/API call, credential use, OpenPlay-candidate Supabase read, Supabase write/DDL, protected 2026/27 target-outcome read, model inference, training/refit, candidate/protocol change, production `.pkl` change, schedule change, main update or merge. Separate project monitoring used five read-only pre-match timestamp/calendar queries plus one schema-metadata query.
