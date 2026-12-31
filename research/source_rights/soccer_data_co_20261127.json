@@ -2,7 +2,7 @@
   "schema_version": "MARKET_ANCHOR_V2_SOURCE_RIGHTS_AUDIT_V1",
   "source_id": "soccer_data_co",
   "provider": "Soccer Data",
-  "reviewed_at_utc": "2026-12-31T10:07:00Z",
+  "reviewed_at_utc": "2026-12-31T10:48:00Z",
   "official_urls": {
     "home": "https://soccer-data.co/",
     "pricing": "https://soccer-data.co/pricing",
@@ -33,7 +33,7 @@
     "price_usd_per_month": 0,
     "requests_per_day": null,
     "all_stats_endpoints_claimed": true,
-    "current_season_only": false,
+    "current_season_only": null,
     "current_season_cache_minutes": 5,
     "pre_match_odds_available": false,
     "live_odds_available": false,
@@ -43,38 +43,40 @@
     "free_plan_exists_in_terms": true,
     "requests_per_day_documented_in_current_pricing": false,
     "previous_50_request_claim_currently_corroborated": false,
-    "all_stats_endpoints_claimed_for_all_plans": true,
+    "all_stats_endpoints_claimed_for_all_plans": false,
     "free_stats_entitlement_authenticated": false,
     "current_season_only_documented": false,
-    "requests_per_day_before_email_confirmation": 100,
-    "requests_per_day_documented_in_current_terms": true,
-    "requests_per_day_documented_in_developer_page": true,
-    "seasons": "current_and_previous",
-    "current_and_previous_seasons_documented": true,
-    "fields": [
-      "results",
-      "fixtures",
-      "tables",
-      "public_model_probabilities",
-      "season_projections"
-    ],
+    "requests_per_day_before_email_confirmation": null,
+    "requests_per_day_documented_in_current_terms": false,
+    "requests_per_day_documented_in_developer_page": false,
+    "seasons": null,
+    "current_and_previous_seasons_documented": false,
+    "fields": [],
     "per_match_team_statistics": null,
     "corner_kicks": null,
     "yellow_cards": null,
     "red_cards": null,
-    "xg": false,
+    "xg": null,
     "bookmaker_odds": false,
-    "paid_keys_add_match_statistics": true,
+    "paid_keys_add_match_statistics": null,
     "paid_keys_add_closing_odds": true,
     "potentially_derivable_frozen_v2_features": null,
     "unavailable_corner_card_frozen_v2_features": null,
     "history_scope": null,
     "history_scope_documented": false,
-    "free_stats_access_implied_by_pricing": true,
+    "free_stats_access_implied_by_pricing": false,
     "free_stats_access_authenticated": false,
-    "coverage_endpoint_available_all_plans": true,
-    "potentially_complete_frozen_v2_feature_set_if_coverage_sufficient": true,
-    "actual_frozen_v2_feature_coverage_verified": false
+    "coverage_endpoint_available_all_plans": false,
+    "potentially_complete_frozen_v2_feature_set_if_coverage_sufficient": false,
+    "actual_frozen_v2_feature_coverage_verified": false,
+    "new_account_starts_free_in_terms": true,
+    "pricing_page_lists_free_plan": false,
+    "about_faq_says_no_free_plan": true,
+    "free_plan_feature_entitlement_documented": false,
+    "requests_per_day_after_email_confirmation": null,
+    "stats_endpoints_available_on_listed_paid_plans": true,
+    "coverage_endpoint_available_on_listed_paid_plans": true,
+    "per_match_stats_free_access": null
   },
   "documented_stats_fields": {
     "goals_from_match_result": true,
@@ -132,7 +134,7 @@
   "paid_odds_calls": 0,
   "production_pkl_changed": false,
   "original_v2_contract_changed": false,
-  "reason": "Current Terms confirm a Free plan and the pricing page says every plan has the same team/player statistics endpoints; this implies Free-key access to match stats, but no actual Free response has been tested. The current public pricing/rate-limit table omits the Free daily quota and history range, so the older 50/day claim is not corroborated. Free odds access is not available. The match-stats schema documents corners/yellow/red and could potentially supply the full 19-feature vector, but exact Serie A 2026/27 field coverage, per-match missingness and frozen card semantics are unverified. Upstream provider identity and field-level rights remain undisclosed; source-observation/correction timestamps are not documented. Terms and the official research guide permit local storage and private ML analysis while the account remains open and after paid-plan cancellation, but account closure ends the licence and raw-feed redistribution is prohibited. No account, API key, request, download, feature calculation, inference or Supabase access was performed. Keep HOLD_NO_INTEGRATION until an owner-authorized minimal Free-key test proves access, quota, coverage and semantics.",
+  "reason": "The soccer-data.co Terms say a new account starts on a zero-cost Free plan, but the current pricing page lists only paid Pro/Growth/Business plans and the About FAQ explicitly says there is no free plan. The listed-plan statement that all plans include stats does not define Free entitlements. Therefore Free match-stat access, quota and history are not established. The match-stats schema documents corners/yellow/red, but no Free access or Serie A 2026/27 field coverage is authenticated. The separate soccerdataapi.com domain is a legacy service whose own site says it moved to StatPal and old API access ends for existing customers on 2027-01-01; its 75/day and seven-year claims do not apply to soccer-data.co. The previous manifest contained unrelated Football Charts quota/season/field values; these have been removed. Upstream provider identity, field-level rights and source first-seen/correction timestamps remain unresolved. No account, key, API request, download, feature calculation, inference or Supabase access occurred. Keep HOLD_NO_INTEGRATION pending written provider clarification and owner authorization.",
   "reviewed_pages": [
     {
       "url": "https://soccer-data.co/terms",
@@ -159,6 +161,34 @@
       "url": "https://soccer-data.co/blog/football-data-for-research",
       "reviewed_at_utc": "2026-12-31T09:50:00Z",
       "published_at": "2026-12-14"
+    },
+    {
+      "url": "https://soccer-data.co/about",
+      "reviewed_at_utc": "2026-12-31T10:42:00Z",
+      "finding": "FAQ says no free plan"
+    },
+    {
+      "url": "https://www.soccerdataapi.com/terms-of-service/",
+      "reviewed_at_utc": "2026-12-31T10:44:00Z",
+      "page_last_updated": "2023-09-01",
+      "finding": "separate legacy service terms"
+    },
+    {
+      "url": "https://www.soccerdataapi.com/",
+      "reviewed_at_utc": "2026-12-31T10:44:00Z",
+      "finding": "migration to StatPal; old API access until 2027-01-01"
     }
-  ]
+  ],
+  "legacy_service_separation": {
+    "domain": "soccerdataapi.com",
+    "operator_in_legacy_terms": "Sports API LLC d/b/a Soccerdata API",
+    "legacy_terms_effective_and_updated": "2023-09-01",
+    "legacy_free_requests_per_day_claim": 75,
+    "legacy_historical_data_claim": "up to 7 years",
+    "current_migration_notice": "SoccerdataAPI has moved to StatPal API",
+    "existing_customer_access_cutoff": "2027-01-01",
+    "statpal_domain": "statpal.io",
+    "relationship_to_soccer_data_co_verified": false,
+    "legacy_rights_or_quota_transfer_to_soccer_data_co": false
+  }
 }
