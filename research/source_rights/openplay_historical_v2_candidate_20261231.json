@@ -80,7 +80,6 @@
     "written_clarification_required_before_integration": true
   },
   "authorization_and_safety": {
-    "supabase_reads": 0,
     "supabase_writes": 0,
     "supabase_ddl": 0,
     "paid_provider_calls": 0,
@@ -90,7 +89,10 @@
     "model_inference_performed": false,
     "model_training_or_refit_performed": false,
     "candidate_or_protocol_changed": false,
-    "production_pkl_changed": false
+    "production_pkl_changed": false,
+    "supabase_candidate_reads": 0,
+    "project_pre_match_timestamp_queries": 3,
+    "project_pre_match_timestamp_only": true
   },
   "frozen_candidate": {
     "artifact_sha256": "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6",
