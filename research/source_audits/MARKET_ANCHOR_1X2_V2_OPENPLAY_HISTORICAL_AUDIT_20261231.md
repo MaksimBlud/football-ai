@@ -22,6 +22,11 @@ Decision remains HOLD. No dataset asset was downloaded, no API or provider was c
 6. The [openplay-py reader](https://github.com/nlbair/openplay-py/blob/main/src/openplay/_data.py) defaults to `nlbair/openplay` and tag `data-v0.1.0`, while the inspected public README is under `lmmaster/openplay`. The canonical release location must be confirmed before retrieval.
 
 
+
+## Reader/release identity check
+
+The Python reader source sets `DATA_REPO` to `nlbair/openplay` by default and requests release tag `data-v0.1.0`. A fresh GitHub repository API lookup for `nlbair/openplay` returned HTTP 404. The inspected README repository `lmmaster/openplay` exists (default branch `main`), but GitHub repository metadata reports license SPDX `NOASSERTION` while its README declares CC-BY 4.0. This metadata mismatch does not disprove the README license, but the default reader path is not resolvable and the canonical release/rights relationship needs maintainer clarification. No `OPENPLAY_REPO` override was set and no release endpoint or asset was requested.
+
 ## Data-integrity reconciliation required before use
 
 The README's all-competition coverage table reports 26,575 matches played and 26,536 with event data (39 gaps). The release file list reports 26,547 rows in `matches.parquet` and 53,094 rows in `team_match_stats.parquet` (two team rows per match-table row). This implies 28 fewer match-table rows than matches played and 11 more match-table rows than event-covered matches. That may reflect match metadata without full event coverage, but the release documentation does not reconcile these denominators. Do not assume the 11 rows have complete feature statistics; reconcile the coverage, match and team-stat rows before any feature ingestion.
