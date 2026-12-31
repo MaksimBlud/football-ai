@@ -146,6 +146,16 @@ class OpenPlayV2HistoricalAuditTests(unittest.TestCase):
         self.assertTrue(source["known_gaps_csv_contains_home_score_and_away_score_fields"])
         self.assertFalse(source["known_gaps_csv_downloaded"])
 
+
+    def test_default_reader_repository_is_unresolvable_without_override(self) -> None:
+        source = self.manifest["source"]
+        self.assertEqual(source["reader_default_repository_http_status"], 404)
+        self.assertEqual(source["inspected_readme_repository_http_status"], 200)
+        self.assertEqual(source["inspected_readme_repository_license_spdx"], "NOASSERTION")
+        self.assertFalse(source["reader_default_download_would_resolve"])
+        self.assertTrue(source["reader_override_required"])
+        self.assertEqual(source["reader_override_candidate"], "lmmaster/openplay")
+
     def test_audit_workflow_is_offline_only_and_has_no_schedule(self) -> None:
         self.assertIn("Documentation and offline contract tests", self.audit)
         self.assertIn("https://github.com/lmmaster/openplay", self.audit)
