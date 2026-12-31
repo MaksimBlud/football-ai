@@ -468,8 +468,8 @@ def capture_forward_with_source_preflight(
         "source_parent_run_completed_at_utc": parent_completed.isoformat(),
         "quote_reader_invoked_after_source_preflight": True,
         "quote_reader_as_of_utc": now.isoformat(),
-        "quote_reader_source_after_utc": source_created.isoformat(),
-        "quote_snapshot_lower_bound_enforced": True,
+        "quote_snapshot_lower_bound_utc": source_created.isoformat(),
+        "all_returned_quote_snapshots_after_source": True,
         "quotes_read": len(quotes),
         "target_outcomes_read": False,
         "no_bet": True,
@@ -501,6 +501,8 @@ def prepare_forward_capture(
         if q.get("league") != "SERIE_A":
             raise ValueError("forward capture accepts Serie A quotes only")
         quote_time = parse_utc(q["snapshot_time_utc"])
+        if "created_at" not in q:
+            raise ValueError("stored quote lacks database created_at timestamp")
         created_at = parse_utc(q["created_at"])
         kickoff = parse_utc(q["commence_time_utc"])
         if quote_time > now or not quote_time < created_at < kickoff:
