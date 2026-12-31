@@ -1,3 +1,61 @@
+## 2026-12-31 07:52 UTC — fresh main, pre-match database, exact CI and StrikerAPI documentation
+
+This checkpoint was added after re-reading the current main SHA, main continuity file, active V2 PRs, exact-head workflow runs, their job logs, the current pre-match-only Supabase aggregates, and the provider's current public docs/OpenAPI. It supersedes earlier figures only where explicitly stated.
+
+### Main and the real Original Forward / Current-Form workflows
+
+- Main is still `84c9f61e0750e73d052a600b201c04a912edb5ae`. Main `PROJECT_CONTINUITY.md` is still the older 2026-10-18 snapshot (blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`); the current replacement is this open documentation PR, not main.
+- Re-read main `.github/workflows/serie-a-v2-forward-preview.yml` and `.github/workflows/serie-a-v2-current-form-source-capture.yml`. Main still has the 08:08 UTC Original Forward and 05:50 UTC Current-Form Source Capture schedules; the free diagnostic remains 06:13 UTC. No schedule was changed.
+- Main Original Forward has a separate source-only attestation step before its quote-preview step, but `serie_a_v2_forward_capture.py` still calls `fetch_saved_upcoming_serie_a_quotes` before `discover_archives` in `main()`. The reader-level source-first correction remains in #1304.
+- Main Current-Form Source Capture still calls whole-file `pd.read_csv(BytesIO(raw), low_memory=False)` before filtering and parses the full raw CSV again for row counts. The workflow's `target_outcomes_read=false` field is self-reported, not proof that protected columns were not parsed. The 2026-12-30 artifact was not downloaded or opened and is not accepted as outcome-blind evidence. The byte-prefix correction remains in #1308.
+
+Actual main scheduled workflow logs re-read:
+
+- [Current-Form Source Capture #52757254420](https://github.com/MaksimBlud/football-ai/actions/runs/52757254420), 2026-12-30 13:12–13:13 UTC: 19 tests passed; reported 160 current-season prior-day rows, 10 old-season files and 11 total source files; candidate SHA matched the frozen V2 candidate; uploaded artifact #18244211061 with ZIP SHA-256 `4c673756a693963e041400d1068a45a26efdd94b7ecda82bdfc8910d4854409f`. It reported zero paid calls and zero Supabase writes. Because main parsed the full CSV, this is not admitted as outcome-blind proof.
+- [Free Real-Quote Diagnostic #52766785625](https://github.com/MaksimBlud/football-ai/actions/runs/52766785625), 2026-12-30 14:09–14:10 UTC: 53 tests passed; 3,800 historical rows; zero diagnostic forecasts/quotes scored; zero paid-provider requests and Supabase writes.
+- [Original Forward-Only #52786161615](https://github.com/MaksimBlud/football-ai/actions/runs/52786161615), 2026-12-30 15:57–15:58 UTC: 71 tests passed; source archive SHA verified from parent artifact #18247832452; 10 historical source files / 3,800 historical rows; `quotes_seen=0`, `future_quotes_checked=0`, `forecasts_created=0`; zero paid calls and Supabase writes. Its own uploaded diagnostic artifact was #18256010898 (ZIP SHA-256 `9af8ab4513f04999ae7203b8f417c493367680cae2f4c1d9f819972a8e2c5a85`).
+- [Current-Form Forward-Only #52787742417](https://github.com/MaksimBlud/football-ai/actions/runs/52787742417), 2026-12-30 16:06 UTC: 53 tests passed; verified source artifact #18244211061 / SHA `4c673756a693963e041400d1068a45a26efdd94b7ecda82bdfc8910d4854409f`; 160 current-season rows and 3,960 combined historical/current rows; `quotes_seen=0`, `v2_current_form_shadow_captured=0`; target outcomes not read/scored.
+- The current main commit's schedule-run list contains no later Original Forward, Current-Form Source Capture, Free Diagnostic or Current-Form Forward run after this 2026-12-30 sequence. This is the observed run-list window, not a claim that the workflows are disabled.
+
+### Strict pre-match-only Supabase aggregate
+
+A fresh read-only query of `public.odds_snapshots` selected only event IDs and timestamps; it did not select prices, scores, results or settlement:
+
+- 3,966 total snapshots;
+- 3,915 rows satisfying `snapshot_time_utc < created_at < commence_time_utc`;
+- 327 distinct events with strict pre-match rows;
+- 0 future strict pre-match rows and 0 future strict pre-match events;
+- latest strict pre-match `created_at`: 2026-10-13 14:48:53.157404 UTC.
+
+A separate calendar-only query of `public.matches` for `match_date >= CURRENT_DATE` returned no rows. No target-outcome fields were selected; no Supabase write or DDL occurred.
+
+### Current StrikerAPI docs/OpenAPI snapshot — 2026-12-31
+
+The official endpoint pages were re-read on this date; several pages reported updates within the preceding hour. No account/key was used, no provider request or estimate-only request was made, and no credits were spent.
+
+- [`get_game`](https://strikerapi.com/docs/get-game) costs 5 credits per held match and accepts up to 10 `game_ids` in one HTTP request; billing remains per match. The example response includes team-level `yellow_cards` and `red_cards`, but the rendered formal field list enumerates `yellow_cards` and omits `red_cards`. Neither field is admitted to original V2 card features until a paired historical semantic/parity audit is completed.
+- [`get_events`](https://strikerapi.com/docs/get-events) costs 10 credits per single-game call and is included within the free allowance for the latest two seasons. Its public response documents `events[].type` as a string, without an enum or second-yellow counting rule. This does not resolve the original `HY/AY/HR/AR` mapping.
+- [`get_line_at_time`](https://strikerapi.com/docs/get-line-at-time) costs 5 credits per call and returns both `at_time` and `closing`. Only the requested-time `at_time` capture may be retained; `closing` is later information and must be discarded. The rendered page represents `at_time.prices` as a string, while the current [OpenAPI 3.1 schema](https://mcp.strikerapi.com/openapi.json) declares an object of numeric-or-null values. The existing validator must continue to fail closed on unknown shapes and must not infer the frozen market from this provider response.
+- [`get_line_movement`](https://strikerapi.com/docs/get-line-movement) costs 10 credits per call and is a separate endpoint; do not apply its price to the at-time planner.
+- [Usage Rights](https://strikerapi.com/docs/usage-rights) explicitly permits private storage, deriving values, research, backtesting and training one's own models on every plan, including free, while the account remains open. It prohibits redistributing raw datasets/feeds/APIs and raw/bulk odds exports; it grants no league rights and does not publish an upstream source list per dataset.
+- [Data timing and rights](https://strikerapi.com/docs/timing-and-rights) says match details are refreshed hourly and daily, a finished match is refetched for about a day and a half, and current records are overwritten. It does not provide a complete immutable per-field first-seen history or a per-dataset upstream source list. A provider `updated_at` value alone is not a project receipt. Any future capture still needs exact raw response bytes/SHA, local receipt time, source-run/owner witness, and strict source-capture < quote-capture < scheduled kickoff chronology.
+
+### Credit-plan reconciliation — do not combine incompatible scenarios
+
+- Direct-main [PR #1241](https://github.com/MaksimBlud/football-ai/pull/1241), exact HEAD `a0eb451cb414ee613cb358b4aca019254f1b8ee5`, remains the current direct-main single-window planner. Its exact-head PR validation is 7/7 successful; the dedicated log reports 59 primary planner tests plus 16 rolling-cohort tests (75 total). Its synthetic 12-target / 96-hour example is 623 credits (581 source estimate + 2 schedule discovery + 40 quote), allocated 496 + 127. It explicitly does not establish a complete rolling 30-event budget.
+- Stacked Draft [PR #1288](https://github.com/MaksimBlud/football-ai/pull/1288) is at exact HEAD `602a623c5b8d26580363e9ba2ad4477279203c29`, based on #1286 rather than main. Its exact-head Push #52912097142 and source-bundle Push #52912097165, plus exact-head PR #52912103078, source-bundle PR #52912103044 and private-capture PR #52912103039, all completed SUCCESS. The exact-head and source-bundle logs each report 78 passed tests; the private-capture log reports 29 passed tests; frozen candidate and production `.pkl` guards pass.
+- #1288's synthetic 8/8/8/6 plan is 498 / 498 / 498 / 388 = 1,882 credits across four nominal 500-credit monthly periods. This is not a measured live fixture-ID union, a verified account balance, or a guarantee of entitlement. It is not yet integrated with direct-main #1241 and does not authorize provider calls. The earlier 881-credit arithmetic is explicitly superseded for the full 30-event cohort because it reused one source bundle across a freshness boundary. Do not present 623 or 1,882 as a measured actual cohort cost.
+
+### Open PR reconciliation and frozen invariants
+
+- [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains the direct-main root default-deny hold at exact HEAD `e443383c517fcde8176b9d2bf033c47bf646aa07`: eight exact-commit PR checks and the dedicated Push check succeeded; the Push log reports 119 tests. The branch removes job-wide Supabase secrets, pins actions, and gates live capture/attestation behind `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`. It is still open; HUMAN-MERGE only.
+- #709 changes the same Current-Form workflow file as #1119. Do not merge them independently; review #1119 first, then restack and revalidate #709 if still required.
+- #1304, #1308 and #1312 remain stacked source-first/outcome-blind/identity-clock corrections outside main. Their latest dedicated exact-head PR runs remain successful; no live source or quote admission is claimed.
+- [#1321](https://github.com/MaksimBlud/football-ai/pull/1321) is the newer OpenPlay historical-source audit, exact HEAD `f85e4944fc7a60f4735cef6437420e1783043463`: dedicated Push and PR audit checks plus six repository PR validations succeeded; its dedicated log reports 11 tests. OpenPlay remains HOLD: canonical release identity/assets, upstream rights, exact card parity and 2026/27 coverage are unverified. No dataset was downloaded. Do not create another OpenPlay audit duplicating #1321/#789.
+- PRs #657, #659 and #660 are confirmed merged; no work was duplicated.
+- Original candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19-feature order and original weights remain unchanged; `active_lambda=0` remains market and `shadow_lambda=1` remains research-only. Historical stability remains FAILED, eligible prospective primary events remain 0/30, and Brier/LogLoss remain unavailable. No provider request, paid The Odds API call, protected outcome read, inference, training/refit, production `.pkl` change, Supabase write/DDL, main update, merge, schedule change or other-agent setting change occurred.
+
+
 ## 2026-12-31 01:50 UTC — fresh Original V2 runtime, CI, and source-rights checkpoint
 
 This checkpoint supersedes earlier run summaries only where explicitly stated. Fresh main and the active documentation branch were read before recording it.
