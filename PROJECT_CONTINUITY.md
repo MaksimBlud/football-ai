@@ -1457,3 +1457,31 @@ A fresh read of #1306 showed that its source ZIP and parent run are SHA-verified
 - An earlier attempt at HEAD `af37b9e5` exposed one regression expectation mismatch: the future-quote test expected the old `invalid stored quote timing` message after the new strict timestamp check. The code was corrected to keep future-clock rejection separate from the new database `created_at` check; the final HEAD above passes both exact-head runs.
 
 #1322 remains Draft and stacked on #1306. It is not a main-branch fix and is not independently ready to merge to main. The main helper still lacks this lower-bound filter until the entire parent chain is manually integrated. No provider request, quote read, Supabase write/DDL, model inference, target-outcome read, production artifact change, main update, or merge occurred.
+
+
+## 2026-12-31 13:50 UTC — fresh main current-form source and quote-read recheck
+
+### Exact-main workflow evidence
+
+Fresh default branch remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; no main ref was changed.
+
+- [Serie A V2 Current-Form Source Capture run #52973537752](https://github.com/MaksimBlud/football-ai/actions/runs/52973537752) completed SUCCESS on that exact main SHA, event `schedule`. The job log confirms **19 tests passed**. Its machine report records 160 completed prior-day current-season rows, feature-input gate count 160, ten old-season CSVs plus one current-season source file (11 total), frozen candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, zero paid provider calls, zero Supabase writes, and no target-outcome scoring. Source artifact ID **18333427450**, ZIP SHA-256 `87c8ea76a4e8cbdee5f5a4a4617114c7ee53af64f0935d3bfc4a3807b60afe2`.
+- [Serie A V2 Current-Form Forward-Only Preview run #52973675138](https://github.com/MaksimBlud/football-ai/actions/runs/52973675138) completed SUCCESS on the same main SHA as a `workflow_run` child. Its job log confirms **53 tests passed**, verifies the exact source artifact SHA and successful parent run, and reports 160 current-season history rows, 3,960 historical match rows, 10 old-season files plus one current-season file. It read **0 saved quotes** and captured **0 current-form V2 shadows**. It read/scored no target outcomes, performed no provider calls and made no production or Supabase writes. Output artifact ID **18333930866**, ZIP SHA-256 `81004d66338d184837fbddd489577fa3606b0d23eb854a7de7cc5904820f842e`.
+- The 160-row feature-input gate is not the separate preregistered primary evaluation gate. The prospective target-outcome gate remains **0/30**; no protected outcomes were read.
+
+### Original Forward schedule check
+
+The main workflow `.github/workflows/serie-a-v2-forward-preview.yml` is active and retains its existing 08:08 UTC schedule plus the owner-manual odds-workflow completion trigger. The exact-main scheduled and `workflow_run` run lists contain no 2026-12-31 Original Forward execution. The successful current-form source/forward runs above do not substitute for an Original Forward run or establish a new original V2 prediction.
+
+### Supabase — metadata-only, pre-match scope
+
+Read-only aggregate queries selected no odds values, scores, results or settlement:
+
+- `public.odds_snapshots`: Serie A **625** rows / **63** unique events; **620** satisfy `snapshot_time_utc < created_at < commence_time_utc`. Latest strict snapshot remains **2026-10-13 14:48:53 UTC**; future-kickoff strict rows: **0**.
+- `public.league_finished_results`: Serie A season `2026-2027` metadata only, **163** unique `(match_date, home_team, away_team)` identities, 2026-08-22 through 2026-12-20. Only those identity/date fields were selected; this is not an outcome-read gate count.
+
+The Supabase schema advisory again reports RLS disabled on five public tables: `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, and `epl_ai_market_pair_ledger`. No RLS change or DDL was attempted; remediation requires separate policy design and owner approval.
+
+### Frozen V2 state
+
+Candidate SHA, original 19-feature order, weights, imputer/scaler and production artifacts remain unchanged. `active_lambda=0` remains the market; `shadow_lambda=1` remains research-only. No Brier/LogLoss comparison or V2-over-market claim is possible with zero new quotes and a closed 0/30 target-outcome gate. No main update, merge, paid request, API key operation, production artifact change, cron/schedule edit, or other-agent setting change occurred.
