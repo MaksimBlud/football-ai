@@ -35,7 +35,17 @@
     "local_release_asset_downloaded": false,
     "local_release_asset_sha256_verified": false,
     "api_requests_made": false,
-    "provider_calls_performed": false
+    "provider_calls_performed": false,
+    "all_competitions_matches_played_documented": 26575,
+    "all_competitions_matches_with_events_documented": 26536,
+    "all_competitions_matches_parquet_rows_documented": 26547,
+    "all_competitions_team_match_stats_rows_documented": 53094,
+    "all_competitions_played_minus_matches_parquet_rows": 28,
+    "all_competitions_matches_parquet_minus_event_coverage_rows": 11,
+    "all_competitions_played_minus_event_coverage_rows": 39,
+    "coverage_denominator_reconciliation_required": true,
+    "known_gaps_csv_contains_home_score_and_away_score_fields": true,
+    "known_gaps_csv_downloaded": false
   },
   "data_provenance": {
     "matches_table_has_source_url_field": true,
