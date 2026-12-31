@@ -51,7 +51,12 @@
     "inspected_readme_repository_license_spdx": "NOASSERTION",
     "reader_default_download_would_resolve": false,
     "reader_override_required": true,
-    "reader_override_candidate": "lmmaster/openplay"
+    "reader_override_candidate": "lmmaster/openplay",
+    "reader_expected_release_tag": "data-v0.1.0",
+    "inspected_readme_release_lookup_http_status": 404,
+    "inspected_readme_release_list_count": 0,
+    "reader_override_release_available": false,
+    "documented_release_assets_discoverable": false
   },
   "data_provenance": {
     "matches_table_has_source_url_field": true,
