@@ -84,5 +84,19 @@ class OriginalV2ContinuityContractTests(unittest.TestCase):
         self.assertIn("remains Draft", DOC)
 
 
+    def test_december_31_daily_public_source_fetch_is_held(self):
+        self.assertIn("2026-12-31 20:05 UTC", DOC)
+        self.assertIn("PR #1324", DOC)
+        self.assertIn("d0ee7199b2171412695fd800e0109c9f2827b301", DOC)
+        self.assertIn("13 6 * * *", DOC)
+        self.assertIn("twice per week", DOC)
+        self.assertIn("55 tests", DOC)
+        self.assertIn("source-fetch and artifact-upload steps as SKIPPED", DOC)
+        self.assertIn("PR #1323", DOC)
+        self.assertIn("ce01c02b04911574237119675bb4f0e4fc380d67", DOC)
+        self.assertIn("152 tests", DOC)
+
+
+
 if __name__ == "__main__":
     unittest.main()
