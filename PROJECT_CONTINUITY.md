@@ -1207,3 +1207,11 @@ This correction supersedes the earlier 10:00 checkpoint's wording that the Free 
 - No new source-audit PR was created; #979 was updated in place. Decision remains HOLD_NO_INTEGRATION for original V2 because the Free tier lacks 10 required features and no paid source is authorized.
 
 No main update, merge, production model change, Supabase write/DDL, paid request or protected outcome read occurred.
+
+
+## 2026-12-31 10:06 UTC — latest continuity PR head status
+
+- [PR #1225](https://github.com/MaksimBlud/football-ai/pull/1225) current HEAD is `080918f41eb6ac6c44bfe5dc10471417e3497c52`; main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+- Exact-head continuity Push [#52944937933](https://github.com/MaksimBlud/football-ai/actions/runs/52944937933) passed 5 documentation tests, verified the exact SHA and passed the production `.pkl` diff guard.
+- The full PR validation matrix on this new HEAD has 3/8 SUCCESS and 5/8 still in progress at the time of this checkpoint; no failures reported. Earlier 8/8 success was on prior HEAD `0319a4c` and is not substituted for this new SHA.
+- PR remains open, non-Draft and mergeable. HUMAN-MERGE only; no main update or merge.
