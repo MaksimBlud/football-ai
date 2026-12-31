@@ -1,3 +1,22 @@
+## 2026-12-31 21:54 UTC — public source-artifact exposure and exact preregistered gate definitions
+
+### Existing Actions artifact exposure (metadata only)
+
+- Repository API confirms `MaksimBlud/football-ai` is public.
+- The scheduled main Current-Form Source Capture run #52973537752 uploaded artifact `18333427450` (`serie-a-v2-current-form-source-capture`), 445,436 bytes, created 2026-12-31 13:32:01 UTC, not expired, scheduled expiry 2027-03-31 13:31:09 UTC. The workflow step uploads `artifacts/serie_a_v2_current_form_source_capture/`, described in YAML as source bytes plus the gate manifest.
+- GitHub's official artifact documentation says signed-in users with repository read access can download workflow artifacts; because this repository is public, this artifact is not a private source archive. See [GitHub artifact access rules](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts) and [REST artifact access](https://docs.github.com/en/rest/actions/artifacts).
+- No artifact contents were downloaded or inspected and no artifact was deleted. The existing artifact remains until expiry unless its owner removes it. [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) changes future source capture and artifact upload to default-deny and removes job-wide Supabase secrets, but it is not merged; it cannot retroactively make this artifact private.
+
+### Exact distinction between the two preregistered gates
+
+- Main `experiments/market_anchor_1x2_v2_current_form_policy.json` blob is `394a426c7ced81e27e12de61087a349bb972b612`, status `PREREGISTERED_RESEARCH_ONLY`, and pins the original candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`.
+- Its **feature-input gate** requires at least 30 completed primary Serie A events and permits their results only as lagged inputs for future quotes. The gate query is restricted to `match_date,home_team,away_team`; it does not select score or result fields.
+- Its separate **target-outcome evaluation gate** requires at least 30 completed eligible prospective forecasts. Target outcomes must remain unread before that gate; after it, review is diagnostic only and cannot fit, select, tune thresholds or promote the model.
+- Therefore the 160 current-season feature-input rows reported by source capture are not 160 eligible prospective forecasts and do not advance the 0/30 target-outcome gate. The target-outcome evaluation gate remains **0/30**.
+- This checkpoint did not inspect any protected 2026/27 target-outcome field or archive content. The separate main-parser outcome-read risk documented above remains: the byte-prefix-only #1308/#1312 implementation must reach main before outcome-blind source capture can be claimed.
+
+No artifact was downloaded/deleted, no provider API was called, and no Supabase write/DDL, PR merge, main change, production model change or schedule/agent-setting change occurred.
+
 ## 2026-12-31 21:47 UTC — exact-head refresh and source-parser outcome-blindness correction
 
 This checkpoint was verified against current main, exact GitHub Actions run/job logs, current open PR heads and CI, official StrikerAPI endpoint documentation, and a read-only timestamp-only Supabase aggregate. No quote values, target outcomes, score fields or settlement rows were selected or inspected.
