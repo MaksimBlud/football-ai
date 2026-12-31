@@ -1137,3 +1137,60 @@ The current public-schema table inspection reports RLS disabled on five tables: 
 ### Frozen invariants and safety
 
 Original candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features, 20×2 weights, original scaler/imputer, `active_lambda=0`, `shadow_lambda=1`, historical stability FAILED and the 30-primary-completed-event outcome-read gate 0/30 remain unchanged. No target outcomes, scores, settlement, odds prices, source artifact bytes or protected 2026/27 result fields were opened. No paid/free provider request, inference, training/refit, production `.pkl` change, Supabase write/DDL, main update, merge or schedule/other-agent setting change occurred.
+
+
+## 2026-12-31 10:00 UTC — source-rights corrections, exact-head CI and runtime chronology
+
+This follow-up supersedes earlier source-rights wording only where stated. No source account/key, API request, dataset download or protected result access occurred.
+
+### Soccer Data — existing PR #979 refreshed, no duplicate PR created
+
+- [PR #979](https://github.com/MaksimBlud/football-ai/pull/979) remains Draft, open, direct-main and mergeable. Updated exact HEAD: `6410cb904ba15dfbc30fa016d1bead6ea0eae2e2`.
+- Exact-head check-runs: **10/10 SUCCESS** (6 general repository PR validations plus 2 Python-version source-audit checks on Push and 2 on PR). The dedicated offline audit ran **7 tests** on Python 3.11 and **7 tests** on Python 3.12 for both Push and PR events. No provider API call, key, account or data download.
+- Official Terms last updated 2026-12-14 now permit storing data in the user's own systems and publishing derived analysis/model outputs while the account is open. After a paid plan ends, previously received data may continue to be used while the account remains open; account closure or end of Terms ends the licence. Raw-data redistribution remains prohibited.
+- The official 2026-12-14 research guide explicitly discusses machine-learning analysis and retention after subscription cancellation. This supersedes the older #979 wording that model use and post-subscription retention were not addressed. It does **not** establish upstream provider rights or retention after account closure.
+- The Terms say a Free plan exists, but current public pricing/rate-limit tables list only Pro/Growth/Business. The earlier **50 requests/day** and **current-season-only** Free-plan claims are not corroborated by the current public tables. The pricing page says all plans have the same statistics endpoints, while the exact Free quota/entitlement remains ambiguous. The 5-minute Free cache is documented.
+- Match-stats schema includes corner kicks, yellow cards and red cards; null is not zero. Coverage is competition/season-specific and the public coverage page does not authenticate exact Serie A 2026/27 field coverage. No source-observation or per-field correction timestamp is documented.
+- Decision remains `HOLD_NO_INTEGRATION`: no API request or feature calculation until Free-plan limits, exact Serie A 2026/27 field coverage and upstream rights/provenance are established and an owner-authorized minimal response test is permitted.
+
+### Football Charts — existing PR #1147 refreshed
+
+- [PR #1147](https://github.com/MaksimBlud/football-ai/pull/1147) remains Draft and open on older base `5dfffb2336a2215762268e174ef78bf6397f7ebf`; GitHub reports it non-mergeable. It is not a direct-main integration candidate.
+- Updated exact HEAD: `b7b0ffee4d6e5cbb3263b88b7e5c234526cec8d2`; dedicated offline Push [#52943649610](https://github.com/MaksimBlud/football-ai/actions/runs/52943649610) checked this exact SHA and passed **9 tests**.
+- The official Terms of Sale were updated 2026-12-29 and explicitly allow free private research, local response storage with no time limit, private-model training and combining with other data. Raw API responses/substantial extracts cannot be redistributed; upstream third-party restrictions are not guaranteed. This supersedes earlier #1147 wording that private retention and model training were not explicit.
+- The source still does not meet the V2 input requirement: the free API has no per-match team statistics or bookmaker odds; the official Serie A match-statistics coverage table currently lists 2015/16–2022/23 only (3,959/3,960 matches), not 2025/26 or 2026/27. The provider's probabilities are not the bookmaker-market anchor. Global red-card field coverage is only 46,309/178,378 matches from 2020 onward (~26%); null is not zero.
+- Decision remains HOLD; no account, key, API call or data download.
+
+### Exact main source-before-quote code review
+
+- Main Source Capture still parses the full current-season CSV before filtering; it is not certified outcome-blind. #1308 remains the candidate byte-prefix parser fix, not main.
+- #1304's branch now selects and verifies the earlier source archive before quote retrieval. In the quote loop it requires both archive creation and parent source-workflow completion to be strictly earlier than the saved quote snapshot, and the quote snapshot to be strictly before kickoff. The archive's exact bytes are checked against the GitHub artifact SHA before any diagnostic feature construction.
+- #1308's current-season reader validates the date prefix before decoding/tokenizing the rest of a same-day/future row; only prior-day rows are fully parsed into the filtered archive. #1312 adds fixture identity and clock guards and the current-form forward reader verifies the filtered source manifest before use.
+- #1304, #1308 and #1312 all remain outside main and in the dependency chain under #1119. Their exact-head PR and Push checks were re-read and are successful; this is not main runtime proof.
+
+### Fresh pre-match-only Supabase correction
+
+- The metadata-only `public.league_finished_results` query must use `season ILIKE '2026%'`: league season strings are not uniform. It returns **163 Serie A** fixture identities (2026-08-22 through 2026-12-20), plus other league rows. An earlier exact `2026/2027` filter matched only EPL and was insufficient.
+- Main Source Capture #52757254420 reported 160 prior-day current-season rows. Difference from the 163 Supabase Serie A identities is three; no raw identity reconciliation was performed and no score/result columns were selected.
+- Serie A `public.odds_snapshots`: 625 rows, 620 strict `snapshot_time_utc < created_at < commence_time_utc`, 63 distinct events, zero future strict rows. Latest strict snapshot remains 2026-10-13 14:48:53.042620 UTC.
+- No odds values, score/result fields, settlement or target outcomes were read. No Supabase write/DDL.
+
+### Documentation PR #1225 exact-head result
+
+- [PR #1225](https://github.com/MaksimBlud/football-ai/pull/1225) current exact HEAD: `f9a99fde68dd26ece6bc40b46453cb62edabf254`, open/non-Draft/mergeable.
+- Exact-head Push [#52943460488](https://github.com/MaksimBlud/football-ai/actions/runs/52943460488) passed **5 documentation tests**, verified the exact SHA and passed the production `.pkl` diff guard.
+- All **8/8** exact-head PR validations passed on the same SHA.
+- The checkpoint includes the season-key correction above, current source-rights findings and the RLS warning. This is documentation only; main remains unchanged.
+
+### Other current exact-head state
+
+- Root hold [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119): HEAD `e443383c517fcde8176b9d2bf033c47bf646aa07`; 8/8 PR checks and exact-head Push validation successful; still open, not merged. Main branch metadata still reports `protected=false`.
+- OpenPlay audit [PR #1321](https://github.com/MaksimBlud/football-ai/pull/1321): HEAD `f85e4944fc7a60f4735cef6437420e1783043463`; 11 offline tests, dedicated Push and PR checks successful, plus six repository PR validations. Open, non-Draft, mergeable.
+- Football Charts #1147 is not merged; Soccer Data #979 is Draft; no source is integrated.
+- The original frozen candidate remains SHA-256 `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, with exactly 19 ordered features, 20×2 weights, `active_lambda=0`, `shadow_residual_lambda=1`, historical stability FAILED. The separate prospective primary outcome-read gate remains 0/30; no Brier/LogLoss or superiority claim is available.
+
+### Public-table RLS observation — no remediation applied
+
+Public-schema inspection still reports RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger` and `public.epl_ai_market_pair_ledger`. No DDL or policy change was made; enabling RLS without designed policies can block legitimate access. This remains a separate project-security issue.
+
+No main update, merge, production model change, paid provider call, API request, Supabase write/DDL, target-outcome read, schedule change or other-agent setting change occurred.
