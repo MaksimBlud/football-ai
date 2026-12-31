@@ -32,7 +32,7 @@
   "free_plan": {
     "price_usd_per_month": 0,
     "requests_per_day": null,
-    "all_stats_endpoints_claimed": true,
+    "all_stats_endpoints_claimed": false,
     "current_season_only": null,
     "current_season_cache_minutes": 5,
     "pre_match_odds_available": false,
