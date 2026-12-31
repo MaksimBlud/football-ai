@@ -1485,3 +1485,16 @@ The Supabase schema advisory again reports RLS disabled on five public tables: `
 ### Frozen V2 state
 
 Candidate SHA, original 19-feature order, weights, imputer/scaler and production artifacts remain unchanged. `active_lambda=0` remains the market; `shadow_lambda=1` remains research-only. No Brier/LogLoss comparison or V2-over-market claim is possible with zero new quotes and a closed 0/30 target-outcome gate. No main update, merge, paid request, API key operation, production artifact change, cron/schedule edit, or other-agent setting change occurred.
+
+
+## 2026-12-31 13:57 UTC — OpenPlay rights and card-semantics correction
+
+A fresh primary-source read corrected one statement in the earlier OpenPlay audit:
+
+- The OpenPlay repository's [LICENSE](https://github.com/lmmaster/openplay/blob/main/LICENSE) (Git blob SHA `142fa4ff0698664de7f81c37d8587f7e34d5f8a5`) explicitly says the data is CC-BY 4.0, may be reused/adapted including commercially with attribution, and identifies the underlying match-event source as public WhoScored.com match pages showing the Opta feed (Stats Perform). It also states that OpenPlay is not affiliated with or endorsed by them and invites rights holders to request removal.
+- Therefore the upstream source is **named**, contrary to the earlier wording that it was unnamed. The remaining HOLD is about the unverified rights chain/authority to relicense the underlying third-party feed, not unknown source identity. The repository metadata still says SPDX `NOASSERTION`; the license text itself is explicit.
+- The package reader `nlbair/openplay-py` still defaults to `nlbair/openplay` and tag `data-v0.1.0`; that repository lookup is 404. The inspected `lmmaster/openplay` repository has zero discoverable releases and the expected tag lookup returns 404. No release asset was downloaded or SHA-verified.
+- The official [Football-Data notes.txt](https://football-data.co.uk/notes.txt), updated 31 December 2026, states that for European games the initial yellow in a second-yellow dismissal is included as a yellow (plus red). OpenPlay documents separate `yellow_cards`, `second_yellows`, and `red_cards`, but does not state their exact mapping to the original `HY/AY/HR/AR` convention. Candidate mappings (`yellow_cards`; `red_cards + second_yellows`) remain unverified and are not used.
+- OpenPlay's team-match schema has candidate inputs for goals, corners and cards, but the release is a static 2025/26 snapshot with no 2026/27 feed. No source was integrated and no model features were calculated from it.
+
+The correction is in [PR #1321](https://github.com/MaksimBlud/football-ai/pull/1321), current HEAD `99d703b1ca4dee00215cd8465d6a8db1f0e3f2c1`. Its dedicated offline audit has **13/13 tests PASS**; the full PR matrix is still running at this checkpoint. The PR remains open, unmerged and on main as base. This audit remains HOLD and is not an ingestion authorization.
