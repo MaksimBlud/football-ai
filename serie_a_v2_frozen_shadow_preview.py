@@ -269,7 +269,13 @@ def fetch_saved_upcoming_serie_a_quotes(
         .eq("league", "SERIE_A")
     )
     if source_after_utc is not None:
-        source_after = parse_utc(source_after_utc)
+        if (
+            not isinstance(source_after_utc, datetime)
+            or source_after_utc.tzinfo is None
+            or source_after_utc.utcoffset() is None
+        ):
+            raise ValueError("source_after_utc must be timezone-aware")
+        source_after = source_after_utc.astimezone(timezone.utc)
         query = query.gt("snapshot_time_utc", source_after.isoformat())
     items = (
         query
