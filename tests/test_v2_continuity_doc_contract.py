@@ -52,6 +52,15 @@ class OriginalV2ContinuityContractTests(unittest.TestCase):
             DOC,
         )
 
+    def test_current_serie_a_coverage_and_at_time_contract_are_pinned(self):
+        self.assertIn("160 finished 2026-27 matches", DOC)
+        self.assertIn("2,080 rows", DOC)
+        self.assertIn("get_line_at_time", DOC)
+        self.assertIn("captured_at < scheduled_start", DOC)
+        self.assertIn("get_season_file", DOC)
+        self.assertIn("paid-plan only", DOC)
+        self.assertIn("source_parity_status=UNVERIFIED", DOC)
+
 
 if __name__ == "__main__":
     unittest.main()
