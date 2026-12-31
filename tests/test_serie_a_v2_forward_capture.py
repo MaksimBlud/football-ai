@@ -474,6 +474,10 @@ def test_saved_quote_reader_applies_source_cutoff_server_side_and_selects_create
             self.filters.append(("gt", *args))
             return self
 
+        def lt(self, *args):
+            self.filters.append(("lt", *args))
+            return self
+
         def order(self, *args, **kwargs):
             return self
 
@@ -501,6 +505,8 @@ def test_saved_quote_reader_applies_source_cutoff_server_side_and_selects_create
     assert client.table_name == "odds_snapshots"
     assert "created_at" in client.query.selected.split(",")
     assert ("gt", "snapshot_time_utc", AFTER_CAPTURE.isoformat()) in client.query.filters
+    assert ("lt", "snapshot_time_utc", NOW.isoformat()) in client.query.filters
+    assert ("lt", "created_at", NOW.isoformat()) in client.query.filters
     assert ("gt", "commence_time_utc", NOW.isoformat()) in client.query.filters
     assert client.query.limit_value == 1000
 
