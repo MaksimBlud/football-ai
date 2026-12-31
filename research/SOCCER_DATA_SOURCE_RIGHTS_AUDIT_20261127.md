@@ -1,6 +1,6 @@
 # Original MARKET_ANCHOR_1X2_V2 — Soccer Data free-source rights and coverage audit
 
-**Audit date:** 2026-12-31 09:50 UTC  
+**Audit date:** 2026-12-31 10:04 UTC  
 **Decision:** **HOLD_NO_INTEGRATION**  
 **Scope:** official public product, pricing, terms and documentation pages only. No account or API key was created; no API or odds endpoint was called; no match payload or dataset was downloaded; no Supabase access, feature calculation, inference or protected-outcome read occurred.
 
@@ -29,16 +29,16 @@ The pages are mutable. This audit records URLs and the review date; it does not 
 
 | Item | Official documentation claim | V2 interpretation |
 |---|---|---|
-| Price | $0/month | No paid plan needed for this audit |
-| Free plan | Terms say a new account starts on Free; the current pricing/rate-limit tables omit Free | Free plan exists, but its current quota and detailed-stat entitlement are not fully published |
-| Request allowance | The earlier 50/day claim is not corroborated by the current public pricing/rate-limit tables | Do not budget against 50/day until confirmed |
-| Statistics | Pricing says every plan has the same stats endpoints, but Free-specific entitlement is not stated in the current table | Match-stats endpoint exposes corners/cards; Free access still needs confirmation |
-| History | Current public pages do not restate a Free-only history range | Do not assume current-season-only or historical access without a coverage response |
-| Cache | Free tier reads a 5-minute cache | Response may be stale; exact bytes must be preserved |
-| Odds | Free excludes odds and webhooks | No odds use; retain existing separately authorized market data only |
-| Match stats | One match ID per `/matches/{match_id}/stats` call | No bulk match-stats endpoint is documented |
+| Price | $0/month | Free key, no card |
+| Request allowance | 200/day after email confirmation; 100/day before confirmation | The older 50/day claim is stale |
+| Seasons | Current and previous season | Not a historical 2015+ archive |
+| Free fields | Results, fixtures, tables, public model probabilities and season projections | Result-derived goals/points only; public probabilities are not the market anchor |
+| Per-match statistics | Paid keys add match statistics and closing odds where available | Free has no corners/cards/statistics |
+| Odds | Free key has no bookmaker odds | No market-odds substitute |
+| Cache | Free key reads a 5-minute cache | Preserve exact response bytes and local receipt time |
+| Match stats | Paid `/matches/{match_id}/stats` endpoint; one match ID per call | No bulk match-stats route is documented |
 
-The match-stat endpoint documents `corner_kicks`, `yellow_cards`, `red_cards`, shots and other team statistics. It returns 409 while a match is live and may return 404 if stats were never collected or are not yet available. A null field is explicitly not a zero. The coverage API reports `team_stats` availability and covered-event counts per competition/season, but that does not prove every required field is present or semantically identical for each Serie A 2026/27 match.
+The paid match-stat endpoint documents `corner_kicks`, `yellow_cards`, `red_cards`, shots and other team statistics. It returns 409 while a match is live and may return 404 if stats were never collected or are not yet available. A null field is explicitly not a zero. The coverage API reports `team_stats` availability and covered-event counts per competition/season, but that does not prove every required field is present or semantically identical for each Serie A 2026/27 match. The Free key does not include per-match statistics. At most 9 of the frozen 19 V2 inputs are potentially derivable from Free results (points/goals); 10 corner/card inputs are unavailable, so no complete frozen V2 vector can be built from Free data.
 
 The 50-request daily allowance and per-match endpoint may require several days to collect enough historical current-season fixtures for all rolling/venue windows. Do not assume a bulk route or silently fill missing match statistics.
 
@@ -75,15 +75,15 @@ That would prove the exact bytes were in this project's possession before the qu
 
 ## Requirements before reconsideration
 
-1. Confirm the current Free-plan quota and whether the Free plan actually permits the match-stat endpoint; current public pages conflict/omit the quota.
-2. Confirm Serie A 2026/27 per-match statistics coverage for corners, yellow and red cards through the official coverage endpoint.
+1. Do not treat the Free key as a complete V2 statistics source: it has no per-match team stats, corners or cards.
+2. If a paid statistics source is ever considered, obtain explicit owner authorization first and authenticate Serie A 2026/27 per-match coverage before any request; no paid plan is authorized by this audit.
 3. Obtain written confirmation of upstream provider identity and field-level rights.
 4. Confirm the exact account-open retention boundary; do not assume retention rights after account closure.
-5. Run an owner-authorized minimal Free-plan response test only after explicit approval, proving field semantics and missingness.
+5. Only after explicit owner approval, run a minimal authorized response test proving exact field semantics and missingness.
 6. Perform a match-level coverage audit before feature calculation.
-7. Implement exact-response bytes, SHA-256, local UTC receipt time and strict source-before-quote chronology; no paid upgrade and no odds request.
+7. Implement exact-response bytes, SHA-256, local UTC receipt time and strict source-before-quote chronology; no paid odds request.
 
-Until the Free-plan request/statistics entitlement, exact Serie A 2026/27 coverage, upstream rights and source provenance are established, keep this source at **HOLD_NO_INTEGRATION**. Do not create an account, self-activate a plan, request a key, call the API, download data, calculate V2 features or run inference from this source.
+The Free key is now documented as 200 requests/day (100 before email confirmation), current plus previous season, with no per-match statistics or bookmaker odds. It cannot provide all 19 frozen inputs. Keep this source at **HOLD_NO_INTEGRATION**; any paid-statistics path requires separate owner authorization and exact Serie A 2026/27 coverage proof. Do not create an account, self-activate a plan, request a key, call the API, download data, calculate V2 features or run inference from this source.
 
 ## Actions taken
 

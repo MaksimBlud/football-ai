@@ -2,7 +2,7 @@
   "schema_version": "MARKET_ANCHOR_V2_SOURCE_RIGHTS_AUDIT_V1",
   "source_id": "soccer_data_co",
   "provider": "Soccer Data",
-  "reviewed_at_utc": "2026-12-31T09:50:00Z",
+  "reviewed_at_utc": "2026-12-31T10:04:00Z",
   "official_urls": {
     "home": "https://soccer-data.co/",
     "pricing": "https://soccer-data.co/pricing",
@@ -31,9 +31,9 @@
   },
   "free_plan": {
     "price_usd_per_month": 0,
-    "requests_per_day": null,
+    "requests_per_day": 200,
     "all_stats_endpoints_claimed": true,
-    "current_season_only": true,
+    "current_season_only": false,
     "current_season_cache_minutes": 5,
     "pre_match_odds_available": false,
     "live_odds_available": false,
@@ -43,9 +43,31 @@
     "free_plan_exists_in_terms": true,
     "requests_per_day_documented_in_current_pricing": false,
     "previous_50_request_claim_currently_corroborated": false,
-    "all_stats_endpoints_claimed_for_all_plans": true,
+    "all_stats_endpoints_claimed_for_all_plans": false,
     "free_stats_entitlement_authenticated": false,
-    "current_season_only_documented": false
+    "current_season_only_documented": false,
+    "requests_per_day_before_email_confirmation": 100,
+    "requests_per_day_documented_in_current_terms": true,
+    "requests_per_day_documented_in_developer_page": true,
+    "seasons": "current_and_previous",
+    "current_and_previous_seasons_documented": true,
+    "fields": [
+      "results",
+      "fixtures",
+      "tables",
+      "public_model_probabilities",
+      "season_projections"
+    ],
+    "per_match_team_statistics": false,
+    "corner_kicks": false,
+    "yellow_cards": false,
+    "red_cards": false,
+    "xg": false,
+    "bookmaker_odds": false,
+    "paid_keys_add_match_statistics": true,
+    "paid_keys_add_closing_odds": true,
+    "potentially_derivable_frozen_v2_features": 9,
+    "unavailable_corner_card_frozen_v2_features": 10
   },
   "documented_stats_fields": {
     "goals_from_match_result": true,
@@ -103,7 +125,7 @@
   "paid_odds_calls": 0,
   "production_pkl_changed": false,
   "original_v2_contract_changed": false,
-  "reason": "Current Terms and the official research guide clarify that users may store responses, publish derived model outputs and perform machine-learning analysis while the account remains open; previously received data may be retained after a paid plan ends while the account remains open. The old 50 requests/day and current-season-only Free-plan claims are not corroborated by current public pricing/rate-limit tables, which omit Free, while Terms still say a Free plan exists and the pricing page says all plans have stats endpoints. Exact Free entitlement/quota and Serie A 2026/27 per-match coverage are therefore unverified. Upstream provider identity and field-level rights remain undisclosed; no source-observation/correction timestamps are documented. No API key, account, API request, download, feature calculation, inference or Supabase access was performed. Keep HOLD until these items are confirmed and owner authorizes a minimal free-plan response test.",
+  "reason": "Current Free key: 200 requests/day after email confirmation (100 before), current and previous seasons, results, fixtures, tables, public model probabilities and season projections. Paid keys add per-match team statistics and closing odds. Free has no per-match stats, corners or cards; at most 9/19 frozen V2 inputs are potentially derivable from results and 10 corner/card inputs are unavailable. Free model probabilities are not the bookmaker-market anchor. Official Terms and research guide permit local storage and private machine-learning analysis while the account remains open and after paid-plan cancellation, but account closure ends the licence and raw-feed redistribution is prohibited. Upstream provider identity and field-level rights remain undisclosed; exact Serie A 2026/27 stats coverage and source first-seen/correction timestamps remain unverified. No API key, account, API request, download, feature calculation, inference or Supabase access was performed. Keep HOLD_NO_INTEGRATION.",
   "reviewed_pages": [
     {
       "url": "https://soccer-data.co/terms",
