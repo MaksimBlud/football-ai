@@ -1381,3 +1381,52 @@ No main update, merge, production model change, provider API call, paid request,
 
 The 10:59 checkpoint's remaining Research PR Validation has completed SUCCESS. On HEAD `3f0c85420de4fb8fe004441f0429c06dbe1c96bb`, all seven PR validation workflows plus exact-head Push are SUCCESS. Exact-head Push ran five continuity contract tests, verified the exact checkout SHA, and passed the production `.pkl` diff guard. PR #1225 remains open, non-Draft, mergeable and HUMAN-MERGE only; no merge or main update.
 
+
+
+## 2026-12-31 12:49 UTC — scheduled-run gap and current pre-match evidence
+
+### Fresh main and continuity state
+
+- Fresh default-branch HEAD remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; its commit timestamp is 2026-12-06 11:05:01 UTC. The main-branch `PROJECT_CONTINUITY.md` still ends with the 2026-10-10 checkpoint. The current continuity and evidence history remains in this open PR branch and its archive parts; this does not update main.
+- The four relevant main workflows are reported `active`: Current-Form Source Capture, Free Real-Quote Diagnostic, Original Forward-Only Preview, and Current-Form Forward-Only Preview.
+- Their declared UTC schedules are 05:50, 06:13, 08:08, and 08:18 respectively. Fresh Actions run-list queries for 2026-12-31 05:45–05:55, 06:08–06:20, and 08:00–08:20 UTC returned no V2 scheduled run. Therefore no new source artifact, quote receipt, Original Forward result, or Current-Form shadow result is available from today's expected windows. This records absence of a run only; it does not infer a workflow failure or a reason for the missing schedule event.
+- The latest known main V2 runtime sequence remains the 2026-12-30 runs #52757254420 (Source Capture), #52766785625 (Free Diagnostic), #52786161615 (Original Forward), and #52787742417 (Current-Form Forward). Their previously recorded zero-quote/zero-forecast results remain unchanged. No artifact from the 2026-12-30 source capture was downloaded or opened.
+
+### Fresh Supabase read-only pre-match metadata
+
+- `public.league_finished_results`, restricted to `league='SERIE_A'`, `season='2026-2027'`, and dates before the database current date, returned **163 unique fixture identities** from 2026-08-22 through 2026-12-20. The query selected only `match_date, home_team, away_team`; it did not select score, result, odds, settlement, or target-outcome fields. `source_updated_at_utc` is null for these rows; `persisted_at_utc` is populated.
+- `public.odds_snapshots`, timestamp/league/event metadata only, returned **625 Serie A snapshots**, **620 strict pre-match** snapshots across **63 events**, under `snapshot_time_utc < created_at < commence_time_utc`. The latest strict Serie A snapshot remains `2026-10-13T14:48:53.042620Z`; the latest kickoff among those rows is `2026-10-25T19:45:00Z`; future strict Serie A snapshots: **0**.
+- A calendar-only query of `public.matches` for `match_date >= CURRENT_DATE` returned zero fixture metadata rows. No odds values or outcome columns were selected. No Supabase write or DDL occurred.
+
+### Fresh StrikerAPI public documentation recheck
+
+Official pages were re-read on 2026-12-31: [Serie A coverage](https://strikerapi.com/serie-a), [get_game](https://strikerapi.com/docs/get-game), [list_games](https://strikerapi.com/docs/list-games), [get_team_stats](https://strikerapi.com/docs/get-team-stats), [get_events](https://strikerapi.com/docs/get-events), and [get_line_at_time](https://strikerapi.com/docs/get-line-at-time).
+
+- The Serie A page reports 160 matches and 14,775 match events for 2026-27; the free plan is 500 credits/month and covers the latest two seasons. This is provider-published coverage metadata, not a local authenticated response or per-fixture completeness proof.
+- Published endpoint prices remain: `list_games` 2 credits/call; `get_game` 5 credits per held match (up to 10 IDs in one HTTP request, still billed per match); `get_team_stats` 5; `get_events` 10; `get_line_at_time` 5.
+- `get_team_stats` now documents `last` and `venue` filters, but it returns per-match aggregates, its method includes league and cup stages, it has no documented `stage=league` filter, and its response does not provide the exact points history or corners-against history needed by the original rolling feature builder. It is not a replacement for the existing match-level history adapter.
+- The `get_game` example contains team-level `red_cards`, but the formal response-field list still does not document `team_stats[].red_cards`. `get_events[].type` remains an un-enumerated string and no second-yellow counting rule is published. The original Serie A `HY/AY/HR/AR` mapping therefore remains unverified.
+- The existing #1288 adapter uses match-level goals/corners for the 15 non-card features and keeps `HY/AY/HR/AR` missing; the original frozen imputer is not changed. The source bundle is not eligible as a complete observed 19-feature cohort until the four card inputs have proven parity. It is offline/private/manual-only; no provider request or credit spend occurred.
+- StrikerAPI's `get_game` response can include scores, result, and odds. Any later source parser must read only permitted historical source fields after the applicable feature-input gate and must never inspect target outcomes. The at-time quote receipt remains separate from the original project-saved/de-vigged market: `active_lambda=0` is still the market and `shadow_lambda=1` is research-only. The stale Supabase snapshot history cannot currently supply a fresh market baseline.
+
+### Exact-head PR checks re-read
+
+The following open PR heads were checked directly through their commit check-runs; all listed checks were completed successfully at the exact HEAD shown by the current PR:
+
+- #1119 `e443383c517fcde8176b9d2bf033c47bf646aa07`: 9/9 checks.
+- #1225 previous HEAD `422dab5a4543931a591bfa4b7dbc7ccfee1ed494`: 9/9 checks before this documentation update.
+- #1294 `3529d645d066575e141bd3695301b8894405c7f0`: 7/7 checks.
+- #1304 `9df223826177f6f8976f8cda03b8eb06c0c5e2f1`, #1308 `0db9f442267a41d12e29e4ef4dab8283c4e259aa`, and #1312 `b36deb691ff8e85f3c91aa377a7a2af7e8a384eb`: 2/2 checks each.
+- #1288 `602a623c5b8d26580363e9ba2ad4477279203c29`: 5/5 checks.
+- #1310 `2e940d47f70173c31e2cbbeae19dbbcf7cd98bb8`: 8/8 checks.
+- #1313 `36baead62cf0e60b7e7fca24c5f22460764a84e3`: 3/3 checks.
+- #1320 `53089c7a874fcf09840f4640e744f5c80126d9c9`: 1/1 check.
+- #1321 `f85e4944fc7a60f4735cef6437420e1783043463`: 8/8 checks.
+
+All remain open and unmerged. #1288, #1313 and #1320 are stacked on non-main parent branches; their green checks do not make them independently mergeable into main. HUMAN-MERGE remains mandatory. No PR was merged and no main ref was changed.
+
+### Frozen-model and safety state
+
+The original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; the ordered 19-feature contract, original weights, imputer, scaler and production artifacts are unchanged. `active_lambda=0`, `shadow_lambda=1`, historical stability remains FAILED, and the preregistered prospective target-outcome gate remains **0/30**. No target outcomes were read or scored, no V2 inference or training/refit occurred, and no Brier/LogLoss comparison or superiority claim is available.
+
+No provider request, API key operation, credit spend, paid The Odds API call, Supabase write/DDL, production `.pkl` change, main update, merge, cron/schedule edit, or other-agent setting change occurred.
