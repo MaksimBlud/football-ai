@@ -1781,3 +1781,27 @@ HUMAN-MERGE only. The root hold and stacked source/quote fixes remain unmerged; 
 - Prospective target-outcome gate remains 0/30. No protected target outcomes, Brier or LogLoss values were read/calculated. No provider request, credit spend, Supabase write/DDL, model refit, threshold change, production artifact change, main merge, schedule edit or other-agent setting change occurred.
 
 HUMAN-MERGE only. The new checks above are evidence for review, not permission to merge automatically or to enable any live data path.
+
+---
+
+## 2026-12-31 22:56 UTC — artifact exposure and Original Forward integration-order audit
+
+### Unexpired Actions artifacts on the public repository
+
+- Rechecked artifact metadata for the exact main runs. The repository is public, and all four listed artifacts still report expired=false with 2027-03-31 expiry:
+  - Current-Form Source Capture artifact 18333427450, 445,436 bytes, SHA-256 87c8ea76a4e8cbdee5f5a4a4617114c7ee53af64f0935d3bfc4a3807b60afe2b.
+  - Free Real-Quote Diagnostic artifact 18335524034, 425,065 bytes, SHA-256 39962564293994708eae94f4214ac69b54d32264f9de88c5d83ca28f672faf85.
+  - Original Forward artifact 18342984246, 1,459 bytes, SHA-256 ae0d511c4f504232022d12d883441fb7e88abaacad35096144ef63fa797a1d89.
+  - Current-Form Forward artifact 18343279790, 446,618 bytes, SHA-256 85c15b662e70d481aa6aa7895ec20057360bad923e5dfc64f91f3f1c66758144.
+- The current-form source/forward workflows configure source-capture directories in their artifact upload paths. Artifact contents were not downloaded or opened in this audit. GitHub documents that signed-in users with repository read access can download workflow artifacts; on this public repository, that does not provide private source storage.
+- PR #1119 only blocks future live steps/uploads after manual merge; it does not remove previously uploaded artifacts. No artifact was downloaded or deleted. Existing artifact retention/removal requires owner review.
+
+### Original Forward source-before-quote and integration ordering
+
+- Re-read main's actual main() in serie_a_v2_forward_capture.py (blob 5db02cbd1367ed25b994b152acf371421859a014): it calls fetch_saved_upcoming_serie_a_quotes before discover_archives. Main therefore still violates source-before-quote ordering.
+- PR #1304 exact HEAD 9df223826177f6f8976f8cda03b8eb06c0c5e2f1 reverses the order: discover and authenticate the source archive, verify its parent run and SHA, then invoke the quote-reader callback. Its dedicated Serie A Frozen V2 Shadow Tests run #52395445803 completed SUCCESS. It remains stacked on #1119.
+- PR #1094 independently adds created_at validation to serie_a_v2_forward_capture.py and the shared frozen preview/quote reader. PR #1304 also changes serie_a_v2_forward_capture.py but its current branch does not include #1094's created_at checks; its quote test fixture lacks created_at. The current exact-head #1304 pass therefore does not validate the combined #1094+#1304 state. After #1094 is integrated, #1304 and its descendants must be restacked/revalidated so the persisted-quote chronology guard and its test fixtures are preserved. Do not merge the current green #1304 chain on the assumption that its existing CI covers #1094.
+- The safe integration sequence remains: manual root hold #1119 first; then direct-main strict quote chronology #1094; then restack #1304 → #1305 → #1306 → #1322 → #1323 onto fresh main and rerun exact-head CI. #1308 → #1312 is the separate current-form outcome-blind parser/identity chain.
+- No PR was merged and no main file, schedule, Supabase data/schema, production artifact, model weight or contract was changed by this audit.
+
+HUMAN-MERGE only. Existing public artifacts remain present until their owner-controlled retention/removal decision; no raw artifact bytes were inspected.
