@@ -243,6 +243,7 @@ def validate_strikerapi_prequote_snapshot(
         raise PrequoteSnapshotError("team_stats must contain both expected teams")
 
     normalized_stats: dict[str, dict[str, Any]] = {}
+    provider_card_diagnostics: dict[str, dict[str, int | None]] = {}
     for role, team_id in (("home", home_team_id), ("away", away_team_id)):
         row = rows_by_id[team_id]
         values: dict[str, int | None] = {}
@@ -252,16 +253,18 @@ def validate_strikerapi_prequote_snapshot(
             values[field] = _count_or_none(row[field], f"team_stats.{field} for {role}")
             if values[field] is None:
                 raise PrequoteSnapshotError(f"team_stats.{field} is null/unverified for {role}")
-        # Card totals are deliberately not consumed until their provider
-        # semantics (especially second-yellow handling) are independently
-        # verified against the original HY/AY/HR/AR definitions. Validate a
-        # supplied numeric value, but expose None so the frozen V2 imputer—not
-        # a fabricated zero or an undocumented provider count—handles it.
+        # Preserve provider card totals only in a diagnostic-only projection.
+        # They remain excluded from model-facing team_stats until second-yellow
+        # semantics are proven equivalent to the original Serie A HY/AY/HR/AR
+        # source convention. The frozen V2 imputer still receives None.
+        card_diagnostics: dict[str, int | None] = {}
         for field in _UNVERIFIED_CARD_STATS:
-            raw_card = row.get(field)
-            if field in row and raw_card is not None:
-                _count_or_none(raw_card, f"team_stats.{field} for {role}")
+            card_diagnostics[field] = _count_or_none(
+                row.get(field),
+                f"team_stats.{field} for {role}",
+            )
             values[field] = None
+        provider_card_diagnostics[role] = card_diagnostics
         normalized_stats[role] = {"team_id": team_id, **values}
 
     home_goals = normalized_stats["home"]["goals"]
@@ -278,8 +281,23 @@ def validate_strikerapi_prequote_snapshot(
     )
     normalized_stats["home"]["points"] = home_points
     normalized_stats["away"]["points"] = away_points
+    card_diagnostics_complete = all(
+        provider_card_diagnostics[role][field] is not None
+        for role in ("home", "away")
+        for field in _UNVERIFIED_CARD_STATS
+    )
 
     return {
+        "provider_card_diagnostics": {
+            "status": (
+                "COMPLETE_NOT_MAPPED"
+                if card_diagnostics_complete
+                else "PARTIAL_OR_MISSING_NOT_MAPPED"
+            ),
+            "semantics_equivalent_to_football_data": False,
+            "feature_input_used": False,
+            "team_stats": provider_card_diagnostics,
+        },
         "source_receipt": {
             "provider": "StrikerAPI",
             "request_league": request_league_value,
