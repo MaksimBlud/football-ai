@@ -148,6 +148,79 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
             self.assertIsNone(result["team_stats"][role]["yellow_cards"])
             self.assertIsNone(result["team_stats"][role]["red_cards"])
 
+    def test_card_event_types_are_preserved_only_as_opaque_diagnostics(self):
+        payload = valid_payload()
+        payload["data"]["key_events"] = [
+            {
+                "type": "yellow-card",
+                "team_id": "382",
+                "minute": 36,
+                "added_minute": None,
+                "player": "not projected",
+                "outcome": None,
+                "text": "not projected",
+            },
+            {
+                "type": "second-yellow-card",
+                "team_id": "359",
+                "minute": 71,
+                "added_minute": 4,
+                "player": "not projected",
+                "outcome": None,
+                "text": "not projected",
+            },
+            {
+                "type": "red-card",
+                "team_id": "382",
+                "minute": 82,
+                "added_minute": None,
+                "player": "not projected",
+                "outcome": None,
+                "text": "not projected",
+            },
+            {"type": "goal", "team_id": "382", "minute": 16, "outcome": "goal"},
+        ]
+        result = self.call_validator(payload)
+        diagnostics = result["provider_card_event_diagnostics"]
+        self.assertEqual(diagnostics["status"], "OPAQUE_CARD_EVENT_TYPES_CAPTURED")
+        self.assertFalse(diagnostics["semantics_equivalent_to_football_data"])
+        self.assertFalse(diagnostics["feature_input_used"])
+        self.assertEqual(
+            diagnostics["type_counts_by_team"],
+            {
+                "home": {"yellow-card": 1, "red-card": 1},
+                "away": {"second-yellow-card": 1},
+            },
+        )
+        self.assertEqual(
+            diagnostics["events_by_team"]["away"],
+            [{"type": "second-yellow-card", "minute": 71, "added_minute": 4}],
+        )
+        self.assertNotIn("player", str(diagnostics))
+        self.assertNotIn("outcome", str(diagnostics))
+        self.assertNotIn("text", str(diagnostics))
+        self.assertFalse(result["source_receipt"]["card_fields_used"])
+        for role in ("home", "away"):
+            self.assertIsNone(result["team_stats"][role]["yellow_cards"])
+            self.assertIsNone(result["team_stats"][role]["red_cards"])
+
+    def test_missing_key_events_is_not_mistaken_for_zero_cards(self):
+        payload = valid_payload()
+        del payload["data"]["key_events"]
+        result = self.call_validator(payload)
+        diagnostics = result["provider_card_event_diagnostics"]
+        self.assertEqual(diagnostics["status"], "KEY_EVENTS_NOT_PROVIDED")
+        self.assertFalse(diagnostics["semantics_equivalent_to_football_data"])
+        self.assertFalse(diagnostics["feature_input_used"])
+
+    def test_card_event_with_unknown_team_fails_closed(self):
+        payload = valid_payload()
+        payload["data"]["key_events"] = [
+            {"type": "red-card", "team_id": "unknown", "minute": 82}
+        ]
+        with self.assertRaisesRegex(PrequoteSnapshotError, "card team_id is not one"):
+            self.call_validator(payload)
+
     def test_direct_unwrapped_response_is_supported(self):
         payload = valid_payload()["data"]
         result = self.call_validator(payload)
