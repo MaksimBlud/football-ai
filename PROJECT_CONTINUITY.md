@@ -1,3 +1,62 @@
+## 2026-12-31 18:52 UTC — fresh Original Forward, strict quote ledger and Supabase security recheck
+
+This checkpoint was produced from current main, exact workflow YAML/logs, current open PR metadata, official StrikerAPI documentation, and read-only timestamp-only Supabase queries. It does not read quote prices, match scores, target outcomes or settlement rows.
+
+### Current main and actual Original Forward run
+
+- Current main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; `PROJECT_CONTINUITY.md` on main remains the older 2026-10-18 snapshot.
+- Current main Original Forward workflow blob is `48ce3b0d8e31c4cf293b94500e9c320047311467`. Its current YAML still places `SUPABASE_URL` and `SUPABASE_KEY` at job scope.
+- Actual on-main [Original Forward run #52997862879](https://github.com/MaksimBlud/football-ai/actions/runs/52997862879), 2026-12-31 16:16:23–16:16:57 UTC, completed SUCCESS on exact main SHA. The log reports **71 tests passed**.
+- Its source attestation verified real GitHub source artifact `18335524034`, created by successful source run `52981000867`, with SHA-256 verification, 10 pre-prospective historical CSVs and 3,800 historical fixtures.
+- The forward step then reported `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `eligible_for_frozen_prospective_cohort=false`, `paid_provider_calls=0`, and `supabase_writes=0`. This is a successful source-attestation/test run, not a live forecast.
+- Output artifact `18342984246` was created at 16:16:53 UTC; ZIP SHA-256 `ae0d511c4f504232022d12d883441fb7e88abaacad35096144ef63fa797a1d89`; size 1,459 bytes.
+
+### Root-hold handoff
+
+- [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-Draft and mergeable against current main at exact HEAD `e443383c517fcde8176b9d2bf033c47bf646aa07`.
+- Its eight exact-head PR workflow checks succeeded; the separate exact-head push check [#52384459946](https://github.com/MaksimBlud/football-ai/actions/runs/52384459946) also succeeded.
+- The inspected Original Forward workflow patch removes job-wide Supabase credentials, scopes GitHub/Supabase credentials to explicitly gated steps, sets `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`, pins Actions and gates the live steps and artifact upload. Existing schedules are preserved.
+- The actual #52997862879 log confirms the current-main exposure: masked Supabase secrets appear at job setup, checkout/setup, dependency install, test, source-attestation and artifact-upload steps. #1119 is the fresh-main root-hold fix; it is still HUMAN-MERGE only and has not changed main.
+- #1304 → #1305 → #1306 → #1322 remain Draft children stacked on #1119; do not merge them ahead of their root or rebase them onto the divergent #781 line.
+
+### Strict pre-match-only Supabase refresh
+
+A read-only aggregate selected only `league`, `event_id` and timestamps from `public.odds_snapshots`, with the exact strict predicate `snapshot_time_utc < created_at < commence_time_utc`:
+
+- **3,915** strict pre-match snapshots across nine leagues;
+- **327** distinct events;
+- **0** rows and **0** events with future kickoffs;
+- latest strict quote timestamp: **2026-10-13 14:48:53.042620 UTC**;
+- latest corresponding persisted timestamp: **2026-10-13 14:48:53.157404 UTC**.
+
+No quote values, scores, results or settlement data were selected. No Supabase write or DDL occurred.
+
+### Supabase security advisory — separate from V2 data work
+
+The current Supabase security check reports **CRITICAL: RLS disabled** on five public tables: `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger` and `public.epl_ai_market_pair_ledger`. The advisor says these tables are exposed to anon/authenticated PostgREST roles. No RLS change or SQL remediation was applied because this task forbids Supabase DDL. The suggested enable-RLS statements are recorded in the run report for owner review only; policies must be designed before enabling RLS because doing so without policies can block legitimate access. Other non-public schemas were inspected for metadata; the five-table critical finding is the public-schema advisor result.
+
+### StrikerAPI official-docs refresh
+
+- Current official docs say the Free plan covers the latest **two seasons**, not unrestricted historical seasons.
+- `get_game` costs 5 credits per match; `game_ids` can batch up to 10 IDs in one request but each held match is still billed at 5 credits.
+- `get_line_at_time` costs 5 credits. A strict point-in-time quote must have non-null `captured_at` and satisfy `captured_at < scheduled_start`; `is_pregame` alone is not a sufficient strict scheduled-time test. Historical final lines with null capture time are not admissible as point-in-time observations.
+- The current usage-rights page permits storage, derived research and model training on the Free plan, but prohibits redistributing raw/bulk odds feeds. Underlying source lineage is not published per dataset and the provider states data can be late, incomplete, duplicated or corrected after collection. No account/key/API call, estimate-only call, download or credit spend occurred.
+
+### Open PRs re-read
+
+- #1225 remains a direct-main documentation PR, open and unmerged. Its previous HEAD `23969a9f10196d4ecc12f673e9a00f1efa8576a0` had eight successful PR workflow runs; this new continuity commit requires fresh exact-head CI.
+- #1288 remains Draft and stacked on #1286, exact HEAD `5f4d5e86d28133c677a8591a4a6a971fbbbaf269`; all three associated exact-head workflow runs succeeded. It remains manual-only, does not call StrikerAPI in CI, and does not establish a fully observed 19-feature vector: four card inputs remain unverified/ineligible.
+- #1321 remains open, direct-main, exact HEAD `99d703b1ca4dee00215cd8465d6a8db1f0e3f2c1`; its seven PR checks succeeded, but OpenPlay remains HOLD for release-repository/upstream-rights and 2026/27 coverage.
+- No PR was merged and main was not changed.
+
+### Frozen V2 and scientific gate
+
+Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 feature order, weights, imputer/scaler and protocol remain unchanged. `active_lambda=0` remains market; `shadow_lambda=1` remains research-only. The evaluation gate remains **0/30 eligible prospective completed events**; no Brier/LogLoss comparison is available and no superiority claim is supported.
+
+No paid The Odds API request, provider API request, target-outcome read, inference, training/refit, production `.pkl` change, Supabase write/DDL, main update, merge, cron/schedule change or other-agent setting change occurred.
+
+---
+
 ## 2026-12-31 — StrikerAPI official coverage and strict at-time contract recheck
 
 Fresh public documentation and the official Terms were checked on 2026-12-31. This is documentation-only evidence; no account, key, API call, estimate-only call, download or credit spend occurred.
