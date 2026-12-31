@@ -40,6 +40,8 @@ class OriginalV2ContinuityContractTests(unittest.TestCase):
 
     def test_full_cohort_credit_plan_remains_synthetic_and_unauthorized(self):
         self.assertIn("1,882 credits", DOC)
+        self.assertIn("758 credits", DOC)
+        self.assertIn("not directly comparable", DOC)
         self.assertIn("498 / 498 / 498 / 388", DOC)
         self.assertIn("not a measured live fixture-ID union", DOC)
         self.assertIn("does not authorize provider calls", DOC)
