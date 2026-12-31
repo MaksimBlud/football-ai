@@ -91,6 +91,70 @@ def _points(home_goals: int | None, away_goals: int | None) -> tuple[int | None,
     return 1, 1
 
 
+def _opaque_card_event_diagnostics(
+    key_events: Any,
+    *,
+    home_team_id: str,
+    away_team_id: str,
+) -> dict[str, Any]:
+    """Preserve card-like event type strings for audit only; never map them to V2."""
+    if key_events is None:
+        return {
+            "status": "KEY_EVENTS_NOT_PROVIDED",
+            "semantics_equivalent_to_football_data": False,
+            "feature_input_used": False,
+            "type_counts_by_team": {"home": {}, "away": {}},
+            "events_by_team": {"home": [], "away": []},
+        }
+    if not isinstance(key_events, list):
+        raise PrequoteSnapshotError("key_events must be a list when provided")
+
+    team_ids = {"home": home_team_id, "away": away_team_id}
+    counts: dict[str, dict[str, int]] = {"home": {}, "away": {}}
+    events: dict[str, list[dict[str, Any]]] = {"home": [], "away": []}
+    for index, raw_event in enumerate(key_events):
+        event = _mapping(raw_event, f"key_events[{index}]")
+        event_type_value = event.get("type")
+        if not isinstance(event_type_value, str) or not event_type_value.strip():
+            raise PrequoteSnapshotError(f"key_events[{index}].type must be a non-empty string")
+        event_type = event_type_value.strip().casefold()
+        if "card" not in event_type:
+            continue
+        event_team_id = _text(event.get("team_id"), f"key_events[{index}].team_id")
+        if event_team_id == team_ids["home"]:
+            role = "home"
+        elif event_team_id == team_ids["away"]:
+            role = "away"
+        else:
+            raise PrequoteSnapshotError(
+                f"key_events[{index}] card team_id is not one of the expected match teams"
+            )
+        minute = _count_or_none(event.get("minute"), f"key_events[{index}].minute")
+        added_minute = _count_or_none(
+            event.get("added_minute"),
+            f"key_events[{index}].added_minute",
+        )
+        counts[role][event_type] = counts[role].get(event_type, 0) + 1
+        events[role].append({
+            "type": event_type,
+            "minute": minute,
+            "added_minute": added_minute,
+        })
+
+    has_card_types = any(counts[role] for role in ("home", "away"))
+    return {
+        "status": (
+            "OPAQUE_CARD_EVENT_TYPES_CAPTURED"
+            if has_card_types
+            else "NO_CARD_TYPE_EVENTS_IN_KEY_EVENTS"
+        ),
+        "semantics_equivalent_to_football_data": False,
+        "feature_input_used": False,
+        "type_counts_by_team": counts,
+        "events_by_team": events,
+    }
+
+
 def validate_strikerapi_prequote_snapshot(
     raw_response: bytes,
     *,
@@ -287,7 +351,14 @@ def validate_strikerapi_prequote_snapshot(
         for field in _UNVERIFIED_CARD_STATS
     )
 
+    provider_card_event_diagnostics = _opaque_card_event_diagnostics(
+        payload.get("key_events"),
+        home_team_id=home_team_id,
+        away_team_id=away_team_id,
+    )
+
     return {
+        "provider_card_event_diagnostics": provider_card_event_diagnostics,
         "provider_card_diagnostics": {
             "status": (
                 "COMPLETE_NOT_MAPPED"
