@@ -1228,3 +1228,10 @@ This correction supersedes the 10:05 checkpoint's claim that Free definitely lac
 - Required next proof is an owner-authorized minimal Free-key response plus coverage response, with exact bytes, `X-Cache`/`X-Cache-Age`, quota headers, local UTC receipt time, SHA-256, source-before-quote chronology, and field-level checks for corners/yellow/red (including second-yellow semantics). No paid plan or odds request.
 
 No main update, merge, production model change, Supabase write/DDL or protected outcome read occurred.
+
+
+## 2026-12-31 10:10 UTC — latest exact-head CI progress
+
+- [PR #979](https://github.com/MaksimBlud/football-ai/pull/979), HEAD `3c57131bb978c7a522d4058778ba6e28e486af39`: the dedicated offline source-rights tests passed on Python 3.11 and 3.12 for both Push and PR (**7 tests per run**). Five of six general PR validations passed; the targeted research suite remains in progress. No failures reported. Draft/HOLD.
+- [PR #1225](https://github.com/MaksimBlud/football-ai/pull/1225), HEAD `827c2c79c76708700e356d401fcf6d813ef1fd55`: exact-head continuity Push passed 5 documentation tests and the production `.pkl` diff guard. The PR validation matrix is 4/8 SUCCESS and 4/8 in progress, with no failures reported. This SHA is not yet fully PR-CI certified.
+- Both branches remain separate from main. No merge or main change.
