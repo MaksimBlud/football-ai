@@ -688,6 +688,29 @@ class FullCaptureBudgetTests(unittest.TestCase):
         self.source_plan = synthetic_source_plan_for_fixture_count(7)
         self.zero_source_plan = synthetic_source_plan_for_fixture_count(0)
 
+    def test_free_plan_allowance_is_nominal_and_account_entitlement_is_unverified(self):
+        plans = [
+            self.source_plan,
+            plan_full_capture_budget(
+                self.source_plan, 7, target_fixture_discovery_calls=1
+            ),
+            plan_at_time_capture_budget(
+                self.source_plan, 7, target_fixture_discovery_calls=1
+            ),
+            plan_at_time_cohort_capture_budget(
+                [self.source_plan], target_fixture_discovery_calls_per_batch=1
+            ),
+            plan_at_time_cohort_capture_budget([]),
+        ]
+        for plan in plans:
+            with self.subTest(status=plan.get("status")):
+                self.assertEqual(
+                    plan["free_plan_allowance_basis"],
+                    "DOCUMENTED_NOMINAL_FREE_TIER_CAP",
+                )
+                self.assertFalse(plan["free_plan_account_entitlement_verified"])
+                self.assertFalse(plan["free_plan_top_up_conditions_verified"])
+
     def test_documented_line_movement_price_is_ten_credits_per_call(self):
         self.assertEqual(GET_LINE_MOVEMENT_CREDITS, 10)
  
