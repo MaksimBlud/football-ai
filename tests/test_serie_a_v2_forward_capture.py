@@ -319,6 +319,8 @@ def test_source_preflight_completes_parent_and_archive_proof_before_quote_reader
     assert report["source_preflight"]["source_artifact_sha256"] == metadata[0]["sha256"]
     assert report["source_preflight"]["quote_reader_invoked_after_source_preflight"] is True
     assert report["source_preflight"]["quote_reader_as_of_utc"] == NOW.isoformat()
+    assert report["source_preflight"]["quote_snapshot_lower_bound_utc"] == metadata[0]["created_at"].isoformat()
+    assert report["source_preflight"]["all_returned_quote_snapshots_after_source"] is True
     assert report["source_preflight"]["quotes_read"] == 1
     assert report["v2_diagnostic_previews_captured"] == 1
     assert report["eligible_for_frozen_prospective_cohort"] is False
@@ -432,6 +434,15 @@ def test_preflight_rejects_quote_reader_that_returns_snapshot_at_or_before_sourc
 
 
 def test_prepare_forward_capture_rejects_non_strict_database_prematch_timestamp():
+    missing = quote()
+    del missing["created_at"]
+    with pytest.raises(ValueError, match="lacks database created_at"):
+        prepare_forward_capture(
+            [missing], [], as_of_utc=NOW,
+            load_archive=lambda _artifact_id: b"",
+            verify_parent_run=lambda *_args: {},
+        )
+
     bad = quote()
     bad["created_at"] = bad["snapshot_time_utc"]
     with pytest.raises(ValueError, match="not strictly pre-match"):
