@@ -47,9 +47,13 @@ class OpenPlayV2HistoricalAuditTests(unittest.TestCase):
     def test_publisher_license_is_recorded_but_upstream_rights_remain_hold(self) -> None:
         source = self.manifest["source"]
         rights = self.manifest["rights"]
-        self.assertEqual(self.manifest["decision"], "HOLD_UPSTREAM_PROVENANCE_AND_2026_27_COVERAGE_UNVERIFIED")
+        self.assertEqual(self.manifest["decision"], "HOLD_UPSTREAM_RIGHTS_CHAIN_AND_2026_27_COVERAGE_UNVERIFIED")
         self.assertEqual(source["publisher_declared_data_license"], "CC-BY-4.0")
         self.assertTrue(rights["publisher_declares_cc_by_4_0"])
+        self.assertTrue(rights["upstream_source_identified"])
+        self.assertTrue(rights["maintainer_claims_cc_by_commercial_reuse"])
+        self.assertFalse(rights["rights_holder_permission_confirmed"])
+        self.assertFalse(rights["rights_chain_independently_verified"])
         self.assertFalse(rights["upstream_source_and_rights_verified"])
         self.assertFalse(rights["license_scope_to_upstream_source_verified"])
         self.assertTrue(rights["written_clarification_required_before_integration"])
@@ -74,6 +78,8 @@ class OpenPlayV2HistoricalAuditTests(unittest.TestCase):
         self.assertTrue({"goals_for", "goals_against", "corners_taken"} <= fields)
         self.assertTrue({"yellow_cards", "second_yellows", "red_cards"} <= fields)
         self.assertTrue(features["points_derivable_from_goals_as_candidate_mapping"])
+        self.assertEqual(features["yellow_cards_candidate_mapping"], "yellow_cards")
+        self.assertEqual(features["red_cards_candidate_mapping"], "red_cards + second_yellows")
         self.assertFalse(features["yellow_red_exact_mapping_verified"])
         self.assertFalse(features["card_semantics_parity_verified"])
         self.assertFalse(features["all_19_feature_fields_exactly_mapped"])
@@ -99,6 +105,31 @@ class OpenPlayV2HistoricalAuditTests(unittest.TestCase):
         self.assertFalse(provenance["per_field_first_seen_timestamp_documented"])
         self.assertFalse(provenance["immutable_per_match_source_receipt_documented"])
         self.assertFalse(provenance["correction_history_documented"])
+
+
+    def test_license_identifies_whoscored_opta_but_does_not_prove_rights_holder_permission(self) -> None:
+        source = self.manifest["source"]
+        rights = self.manifest["rights"]
+        self.assertEqual(source["upstream_source_name"], "WhoScored.com public match pages")
+        self.assertEqual(source["upstream_feed_name"], "Opta feed (Stats Perform)")
+        self.assertTrue(source["publisher_disclaims_affiliation_or_endorsement"])
+        self.assertEqual(source["license_file_url"], "https://github.com/lmmaster/openplay/blob/main/LICENSE")
+        self.assertEqual(source["license_file_git_blob_sha"], "142fa4ff0698664de7f81c37d8587f7e34d5f8a5")
+        self.assertEqual(source["license_file_declared_data_license"], "CC-BY-4.0")
+        self.assertTrue(source["publisher_claims_commercial_reuse_with_attribution"])
+        self.assertTrue(rights["upstream_source_identified"])
+        self.assertFalse(rights["rights_holder_permission_confirmed"])
+        self.assertFalse(rights["rights_chain_independently_verified"])
+        self.assertFalse(rights["license_scope_to_upstream_source_verified"])
+
+    def test_official_football_data_second_yellow_note_does_not_complete_openplay_parity(self) -> None:
+        provenance = self.manifest["data_provenance"]
+        features = self.manifest["feature_coverage"]
+        self.assertEqual(provenance["football_data_notes_url"], "https://football-data.co.uk/notes.txt")
+        self.assertTrue(provenance["football_data_european_initial_yellow_included_in_hy"])
+        self.assertFalse(provenance["openplay_card_mapping_to_hy_hr_verified"])
+        self.assertFalse(features["yellow_red_exact_mapping_verified"])
+        self.assertFalse(features["card_semantics_parity_verified"])
 
     def test_original_candidate_and_30_event_gate_are_unchanged(self) -> None:
         self.assertEqual(self.candidate["artifact_sha256"], EXPECTED_CANDIDATE_SHA256)
@@ -169,6 +200,8 @@ class OpenPlayV2HistoricalAuditTests(unittest.TestCase):
     def test_audit_workflow_is_offline_only_and_has_no_schedule(self) -> None:
         self.assertIn("Documentation and offline contract tests", self.audit)
         self.assertIn("https://github.com/lmmaster/openplay", self.audit)
+        self.assertIn("WhoScored.com", self.audit)
+        self.assertIn("Opta feed (Stats Perform)", self.audit)
         self.assertIn("https://github.com/lmmaster/openplay/blob/main/DATA_DICTIONARY.md", self.audit)
         self.assertIn("research/v2-openplay-historical-source-audit-20261231-run11", self.workflow)
         for forbidden in (

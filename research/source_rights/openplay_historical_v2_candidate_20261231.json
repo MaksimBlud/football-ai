@@ -3,7 +3,7 @@
   "experiment_id": "MARKET_ANCHOR_1X2_V2",
   "candidate_id": "OPENPLAY_HISTORICAL_EVENT_DATA_V0_1_0",
   "reviewed_at_utc": "2026-12-31T06:48:00Z",
-  "decision": "HOLD_UPSTREAM_PROVENANCE_AND_2026_27_COVERAGE_UNVERIFIED",
+  "decision": "HOLD_UPSTREAM_RIGHTS_CHAIN_AND_2026_27_COVERAGE_UNVERIFIED",
   "integration_allowed": false,
   "automated_capture_authorized": false,
   "frozen_inference_authorized": false,
@@ -17,7 +17,7 @@
     "release_tag": "data-v0.1.0",
     "publisher_declared_data_license": "CC-BY-4.0",
     "publisher_credit_required": "openplay (Noah Bair)",
-    "upstream_source_named_by_publisher": false,
+    "upstream_source_named_by_publisher": true,
     "upstream_rights_verified": false,
     "canonical_release_repository_verified": false,
     "inspected_readme_repository": "lmmaster/openplay",
@@ -56,7 +56,15 @@
     "inspected_readme_release_lookup_http_status": 404,
     "inspected_readme_release_list_count": 0,
     "reader_override_release_available": false,
-    "documented_release_assets_discoverable": false
+    "documented_release_assets_discoverable": false,
+    "upstream_source_name": "WhoScored.com public match pages",
+    "upstream_feed_name": "Opta feed (Stats Perform)",
+    "publisher_disclaims_affiliation_or_endorsement": true,
+    "license_file_url": "https://github.com/lmmaster/openplay/blob/main/LICENSE",
+    "license_file_git_blob_sha": "142fa4ff0698664de7f81c37d8587f7e34d5f8a5",
+    "license_file_declared_data_license": "CC-BY-4.0",
+    "publisher_claims_commercial_reuse_with_attribution": true,
+    "publisher_license_claim_does_not_independently_verify_upstream_rights": true
   },
   "data_provenance": {
     "matches_table_has_source_url_field": true,
@@ -66,7 +74,10 @@
     "correction_history_documented": false,
     "release_level_sha256_available": true,
     "project_source_before_quote_proven": false,
-    "local_capture_before_quote_and_sha_could_be_added_if_source_cleared": true
+    "local_capture_before_quote_and_sha_could_be_added_if_source_cleared": true,
+    "football_data_notes_url": "https://football-data.co.uk/notes.txt",
+    "football_data_european_initial_yellow_included_in_hy": true,
+    "openplay_card_mapping_to_hy_hr_verified": false
   },
   "feature_coverage": {
     "frozen_feature_count": 19,
@@ -91,14 +102,20 @@
     "card_semantics_parity_verified": false,
     "all_19_feature_fields_exactly_mapped": false,
     "original_19_feature_contract_satisfied": false,
-    "zero_imputation_or_feature_substitution_allowed": false
+    "zero_imputation_or_feature_substitution_allowed": false,
+    "yellow_cards_candidate_mapping": "yellow_cards",
+    "red_cards_candidate_mapping": "red_cards + second_yellows"
   },
   "rights": {
     "publisher_declares_cc_by_4_0": true,
     "upstream_source_and_rights_verified": false,
     "license_scope_to_upstream_source_verified": false,
     "commercial_or_public_product_permission_determined": false,
-    "written_clarification_required_before_integration": true
+    "written_clarification_required_before_integration": true,
+    "upstream_source_identified": true,
+    "maintainer_claims_cc_by_commercial_reuse": true,
+    "rights_holder_permission_confirmed": false,
+    "rights_chain_independently_verified": false
   },
   "authorization_and_safety": {
     "supabase_writes": 0,
