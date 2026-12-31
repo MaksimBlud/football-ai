@@ -45,7 +45,13 @@
     "all_competitions_played_minus_event_coverage_rows": 39,
     "coverage_denominator_reconciliation_required": true,
     "known_gaps_csv_contains_home_score_and_away_score_fields": true,
-    "known_gaps_csv_downloaded": false
+    "known_gaps_csv_downloaded": false,
+    "reader_default_repository_http_status": 404,
+    "inspected_readme_repository_http_status": 200,
+    "inspected_readme_repository_license_spdx": "NOASSERTION",
+    "reader_default_download_would_resolve": false,
+    "reader_override_required": true,
+    "reader_override_candidate": "lmmaster/openplay"
   },
   "data_provenance": {
     "matches_table_has_source_url_field": true,
