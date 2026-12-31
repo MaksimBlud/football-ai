@@ -21,6 +21,8 @@ GET_GAME_MAX_IDS_PER_REQUEST = 10
 GET_LINE_MOVEMENT_CREDITS = 10
 GET_LINE_AT_TIME_CREDITS = 5
 FREE_MONTHLY_CREDITS = 500
+FREE_PLAN_ALLOWANCE_BASIS = "DOCUMENTED_NOMINAL_FREE_TIER_CAP"
+FREE_PLAN_ACCOUNT_ENTITLEMENT_VERIFIED = False
 FROZEN_HISTORY_WINDOW = 30
 FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA = "401b3a0893371bfa4a488ec92a4a54af2678c8f7"
 FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA = "06393c494e454149e679b2a0826c194de94ed3f5"
@@ -737,6 +739,9 @@ def plan_feature_window_calls(
         "list_games_metadata_credits": metadata_cost,
         "total_credits": metadata_cost + detail_cost,
         "monthly_credit_allowance": monthly_credit_allowance,
+        "free_plan_allowance_basis": FREE_PLAN_ALLOWANCE_BASIS,
+        "free_plan_account_entitlement_verified": FREE_PLAN_ACCOUNT_ENTITLEMENT_VERIFIED,
+        "free_plan_top_up_conditions_verified": False,
         "monthly_batches": batches,
         "months_needed_at_free_allowance": len(batches),
         "status": (
@@ -803,6 +808,9 @@ def plan_full_capture_budget(
             "get_line_movement_credits": 0,
             "total_credits": 0,
             "monthly_credit_allowance": FREE_MONTHLY_CREDITS,
+            "free_plan_allowance_basis": FREE_PLAN_ALLOWANCE_BASIS,
+            "free_plan_account_entitlement_verified": FREE_PLAN_ACCOUNT_ENTITLEMENT_VERIFIED,
+            "free_plan_top_up_conditions_verified": False,
             "monthly_batches": [],
             "months_needed": 0,
             "source_capture_freshness_window_hours": 24,
@@ -929,6 +937,9 @@ def plan_full_capture_budget(
         "get_line_movement_credits": quote_credits,
         "total_credits": total_credits,
         "monthly_credit_allowance": allowance,
+        "free_plan_allowance_basis": FREE_PLAN_ALLOWANCE_BASIS,
+        "free_plan_account_entitlement_verified": FREE_PLAN_ACCOUNT_ENTITLEMENT_VERIFIED,
+        "free_plan_top_up_conditions_verified": False,
         "monthly_batches": monthly_batches,
         "months_needed": 1 if total_credits else 0,
         "source_capture_freshness_window_hours": 24,
@@ -1268,6 +1279,9 @@ def plan_cohort_capture_budget(
             "batch_count": 0,
             "total_credits": 0,
             "monthly_credit_allowance": FREE_MONTHLY_CREDITS,
+            "free_plan_allowance_basis": FREE_PLAN_ALLOWANCE_BASIS,
+            "free_plan_account_entitlement_verified": FREE_PLAN_ACCOUNT_ENTITLEMENT_VERIFIED,
+            "free_plan_top_up_conditions_verified": False,
             "months_needed": 0,
             "monthly_batches": [],
             "source_capture_freshness_window_hours": 24,
@@ -1336,6 +1350,9 @@ def plan_cohort_capture_budget(
         "batch_count": len(batch_plans),
         "total_credits": sum(plan["total_credits"] for plan in batch_plans),
         "monthly_credit_allowance": allowance,
+        "free_plan_allowance_basis": FREE_PLAN_ALLOWANCE_BASIS,
+        "free_plan_account_entitlement_verified": FREE_PLAN_ACCOUNT_ENTITLEMENT_VERIFIED,
+        "free_plan_top_up_conditions_verified": False,
         "months_needed": len(monthly),
         "monthly_batches": monthly,
         "source_capture_freshness_window_hours": 24,
