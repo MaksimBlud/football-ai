@@ -425,11 +425,18 @@ def capture_forward_with_source_preflight(
     }
 
     # This is deliberately the first invocation of the saved-quote reader.
-    # Use the exact same cutoff that authenticated the source archive; a later
-    # wall-clock read could admit a quote newer than the preflight's `now`.
-    quotes = fetch_quotes(now)
+    # The server-side query must exclude every quote snapshot at or before the
+    # exact artifact creation time already authenticated above.
+    quotes = fetch_quotes(now, source_created)
     if not isinstance(quotes, list):
         raise ValueError("saved quote reader must return a list")
+    for quote_row in quotes:
+        if not isinstance(quote_row, dict) or "snapshot_time_utc" not in quote_row:
+            raise ValueError("saved quote reader returned malformed quote metadata")
+        if not source_created < parse_utc(quote_row["snapshot_time_utc"]):
+            raise ValueError(
+                "saved quote snapshot is not strictly after the preflighted source archive"
+            )
 
     def load_verified_archive(requested_id: int) -> bytes:
         if requested_id != artifact_id:
@@ -461,6 +468,8 @@ def capture_forward_with_source_preflight(
         "source_parent_run_completed_at_utc": parent_completed.isoformat(),
         "quote_reader_invoked_after_source_preflight": True,
         "quote_reader_as_of_utc": now.isoformat(),
+        "quote_snapshot_lower_bound_utc": source_created.isoformat(),
+        "all_returned_quote_snapshots_after_source": True,
         "quotes_read": len(quotes),
         "target_outcomes_read": False,
         "no_bet": True,
@@ -492,9 +501,14 @@ def prepare_forward_capture(
         if q.get("league") != "SERIE_A":
             raise ValueError("forward capture accepts Serie A quotes only")
         quote_time = parse_utc(q["snapshot_time_utc"])
+        if "created_at" not in q:
+            raise ValueError("stored quote lacks database created_at timestamp")
+        created_at = parse_utc(q["created_at"])
         kickoff = parse_utc(q["commence_time_utc"])
         if quote_time > now or not quote_time < kickoff:
             raise ValueError("invalid stored quote timing")
+        if not quote_time < created_at < kickoff:
+            raise ValueError("stored quote is not strictly pre-match")
         if not now < kickoff:
             continue
         key = (q["event_id"], quote_time)
@@ -606,11 +620,15 @@ def main() -> None:
     # source ZIP and its successful parent run have passed the preflight.
     archives = discover_archives(token=token)
 
-    def fetch_quotes_after_source_preflight(as_of_utc: datetime):
+    def fetch_quotes_after_source_preflight(
+        as_of_utc: datetime,
+        source_created_at_utc: datetime,
+    ):
         from database import supabase
         return fetch_saved_upcoming_serie_a_quotes(
             supabase,
             now=as_of_utc,
+            source_after_utc=source_created_at_utc,
         )
 
     report = capture_forward_with_source_preflight(
