@@ -84,7 +84,8 @@ jobs:
           PY
       - name: Keep public CSV source access disabled pending rights clearance
         if: ${{ env.MARKET_ANCHOR_V2_SOURCE_ACCESS_ALLOWED != 'true' }}
-        run: echo "SKIP: daily automated Football-Data capture is disabled until source rights and cadence are cleared"
+        run: |
+          echo "SKIP: daily automated Football-Data capture is disabled until source rights and cadence are cleared"
       - name: Fetch and SHA-archive public source, preview original frozen V2 diagnostics
         if: ${{ env.MARKET_ANCHOR_V2_SOURCE_ACCESS_ALLOWED == 'true' }}
         env:
