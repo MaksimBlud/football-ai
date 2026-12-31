@@ -1,3 +1,53 @@
+## 2026-12-31 08:54 UTC — Football-Data rights recheck and actual V2 workflow audit
+
+This checkpoint records a fresh public-policy recheck, the real 2026-12-30 V2 workflow logs, the current root-hold PR and a timestamp-only Supabase refresh. It does not authorize another provider request or accept the existing main-branch source artifact as outcome-blind evidence.
+
+### Current main and live-workflow exposure
+
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; the main continuity file remains the 2026-10-18 snapshot, blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`.
+- The four current main V2 workflows remain unguarded and retain job-level Supabase credentials and mutable `@v4/@v5` action references:
+  - Free Real-Quote Diagnostic: `60bd304153e5c731ff6246c76fe2f3ace1bc0dcb`, daily `13 6 * * *`.
+  - Original Forward: `48ce3b0d8e31c4cf293b94500e9c320047311467`, daily `8 8 * * *`.
+  - Current-Form Source Capture: `9722416862b42d55ff7181003353c39620f23cf2`, daily `50 5 * * *`.
+  - Current-Form Forward: `6ebbcaff290a78e9ccffa4ac9a09bc0982eaff35`, daily `18 8 * * *`.
+- Root-hold PR #1119 remains open and unmerged at exact HEAD `e443383c517fcde8176b9d2bf033c47bf646aa07`. Its eight PR workflow checks and exact-head Push check passed. The diff applies a workflow-level `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`, removes job-wide credentials, scopes credentials only to gated steps, pins the Actions and gates every live step and artifact upload across these four workflows plus candidate recovery. Its tests assert the existing daily schedules are preserved. This is a manual HUMAN-MERGE handoff, not a main-branch change.
+
+### Fresh official Football-Data policy recheck — 2026-12-31
+
+- The official data page still displays `Updated: 28/12/26` and says the free files are intended for private individuals, not commercial or AI data-training projects involving automated bots/scrapers: https://football-data.co.uk/data
+- The official contact/fair-use page still states personal betting and/or academic research only, manual download or at most light automated download no more than twice per week, and excludes commercial or AI data-training projects involving bots/scrapers: https://football-data.co.uk/contact.php
+- The twice-weekly ceiling is not permission for the four daily automated V2 workflows. The current recheck did not reveal a newer policy date or any provider-issued project authorization.
+- PR #1289 remains a draft child in the Football-Data rights chain at HEAD `e8d9943307af5caee803226ee35bc0fb250240e2`. Its manifest and evidence keep automated source capture, frozen inference, AI training and commercial/public-product use fail-closed; `authorization=null`. This is the project's conservative rights control, not a legal conclusion about every possible manual personal or academic use.
+- Consequently, the existing daily Football-Data downloads are not accepted as authorized evidence for continued automated V2 capture. Do not repeat them until the relevant permission is established and the root hold is resolved.
+
+### Real main-branch workflow results — 2026-12-30
+
+- [Current-Form Source Capture #52757254420](https://github.com/MaksimBlud/football-ai/actions/runs/52757254420), 13:12–13:13 UTC, was a scheduled run on main. Its log reports 19 tests passed, 160 current-season prior-day rows, 10 old-season files and 11 source files; candidate SHA matched `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`. Artifact #18244211061 has ZIP SHA-256 `4c673756a693963e041400d1068a45a26efdd94b7ecda82bdfc8910d4854409f`. The current main parser reads the full CSV with `pd.read_csv(BytesIO(raw), low_memory=False)` before filtering, so the self-reported outcome-blind flag is not accepted as proof that protected columns were not parsed. The artifact was not downloaded or opened in this audit.
+- [Free Real-Quote Diagnostic #52766785625](https://github.com/MaksimBlud/football-ai/actions/runs/52766785625), 14:09–14:10 UTC: 53 tests passed; the log reports 3,800 historical rows, `feature_count=19`, `quoted_fixtures=0`, and no scored quotes or paid calls.
+- [Original Forward-Only #52786161615](https://github.com/MaksimBlud/football-ai/actions/runs/52786161615), 15:57–15:58 UTC: 71 tests passed; the source archive attestation verified artifact #18247832452, 10 historical files and 3,800 historical rows. The actual forward result is `quotes_seen=0`, `future_quotes_checked=0`, `forecasts_created=0`; no paid calls or Supabase writes.
+- [Current-Form Forward-Only #52787742417](https://github.com/MaksimBlud/football-ai/actions/runs/52787742417), 16:06–16:07 UTC: 53 tests passed; it verified source artifact #18244211061 and its ZIP SHA above, with 160 current-season history rows and 3,960 combined historical/current rows. The actual result is `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, `evaluation_gate_open=false`. No prospective forecast or evaluation evidence was created.
+- No later run of these four V2 workflows was present in the current main-SHA schedule-run list at the time of this audit. This does not mean the workflows are disabled.
+
+### Strict pre-match-only Supabase refresh
+
+A read-only query selected only event IDs and timestamps from `public.odds_snapshots`; it selected no prices, scores, results or settlement:
+
+- 3,966 total snapshots;
+- 3,915 satisfying `snapshot_time_utc < created_at < commence_time_utc`;
+- 327 distinct events with strict pre-match rows;
+- 0 future snapshots;
+- latest strict snapshot time: 2026-10-13 14:48:53.042620 UTC;
+- latest strict saved `created_at`: 2026-10-13 14:48:53.157404 UTC;
+- latest kickoff among strict rows: 2026-10-25 19:45:00 UTC.
+
+A separate calendar-only query of `public.matches` for `match_date >= CURRENT_DATE` returned no rows. No Supabase write or DDL occurred.
+
+### Safety boundary
+
+No new Football-Data or StrikerAPI request, paid request, quote read, target-outcome read, feature calculation, inference, training/refit, production artifact change, Supabase write/DDL, main update, merge or schedule change occurred in this checkpoint. The original candidate, 19-feature order/weights, `active_lambda=0` and `shadow_lambda=1` remain unchanged.
+
+---
+
 ## 2026-12-31 07:52 UTC — fresh main, pre-match database, exact CI and StrikerAPI documentation
 
 This checkpoint was added after re-reading the current main SHA, main continuity file, active V2 PRs, exact-head workflow runs, their job logs, the current pre-match-only Supabase aggregates, and the provider's current public docs/OpenAPI. It supersedes earlier figures only where explicitly stated.
