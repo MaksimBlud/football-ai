@@ -131,6 +131,22 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
             compatibility["blocked_feature_names"],
             ["diff_yellow_5", "diff_yellow_10", "diff_red_5", "diff_red_10"],
         )
+        diagnostics = result["provider_card_diagnostics"]
+        self.assertEqual(diagnostics["status"], "COMPLETE_NOT_MAPPED")
+        self.assertFalse(diagnostics["semantics_equivalent_to_football_data"])
+        self.assertFalse(diagnostics["feature_input_used"])
+        self.assertEqual(
+            diagnostics["team_stats"],
+            {
+                "home": {"yellow_cards": 1, "red_cards": 0},
+                "away": {"yellow_cards": 2, "red_cards": 0},
+            },
+        )
+        # The model-facing projection remains missing so the original frozen
+        # imputer, not the diagnostic values, supplies the four card inputs.
+        for role in ("home", "away"):
+            self.assertIsNone(result["team_stats"][role]["yellow_cards"])
+            self.assertIsNone(result["team_stats"][role]["red_cards"])
 
     def test_direct_unwrapped_response_is_supported(self):
         payload = valid_payload()["data"]
@@ -188,6 +204,7 @@ class StrikerApiPrequoteValidatorTests(unittest.TestCase):
                         result = self.call_validator(payload)
                         role = "home" if team_index == 0 else "away"
                         self.assertIsNone(result["team_stats"][role][field])
+                        self.assertIsNone(result["provider_card_diagnostics"]["team_stats"][role][field])
                         receipt = result["source_receipt"]
                         self.assertFalse(receipt["card_fields_used"])
                         self.assertIn(field, receipt["unverified_card_fields_ignored"])
