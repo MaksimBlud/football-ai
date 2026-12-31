@@ -1,6 +1,6 @@
 # Original MARKET_ANCHOR_1X2_V2 — Soccer Data free-source rights and coverage audit
 
-**Audit date:** 2026-11-27 UTC  
+**Audit date:** 2026-12-31 09:50 UTC  
 **Decision:** **HOLD_NO_INTEGRATION**  
 **Scope:** official public product, pricing, terms and documentation pages only. No account or API key was created; no API or odds endpoint was called; no match payload or dataset was downloaded; no Supabase access, feature calculation, inference or protected-outcome read occurred.
 
@@ -12,13 +12,13 @@ This could only be a **lagged current-form source for future Serie A fixtures**,
 
 The source is **not approved** for V2 ingestion.
 
-The frozen evaluation rule requires **30 completed primary prospective forecasts** before any target-outcome read. At this audit checkpoint, **0 eligible completed primary forecasts are recorded and the outcome-read gate is CLOSED**. The `30` value is the required threshold, not an observed event count. No protected 2026/27 outcome was read. The Terms permit caching/storing and displaying data while the account and plan remain active, but the licence ends when the account or Terms end. They prohibit raw-feed redistribution, do not explicitly grant internal model inference or training, and do not identify the upstream data providers. The stats endpoint does not document a per-match source-observation or per-field correction timestamp.
+The frozen evaluation rule requires **30 completed primary prospective forecasts** before any target-outcome read. At this audit checkpoint, **0 eligible completed primary forecasts are recorded and the outcome-read gate is CLOSED**. The `30` value is the required threshold, not an observed event count. No protected 2026/27 outcome was read. The Terms of Service were updated 2026-12-14. They explicitly permit caching/storing data in the user's own systems and publishing derived analysis/model outputs while the account is open; after a paid plan ends, previously received data may still be used while the account remains open. The licence ends when the account is closed or the Terms end, and raw-data redistribution remains prohibited. The official 2026-12-14 research guide explicitly says machine-learning analysis is permitted and data downloaded during an active paid plan may be kept after subscription cancellation. This corrects the earlier retention/training wording, but does not establish a right to retain data after account closure or independently verify upstream provider rights. The stats endpoint still does not document per-match source-observation or per-field correction timestamps.
 
 ## Official pages reviewed
 
 - Home and product claims: https://soccer-data.co/
 - Pricing: https://soccer-data.co/pricing
-- Terms of Service, last updated 2026-10-30: https://soccer-data.co/terms
+- Terms of Service, last updated 2026-12-14: https://soccer-data.co/terms
 - API documentation: https://soccer-data.co/docs
 - Coverage model: https://soccer-data.co/docs/concepts/coverage
 - Match-stat endpoint: https://soccer-data.co/docs/reference/matches/stats
@@ -30,9 +30,10 @@ The pages are mutable. This audit records URLs and the review date; it does not 
 | Item | Official documentation claim | V2 interpretation |
 |---|---|---|
 | Price | $0/month | No paid plan needed for this audit |
-| Request allowance | 50 requests/day | A per-match stats endpoint is request-limited |
-| Statistics | All stats endpoints | Coverage still varies by competition/season |
-| History | Current season only | Could only supply lagged 2026/27 form |
+| Free plan | Terms say a new account starts on Free; the current pricing/rate-limit tables omit Free | Free plan exists, but its current quota and detailed-stat entitlement are not fully published |
+| Request allowance | The earlier 50/day claim is not corroborated by the current public pricing/rate-limit tables | Do not budget against 50/day until confirmed |
+| Statistics | Pricing says every plan has the same stats endpoints, but Free-specific entitlement is not stated in the current table | Match-stats endpoint exposes corners/cards; Free access still needs confirmation |
+| History | Current public pages do not restate a Free-only history range | Do not assume current-season-only or historical access without a coverage response |
 | Cache | Free tier reads a 5-minute cache | Response may be stale; exact bytes must be preserved |
 | Odds | Free excludes odds and webhooks | No odds use; retain existing separately authorized market data only |
 | Match stats | One match ID per `/matches/{match_id}/stats` call | No bulk match-stats endpoint is documented |
@@ -43,14 +44,11 @@ The 50-request daily allowance and per-match endpoint may require several days t
 
 ## Rights and retention
 
-The Terms state that football data belongs to Soccer Data or providers it licenses and grant a non-exclusive, non-transferable licence. While the account and plan are active, the user may call the API within plan limits, cache/store received data, and display it in their own websites, apps and services. Raw-feed resale, sublicensing and redistribution are prohibited. When the account is closed or the Terms end, the licence ends.
+The Terms of Service (last updated 14 December 2026) say the data belongs to Soccer Data or its licensed providers. While the account is open and the plan is active, users may call the API within limits, cache/store responses in their own systems, show data in their own websites/apps/services, and publish their own analysis including model outputs. When a paid plan ends, the account and keys remain and previously received data may continue to be used while the account stays open. When the account closes or the Terms end, the licence ends. Raw-data resale, sublicensing and redistribution are prohibited.
 
-The reviewed Terms do **not explicitly state** that:
-- internal machine-learning inference or model training is permitted;
-- a private raw archive may be retained after account termination;
-- the API operator has the right to sublicense every upstream field for this project's intended use.
+The official 14 December 2026 research guide explicitly describes machine-learning analysis and says data received during a paid subscription can be retained and analysed after the subscription ends. This is stronger than the 27 November audit's earlier reading. The Terms themselves mention derived model outputs but do not use the exact phrase "model training"; the guide is an official provider publication, not a separate signed project-specific licence.
 
-The Terms say the data comes from third-party providers but do not identify them. They also warn that scores, events, lineups and statistics can arrive late, change after an event or be wrong. Written confirmation is required before source integration.
+The public terms still do not identify the upstream data providers or prove their rights for every field. The provider warns that scores, events and statistics can arrive late, change after an event or be wrong. Account closure ends the licence; retention after paid-plan cancellation while the account remains open is different from retention after account termination.
 
 ## Source-before-quote and SHA
 
@@ -77,15 +75,15 @@ That would prove the exact bytes were in this project's possession before the qu
 
 ## Requirements before reconsideration
 
-1. Written confirmation that the Free plan permits internal V2 inference and the intended research use.
-2. Written confirmation of upstream provider identity and field-level rights.
-3. Written confirmation of private raw-response retention and what happens to archived bytes if the account or plan ends.
-4. An owner-authorized, minimal Free-tier response test proving Serie A 2026/27 availability and exact goals/corners/yellow/red field semantics.
-5. A match-level coverage and missingness audit before feature calculation.
-6. A source-capture design recording exact bytes, SHA-256, local UTC receipt time and strict source-before-quote chronology.
-7. A request-budget plan that stays within the Free allowance; no paid upgrade and no paid odds request.
+1. Confirm the current Free-plan quota and whether the Free plan actually permits the match-stat endpoint; current public pages conflict/omit the quota.
+2. Confirm Serie A 2026/27 per-match statistics coverage for corners, yellow and red cards through the official coverage endpoint.
+3. Obtain written confirmation of upstream provider identity and field-level rights.
+4. Confirm the exact account-open retention boundary; do not assume retention rights after account closure.
+5. Run an owner-authorized minimal Free-plan response test only after explicit approval, proving field semantics and missingness.
+6. Perform a match-level coverage audit before feature calculation.
+7. Implement exact-response bytes, SHA-256, local UTC receipt time and strict source-before-quote chronology; no paid upgrade and no odds request.
 
-Until every requirement is established, keep this source at **HOLD_NO_INTEGRATION**. Do not create an account, self-activate a plan, request a key, call the API, download data, calculate V2 features or run inference from this source.
+Until the Free-plan request/statistics entitlement, exact Serie A 2026/27 coverage, upstream rights and source provenance are established, keep this source at **HOLD_NO_INTEGRATION**. Do not create an account, self-activate a plan, request a key, call the API, download data, calculate V2 features or run inference from this source.
 
 ## Actions taken
 

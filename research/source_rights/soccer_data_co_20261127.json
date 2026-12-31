@@ -2,14 +2,16 @@
   "schema_version": "MARKET_ANCHOR_V2_SOURCE_RIGHTS_AUDIT_V1",
   "source_id": "soccer_data_co",
   "provider": "Soccer Data",
-  "reviewed_at_utc": "2026-11-27",
+  "reviewed_at_utc": "2026-12-31T09:50:00Z",
   "official_urls": {
     "home": "https://soccer-data.co/",
     "pricing": "https://soccer-data.co/pricing",
     "terms": "https://soccer-data.co/terms",
     "docs": "https://soccer-data.co/docs",
     "coverage": "https://soccer-data.co/docs/concepts/coverage",
-    "match_stats": "https://soccer-data.co/docs/reference/matches/stats"
+    "match_stats": "https://soccer-data.co/docs/reference/matches/stats",
+    "terms_last_updated": "2026-12-14",
+    "research_guide": "https://soccer-data.co/blog/football-data-for-research"
   },
   "original_v2": {
     "experiment_id": "MARKET_ANCHOR_1X2_V2",
@@ -29,7 +31,7 @@
   },
   "free_plan": {
     "price_usd_per_month": 0,
-    "requests_per_day": 50,
+    "requests_per_day": null,
     "all_stats_endpoints_claimed": true,
     "current_season_only": true,
     "current_season_cache_minutes": 5,
@@ -37,7 +39,13 @@
     "live_odds_available": false,
     "serie_a_2026_27_field_coverage_authenticated": false,
     "per_match_stats_endpoint": true,
-    "bulk_match_stats_endpoint_documented": false
+    "bulk_match_stats_endpoint_documented": false,
+    "free_plan_exists_in_terms": true,
+    "requests_per_day_documented_in_current_pricing": false,
+    "previous_50_request_claim_currently_corroborated": false,
+    "all_stats_endpoints_claimed_for_all_plans": true,
+    "free_stats_entitlement_authenticated": false,
+    "current_season_only_documented": false
   },
   "documented_stats_fields": {
     "goals_from_match_result": true,
@@ -60,7 +68,15 @@
     "retention_after_account_termination_permitted": false,
     "internal_model_inference_explicitly_permitted": false,
     "model_training_explicitly_permitted": false,
-    "private_archive_scope_explicitly_documented": false
+    "private_archive_scope_explicitly_documented": true,
+    "terms_last_updated": "2026-12-14",
+    "publish_derived_model_outputs_permitted_while_active": true,
+    "terms_explicitly_mention_model_outputs": true,
+    "official_blog_explicitly_mentions_machine_learning": true,
+    "model_training_explicitly_permitted_by_terms_text": false,
+    "machine_learning_use_claimed_in_official_blog": true,
+    "retention_after_paid_plan_end_while_account_open_permitted": true,
+    "private_archive_retention_after_account_close_permitted": false
   },
   "provenance": {
     "api_source_observation_timestamp_documented": false,
@@ -87,5 +103,33 @@
   "paid_odds_calls": 0,
   "production_pkl_changed": false,
   "original_v2_contract_changed": false,
-  "reason": "The Free plan claims 50 requests/day, all statistics endpoints and current-season-only access, while pre-match/live odds are excluded. The match-stats endpoint documents corners, yellow cards and red cards, but coverage is competition/season-dependent and no authenticated Serie A 2026/27 field-level response was inspected. Terms allow caching/storing and displaying data only while the account and plan remain active; the licence ends when the account or terms end and raw redistribution is forbidden. The terms do not explicitly grant internal ML inference/training, identify upstream providers, or document private raw archive retention after termination. The stats endpoint documents no source-observation or per-field correction timestamp. No account, key, API request, download, feature calculation, inference or Supabase access was performed. Keep HOLD until written rights/use/retention clarification and a minimal owner-authorized Free-tier field-coverage test can be completed with private raw bytes, local UTC receipt time and SHA-256."
+  "reason": "Current Terms and the official research guide clarify that users may store responses, publish derived model outputs and perform machine-learning analysis while the account remains open; previously received data may be retained after a paid plan ends while the account remains open. The old 50 requests/day and current-season-only Free-plan claims are not corroborated by current public pricing/rate-limit tables, which omit Free, while Terms still say a Free plan exists and the pricing page says all plans have stats endpoints. Exact Free entitlement/quota and Serie A 2026/27 per-match coverage are therefore unverified. Upstream provider identity and field-level rights remain undisclosed; no source-observation/correction timestamps are documented. No API key, account, API request, download, feature calculation, inference or Supabase access was performed. Keep HOLD until these items are confirmed and owner authorizes a minimal free-plan response test.",
+  "reviewed_pages": [
+    {
+      "url": "https://soccer-data.co/terms",
+      "reviewed_at_utc": "2026-12-31T09:50:00Z",
+      "page_last_updated": "2026-12-14"
+    },
+    {
+      "url": "https://soccer-data.co/pricing",
+      "reviewed_at_utc": "2026-12-31T09:50:00Z"
+    },
+    {
+      "url": "https://soccer-data.co/docs/concepts/rate-limits",
+      "reviewed_at_utc": "2026-12-31T09:50:00Z"
+    },
+    {
+      "url": "https://soccer-data.co/docs/reference/matches/stats",
+      "reviewed_at_utc": "2026-12-31T09:50:00Z"
+    },
+    {
+      "url": "https://soccer-data.co/docs/concepts/coverage",
+      "reviewed_at_utc": "2026-12-31T09:50:00Z"
+    },
+    {
+      "url": "https://soccer-data.co/blog/football-data-for-research",
+      "reviewed_at_utc": "2026-12-31T09:50:00Z",
+      "published_at": "2026-12-14"
+    }
+  ]
 }

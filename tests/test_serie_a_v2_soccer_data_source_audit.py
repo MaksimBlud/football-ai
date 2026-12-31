@@ -53,12 +53,17 @@ class SoccerDataSourceAuditTests(unittest.TestCase):
         self.assertIs(original["outcome_read_gate_open"], False)
         self.assertIs(original["outcome_read_before_gate"], False)
 
-    def test_free_plan_scope_is_not_misrepresented(self) -> None:
+    def test_free_plan_scope_and_quota_are_not_misrepresented(self) -> None:
         free = self.manifest["free_plan"]
         self.assertEqual(free["price_usd_per_month"], 0)
-        self.assertEqual(free["requests_per_day"], 50)
-        self.assertIs(free["all_stats_endpoints_claimed"], True)
-        self.assertIs(free["current_season_only"], True)
+        self.assertIs(free["free_plan_exists_in_terms"], True)
+        self.assertEqual(free["price_usd_per_month"], 0)
+        self.assertIsNone(free["requests_per_day"])
+        self.assertIs(free["requests_per_day_documented_in_current_pricing"], False)
+        self.assertIs(free["previous_50_request_claim_currently_corroborated"], False)
+        self.assertIs(free["all_stats_endpoints_claimed_for_all_plans"], True)
+        self.assertIs(free["free_stats_entitlement_authenticated"], False)
+        self.assertIs(free["current_season_only_documented"], False)
         self.assertEqual(free["current_season_cache_minutes"], 5)
         self.assertIs(free["pre_match_odds_available"], False)
         self.assertIs(free["live_odds_available"], False)
@@ -71,12 +76,18 @@ class SoccerDataSourceAuditTests(unittest.TestCase):
         self.assertIs(rights["upstream_provider_identity_disclosed"], False)
         self.assertIs(rights["upstream_rights_confirmed"], False)
         self.assertIs(rights["cache_and_store_permitted_while_account_and_plan_active"], True)
+        self.assertIs(rights["publish_derived_model_outputs_permitted_while_active"], True)
+        self.assertIs(rights["terms_explicitly_mention_model_outputs"], True)
+        self.assertIs(rights["official_blog_explicitly_mentions_machine_learning"], True)
+        self.assertIs(rights["model_training_explicitly_permitted_by_terms_text"], False)
+        self.assertIs(rights["machine_learning_use_claimed_in_official_blog"], True)
         self.assertIs(rights["raw_feed_redistribution_permitted"], False)
         self.assertIs(rights["license_ends_when_account_or_terms_end"], True)
+        self.assertIs(rights["retention_after_paid_plan_end_while_account_open_permitted"], True)
         self.assertIs(rights["retention_after_account_termination_permitted"], False)
-        self.assertIs(rights["internal_model_inference_explicitly_permitted"], False)
-        self.assertIs(rights["model_training_explicitly_permitted"], False)
-        self.assertIs(rights["private_archive_scope_explicitly_documented"], False)
+        self.assertIs(rights["upstream_provider_identity_disclosed"], False)
+        self.assertIs(rights["upstream_rights_confirmed"], False)
+        self.assertIs(rights["private_archive_scope_explicitly_documented"], True)
 
     def test_documented_fields_are_not_mistaken_for_frozen_feature_parity(self) -> None:
         fields = self.manifest["documented_stats_fields"]
