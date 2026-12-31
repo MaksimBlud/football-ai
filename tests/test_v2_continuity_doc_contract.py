@@ -74,6 +74,15 @@ class OriginalV2ContinuityContractTests(unittest.TestCase):
         self.assertIn("15 non-card features", DOC)
         self.assertIn("0/30", DOC)
 
+    def test_december_31_original_forward_quote_cutoff_checkpoint_is_pinned(self):
+        self.assertIn("2026-12-31 13:02 UTC", DOC)
+        self.assertIn("PR #1322", DOC)
+        self.assertIn("c835de65e5bacd1d90edea8f0ad5abc88b6c606a", DOC)
+        self.assertIn("snapshot_time_utc > source_artifact_created_at", DOC)
+        self.assertIn("snapshot_time_utc < created_at < commence_time_utc", DOC)
+        self.assertIn("150 tests successfully", DOC)
+        self.assertIn("remains Draft", DOC)
+
 
 if __name__ == "__main__":
     unittest.main()
