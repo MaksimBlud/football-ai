@@ -31,7 +31,7 @@ FORBIDDEN = frozenset((
 ))
 MARKET_KEYS = (
     "event_id", "league", "home_team", "away_team", "commence_time_utc",
-    "snapshot_time_utc", "home_odds", "draw_odds", "away_odds",
+    "snapshot_time_utc", "created_at", "home_odds", "draw_odds", "away_odds",
 )
 FEATURE_KEYS = (
     "event_id", "home_team", "away_team", "commence_time_utc",
@@ -125,6 +125,8 @@ def shadow_preview(
     latest: dict[tuple[str, str, str, datetime], tuple[datetime, Mapping[str, Any]]] = {}
     for row in market_snapshots:
         _guard_outcome_free(row)
+        if "created_at" not in row:
+            raise ValueError("market observation is missing created_at")
         if not all(k in row for k in MARKET_KEYS):
             raise ValueError("market observation has missing fields")
         if row["league"] != "SERIE_A":
@@ -158,6 +160,13 @@ def shadow_preview(
         if now - snapshot > MAX_QUOTE_AGE:
             blocked["STALE_MARKET"] += 1
             continue
+        created_at = parse_utc(row["created_at"])
+        if not snapshot < created_at:
+            raise ValueError("market quote row persisted at or before snapshot time")
+        if not created_at < kickoff:
+            raise ValueError("market quote row persisted at or after kickoff")
+        if created_at > now:
+            raise ValueError("market quote row persisted after capture clock")
         feature = feature_by_key.get(ident)
         if feature is None:
             blocked["NO_FEATURES"] += 1
@@ -256,7 +265,26 @@ def fetch_saved_upcoming_serie_a_quotes(client: Any, *, now: datetime) -> list[d
         .order("snapshot_time_utc", desc=True)
         .limit(1000).execute().data or []
     )
-    return list(items)
+    now_utc = now.astimezone(timezone.utc)
+    rows = list(items)
+    for row in rows:
+        _guard_outcome_free(row)
+        if "created_at" not in row:
+            raise ValueError("saved quote row is missing created_at")
+        if not all(key in row for key in MARKET_KEYS):
+            raise ValueError("saved quote row has missing market fields")
+        snapshot = parse_utc(row["snapshot_time_utc"])
+        kickoff = parse_utc(row["commence_time_utc"])
+        created_at = parse_utc(row["created_at"])
+        if not snapshot < kickoff:
+            raise ValueError("saved quote snapshot is at or after kickoff")
+        if not snapshot < created_at:
+            raise ValueError("saved quote row persisted at or before snapshot time")
+        if not created_at < kickoff:
+            raise ValueError("saved quote row persisted at or after kickoff")
+        if created_at > now_utc:
+            raise ValueError("saved quote row persisted after capture clock")
+    return rows
 
 
 def main() -> None:
