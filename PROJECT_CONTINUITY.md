@@ -878,3 +878,36 @@ The original frozen V2 contract remains unchanged: 19 features, candidate SHA `a
 - Exact source-head GitHub Actions: push run [#52889691468](https://github.com/MaksimBlud/football-ai/actions/runs/52889691468) SUCCESS and PR run [#52889696176](https://github.com/MaksimBlud/football-ai/actions/runs/52889696176) SUCCESS. Both logs verify exact HEAD `b36deb691ff8e85f3c91aa377a7a2af7e8a384eb`, **144 tests passed**, and **no production `.pkl` changes relative to main**.
 - This is offline synthetic regression evidence only. It is not a live source-before-quote observation, does not authorize Football-Data automated capture, and does not create a V2 forecast. No API call/credit spend, Supabase access/write/DDL, target-outcome read, production artifact change, main update, merge, or schedule change occurred.
 - PR #1312 remains Draft / HUMAN-MERGE only. Its base and dependency chain must be reviewed in order: #1119 → #1308 → #1312. The current main SHA remains `84c9f61e0750e73d052a600b201c04a912edb5ae`.
+
+
+## 2026-12-31 04:05 UTC — exact-head, dependency and pre-match recheck
+
+### Exact-head audit correction
+
+- The seven general PR workflows for this documentation PR are green, but the Research run [#52889804913](https://github.com/MaksimBlud/football-ai/actions/runs/52889804913) checked out `refs/remotes/pull/1225/merge` at synthetic merge commit `3acdb0db`, not the source branch head. Therefore the general 7/7 result must not be described as seven exact-head checks.
+- Added a branch-scoped, push-only exact-head validation workflow and a standard-library documentation contract test. The first run [#52897653557](https://github.com/MaksimBlud/football-ai/actions/runs/52897653557) checked out exact SHA `0914c31caa80289db7a3d98baf5e9aff82677386`, passed all 3 contract tests and the production-artifact guard. A review of that workflow log then found the shell regex for `.pkl` was over-escaped. The guard was corrected in the next commit; that corrected HEAD requires its own run before this checkpoint is called final exact-head CI evidence.
+
+### Current V2 PR dependency facts
+
+- Direct-main [PR #1294](https://github.com/MaksimBlud/football-ai/pull/1294) is non-Draft and mergeable. Its exact source HEAD is `3529d645d066575e141bd3695301b8894405c7f0`. Dedicated V2 PR run [#52698987995](https://github.com/MaksimBlud/football-ai/actions/runs/52698987995) checked out that exact SHA, passed 16 tests and passed the no-production-`.pkl` guard. The seven repository PR workflows are green; no separate Push run was returned for this SHA. This is a test-only pin of the frozen candidate and original Bet365 → Pinnacle → Avg fallback contract; it does not claim StrikerAPI market equivalence.
+- [PR #1313](https://github.com/MaksimBlud/football-ai/pull/1313) is non-Draft, but stacked on #1302 (which is itself stacked on #1300). Exact HEAD `36baead62cf0e60b7e7fca24c5f22460764a84e3`; its Push and PR rights-gate workflows succeeded. The exact PR log ran the rights gate and the existing get_game, list_games and at-time quote client regressions, with 130 total tests across the gate/client suites. The manifest is still HOLD, so every provider POST is denied before network access. No provider request or credit spend occurred.
+- [PR #1320](https://github.com/MaksimBlud/football-ai/pull/1320) exact HEAD `53089c7a874fcf09840f4640e744f5c80126d9c9` passed its dedicated PR CI [#52787012453](https://github.com/MaksimBlud/football-ai/actions/runs/52787012453): 49 tests and 5 subtests, compile and production-artifact guard PASS. It is an offline schedule-response / witness-semantic verifier, not a live schedule → source → quote runtime.
+- A fresh compare of #1313 and #1320 shows they are divergent siblings from #1302: common ancestor `5e0ef0e86d1d2e649387bf93c5d717ca6c8ec08e`, #1320 is 29 commits ahead and 22 behind #1313. #1320 does **not** contain #1313's SHA-pinned runtime rights gate and stricter HTTP response URL/redirect-history checks. Do not use or merge #1320 as if it authorizes provider access; it needs a reviewed restack/integration after the shared parent chain.
+
+### Fresh read-only pre-match Supabase check
+
+A SELECT-only query against `public.odds_snapshots` read league, event identity and timestamps only; it did not select prices, scores or outcomes:
+
+- 3,966 total rows;
+- 3,915 strict pre-match rows satisfying `snapshot_time_utc < created_at < commence_time_utc`;
+- 327 distinct strict pre-match events;
+- 0 future strict pre-match quote rows or events.
+- A separate future-calendar-only query against `public.matches` returned no rows. It selected only league, season, date, time and team names.
+
+The latest Serie A snapshot remains 2026-10-13 14:48:53 UTC. This is a current database check, not a new quote capture.
+
+### Current provider-docs clarification
+
+The official StrikerAPI docs refreshed on 2026-12-31 list `get_game` at 5 credits per match (up to 10 IDs per HTTP request, but each match is billed), `list_games` at 2 credits, `get_team_stats` at 5 credits, `get_data_status` at 1 credit, and `get_line_at_time` at 5 credits. `get_team_stats` is a season-wide average over final league and cup matches, not a target-time snapshot. The Usage Rights page permits private storage, research, backtesting and training one's own models on every plan, but StrikerAPI still does not publish per-dataset upstream source lineage or grant league rights. The project-specific source candidate therefore remains HOLD. No key, API call, estimate-only call, download or credit spend occurred.
+
+The original candidate SHA, 19-feature order, preprocessing, weights, `active_lambda=0`, `shadow_lambda=1`, target-outcome gate 0/30 and HUMAN-MERGE boundary remain unchanged. No main update, merge, production `.pkl` change, Supabase write/DDL, paid request, inference, training, promotion or bet occurred.
