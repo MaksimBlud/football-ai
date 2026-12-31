@@ -61,6 +61,19 @@ class OriginalV2ContinuityContractTests(unittest.TestCase):
         self.assertIn("paid-plan only", DOC)
         self.assertIn("source_parity_status=UNVERIFIED", DOC)
 
+    def test_december_31_scheduled_run_gap_and_prematch_audit_are_pinned(self):
+        self.assertIn("2026-12-31 12:49 UTC", DOC)
+        self.assertIn("no V2 scheduled run", DOC)
+        self.assertIn("05:50", DOC)
+        self.assertIn("06:13", DOC)
+        self.assertIn("08:08", DOC)
+        self.assertIn("08:18", DOC)
+        self.assertIn("163 unique fixture identities", DOC)
+        self.assertIn("620 strict pre-match", DOC)
+        self.assertIn("14,775 match events", DOC)
+        self.assertIn("15 non-card features", DOC)
+        self.assertIn("0/30", DOC)
+
 
 if __name__ == "__main__":
     unittest.main()
