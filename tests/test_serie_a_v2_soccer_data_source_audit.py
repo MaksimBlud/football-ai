@@ -70,6 +70,7 @@ class SoccerDataSourceAuditTests(unittest.TestCase):
         self.assertIsNone(free["history_scope"])
         self.assertIs(free["history_scope_documented"], False)
         self.assertEqual(free["fields"], [])
+        self.assertIs(free["all_stats_endpoints_claimed"], False)
         self.assertIs(free["all_stats_endpoints_claimed_for_all_plans"], False)
         self.assertIs(free["stats_endpoints_available_on_listed_paid_plans"], True)
         self.assertIs(free["free_stats_access_implied_by_pricing"], False)
