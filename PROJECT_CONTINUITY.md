@@ -919,3 +919,10 @@ The original candidate SHA, 19-feature order, preprocessing, weights, `active_la
 - Exact-head push workflow [#52897807642](https://github.com/MaksimBlud/football-ai/actions/runs/52897807642) completed SUCCESS. It checked out the literal SHA above, passed 3 documentation-contract tests and passed the corrected `\.pkl$` production-artifact guard.
 - The earlier run on `0914c31c` is superseded; its over-escaped guard was corrected before this final successful run.
 - The seven general PR checks remain merge-ref validation, not seven independent exact-head checks. This exact push job is the explicit exact-source-head evidence for the continuity branch.
+
+
+### 2026-12-31 provider feature-fit clarification
+
+- The current official `get_team_stats` documentation says its returned averages cover every final match in the season, including league and cup stages. The endpoint exposes no `stage` filter; it costs 5 credits per call and is included only within the account's available Free-plan balance. It is therefore **not a drop-in source** for the original V2 league-only rolling features.
+- A future research adapter would need to reconstruct the frozen inputs from exact `list_games(stage=league)` fixture identities and per-match `get_game` details, then prove the original 19-feature semantics, card treatment, as-of cut and source-before-quote order. This remains blocked by the project-specific upstream-rights/feature-completeness HOLD; no endpoint was called and no credit was spent.
+- Current public references: https://strikerapi.com/docs/get-team-stats and https://strikerapi.com/docs/list-games.
