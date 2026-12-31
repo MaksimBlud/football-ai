@@ -254,3 +254,14 @@ The current `plan_at_time_cohort_capture_budget` regression uses four independen
 The exact offline regression is `test_thirty_event_at_time_cohort_fits_four_free_periods_with_8_8_8_6_split`. It asserts 4 batches / 4 monthly periods, totals `[498, 498, 498, 388]`, 1,882 credits overall, and no provider calls, target-outcome reads or evaluation-gate opening. The estimate is still synthetic, not a measured live fixture-ID union or a guarantee of future free-plan entitlement; retries, missing records, additional discovery, witness work or quota changes can increase the requirement.
 
 This means the current code-tested plan is **four free monthly 500-credit allowances**, not two, if the 30-event cohort is executed with independent fresh source bundles. No API request, key use, estimate-only call, download or credit spend was performed. The 30 quote receipts would not themselves open the separate 30-primary-completed-event evaluation gate, and StrikerAPI quotes remain separate from the original saved/de-vigged market (`active_lambda=0`).
+
+
+## 2026-12-31 card diagnostics — observed, not mapped
+
+The current official [get_game response example](https://strikerapi.com/docs/get-game) contains team-level `yellow_cards` and `red_cards`, plus player-level card fields. Its formal response-field list explicitly documents `team_stats[].yellow_cards` but does not document `team_stats[].red_cards` or define how a second-yellow dismissal contributes to either total. The [get_events schema](https://strikerapi.com/docs/get-events) exposes `events[].type` as a string but does not publish an enum or second-yellow counting rule.
+
+The original Football-Data [column notes](https://www.football-data.co.uk/notes.txt) define `HY`, `AY`, `HR`, and `AR` at lines 37–45 and state that English/Scottish yellow-card totals exclude the initial yellow when a second yellow becomes a red, while European games count that yellow as well as the red. That distinction makes an unverified provider-to-CSV mapping unsafe for the original Serie A V2 contract.
+
+The offline prequote validator now preserves numeric provider card totals in a separate `provider_card_diagnostics` projection, tied to the same parent raw-response SHA and per-match receipt. It labels the diagnostic `COMPLETE_NOT_MAPPED` or `PARTIAL_OR_MISSING_NOT_MAPPED`, with `semantics_equivalent_to_football_data=false` and `feature_input_used=false`. The model-facing `team_stats.yellow_cards/red_cards` remain null, so the original `HY/AY/HR/AR` inputs remain missing and the frozen imputer remains unchanged.
+
+This is preparation for a later paired historical-fixture semantic audit only. It is not proof of parity and does not open the card-feature gate. No live provider request, API key use, credit spend, Supabase operation, target-outcome read, inference, training, promotion, or production artifact change occurred.
