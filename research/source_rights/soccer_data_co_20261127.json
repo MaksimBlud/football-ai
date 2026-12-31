@@ -2,7 +2,7 @@
   "schema_version": "MARKET_ANCHOR_V2_SOURCE_RIGHTS_AUDIT_V1",
   "source_id": "soccer_data_co",
   "provider": "Soccer Data",
-  "reviewed_at_utc": "2026-12-31T10:04:00Z",
+  "reviewed_at_utc": "2026-12-31T10:07:00Z",
   "official_urls": {
     "home": "https://soccer-data.co/",
     "pricing": "https://soccer-data.co/pricing",
@@ -31,7 +31,7 @@
   },
   "free_plan": {
     "price_usd_per_month": 0,
-    "requests_per_day": 200,
+    "requests_per_day": null,
     "all_stats_endpoints_claimed": true,
     "current_season_only": false,
     "current_season_cache_minutes": 5,
@@ -43,7 +43,7 @@
     "free_plan_exists_in_terms": true,
     "requests_per_day_documented_in_current_pricing": false,
     "previous_50_request_claim_currently_corroborated": false,
-    "all_stats_endpoints_claimed_for_all_plans": false,
+    "all_stats_endpoints_claimed_for_all_plans": true,
     "free_stats_entitlement_authenticated": false,
     "current_season_only_documented": false,
     "requests_per_day_before_email_confirmation": 100,
@@ -58,16 +58,23 @@
       "public_model_probabilities",
       "season_projections"
     ],
-    "per_match_team_statistics": false,
-    "corner_kicks": false,
-    "yellow_cards": false,
-    "red_cards": false,
+    "per_match_team_statistics": null,
+    "corner_kicks": null,
+    "yellow_cards": null,
+    "red_cards": null,
     "xg": false,
     "bookmaker_odds": false,
     "paid_keys_add_match_statistics": true,
     "paid_keys_add_closing_odds": true,
-    "potentially_derivable_frozen_v2_features": 9,
-    "unavailable_corner_card_frozen_v2_features": 10
+    "potentially_derivable_frozen_v2_features": null,
+    "unavailable_corner_card_frozen_v2_features": null,
+    "history_scope": null,
+    "history_scope_documented": false,
+    "free_stats_access_implied_by_pricing": true,
+    "free_stats_access_authenticated": false,
+    "coverage_endpoint_available_all_plans": true,
+    "potentially_complete_frozen_v2_feature_set_if_coverage_sufficient": true,
+    "actual_frozen_v2_feature_coverage_verified": false
   },
   "documented_stats_fields": {
     "goals_from_match_result": true,
@@ -125,7 +132,7 @@
   "paid_odds_calls": 0,
   "production_pkl_changed": false,
   "original_v2_contract_changed": false,
-  "reason": "Current Free key: 200 requests/day after email confirmation (100 before), current and previous seasons, results, fixtures, tables, public model probabilities and season projections. Paid keys add per-match team statistics and closing odds. Free has no per-match stats, corners or cards; at most 9/19 frozen V2 inputs are potentially derivable from results and 10 corner/card inputs are unavailable. Free model probabilities are not the bookmaker-market anchor. Official Terms and research guide permit local storage and private machine-learning analysis while the account remains open and after paid-plan cancellation, but account closure ends the licence and raw-feed redistribution is prohibited. Upstream provider identity and field-level rights remain undisclosed; exact Serie A 2026/27 stats coverage and source first-seen/correction timestamps remain unverified. No API key, account, API request, download, feature calculation, inference or Supabase access was performed. Keep HOLD_NO_INTEGRATION.",
+  "reason": "Current Terms confirm a Free plan and the pricing page says every plan has the same team/player statistics endpoints; this implies Free-key access to match stats, but no actual Free response has been tested. The current public pricing/rate-limit table omits the Free daily quota and history range, so the older 50/day claim is not corroborated. Free odds access is not available. The match-stats schema documents corners/yellow/red and could potentially supply the full 19-feature vector, but exact Serie A 2026/27 field coverage, per-match missingness and frozen card semantics are unverified. Upstream provider identity and field-level rights remain undisclosed; source-observation/correction timestamps are not documented. Terms and the official research guide permit local storage and private ML analysis while the account remains open and after paid-plan cancellation, but account closure ends the licence and raw-feed redistribution is prohibited. No account, API key, request, download, feature calculation, inference or Supabase access was performed. Keep HOLD_NO_INTEGRATION until an owner-authorized minimal Free-key test proves access, quota, coverage and semantics.",
   "reviewed_pages": [
     {
       "url": "https://soccer-data.co/terms",
