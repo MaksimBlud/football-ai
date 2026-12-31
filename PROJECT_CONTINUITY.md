@@ -1194,3 +1194,16 @@ This follow-up supersedes earlier source-rights wording only where stated. No so
 Public-schema inspection still reports RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger` and `public.epl_ai_market_pair_ledger`. No DDL or policy change was made; enabling RLS without designed policies can block legitimate access. This remains a separate project-security issue.
 
 No main update, merge, production model change, paid provider call, API request, Supabase write/DDL, target-outcome read, schedule change or other-agent setting change occurred.
+
+
+## 2026-12-31 10:05 UTC — Soccer Data free-tier scope corrected from current official pages
+
+This correction supersedes the earlier 10:00 checkpoint's wording that the Free statistics entitlement/quota was ambiguous.
+
+- Current official Soccer Data Terms (updated 2026-12-14) and developer page state: Free key = **200 requests/day after email confirmation, 100 before**, current and previous seasons, results, fixtures, tables, public model probabilities/projections. Paid keys add per-match statistics and closing odds. Free therefore does **not** provide per-match corners/cards/statistics or bookmaker odds. The older 50/day/current-season-only description was stale.
+- At most **9/19** frozen V2 inputs are potentially derivable from Free results (points/goals); **10/19** corner/card inputs are unavailable. Free provider probabilities are not the saved/de-vigged bookmaker-market anchor. This source is not a complete free V2 input source.
+- The official 2026-12-14 research guide explicitly permits machine-learning analysis of data received during a paid subscription and retention after subscription cancellation while the account remains open. The Terms permit derived model outputs and local storage while the account is open; account closure ends the licence and raw data cannot be redistributed. Upstream provider identity/field-level rights and exact Serie A 2026/27 statistics coverage remain unverified.
+- Existing [PR #979](https://github.com/MaksimBlud/football-ai/pull/979) was corrected; current HEAD `ddd0e51fd490f7b83225b8fae3b5ca67764ffc6b`, **10/10 exact-head checks SUCCESS**, including both Python 3.11 and 3.12 offline source-rights tests (7 tests each), six general PR validations, and exact-head Push. PR remains Draft, open and mergeable. No API call, account/key or download.
+- No new source-audit PR was created; #979 was updated in place. Decision remains HOLD_NO_INTEGRATION for original V2 because the Free tier lacks 10 required features and no paid source is authorized.
+
+No main update, merge, production model change, Supabase write/DDL, paid request or protected outcome read occurred.
