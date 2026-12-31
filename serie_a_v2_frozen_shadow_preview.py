@@ -250,7 +250,7 @@ def fetch_saved_upcoming_serie_a_quotes(
     client: Any,
     *,
     now: datetime,
-    source_after_utc: datetime,
+    source_after_utc: datetime | None = None,
 ) -> list[dict]:
     """Read existing quotes only after the caller's verified source preflight.
 
