@@ -156,6 +156,15 @@ class OpenPlayV2HistoricalAuditTests(unittest.TestCase):
         self.assertTrue(source["reader_override_required"])
         self.assertEqual(source["reader_override_candidate"], "lmmaster/openplay")
 
+
+    def test_documented_release_tag_is_not_currently_discoverable(self) -> None:
+        source = self.manifest["source"]
+        self.assertEqual(source["reader_expected_release_tag"], "data-v0.1.0")
+        self.assertEqual(source["inspected_readme_release_lookup_http_status"], 404)
+        self.assertEqual(source["inspected_readme_release_list_count"], 0)
+        self.assertFalse(source["reader_override_release_available"])
+        self.assertFalse(source["documented_release_assets_discoverable"])
+
     def test_audit_workflow_is_offline_only_and_has_no_schedule(self) -> None:
         self.assertIn("Documentation and offline contract tests", self.audit)
         self.assertIn("https://github.com/lmmaster/openplay", self.audit)
