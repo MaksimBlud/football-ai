@@ -53,10 +53,3 @@ jobs:
             exit 1
           fi
           echo "PASS: no production .pkl changes"
- || true)"
-          if [[ -n "$changed_pkl" ]]; then
-            echo "FAIL_CLOSED: production model artifact changes are forbidden"
-            printf '%s\n' "$changed_pkl"
-            exit 1
-          fi
-          echo "PASS: no production .pkl changes"
