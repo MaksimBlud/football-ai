@@ -132,6 +132,20 @@ class OpenPlayV2HistoricalAuditTests(unittest.TestCase):
         self.assertFalse(safety["candidate_or_protocol_changed"])
         self.assertFalse(safety["production_pkl_changed"])
 
+
+    def test_release_coverage_denominators_are_not_assumed_equivalent(self) -> None:
+        source = self.manifest["source"]
+        self.assertEqual(source["all_competitions_matches_played_documented"], 26575)
+        self.assertEqual(source["all_competitions_matches_with_events_documented"], 26536)
+        self.assertEqual(source["all_competitions_matches_parquet_rows_documented"], 26547)
+        self.assertEqual(source["all_competitions_team_match_stats_rows_documented"], 53094)
+        self.assertEqual(source["all_competitions_played_minus_matches_parquet_rows"], 28)
+        self.assertEqual(source["all_competitions_matches_parquet_minus_event_coverage_rows"], 11)
+        self.assertEqual(source["all_competitions_played_minus_event_coverage_rows"], 39)
+        self.assertTrue(source["coverage_denominator_reconciliation_required"])
+        self.assertTrue(source["known_gaps_csv_contains_home_score_and_away_score_fields"])
+        self.assertFalse(source["known_gaps_csv_downloaded"])
+
     def test_audit_workflow_is_offline_only_and_has_no_schedule(self) -> None:
         self.assertIn("Documentation and offline contract tests", self.audit)
         self.assertIn("https://github.com/lmmaster/openplay", self.audit)
