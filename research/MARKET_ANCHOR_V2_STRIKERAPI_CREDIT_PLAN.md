@@ -265,3 +265,15 @@ The original Football-Data [column notes](https://www.football-data.co.uk/notes.
 The offline prequote validator now preserves numeric provider card totals in a separate `provider_card_diagnostics` projection, tied to the same parent raw-response SHA and per-match receipt. It labels the diagnostic `COMPLETE_NOT_MAPPED` or `PARTIAL_OR_MISSING_NOT_MAPPED`, with `semantics_equivalent_to_football_data=false` and `feature_input_used=false`. The model-facing `team_stats.yellow_cards/red_cards` remain null, so the original `HY/AY/HR/AR` inputs remain missing and the frozen imputer remains unchanged.
 
 This is preparation for a later paired historical-fixture semantic audit only. It is not proof of parity and does not open the card-feature gate. No live provider request, API key use, credit spend, Supabase operation, target-outcome read, inference, training, promotion, or production artifact change occurred.
+
+
+## 2026-12-31 — account-specific free-credit entitlement is not verified
+
+A fresh check of the official [Terms of Service, section 4](https://strikerapi.com/terms) confirms that 500 credits is a **nominal free-tier cap**, not an unconditional promise that every account receives another 500 credits each month. A new account starts with 500 credits. A monthly top-up to 500 is made within about three days after the signup anniversary only if the email is verified, there is no active or past-due paid subscription, and the total balance is below 500. Free credits do not stack or roll over. The same terms also allow storing data and using it for research, backtesting and training one's own models, while prohibiting redistribution of raw/bulk odds or the data as a standalone feed or dataset.
+
+The offline planner now reports:
+- `free_plan_allowance_basis=DOCUMENTED_NOMINAL_FREE_TIER_CAP`;
+- `free_plan_account_entitlement_verified=false`;
+- `free_plan_top_up_conditions_verified=false`.
+
+The synthetic four-period 1,882-credit 30-receipt plan therefore remains a **conditional arithmetic scenario**. It is not proof of this account's current balance, verified-email status, subscription status, next top-up date or entitlement. No account was accessed, no API key was used, no estimate-only or provider request was made, and no credits were spent. The original V2 candidate, 19-feature contract, weights, imputer, scaler, lambdas and evaluation gates remain unchanged.
