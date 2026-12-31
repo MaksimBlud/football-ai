@@ -576,8 +576,26 @@ def main() -> None:
         verify_parent_run=verify_parent,
         write_sources_to=args.sources_output_dir,
     )
+    if (
+        not isinstance(source_verification, dict)
+        or source_verification.get("verified") is not True
+    ):
+        raise RuntimeError("no verified current-form source archive before quote read")
+    if source_verification.get("fresh_for_new_quote") is not True:
+        raise RuntimeError("verified current-form source archive is stale before quote read")
+    source_created_text = source_verification.get("source_archive_created_at_utc")
+    if not isinstance(source_created_text, str) or not source_created_text:
+        raise RuntimeError("verified current-form source archive lacks its creation timestamp")
+    source_created_at = parse_utc(source_created_text)
+    if not source_created_at < now:
+        raise ValueError("verified current-form source archive is not strictly before quote read")
+
     client = create_client(url, key)
-    quotes = fetch_saved_upcoming_serie_a_quotes(client, now=now)
+    quotes = fetch_saved_upcoming_serie_a_quotes(
+        client,
+        now=now,
+        source_after_utc=source_created_at,
+    )
     report = prepare_forward_capture(
         quotes,
         archives,
