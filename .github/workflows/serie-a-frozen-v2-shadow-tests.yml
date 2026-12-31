@@ -13,7 +13,6 @@ on:
       - research/v2-original-forward-artifact-catalog-on-1304-20261228-run11
       - research/v2-original-forward-bounded-artifact-transport-on-1305-20261228-run11
       - research/v2-original-forward-strict-quote-source-cutoff-on-1306-20261231-run11
-      - research/v2-original-forward-strict-quote-source-cutoff-on-1306-20261231-run11
       - research/v2-disable-unattested-shadow-cli-on-1322-20261231-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
@@ -53,6 +52,7 @@ on:
       - research/v2-original-forward-source-preflight-on-1119-20261228-run11
       - research/v2-original-forward-artifact-catalog-on-1304-20261228-run11
       - research/v2-original-forward-bounded-artifact-transport-on-1305-20261228-run11
+      - research/v2-original-forward-strict-quote-source-cutoff-on-1306-20261231-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
