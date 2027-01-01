@@ -13,6 +13,7 @@ from serie_a_v2_current_form_forward_capture import (
     ARTIFACT_NAME,
     MANIFEST_FILENAME,
     SOURCE_WORKFLOW_PATH,
+    _latest_quotes,
     prepare_forward_capture,
     verify_latest_source_archive,
 )
@@ -34,13 +35,18 @@ HEAD = "a" * 40
 def quote(
     snapshot="2026-10-19T05:30:00Z",
     kickoff="2026-10-19T18:00:00Z",
+    created_at=None,
 ):
+    snapshot_dt = datetime.fromisoformat(snapshot.replace("Z", "+00:00"))
+    if created_at is None:
+        created_at = (snapshot_dt + timedelta(seconds=1)).isoformat()
     return {
         "event_id": "v2-current-form-test-event",
         "league": "SERIE_A",
         "home_team": "Juventus",
         "away_team": "Napoli",
         "snapshot_time_utc": snapshot,
+        "created_at": created_at,
         "commence_time_utc": kickoff,
         "home_odds": 2.2,
         "draw_odds": 3.4,
@@ -277,6 +283,43 @@ def test_source_archive_digest_tampering_fails_closed():
             as_of_utc=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
             load_archive=lambda _artifact_id: raw + b"tampered",
             verify_parent_run=valid_parent,
+        )
+
+
+@pytest.mark.parametrize(
+    "created_at",
+    [
+        "2026-10-19T05:29:59Z",
+        "2026-10-19T05:30:00Z",
+        "2026-10-19T18:00:00Z",
+        "2026-10-19T18:00:01Z",
+    ],
+)
+def test_current_form_quote_requires_created_at_strictly_between_snapshot_and_kickoff(
+    created_at,
+):
+    with pytest.raises(ValueError, match="stored quote is not strictly pre-match"):
+        _latest_quotes(
+            [quote(created_at=created_at)],
+            now=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+        )
+
+
+def test_current_form_quote_requires_created_at_before_capture_clock():
+    with pytest.raises(ValueError, match="persisted at or after capture clock"):
+        _latest_quotes(
+            [quote(created_at="2026-10-19T05:40:00Z")],
+            now=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+        )
+
+
+def test_current_form_quote_requires_created_at_field():
+    row = quote()
+    del row["created_at"]
+    with pytest.raises(ValueError, match="stored quote row is missing created_at"):
+        _latest_quotes(
+            [row],
+            now=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
         )
 
 

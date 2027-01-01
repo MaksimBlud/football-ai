@@ -348,8 +348,15 @@ def _latest_quotes(quotes: list[dict], *, now: datetime) -> list[dict]:
             raise ValueError("quote identity is incomplete")
         kickoff = parse_utc(q["commence_time_utc"])
         snapshot = parse_utc(q["snapshot_time_utc"])
+        if "created_at" not in q:
+            raise ValueError("stored quote row is missing created_at")
+        created_at = parse_utc(q["created_at"])
         if snapshot > now or not snapshot < kickoff:
             raise ValueError("invalid current-form quote timing")
+        if not snapshot < created_at < kickoff:
+            raise ValueError("stored quote is not strictly pre-match")
+        if not created_at < now:
+            raise ValueError("stored quote persisted at or after capture clock")
         identity = (event, home, away, kickoff)
         key = (*identity, snapshot)
         if key in seen:
