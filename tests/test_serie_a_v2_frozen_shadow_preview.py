@@ -221,10 +221,11 @@ def test_saved_supabase_quote_reader_applies_source_and_now_bounds_server_side()
         db, now=NOW, source_after_utc=source_created
     ) == [market()]
     assert db.query.calls == [
-        "select", "eq", "gt", "lt", "lt", "gt", "order", "limit", "execute"
+        "select", "eq", "gt", "gt", "lt", "lt", "gt", "order", "limit", "execute"
     ]
     assert db.query.filters == [
         ("gt", "snapshot_time_utc", source_created.isoformat()),
+        ("gt", "created_at", source_created.isoformat()),
         ("lt", "snapshot_time_utc", NOW.isoformat()),
         ("lt", "created_at", NOW.isoformat()),
         ("gt", "commence_time_utc", NOW.isoformat()),
