@@ -2354,3 +2354,19 @@ A fresh SELECT-only aggregate on `public.odds_snapshots` used only `event_id`, `
 ### Binding interpretation
 
 The live main workflows remain technically active but do not currently provide a newly evidenced Original V2 prospective cohort. The already-prepared root hold and chronology/parser chains are the correct work items; no duplicate implementation was created. Original candidate SHA, ordered 19 features, 20×2 weights, scaler, imputer, `active_lambda=0`, `shadow_lambda=1`, failed stability gate and 0/30 target-outcome gate remain unchanged. No Brier/LogLoss superiority claim is supported.
+
+
+## Run 11 follow-up — exact-head CI audit and repair — 2027-01-01 10:56 UTC
+
+### Correction to the previous continuity checkpoint
+
+The 8/8 PR validations on continuity HEAD `9ac723c4e82b261a26acb373a1f1b512df370af5` completed successfully, including the 11-test Market Anchor V2 Shadow Validation. However, that V2 workflow in main uses `actions/checkout@v4` without an explicit `ref` and has no `git rev-parse HEAD` assertion. The PR event is therefore a merge-ref validation, not proof that the exact PR head was checked out. The branch-only `v2-continuity-exact-head-validation.yml` has no corresponding run on this head. Do not describe the 9ac7 checks as exact-head CI.
+
+### Exact-head hardening in the two original V2 shadow workflows
+
+- [PR #1086](https://github.com/MaksimBlud/football-ai/pull/1086) now pins checkout to `github.event.pull_request.head.sha || github.sha` and fails closed unless `git rev-parse HEAD` equals that SHA. Current HEAD: `bb7ab644d0cbc5131e865eee1ecf763620d9c853`. Its Market Anchor 1X2 V2 Shadow Validation run [#53128289459](https://github.com/MaksimBlud/football-ai/actions/runs/53128289459) verified the exact SHA and passed 15 tests; the production `.pkl` guard passed. All 7/7 PR validation workflows completed SUCCESS.
+- [PR #1085](https://github.com/MaksimBlud/football-ai/pull/1085) now applies the same exact-head checkout and fail-closed SHA assertion to the Serie A Frozen V2 Shadow Tests matrix on Python 3.11 and 3.12. Current HEAD: `34a41dc1041ec3d8aea5abad6b0af85bcc172a33`. Run [#53128521797](https://github.com/MaksimBlud/football-ai/actions/runs/53128521797) passed on both Python versions: **88 tests on 3.11 and 88 tests on 3.12**, exact-head assertion PASS, production `.pkl` diff guard PASS. All 7/7 PR validation workflows completed SUCCESS.
+- The first #1085 exact-head attempt (`eba94242307ee5e1e765586664584e1a8803a617`) passed the 88-test suites on both versions but the artifact guard failed because `git fetch origin main --depth=1` left no merge base for `origin/main...HEAD`. The current head fixes the guard by fetching full main history; the new exact-head run passed. This was a CI guard defect, not evidence of a production `.pkl` change. The PR diff contains only the workflow, runtime lock and test files.
+- #1085 and #1086 share the identical locked dependency blob `cfde9b41f29de6e1798d86907139270039adcf32`. Their workflow/test changes are separate, but review the shared lock as one identical addition; no merge has occurred.
+
+Both PRs remain open, non-Draft, direct-main and mergeable. HUMAN-MERGE remains mandatory. This exact-head improvement is CI-only: no provider calls, source reads, Supabase writes, inference on real fixtures, model-weight changes or production artifact changes occurred.
