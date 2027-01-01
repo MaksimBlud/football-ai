@@ -455,6 +455,37 @@ def test_current_form_main_fails_before_quote_read_when_source_is_stale(
     assert quote_calls == []
 
 
+def test_current_form_main_fails_before_quote_read_without_parent_completion(
+    monkeypatch, tmp_path
+):
+    source_verification = {
+        "status": "VERIFIED",
+        "verified": True,
+        "fresh_for_new_quote": True,
+        "source_archive_created_at_utc": "2026-10-19T05:30:00+00:00",
+        "parent_run": {},
+        "target_outcomes_read": False,
+        "target_outcomes_scored": False,
+    }
+    _patch_forward_main(monkeypatch, tmp_path, source_verification)
+    quote_calls = []
+    monkeypatch.setattr(
+        forward_module,
+        "create_client",
+        lambda *_args: pytest.fail("Supabase client must not be created without parent completion"),
+    )
+    monkeypatch.setattr(
+        forward_module,
+        "fetch_saved_upcoming_serie_a_quotes",
+        lambda *_args, **_kwargs: quote_calls.append("called"),
+    )
+
+    with pytest.raises(RuntimeError, match="lacks successful parent completion time"):
+        forward_module.main()
+
+    assert quote_calls == []
+
+
 def test_current_form_main_passes_exact_verified_source_cutoff_to_quote_reader(
     monkeypatch, tmp_path
 ):
@@ -463,6 +494,9 @@ def test_current_form_main_passes_exact_verified_source_cutoff_to_quote_reader(
         "verified": True,
         "fresh_for_new_quote": True,
         "source_archive_created_at_utc": "2026-10-19T05:30:00+00:00",
+        "parent_run": {
+            "run_completed_at_utc": "2026-10-19T05:31:00+00:00",
+        },
         "target_outcomes_read": False,
         "target_outcomes_scored": False,
     }
@@ -501,6 +535,6 @@ def test_current_form_main_passes_exact_verified_source_cutoff_to_quote_reader(
     assert quote_calls == [
         (
             fixed_now,
-            datetime(2026, 10, 19, 5, 30, tzinfo=timezone.utc),
+            datetime(2026, 10, 19, 5, 31, tzinfo=timezone.utc),
         )
     ]
