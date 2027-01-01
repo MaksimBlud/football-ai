@@ -1,6 +1,7 @@
 import hashlib
 import json
 import unittest
+from pathlib import Path
 
 from research.market_anchor_v2_strikerapi_get_odds_pregame import (
     QuoteRejected,
@@ -874,6 +875,28 @@ class StrikerApiGetOddsPregameTests(unittest.TestCase):
                         f"{field} must be a positive numeric ID",
                     ):
                         self.parse(source_bundle_attestation=attestation)
+
+    def test_workflow_actions_are_sha_pinned_and_checkout_credentials_are_disabled(self):
+        workflow_path = (
+            Path(__file__).resolve().parents[1]
+            / ".github/workflows/market-anchor-v2-strikerapi-get-odds-prequote.yml"
+        )
+        workflow = workflow_path.read_text(encoding="utf-8")
+        action_lines = [
+            line.strip() for line in workflow.splitlines()
+            if line.strip().startswith("uses:")
+        ]
+        self.assertEqual(
+            action_lines,
+            [
+                "uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+                "uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+            ],
+        )
+        self.assertIn("persist-credentials: false", workflow)
+        self.assertIn("fetch-depth: 0", workflow)
+        self.assertNotIn("actions/checkout@v4", workflow)
+        self.assertNotIn("actions/setup-python@v5", workflow)
 
 if __name__ == "__main__":
     unittest.main()
