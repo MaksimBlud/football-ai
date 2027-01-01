@@ -1,96 +1,102 @@
-# Original MARKET_ANCHOR_1X2_V2 — open-matchday source audit
+# Original MARKET_ANCHOR_1X2_V2 — Open-Matchday source audit
 
-**Superseding review:** 2026-12-05 06:49 UTC  
-**Decision:** **HOLD — non-commercial compilation terms, unresolved upstream rights, incomplete field-level provenance, and unverified per-match feature coverage.**  
-**Scope:** documentation and repository metadata only. No raw Serie A CSV, fixtures CSV, or source archive was downloaded or read.
+**Latest review:** 2027-01-01 09:57 UTC  
+**Decision:** `HOLD_NONCOMMERCIAL_AND_UPSTREAM_RIGHTS_AND_FIELD_PROVENANCE_UNRESOLVED`  
+**Scope:** public repository documentation and aggregate build metadata only. No raw CSV, fixture file, release archive, or dataset row was downloaded or opened. One result-bearing example embedded in documentation was visible; it is recorded separately below and was not used.
 
-## 1. Why this source remains worth tracking
+## 1. Pinned upstream state
 
-The public repository [oladeeayo/open-matchday](https://github.com/oladeeayo/open-matchday) advertises daily refreshed 2026/27 CSVs for 75 competitions, including Serie A. Its documented schema contains full-time scores, points-derivable results, corners, yellow/red cards, shots and shots on target. It is therefore a plausible *technical* overlap with the original V2 feature families, but public availability is not a data licence.
+The latest reviewed upstream commit is [`50636d7ac71b48885728c395d62ecc861f0c5164`](https://github.com/oladeeayo/open-matchday/commit/50636d7ac71b48885728c395d62ecc861f0c5164), message **Daily data refresh 2027-01-01**, committed at **2027-01-01 06:18:38 UTC**. The pinned `build_summary.json` blob is `ef1008d983c9c186e84c5c99be53a15703e198b2`, generated at **2027-01-01 06:10:33 UTC**.
 
-The latest reviewed upstream commit is [`3d71e7f9323dc6c017c746ed726d239a2940df86`](https://github.com/oladeeayo/open-matchday/commit/3d71e7f9323dc6c017c746ed726d239a2940df86), message `Daily data refresh 2026-12-04`, committed at **2026-12-04 00:43:20 UTC**. Its pinned `build_summary.json` blob is `eb0920ab216076dfc7a47c8a879d73eb28f6e63b`, generated at **2026-12-04 00:32:03 UTC**.
+Other reviewed blob SHAs:
+- README: `a8767cabcfe8fb6c5e23ab2431cf3ec35dd61ab7`
+- DATA_DICTIONARY: `640dc58c2de961afbdb9b3960a71216ecb230223`
+- DISCLAIMER: `198a9cc33cfe25534213a38346d7f10e07e6a1a9`
+- LEAGUE_INDEX: `fb1ddee2044309015237e1a393c12f29bf65589c`
+
+The README claims a daily 00:00 UTC refresh; the current pinned build reports its actual generation time as 06:10:33 UTC. For any future point-in-time proof, use the exact build/receipt timestamp, not the nominal cadence.
 
 ## 2. Latest Serie A catalogue metadata — not raw match evidence
 
 | Serie A 2026/27 build metadata | Value |
 |---|---:|
-| Finished result rows | 130 |
-| Upcoming fixture rows | 250 |
-| Latest result date | 2026-11-30 |
+| Finished result rows in build summary | 160 |
+| Upcoming fixture rows | 220 |
+| Latest result date in build summary | 2026-12-20 |
 | Build errors | 0 |
-| Build warning | `fotmob corners: fotmob blocked earlier in this run; using cache` |
-| Build-summary `corners` counter | 0; semantics are undocumented |
+| Build warnings | 0 |
+| Build-summary `corners` counter | 0 — semantics unspecified |
+| Build-summary `flashscore_stats` counter | 8 — semantics unspecified |
 
-**Important correction to the 2026-11-25 audit:** the earlier manifest treated a prior build-summary `corners` value as if it were a count of rows with corner totals. The current build summary exposes `corners: 0` and does not document that counter's meaning. It must not be interpreted as a per-match row count or as evidence that corner coverage is complete. The refreshed manifest now records the counter as **UNSPECIFIED**, and sets the exact row count with corner totals to **unknown**, not 130.
+These are aggregate catalogue/build metadata only. Neither counter is documented as an exact per-match coverage count. No inference about corner or card completeness is permitted from these numbers.
 
-No CSV rows were inspected. The 130/250 figures are catalogue counts only.
+The README advertises 147 competitions, while the data dictionary describes a results schema shared by 75 competitions. These are different documented scopes; they must not be treated as equivalent counts or as proof of 147 fully populated results datasets.
 
-## 3. Feature-family overlap and coverage limits
+## 3. Feature-family overlap and provenance limits
 
-The README and data dictionary document these result fields: full-time goals/result, corners, yellow cards, red cards, shots and shots on target. Points can be derived from the full-time result using the original builder's existing 3/1/0 rule. The original frozen candidate uses 19 ordered inputs from points, goals for/against, corners for/against, yellow cards and red cards.
+The documented result schema has goals/results, corners, yellow cards and red cards, which are plausible raw ingredients for parts of the unchanged V2 feature families. Points can be derived from prior match results using the existing 3/1/0 rule. This is schema-level possibility only: no row-level completeness, exact Serie A 19-feature coverage, or parity with the original feature builder was verified.
 
-The same README describes coverage as uneven:
-- shots, fouls and cards: approximately **19%** of result rows;
-- corner totals: approximately **19%** of result rows;
-- first/second-half corner splits: claimed for every played match in the top-10 leagues.
+A new provenance mismatch is visible in the current documentation:
+- README names ESPN, FotMob and Flashscore as enrichment sources; it specifically attributes corner splits and other enrichments to FotMob and Flashscore.
+- DATA_DICTIONARY's row-level `source` enum lists `openligadb`, `fixturedl`, `espn`, `fd.co.uk`, and `soccerway`; it does not list FotMob or Flashscore.
+- LEAGUE_INDEX lists Serie A sources as fixturedownload, ESPN and football-data.co.uk.
+- DISCLAIMER's provider-terms table does not list FotMob or Flashscore.
+- The current Serie A build summary reports `flashscore_stats: 8`, but does not define whether this is a row count, a source count, or another counter.
 
-These are repository-wide approximate claims, not exact per-fixture Serie A completeness. The top-10 corner-split claim is attributed to **FotMob**, while the Serie A League Index lists `fixturedownload + ESPN + football-data.co.uk`. The row-level `source` field enumerates `openligadb`, `fixturedl`, `espn`, `fd.co.uk`, and `soccerway`; it is not field-level provenance and does not identify FotMob as the corner source. The disclaimer's provider-terms table also omits FotMob.
+Therefore the published row-level source field is not field-level provenance, and the current provider/rights map is incomplete. Do not treat the README's broad enrichment claims or build counters as proof that any frozen feature is available for a particular fixture.
 
-Therefore the published schema establishes only broad field-family overlap. It does **not** establish exact 19-feature parity, field definitions identical to the frozen Football-Data builder, or non-null Serie A values for each match. Sparse card coverage is especially material because the original candidate contains four yellow/red rolling features. Do not replace missing values with zero, substitute fields, change the frozen imputer, or alter the feature order.
-
-The results schema has no stable match ID; documented identity is based on date and team names. The published `time` uses a fixed CET-1 convention and may be one hour off in summer. The existing V2 date-only cutoff and same-day exclusion must not be weakened to compensate.
+The data dictionary also documents a fixed CET-1 time convention and warns that summer kickoff times may be one hour off local time. That is not an adequate exact kickoff clock for the V2 source-before-quote gate without an independently verified UTC fixture identity.
 
 ## 4. Rights remain a hard blocker
 
-The open-matchday compilation is explicitly for **informational, non-commercial use**. It allows research with attribution, but prohibits selling, sublicensing, charging for access, or presenting the dataset as a commercial feed. Its disclaimer expressly says upstream publisher terms continue to apply and are not overridden by the compilation.
+The current README and DISCLAIMER restrict the compilation to informational, research, educational and non-commercial use. The disclaimer says the upstream publishers' terms continue to apply and are not overridden by the compilation. It specifically describes football-data.co.uk and ESPN as personal/non-commercial sources.
 
-For the Serie A source set:
-- **football-data.co.uk** — described as personal, non-commercial use; the project's pending V2 rights review denies automated capture and inference absent authorization.
-- **ESPN** — described as personal, non-commercial use.
-- **fixturedownload.com** — described as free fixture/result feeds, but exact automated-retention and ML-use permission was not established in this audit.
-- **FotMob** — identified by the README as the source for top-10 corner splits, but absent from the disclaimer's provider-terms table.
-- **OpenLigaDB** — listed as a German-league source, not the Serie A sources in the League Index.
-- **Soccerway** — listed as a possible merge source, but its exact Serie A field-level contribution and rights are unresolved.
+The README names FotMob and Flashscore as enrichment sources, but neither appears in the disclaimer's provider-terms table or the row-level source enum. No written permission for private raw retention, automated capture, model training/evaluation, or the intended product scope is documented for those upstream sources.
 
-No written permission was found for private raw-source retention or for model training/evaluation across these upstream fields. The compilation's non-commercial research grant does not clear the upstream rights chain and is not permission for a commercial Football AI product.
-
-**No integration, automated capture, feature calculation, or inference is authorized.**
+**No integration, automated capture, feature calculation, or inference is authorized.** The compilation's non-commercial permission is not proof of an upstream rights chain and is not permission for a commercial Football AI product.
 
 ## 5. Source-before-quote and SHA
 
-This source has a useful *technical* chronology primitive: a Git commit SHA, immutable Git blob SHAs, and a daily build timestamp. If rights were cleared, a private project archive could record the exact pinned commit, raw response bytes, local receipt UTC, per-file SHA-256, workflow completion time, and artifact digest before a later saved quote is read.
+The exact upstream Git commit, README/data-dictionary/disclaimer/index blob SHAs, and build generation timestamp are now pinned. If rights were cleared, a private project archive could record exact response bytes, local receipt UTC, per-file SHA-256, workflow completion time and artifact digest before a later saved quote is read.
 
-That would prove that the project possessed those exact bytes before the quote. It would **not** prove upstream first-observed or per-field correction times: those are not published in the reviewed documentation. No private archive has been implemented or authorized.
+That would prove that the project possessed those exact bytes before the quote. It would not prove upstream first-observed or per-field correction times, which are not documented. No private archive has been implemented or authorized. Source-before-quote is therefore **not proven**.
 
-## 6. Frozen original V2 invariants
+## 6. Documentation exposure — quarantined, not used
+
+During this documentation-only review, one result-bearing current-season example row embedded in `DATA_DICTIONARY.md` was visible. No row from a dataset CSV or release asset was downloaded or opened. The example's result values were not copied, used, calculated from, or fed into any model, test fixture, feature builder, inference, training, or evaluation.
+
+For blinding integrity, this is recorded as a **potential protected 2026/27 documentation-example exposure**. Exclude that documentation example from all model research and evaluation. The 30-primary-completed-forecast outcome gate remains **CLOSED at 0/30**; this exposure does not count toward the gate and does not authorize opening any further protected outcomes.
+
+## 7. Frozen original V2 invariants
 
 The original candidate remains unchanged:
 - candidate SHA-256: `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`;
-- exactly 19 original ordered features;
-- original 20×2 weights, scaler and imputer unchanged;
+- exactly 19 original ordered features and original 20×2 weights;
+- scaler and imputer unchanged;
 - `active_lambda=0` remains the market fallback;
 - `shadow_lambda=1` remains research-only;
 - historical stability gate remains **FAILED**;
 - prospective target-outcome gate remains **CLOSED at 0/30**.
 
-This source does not replace the original 2016/17–2025/26 training window and cannot justify a refit or a change to the frozen contract.
+This current-season source does not replace the original 2016/17–2025/26 training window and cannot justify a refit or a change to the frozen contract.
 
-## 7. What was not done
+## 8. What was not done
 
-- No raw match CSV, fixtures CSV, or source ZIP was downloaded, read, or archived.
+- No raw match CSV, fixtures CSV, release archive, or dataset row was downloaded or opened.
 - No provider API call, account, or key was used or created.
 - No Supabase access for this source audit; no saved-quote read or odds-value read.
-- No feature calculation, inference, training/refit, threshold tuning, or protected 2026/27 target-outcome read.
+- No feature calculation, inference, training/refit, threshold tuning, or evaluation occurred.
 - No production `.pkl`, original weight, feature-order, lambda, schedule, main branch, or other-agent setting was changed.
 - No paid API request, bet, publication, or promotion occurred.
+- One result-bearing documentation example was visible as described in Section 6; its values were not used.
 
-## 8. Reconsideration requirements
+## 9. Reconsideration requirements
 
 1. Written permission from the dataset maintainer for the intended private research use and explicit downstream scope.
-2. Written upstream permission for private raw retention and ML research/evaluation for each relevant Serie A field, including FotMob-derived corner splits.
+2. Written upstream permission for private raw retention and ML research/evaluation for each relevant Serie A field, including FotMob and Flashscore enrichment.
 3. Exact per-match Serie A coverage and field-definition parity for all 19 original features, including card features and corner totals.
-4. Stable fixture identity or a separately tested collision-safe date/team identity contract.
+4. A stable fixture identity and independently verified UTC kickoff clock.
 5. A private, immutable, commit-pinned source archive with receipt UTC and SHA-256, completed strictly before every later quote.
 6. Keep the independent 30-primary-completed-forecast outcome gate closed until its own prospective cohort is satisfied.
 
-Until all requirements are met, keep open-matchday on **HOLD** and do not integrate it.
+Until all requirements are met, keep Open-Matchday on **HOLD** and do not integrate it.
