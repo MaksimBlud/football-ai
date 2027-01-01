@@ -38,8 +38,13 @@ def test_workflow_uses_immutable_actions_without_persisted_checkout_credentials(
         len(lines),
     )
     checkout_block = "\n".join(lines[checkout:checkout_end])
+    assert "ref: ${{ github.event.pull_request.head.sha || github.sha }}" in checkout_block
     assert "fetch-depth: 0" in checkout_block
     assert "persist-credentials: false" in checkout_block
+    assert "EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}" in text
+    assert 'actual="$(git rev-parse HEAD)"' in text
+    assert 'test "$actual" = "$EXPECTED_HEAD"' in text or 'if [[ "$actual" != "$EXPECTED_HEAD" ]]' in text
+    assert "FAIL_CLOSED: checkout does not match exact original V2 PR head" in text
 
 
 def test_workflow_has_no_live_provider_or_database_access_or_artifact_publication():
