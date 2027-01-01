@@ -1966,3 +1966,18 @@ Therefore the current #1288 StrikerAPI bridge remains a promising *free-plan* ro
 Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 frozen features and weights unchanged; `active_lambda=0` remains the market, `shadow_lambda=1` research only; stability gate remains FAILED; target-outcome prospective evaluation gate remains 0/30. No Brier/LogLoss comparison exists.
 
 No main update, merge, production `.pkl` change, Supabase write/DDL, paid API request, StrikerAPI call/credit spend, target-outcome read, inference, training, promotion, bet, cron change or other-agent setting change occurred. HUMAN-MERGE remains mandatory.
+
+
+## 2027-01-01 — existing public V2 source artifacts remain exposed
+
+A fresh GitHub artifact metadata read and the current-main Current-Form Forward workflow confirm three non-expired artifacts in this public repository:
+
+| Artifact | Run | Size | SHA-256 |
+|---|---:|---:|---|
+| `18333427450` current-form source capture | `52973537752` | 445,436 bytes | `87c8ea76a4e8cbdee5f5a4a4617114c7ee53af64f0935d3bfc4a3807b60afe2b` |
+| `18335524034` free diagnostic source archive | `52981000867` | 425,065 bytes | `39962564293994708eae94f4214ac69b54d32264f9de88c5d83ca28f672faf85` |
+| `18343279790` current-form forward preview | `52999199567` | 446,618 bytes | `85c15b662e70d481aa6aa7895ec20057360bad923e5dfc64f91f3f1c66758144` |
+
+All three were reported not expired, with expiry dates on 2027-03-31. The current-main `.github/workflows/serie-a-v2-current-form-forward-preview.yml` explicitly uploads both `artifacts/serie_a_v2_current_form_forward_preview.json` and `artifacts/serie_a_v2_current_form_sources_used/`; the run log shows that directory is populated from verified source ZIPs. Thus artifact `18343279790` also contains the exact source ZIPs used by the forward preview, not just the small report.
+
+Because the repository is public, these workflow artifacts are not private storage. No artifact bytes were downloaded or inspected and no artifact was deleted. Root hold #1119 prevents future uploads after a human merge but does not retroactively revoke existing artifact access. Treat this as a separate exposure requiring owner review; do not assume the source archives are private.
