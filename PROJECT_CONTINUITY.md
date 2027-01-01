@@ -1897,3 +1897,72 @@ The current-main `serie_a_v2_frozen_shadow_preview.py` blob is `799d2e2f8e6f5733
 - #1324 overlaps the free-diagnostic portion of #1119: the root hold already gates that workflow's fetch and artifact-upload steps, scopes its Supabase credentials to the gated step, and includes it in the external-I/O inventory. Do not merge #1324 independently or stack both without a fresh overlap review; #1119 already supplies the broad default-deny hold.
 - A fresh official-docs screen found SoccersAPI as a technically plausible but **not approved** free-source candidate. Its current docs list a Free plan with three selectable leagues and 100 requests/day; its match-stat endpoint is available on Free and exposes per-team goals, corners, yellow/red cards and shot fields. Sources: https://docs.soccersapi.com/guides/plans-and-data-access/ and https://docs.soccersapi.com/stats/match/ . However, its published Terms of Service (last updated 2025-02-22) say the data remains SoccersAPI intellectual property and prohibit modifying or using the material for any public or commercial purpose absent authorization. They do not clearly grant long-term research storage or machine-learning training rights. Source: https://soccersapi.com/terms . Free-plan Serie A coverage and full original-19-feature completeness are also not verified. Therefore no account, key, API request, data capture or credit spend was made; SoccersAPI is HOLD pending written permission and coverage confirmation.
 - No change to the original 19-feature contract, frozen candidate SHA, weights, `active_lambda=0`, `shadow_residual_lambda=1`, production artifacts, Supabase data/schema, schedules or other agents. The target-outcome evaluation gate remains **0/30**.
+
+
+## 2027-01-01 03:55 UTC — fresh main, pre-match quote inventory, StrikerAPI contract recheck
+
+### Main and current workflow state
+
+- Fresh GitHub API read still reports main SHA `84c9f61e0750e73d052a600b201c04a912edb5ae`; no V2 change has reached main.
+- Main `PROJECT_CONTINUITY.md` blob is `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`; its opening snapshot is still dated 2026-10-18. The newer continuity is on this PR branch, not main.
+- Main `.github/workflows/serie-a-v2-forward-preview.yml` blob `48ce3b0d8e31c4cf293b94500e9c320047311467` still schedules the original reader at 08:08 UTC and keeps a manual-only paid-workflow subscriber. The main Python entry point still calls `fetch_saved_upcoming_serie_a_quotes` before `discover_archives`; a separate earlier workflow step does not make the reader itself source-first.
+- Main `serie_a_v2_current_form_source_capture.py` still uses a full `pd.read_csv(BytesIO(raw), low_memory=False)` before date filtering. It is not byte-level outcome-blind. #1308/#1312 remain the required parser/identity fixes.
+- Root hold [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, Ready for Review, mergeable, and HUMAN-MERGE only at exact HEAD `e443383c517fcde8176b9d2bf033c47bf646aa07`. Exact Push [#52384459946](https://github.com/MaksimBlud/football-ai/actions/runs/52384459946) and all 8 PR checks are SUCCESS. Its changed files include all six relevant V2 workflows, including current-form source capture; it removes job-wide Supabase secrets, places them only on gated steps, and gates source/quote/inference and artifact-upload steps behind default-false `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED`. Existing cron expressions are unchanged. Do not merge automatically.
+
+### Fresh actual GitHub Actions evidence
+
+- Current-form source [run #52973537752](https://github.com/MaksimBlud/football-ai/actions/runs/52973537752) on main completed SUCCESS. Its real job summary reports candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 10 old-season CSVs, one current-season CSV, 160 completed prior-day 2026/27 feature-input rows, feature-input gate passed, 0 paid calls and 0 Supabase writes. Artifact `18333427450` is 445,436 bytes, SHA-256 `87c8ea76a4e8cbdee5f5a4a4617114c7ee53af64f0935d3bfc4a3807b60afe2b`, public-repository artifact, not expired (listed expiry 2027-03-31). No archive contents or target outcome values were opened in this check.
+- Free diagnostic [run #52981000867](https://github.com/MaksimBlud/football-ai/actions/runs/52981000867) completed SUCCESS and published source artifact `18335524034`, SHA-256 `39962564293994708eae94f4214ac69b54d32264f9de88c5d83ca28f672faf85`.
+- Original Forward [run #52997862879](https://github.com/MaksimBlud/football-ai/actions/runs/52997862879) completed SUCCESS, 71 tests. Actual log: source artifact `18335524034` and parent run `52981000867` verified; 3,800 historical fixtures and 10 pre-prospective CSVs; `quotes_seen=0`, `future_quotes_checked=0`, `forecasts_created=0`, `v2_diagnostic_previews_captured=0`, 0 paid calls and 0 Supabase writes. Output artifact `18342984246`, SHA-256 `ae0d511c4f504232022d12d883441fb7e88abaacad35096144ef63fa797a1d89`.
+- Current-Form Forward [run #52999199567](https://github.com/MaksimBlud/football-ai/actions/runs/52999199567) completed SUCCESS, 53 tests. It verified current-form source artifact `18333427450` and its SHA, 3,960 historical rows and 160 feature-input rows; `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, 0 paid calls and 0 production/Supabase writes. Output artifact `18343279790`, SHA-256 `85c15b662e70d481aa6aa7895ec20057360bad923e5dfc64f91f3f1c66758144`.
+- These runs prove source/test/runtime plumbing only. None produced a real V2 forecast or a prospective comparison.
+
+### Fresh read-only pre-match Supabase aggregate
+
+Only `public.odds_snapshots` timestamp and event metadata were selected; no odds prices, scores, result fields, settlements or target outcomes:
+
+| Serie A metric | Result |
+|---|---:|
+| Rows | 625 |
+| Strict rows where snapshot < created_at < kickoff | 620 |
+| Unique strict events | 63 |
+| Future strict rows | 0 |
+| Latest strict snapshot | 2026-10-13 14:48:53.042620 UTC |
+| Latest strict created_at | 2026-10-13 14:48:53.157404 UTC |
+
+The all-league aggregate remains 3,966 total rows, 3,915 strict rows, 327 strict events and 0 future strict rows. No new prospective Serie A quotes are present.
+
+### Current StrikerAPI documentation and the original 19-feature contract
+
+Fresh official documentation recheck:
+
+- [get_game](https://strikerapi.com/docs/get-game) says 5 credits per held match, `game_ids` batches up to 10 matches per HTTP call, and the free plan covers the latest two seasons within 500 credits/month. Its example includes `red_cards`, but the formal response-field list currently enumerates `yellow_cards` and does not enumerate `red_cards`.
+- [get_team_stats](https://strikerapi.com/docs/get-team-stats) supports `last` and venue splits, but its documented method aggregates every final match in the season, including league and cup stages. It is not an exact substitute for the original league-only rolling 30-match history builder.
+- [get_events](https://strikerapi.com/docs/get-events) costs 10 credits and describes cards, but its formal `events[].type` is only a generic string; it does not define the exact yellow/red/second-yellow counting semantics needed to match Football-Data `HY/AY/HR/AR`.
+- [Usage rights](https://strikerapi.com/docs/usage-rights) explicitly allow storage, derived values, research, backtesting and training own models on every plan while the account remains open; raw data/odds may not be redistributed as a dataset/feed/API, and no league rights are granted.
+
+Therefore the current #1288 StrikerAPI bridge remains a promising *free-plan* route, not a proven full-feature source: its adapter can construct the 15 non-card original V2 inputs from exact prior match details, but the four frozen card inputs remain null and use the original frozen imputer. It must not claim 19/19 observed features. No provider key, API call, credit, account access or real response was used in this recheck.
+
+[PR #1288](https://github.com/MaksimBlud/football-ai/pull/1288) is still Draft and stacked on #1286; exact HEAD `5f4d5e86d28133c677a8591a4a6a971fbbbaf269` has 3/3 dedicated PR workflows and 2/2 push workflows SUCCESS. Its 25-file / 3,900-addition branch is synthetic/offline only; no live source response or inference is proven. Its ancestors #1242/#1244 are also Draft/offline-only.
+
+### PR dependency and CI refresh
+
+- #1304 exact HEAD `9df223826177f6f8976f8cda03b8eb06c0c5e2f1`: 127 tests on exact push and PR runs; Draft child of #1119.
+- #1305 exact HEAD `0aca02a39b4cffcc039f1c9de833d7f286e62149`: artifact-catalog hardening; stacked on #1304.
+- #1306 exact HEAD `9c39fc8c4ea503dcbe4331f3ff73ff1ceb57534d`: bounded artifact transport/ZIP expansion; stacked on #1305 and fails closed while repository is public.
+- #1322 exact HEAD `c835de65e5bacd1d90edea8f0ad5abc88b6c606a`: 150-test dedicated PR validation; stacked on #1306.
+- #1323 exact HEAD `cb8adbd0b1518bce035340e04475183a1f0c0984`: 161-test exact push and PR validation; stacked on #1322.
+- #1308 exact HEAD `0db9f442267a41d12e29e4ef4dab8283c4e259aa`: 135 tests; #1312 exact HEAD `b36deb691ff8e85f3c91aa377a7a2af7e8a384eb`: 144 tests. Both are Draft children of #1119 and do not change main.
+- #678 and #1094 are separate non-Draft direct-main candidates that both touch `serie_a_v2_frozen_shadow_preview.py`; #1094 also touches both forward capture files. Their successful exact-head checks do not prove the branches are conflict-free together. Review/restack sequentially and rerun exact-head CI after integration.
+- #1225 current exact HEAD is `7190786fc34d86f60ad64935644ad9ff2dc5d8be`; exact-head Push #53078534139 and all 8 PR validation workflows (including dedicated V2 Shadow Validation #53078540693) are SUCCESS. PR remains open/mergeable, with 6 files, 11,988 additions and 5,585 deletions; full human diff review is still required.
+
+### Source-rights and security holds
+
+- Official [Football-Data fair-use notice](https://football-data.co.uk/contact.php) says automated CSV use for private/academic research is limited to light downloads, at most twice weekly, and excludes AI data-training/commercial bot use. Main current-form capture is daily. Do not continue daily automated collection until rights and the root hold are resolved. #1119 gates this source workflow without changing its cron.
+- Supabase project remains ACTIVE_HEALTHY. Public-schema advisor still reports RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. No RLS change was made; enabling RLS without policies may break clients.
+
+### Binding model and safety state
+
+Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 frozen features and weights unchanged; `active_lambda=0` remains the market, `shadow_lambda=1` research only; stability gate remains FAILED; target-outcome prospective evaluation gate remains 0/30. No Brier/LogLoss comparison exists.
+
+No main update, merge, production `.pkl` change, Supabase write/DDL, paid API request, StrikerAPI call/credit spend, target-outcome read, inference, training, promotion, bet, cron change or other-agent setting change occurred. HUMAN-MERGE remains mandatory.
