@@ -86,7 +86,7 @@ class OpenMatchdaySourceAuditTests(unittest.TestCase):
         self.assertIs(coverage["flashscore_in_disclaimer_provider_terms_table"], False)
         self.assertIs(coverage["fotmob_in_disclaimer_provider_terms_table"], False)
         self.assertIs(self.manifest["coverage"]["readme_enrichment_source_provenance_mismatch"], True)
-        self.assertIs(coverage["exact_serie_a_per_match_field_coverage_verified"], False)
+        self.assertIs(self.manifest["coverage"]["exact_serie_a_per_match_field_coverage_verified"], False)
         self.assertIs(coverage["stable_match_id_in_results_schema"], False)
 
     def test_documented_coverage_is_not_misrepresented_as_exact_feature_coverage(self):
