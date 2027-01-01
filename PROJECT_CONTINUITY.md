@@ -1,3 +1,42 @@
+## 2027-01-01 14:56 UTC — fresh scheduled V2 runs, source chronology and provider-doc recheck
+
+This checkpoint re-read current main, the current-main V2 workflow files and Python entrypoints, open V2 PRs and exact GitHub Actions run/job/artifact metadata. It queried only timestamp aggregates from Supabase. It downloaded two public GitHub Actions artifacts but extracted only their JSON reports; no raw CSV or source ZIP was opened, and no score, result, odds value or settlement field was inspected.
+
+### Current main and actual scheduled runtime
+
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; main `PROJECT_CONTINUITY.md` remains blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`.
+- Scheduled Current-Form Source Capture [run #53148475763](https://github.com/MaksimBlud/football-ai/actions/runs/53148475763) ran on main from 2027-01-01 13:59:05 to 13:59:59 UTC and succeeded. Its artifact is `18404144745`, created 13:59:56 UTC, SHA-256 `bcd32248a9ce53e81672df9d3694c4595c7763309a44fb68a57cb91aa9cb4d79`. The downstream report attests 10 frozen historical files, 3,960 historical rows and 160 current-season prior-day feature-input rows; the feature-input metadata gate count is 160. No Supabase writes or paid calls were reported.
+- Current-Form Forward [run #53148570579](https://github.com/MaksimBlud/football-ai/actions/runs/53148570579) was triggered by that source run, 14:00:00–14:00:42 UTC. Its report verifies the parent completion time (13:59:59 UTC) and source artifact, but records `quotes_seen=0`, `v2_current_form_shadow_captured=0`, no target outcomes read/scored, no paid calls and no writes. The report was read from artifact `18404129850` (SHA-256 `0719fb91cd8713324c03d12f5acc6a29672161b3f90b5f5469909fc0d88a74e4`); the nested source ZIP was not opened.
+- The source artifact was created at 13:59:56 UTC, three seconds before its parent workflow completed. There were no quote rows in this run, so no actual quote was read from that three-second interval. Main's current-form reader still needs the #1325 change to pass the verified parent-completion timestamp into the Supabase quote query; the current-main code fetches quotes before applying the per-quote parent-completion rejection. [PR #1325](https://github.com/MaksimBlud/football-ai/pull/1325), exact HEAD `4d82e7fb8f446eb04071c6efe79c00e92a9c4608`, adds that strict SQL cutoff and passed its 163-test exact-head workflow. It remains stacked on #1323 and is not in main.
+- Scheduled Free Real-Quote Diagnostic [run #53154586055](https://github.com/MaksimBlud/football-ai/actions/runs/53154586055) ran 14:52:15–14:53:11 UTC on main and succeeded. Its JSON report was read from artifact `18407533902` (SHA-256 `e5e563507ca10f315247cab06efa0afc2162ec548d6a0997cea332bf87d241b5`). It made 10 public HTTP requests to Football-Data for the 10 pre-freeze seasons 2016/17–2025/26 (3,800 rows); `2026_27_public_results_downloaded=false`, `quoted_fixtures=0`, `diagnostic_scored=0`, no paid provider requests and no Supabase writes. Only the JSON report was extracted; the ten raw CSV files were not opened.
+- This proves the unguarded main Free Diagnostic still performs its daily public-source fetch while rights/cadence clearance is unresolved. [PR #1324](https://github.com/MaksimBlud/football-ai/pull/1324), exact HEAD `d0ee7199b2171412695fd800e0109c9f2827b301`, has an exact-head checkout, 55 offline tests, and its source-fetch and artifact-upload steps were explicitly SKIPPED. All 14 PR-event workflow checks succeeded. It overlaps the same workflow changed by the broader [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119), HEAD `e443383c517fcde8176b9d2bf033c47bf646aa07`, which gates six V2 workflows and passed 8/8 PR checks plus its exact-head push validation. Do not merge #1324 independently or alongside #1119 without reconciling the overlapping workflow; #1119 is the broader root hold. Neither PR is merged.
+- Main's current-form source parser still calls `pd.read_csv(BytesIO(raw), low_memory=False)` before filtering the full frame and its `FTR` column. The forward report's `target_outcomes_read=false` describes the forward stage and is not byte-level proof about source capture. The #1308/#1312 byte-prefix parser and strict identity join remain outside main; current-main source capture must not be described as byte-level outcome-blind.
+
+### Supabase pre-match-only refresh
+
+A SELECT-only aggregate on `public.odds_snapshots` selected only counts, `event_id` and timestamp columns; no odds values or outcomes were selected. Strict pre-match condition remains `snapshot_time_utc < created_at < commence_time_utc`.
+
+- Total snapshots: 3,966.
+- Strict pre-match snapshots: 3,915.
+- Distinct events with strict pre-match snapshots: 327.
+- Future strict pre-match snapshots: 0.
+- Latest strict snapshot: 2026-10-13 14:48:53.042620 UTC.
+
+No Supabase write or DDL occurred.
+
+### StrikerAPI official documentation recheck (2027-01-01)
+
+- [Usage rights](https://strikerapi.com/docs/usage-rights), updated/served 2027-01-01, explicitly permits storing data, research, backtesting, training one's own models, betting research and commercial apps showing derived forecasts on every plan. Raw/bulk feed redistribution is prohibited; StrikerAPI does not publish a source list per dataset and grants no league rights. This clears the provider's general model-research use restriction, but does not establish upstream lineage or per-fixture completeness for the project's fields.
+- [get_game](https://strikerapi.com/docs/get-game) costs 5 credits per match, accepts up to 10 IDs per call without reducing per-match credit cost; the free allowance is 500 credits/month and free history is limited to the latest two seasons. Its response includes scores/results, box-score statistics, yellow-card totals and an example red-card field, so it must only be requested for prior completed fixtures used as lagged features, never for a protected target fixture.
+- [get_events](https://strikerapi.com/docs/get-events) costs 10 credits per match and exposes cards, but the public schema does not define second-yellow/red-card event taxonomy. The four frozen card inputs therefore remain unverified; do not substitute zeros or infer second-yellow semantics.
+- [get_odds](https://strikerapi.com/docs/get-odds) costs 5 credits and its response includes result/outcome fields for completed matches. [Data timing](https://strikerapi.com/docs/timing-and-rights) requires a non-null `captured_at` and `minutes_before_scheduled_start > 0` for a strict scheduled-kickoff pre-match cut; `is_pregame` alone is looser. No provider API call, key access or credit spend occurred.
+
+### Frozen V2 state
+
+Original candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19-feature order, 20×2 weights, scaler and imputer remain unchanged. `active_lambda=0` remains the market and `shadow_lambda=1` remains research-only. Stability gate remains FAILED; the separate prospective target-outcome evaluation gate remains 0/30. No independent prospective Brier/LogLoss or superiority claim exists.
+
+No PR was merged; main, production `.pkl`, Supabase, schedules and other agents' settings were not changed. No target-outcome field was inspected, no provider request was made, and no inference, refit, promotion or bet occurred.
+
 ## 2027-01-01 08:49 UTC — exact-main, V2 runtime and pre-match ledger refresh
 
 This checkpoint re-read the current public repository main, the current-main V2 workflow/code paths, open V2 PR metadata and exact-head GitHub Actions associations. The Supabase query selected only league, event identity and quote/persistence/kickoff timestamps. No odds values, scores, result fields, target outcomes or settlement rows were selected. No artifacts were downloaded or opened.
