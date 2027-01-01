@@ -2541,3 +2541,42 @@ No provider request, key use, credit spend, target-outcome read, feature calcula
 
 - Candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features, 20x2 weights, 3,799 training rows through 2026-06-30, `active_lambda=0`, `shadow_residual_lambda=1`, `stability_gate_passed=false`, `automatic_promotion=false`.
 - Prospective target-outcome gate remains CLOSED at 0/30. No admissible independent Brier/LogLoss comparison exists; no superiority claim is made. No production `.pkl`, candidate, feature order, weights, scaler, imputer, main, schedule, Supabase data/schema or other-agent settings were changed.
+
+## 2027-01-01 17:52 UTC — fresh main V2 runtime and pre-match recheck
+
+**Main remains** `84c9f61e0750e73d052a600b201c04a912edb5ae`. This is a documentation-only checkpoint; no main update or merge.
+
+### Actual main workflow evidence
+
+- Original V2 Forward-Only Preview [run #53166492011](https://github.com/MaksimBlud/football-ai/actions/runs/53166492011) completed SUCCESS on main. Its actual job log reports **71/71** offline tests passed. The separate real-GitHub source attestor verified the source archive SHA, exact parent run, 10 pre-prospective source CSVs and **3,800** historical results. The forward reader then reported `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `paid_provider_calls=0`, `supabase_writes=0`, and `eligible_for_frozen_prospective_cohort=false`. This is a successful source/provenance check, not a forecast.
+- Current-Form Forward-Only Preview [run #53167683827](https://github.com/MaksimBlud/football-ai/actions/runs/53167683827) completed SUCCESS on main with **53/53** offline tests. Its verified source manifest reports candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 10 historical files / 3,960 historical rows, one current-season file / **160** feature-input rows, source archive SHA `bcd32248a9ce53e81672df9d3694c4595c7763309a44fb68a57cb91aa9cb4d79`, and parent source run #53148475763. The source archive was created at 13:59:56 UTC and its parent workflow completed at 13:59:59 UTC. The forward run verified that completed parent at 16:42:44 UTC, then reported `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, `target_outcomes_scored=false`, and zero paid calls/writes. The 160 rows satisfy only the separate feature-input gate; they are not 160 prospective forecasts and do not open the target evaluation gate.
+- The current-main original forward workflow still has job-wide Supabase secrets and mutable action tags. The current-form source workflow still uses the pre-fix full-file CSV parser. The existing default-deny root-hold PR #1119 and outcome-blind parser PRs #1308/#1312 remain unmerged; do not treat successful main workflow status as proof that these main-branch gaps are fixed.
+
+### Read-only Supabase pre-match evidence
+
+- Timestamp-only aggregate on `public.odds_snapshots`: 3,966 total rows; 3,915 strict `snapshot_time_utc < created_at < commence_time_utc` rows; 327 unique strict events; **0** future strict rows/events. Latest strict snapshot: 2026-10-13 14:48:53 UTC.
+- A separate metadata-only query on `public.matches` for `match_date >= CURRENT_DATE` returned no rows. No odds prices, score/result columns, settlement fields or target outcomes were selected. No writes or DDL.
+
+### Current official StrikerAPI documentation cross-check
+
+- `get_game` costs 5 credits per match (up to 10 game IDs per request, still charged per match) and its response includes score/result and team box-score fields. The example includes `red_cards`, but the formal response-field list does not document `team_stats[].red_cards`. [get_game](https://strikerapi.com/docs/get-game)
+- `get_events` costs 10 credits and documents a free-form event `type` string; it does not enumerate second-yellow/red-card semantics. [get_events](https://strikerapi.com/docs/get-events)
+- `get_team_stats` supports `last` and `venue`, but returns season/filtered per-match averages, has no points field, and does not provide the exact league-only per-match identity history required to reconstruct the frozen 19-feature builder. It is not a drop-in replacement. [get_team_stats](https://strikerapi.com/docs/get-team-stats)
+- The provider's rights page permits storage, research and model training on its plans, but says upstream source lists are not published per dataset; provider terms do not establish third-party upstream rights or historical point-in-time revision completeness. [Usage rights](https://strikerapi.com/docs/usage-rights) · [Data timing and rights](https://strikerapi.com/docs/timing-and-rights)
+- No provider key, API call, estimate-only call or credit spend occurred. The get_odds parser remains scheduled-target-only and returns `market_anchor_available=false` / `source_compatibility_status=UNVERIFIED`; StrikerAPI closing prices are not proven equivalent to the original V2 opening-market source.
+
+### PR / exact-head status at this checkpoint
+
+- [#1119](https://github.com/MaksimBlud/football-ai/pull/1119): HEAD `3dcb6f8722b5f7f2726020eb1ea867f63ebf3c29`, **9/9** exact-head PR workflows SUCCESS. It removes job-wide credentials and sets live access default-deny; if manually merged, live source/quote/inference steps remain skipped until the explicit flag is separately changed. Schedules are preserved. HUMAN-MERGE only.
+- [#1291](https://github.com/MaksimBlud/football-ai/pull/1291): HEAD `a76503f79c8d25b964bb1a529a16f9bb74088b9d`, **7/7** PR workflows SUCCESS, 55 offline parser tests. It is parser-only and does not enable provider calls or the active market anchor.
+- [#1294](https://github.com/MaksimBlud/football-ai/pull/1294): HEAD `3529d645d066575e141bd3695301b8894405c7f0`, **7/7** PR workflows SUCCESS; frozen candidate/market contract test only.
+- The source-before-quote stack #1304 → #1305 → #1306 → #1322 → #1323 → #1325 remains open and stacked. #1304 is based on the earlier #1119 head `e443383c...`, not the current #1119 head; restack only after the owner manually integrates #1119. #1325 dedicated exact-head validation remains 163/163 PASS, but it is Draft and not independently mergeable into main.
+- #1308 and #1312 remain Draft and stacked on the earlier root-hold base; their dedicated frozen-V2 workflow checks passed on their recorded heads, but they are not on main.
+
+### Frozen model and safety
+
+Candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features, 20×2 weights, 3,799 training rows through 2026-06-30, `active_lambda=0`, `shadow_residual_lambda=1`, historical stability gate FAILED, prospective target-outcome gate CLOSED at 0/30, automatic promotion false. No admissible independent Brier/LogLoss comparison exists.
+
+Supabase Security Advisor still reports RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. No RLS DDL was run; policies must be designed before any owner-authorized remediation.
+
+No model/candidate/weight/scaler/imputer/production `.pkl` changes, no Supabase writes/DDL, no paid API requests, no protected target-outcome reads, no merge/main update, no schedule changes, and no other-agent setting changes.
