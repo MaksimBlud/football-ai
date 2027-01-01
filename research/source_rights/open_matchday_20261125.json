@@ -86,12 +86,6 @@
     "exact_serie_a_per_match_six_corner_field_coverage": "UNVERIFIED",
     "all_19_original_v2_features_covered_for_each_event": false,
     "same_day_and_pre_quote_as_of_semantics": "Not independently established from provider first-seen/correction metadata",
-    "stats_coverage_claims_from_readme": {
-      "shots_fouls_cards_approx_result_rows_percent": 19,
-      "corner_totals_approx_result_rows_percent": 19,
-      "corner_1h_2h_splits_top10": "Every played match (README claim; exact Serie A per-fixture completeness unverified)",
-      "claims_are_approximate_and_not_per_fixture_evidence": true
-    },
     "row_level_source_column": true,
     "source_column_values": [
       "openligadb",
