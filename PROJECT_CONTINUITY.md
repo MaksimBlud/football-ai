@@ -1981,3 +1981,17 @@ A fresh GitHub artifact metadata read and the current-main Current-Form Forward 
 All three were reported not expired, with expiry dates on 2027-03-31. The current-main `.github/workflows/serie-a-v2-current-form-forward-preview.yml` explicitly uploads both `artifacts/serie_a_v2_current_form_forward_preview.json` and `artifacts/serie_a_v2_current_form_sources_used/`; the run log shows that directory is populated from verified source ZIPs. Thus artifact `18343279790` also contains the exact source ZIPs used by the forward preview, not just the small report.
 
 Because the repository is public, these workflow artifacts are not private storage. No artifact bytes were downloaded or inspected and no artifact was deleted. Root hold #1119 prevents future uploads after a human merge but does not retroactively revoke existing artifact access. Treat this as a separate exposure requiring owner review; do not assume the source archives are private.
+
+
+## 2027-01-01 — StrikerAPI at-time credit plan exact-head refresh
+
+The existing #1288 Draft branch was updated only in `research/MARKET_ANCHOR_V2_STRIKERAPI_CREDIT_PLAN.md` to align its documentation with the endpoint actually used by `serie_a_v2_strikerapi_at_time_quote_capture.py`:
+
+- Current #1288 HEAD: `4c6ff505efa41a4c0e743bee413e93b20e263faa`.
+- Exact push runs [#53085746682](https://github.com/MaksimBlud/football-ai/actions/runs/53085746682) and [#53085746997](https://github.com/MaksimBlud/football-ai/actions/runs/53085746997): SUCCESS.
+- All 3 PR runs [#53085748399](https://github.com/MaksimBlud/football-ai/actions/runs/53085748399), [#53085748413](https://github.com/MaksimBlud/football-ai/actions/runs/53085748413), and [#53085748433](https://github.com/MaksimBlud/football-ai/actions/runs/53085748433): SUCCESS.
+- The exact-head bundle run checked the exact SHA, compiled all source/quote modules, ran nine offline suites (343 tests total), and passed frozen-candidate / production-`.pkl` immutability checks.
+
+The 5-credit `get_line_at_time` endpoint price was already represented by `GET_LINE_AT_TIME_CREDITS=5` and `plan_at_time_cohort_capture_budget`. The documentation now matches the tested **1,882-credit / four-independent-source-batch** 30-event scenario (8/8/8/6, one fresh source bundle per batch, 24-hour source freshness). The 731-credit two-period arithmetic appended in an intermediate draft was withdrawn because it reused stale source data; the historical 881-credit single-source scenario is also not a valid complete cohort budget.
+
+This is still synthetic planning only. No account/key access, estimate-only call, StrikerAPI request, credit spend, target-outcome read, Supabase operation, model inference, training, promotion, or production artifact change occurred. #1288 remains Draft and HUMAN-MERGE only.
