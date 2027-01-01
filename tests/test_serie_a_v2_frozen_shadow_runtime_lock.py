@@ -54,6 +54,7 @@ def test_frozen_shadow_workflow_uses_same_lock_on_python_311_and_312():
 
 def test_frozen_shadow_workflow_guards_the_actual_pr_diff_for_production_pickles():
     workflow = WORKFLOW.read_text(encoding="utf-8")
-    assert "git fetch origin main --depth=1" in workflow
+    assert "git fetch origin main" in workflow
+    assert "git fetch origin main --depth=1" not in workflow
     assert "git diff --exit-code origin/main...HEAD -- '*.pkl'" in workflow
     assert "tests/test_serie_a_v2_frozen_shadow_runtime_lock.py" in workflow
