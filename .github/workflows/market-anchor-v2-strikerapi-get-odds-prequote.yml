@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           actual_head="$(git rev-parse HEAD)"
-          printf 'expected=%s\\nactual=%s\\n' "$EXPECTED_HEAD" "$actual_head"
+          printf 'expected=%s actual=%s\\n' "$EXPECTED_HEAD" "$actual_head"
           test "$actual_head" = "$EXPECTED_HEAD"
 
       - name: Set up Python
@@ -49,14 +49,7 @@ jobs:
           python-version: "3.12"
 
       - name: Compile parser and tests
-        run: |
-          python -m py_compile \\
-            research/market_anchor_v2_strikerapi_get_odds_pregame.py \\
-            tests/test_market_anchor_v2_strikerapi_get_odds_pregame.py
+        run: python -m py_compile research/market_anchor_v2_strikerapi_get_odds_pregame.py tests/test_market_anchor_v2_strikerapi_get_odds_pregame.py
 
       - name: Run offline regression tests
-        run: |
-          python -m unittest discover \\
-            -s tests \\
-            -p "test_market_anchor_v2_strikerapi_get_odds_pregame.py" \\
-            -v
+        run: python -m unittest discover -s tests -p "test_market_anchor_v2_strikerapi_get_odds_pregame.py" -v
