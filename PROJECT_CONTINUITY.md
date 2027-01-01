@@ -2408,3 +2408,43 @@ Primary documentation reviewed on 2027-01-01:
 - The fresh SELECT-only Supabase aggregate still reports 3,966 total odds rows, 3,915 strict pre-match rows, 327 historical events and zero future strict pre-match events. Only identifiers and timestamp columns were used; no prices, scores, results or settlement fields were selected.
 
 No provider request, key use, credit spend, target-outcome read, feature calculation, inference, training, promotion, Supabase write/DDL, production artifact change, main merge, schedule change or other-agent setting change occurred. The original candidate SHA, 19-feature order, weights, medians, scaler, imputer, `active_lambda=0`, `shadow_lambda=1`, failed stability gate and 0/30 prospective outcome gate remain unchanged. No Brier/LogLoss superiority claim is supported.
+
+
+## Run 11 follow-up — 2027-01-01 13:57 UTC — fresh workflow and archive recheck
+
+### Main and continuity provenance
+
+- Fresh default-branch SHA remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; no main update or merge was performed.
+- Current-main `PROJECT_CONTINUITY.md` blob is `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`, 6,152 lines. Its last dated project entry is still 2026-10-10, so main's continuity document is stale even though the file is large.
+- The existing continuity PR #1225 branch document is 2,411 lines. Its two history archives have blobs `5985a3be4cab2844f45a31f23e972d4b5a94d98c` and `94092cc237c89bc87b933ca24902e302ed507d01`; concatenating them preserves the entire current-main continuity file byte-for-byte as an embedded substring. The combined archive text is 1,041,940 characters. The 5,419-line reduction in the new summary document is therefore accompanied by explicit history archives, not an unverified deletion.
+- #1225 current HEAD is `626ac08155329f2f631dd654cd1ac891de12f12b`. Exact pushed-commit workflow [#53141230868](https://github.com/MaksimBlud/football-ai/actions/runs/53141230868) completed SUCCESS and explicitly verified the checked-out SHA; the production `.pkl` diff guard passed. Its PR validation [#53141237252](https://github.com/MaksimBlud/football-ai/actions/runs/53141237252) also completed SUCCESS. The exact-head workflow is a continuity/document-contract check; do not describe the ordinary V2 PR check as an exact-head V2 runtime proof.
+
+### Fresh main runtime and pre-match-only Supabase check
+
+- The four original V2 workflows remain active. The latest visible main runs remain the 2026-12-31 runs: Source Capture #52973537752, Free Diagnostic #52981000867, Original Forward #52997862879, and Current-Form Forward #52999199567. No scheduled run for any of these four workflows was present on 2027-01-01 through 13:57 UTC. Do not infer a capture, quote, or forecast from unrelated workflow runs.
+- The Original Forward main workflow still has job-wide Supabase credentials and reads saved quotes before discovering the source archive; its source-before-quote fix remains stacked and unmerged. The root default-deny PR #1119 remains the immediate safety blocker to manual integration.
+- A fresh SELECT-only aggregate on `public.odds_snapshots` used timestamps and event identity only, with strict chronology `snapshot_time_utc < created_at < commence_time_utc`: **3,966 total rows; 3,915 strict pre-match rows; 327 unique events; 0 future strict pre-match rows/events**. Latest strict snapshot remains `2026-10-13 14:48:53.04262+00`. No prices, scores, target outcomes or settlement fields were selected; no writes or DDL occurred.
+
+### Exact-head source/quote correction
+
+- Draft #1325 remains stacked on #1323 at exact HEAD `4d82e7fb8f446eb04071c6efe79c00e92a9c4608`.
+- Push [#53135242618](https://github.com/MaksimBlud/football-ai/actions/runs/53135242618) and PR [#53135246532](https://github.com/MaksimBlud/football-ai/actions/runs/53135246532) both completed SUCCESS. The job log explicitly checked out and asserted this exact SHA, ran **163 tests successfully**, and passed the production `.pkl` diff guard. One expected duplicate-name ZIP fixture warning remains; it did not fail the suite.
+- The correction moves the server-side quote lower bound from artifact creation to authenticated successful parent-workflow completion, and requires both snapshot and database persistence timestamps to be strictly later. Keep the chain #1119 → #1304 → #1305 → #1306 → #1322 → #1323 → #1325 in dependency order; no independent merge.
+
+### Open V2 PR state and overlap
+
+- #1119 remains open, non-Draft, direct-main and mergeable at `e443383c517fcde8176b9d2bf033c47bf646aa07`; all 8/8 PR workflows are SUCCESS. HUMAN-MERGE only.
+- #678 at `73955aa6544755f8c4656c80263fa526efb8297e` and #1094 at `2329a3d1846b5283029702c3379805d57f2e635b` each have 7/7 successful PR workflows. They overlap in the frozen preview and shared tests; restack and rerun after one is integrated rather than merging independently.
+- #1321 OpenPlay source audit is open, non-Draft at `99d703b1ca4dee00215cd8465d6a8db1f0e3f2c1`; its dedicated push audit and seven PR checks completed SUCCESS. Its decision remains HOLD: 2026/27 is absent, upstream rights are not independently cleared, release/repository lookup inconsistencies remain, and exact 19-feature mapping is not approved. No dataset or archive was downloaded.
+- #1324's exact-head source-access-hold run [#53030203927](https://github.com/MaksimBlud/football-ai/actions/runs/53030203927) checked out `d0ee7199b2171412695fd800e0109c9f2827b301`, passed 55 tests, and skipped both source-fetch and artifact-upload steps under its default-false flag. It overlaps the root hold in #1119; do not merge it independently.
+
+### Fresh StrikerAPI public documentation recheck
+
+- Current Terms of Service are effective 2026-10-17 and last updated 2026-12-07. New accounts start with 500 free credits; a monthly top-up is conditional on verified email, no active/past-due paid subscription, the signup anniversary window, and total balance below 500. It is not a guaranteed fresh 500-credit grant every month. See https://strikerapi.com/terms.
+- Current `get_game` docs confirm 5 credits per match and up to 10 game IDs per call. `team_stats[].yellow_cards` is listed in the formal response fields; `red_cards` appears in the example payload but is absent from the formal field list. `get_events` documents `events[].type` as a generic string and does not define a second-yellow enum or counting convention.
+- The existing #1288 manifest already captures this distinction and keeps all four frozen rolling card features unverified/ignored until semantic parity and per-fixture completeness are proved. The public rights summary allows research, backtesting, model training and derived commercial outputs, but upstream third-party rights remain constrained and raw odds bulk redistribution is prohibited. No account, key, API call, estimate-only call or credit spend occurred. No manifest update or source approval is justified by this recheck.
+
+### Frozen model and evaluation gate
+
+- Original candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, with exactly 19 ordered features and the original 20×2 weights. `active_lambda=0`; `shadow_lambda=1`; historical stability gate FAILED; prospective primary completed-event outcome gate CLOSED at 0/30.
+- No prospective independent Brier or LogLoss is available and no superiority over market is claimed. No protected 2026/27 target outcome was opened, no model inference/training/refit was performed, and no production artifact, model parameter, Supabase data/schema, schedule, or other-agent setting changed.
