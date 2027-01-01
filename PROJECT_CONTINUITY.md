@@ -2076,3 +2076,48 @@ This is still synthetic planning only. No account/key access, estimate-only call
 - Candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19-feature order and 20×2 weights remain frozen; training rows remain 3,799 through 2026-06-30.
 - `active_lambda=0` remains the market; `shadow_lambda=1` remains research-only. The original stability gate remains FAILED and the prospective primary outcome gate remains **0/30**. No Brier/LogLoss prospective comparison or superiority claim exists.
 - No main update, merge, production `.pkl` change, model refit, feature/weight/imputer change, Supabase write/DDL, paid request, StrikerAPI request, target-outcome read, inference, training, promotion, bet, cron change or other-agent setting change occurred.
+
+
+## 2027-01-01 06:51 UTC — run 11 fresh main and runtime recheck
+
+### Fresh main identity and accidental test-file revert
+
+- A fresh GitHub repository read confirms the default branch remains `main`, public, at `84c9f61e0750e73d052a600b201c04a912edb5ae`. Its current commit is dated 2026-12-06 11:05:01 UTC and is explicitly titled `revert accidental V2 test-file addition from research automation`.
+- The commit removes only `tests/test_market_anchor_1x2_v2_prospective_runner.py` (862 lines); it does not change model code, the frozen candidate JSON or production artifacts. The current main tree still contains `market_anchor_1x2_v2_shadow.py`, `research/models/market_anchor_v2_serie_a_frozen_candidate.json`, the V2 protocol and `tests/test_market_anchor_1x2_v2_shadow.py`. Do not reintroduce the reverted test file without an explicit owner decision.
+- Main `PROJECT_CONTINUITY.md` blob remains `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b`; the newer evidence in this PR is still not in main.
+
+### Exact main source-order findings
+
+- Main `serie_a_v2_forward_capture.py` still calls `fetch_saved_upcoming_serie_a_quotes(...)` before `discover_archives(...)` in `main()`. The lower-level per-quote verifier checks a selected source before loading its ZIP, but that does not make the entrypoint source-before-quote: the quote table has already been read. The #1304 → #1305 → #1306 → #1322 → #1323 stack remains necessary and unmerged.
+- Main `serie_a_v2_current_form_source_capture.py` still calls `pd.read_csv(BytesIO(raw), low_memory=False)` before filtering by date and later parses the complete raw CSV again to count rows. This is not a byte-level outcome-blind parser. #1308 and #1312 remain unmerged; their exact-head synthetic tests include sentinels proving same-day/future result tails are not decoded by the proposed parser.
+- Main `serie_a_v2_current_form_forward_capture.py` does discover and verify a source archive before reading saved quotes. This is a separate, better entrypoint ordering and does not fix the two main-code issues above.
+
+### Fresh scheduled-runtime check at 2027-01-01 06:51 UTC
+
+- The latest scheduled runs returned for the exact main SHA are still the 2026-12-31 runs: Current-Form Source #52973537752 (13:31:09 UTC), Free Real-Quote Diagnostic #52981000867 (14:22:48 UTC), Original Forward #52997862879 (16:16:23 UTC), and Current-Form Forward #52999199567 (16:25:21 UTC). All four completed SUCCESS, but the original/current-form forward runs had zero saved quotes and zero V2 previews.
+- No newer scheduled V2 source/diagnostic/forward run appeared in the latest main schedule-run listing by 2027-01-01 06:51 UTC. The V2 workflow metadata still reports the workflows as active; do not infer they were disabled. The newer main run #53101014902 at 06:31:35 UTC is `Serie A Results Sync`, not a V2 source or quote run.
+- The four older run artifacts remain non-expired: #18333427450 (445,436 bytes; SHA-256 `87c8ea76a4e8cbdee5f5a4a4617114c7ee53af64f0935d3bfc4a3807b60afe2b`), #18335524034 (425,065 bytes; SHA-256 `39962564293994708eae94f4214ac69b54d32264f9de88c5d83ca28f672faf85`), #18342984246 (1,459 bytes; SHA-256 `ae0d511c4f504232022d12d883441fb7e88abaacad35096144ef63fa797a1d89`), and #18343279790 (446,618 bytes; SHA-256 `85c15b662e70d481aa6aa7895ec20057360bad923e5dfc64f91f3f1c66758144`). Metadata shows 2027-03-31 expiry. No artifact bytes were downloaded, inspected or deleted.
+
+### Fresh pre-match Supabase aggregate
+
+- Read-only SQL selected only league, event identity, snapshot timestamp, persistence timestamp and kickoff timestamp from `public.odds_snapshots`; no prices, score, result, goals or settlement fields.
+- Strict predicate remained `snapshot_time_utc < created_at < commence_time_utc`. All leagues: 3,915 strict rows across 327 events, zero future strict rows. Serie A: 620 strict rows across 63 events, 625 total rows; five rows fail the strict chronology condition. Latest strict Serie A persistence time remains 2026-10-13 14:48:53.157404 UTC. No new future Serie A quote evidence exists.
+
+### Exact-head PR state refresh
+
+- #1119 remains open, non-Draft, direct-main and HUMAN-MERGE only at `e443383c517fcde8176b9d2bf033c47bf646aa07`; exact push #52384459946 and all eight PR workflows passed. It remains the root default-deny candidate; no merge was performed.
+- #1304 exact HEAD `9df223826177f6f8976f8cda03b8eb06c0c5e2f1`, #1305 `0aca02a39b4cffcc039f1c9de833d7f286e62149`, #1306 `9c39fc8c4ea503dcbe4331f3ff73ff1ceb57534d`, #1308 `0db9f442267a41d12e29e4ef4dab8283c4e259aa`, #1312 `b36deb691ff8e85f3c91aa377a7a2af7e8a384eb`, #1322 `c835de65e5bacd1d90edea8f0ad5abc88b6c606a`, and #1323 `cb8adbd0b1518bce035340e04475183a1f0c0984` all have successful exact push and/or PR validation runs recorded for their respective HEADs. Their branch dependencies must be respected; none is in main.
+- #1324 exact HEAD `d0ee7199b2171412695fd800e0109c9f2827b301` has successful PR validations, but no push run was returned for that SHA. It overlaps the free-diagnostic hold already covered by #1119 and must not be independently integrated without another overlap review.
+- #1288 remains Draft and stacked on #1286; its 343 tests are offline/synthetic only. No live StrikerAPI response, credit spend or real inference is proven.
+
+### Current provider-doc recheck
+
+- Official StrikerAPI `get_line_at_time` documentation was freshly crawled on 2027-01-01 and still prices the endpoint at 5 credits per call; its response exposes both `at_time` and `closing`. The V2 adapter must continue to consume only the requested `at_time` projection and exclude closing/change fields from model inputs.
+- Official `get_events` documentation was freshly crawled on 2027-01-01 and exposes `kind=cards` for 10 credits, but `events[].type` remains a generic string. It still does not establish exact Football-Data second-yellow/red counting semantics. The four frozen card-derived features remain unverified and must use the original frozen imputer.
+- No StrikerAPI key/account was accessed, no API or estimate-only request was made, and no credits were spent. The 15-observed / 4-imputed status remains unchanged.
+
+### Binding original V2 state
+
+- Frozen candidate artifact SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; the candidate JSON blob SHA is `ac1303f6b096664983fbf52443bd0a381b23ba21`. The 19-feature order and 20×2 weights remain unchanged; training rows remain 3,799 through 2026-06-30.
+- Stability gate remains FAILED; prospective primary outcome gate remains 0/30. No Brier/LogLoss prospective comparison or superiority claim exists. `active_lambda=0` remains the exact de-vigged market; `shadow_lambda=1` remains research-only.
+- No main update, merge, production `.pkl` change, model refit, feature/weight/imputer change, Supabase write/DDL, paid request, StrikerAPI request, target-outcome read, inference, training, promotion, bet, cron change or other-agent setting change occurred.
