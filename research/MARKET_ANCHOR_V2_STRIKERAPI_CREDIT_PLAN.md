@@ -279,22 +279,20 @@ The offline planner now reports:
 The synthetic four-period 1,882-credit 30-receipt plan therefore remains a **conditional arithmetic scenario**. It is not proof of this account's current balance, verified-email status, subscription status, next top-up date or entitlement. No account was accessed, no API key was used, no estimate-only or provider request was made, and no credits were spent. The original V2 candidate, 19-feature contract, weights, imputer, scaler, lambdas and evaluation gates remain unchanged.
 
 
-## 2027-01-01 recheck — use the endpoint the capture code actually calls
+## 2027-01-01 recheck — confirm the implemented at-time endpoint price
 
-The exact quote capture implementation in `serie_a_v2_strikerapi_at_time_quote_capture.py` sets `QUOTE_API_URL=/v1/get_line_at_time`; it does not call `get_line_movement`. The current official [get_line_at_time documentation](https://strikerapi.com/docs/get-line-at-time) prices this endpoint at **5 credits per call**, with `estimate_only` available, and says the free plan includes 500 credits/month. Its request is for one `game_id` and one market/time; the response includes `books[].at_time.captured_at` and a separate `closing` object. The validator must continue to project only `at_time` and discard closing/change fields.
+The exact quote capture implementation in `serie_a_v2_strikerapi_at_time_quote_capture.py` sets `QUOTE_API_URL=/v1/get_line_at_time`; it does not call `get_line_movement`. The current official [get_line_at_time documentation](https://strikerapi.com/docs/get-line-at-time) prices the endpoint at **5 credits per call**, with `estimate_only` available, and documents 500 credits/month as the nominal free-plan cap. Its request is for one `game_id` and one market/time; the response includes `books[].at_time.captured_at` and a separate `closing` object. The validator must continue to project only `at_time` and discard closing/change fields.
 
-Corrected synthetic 30-event budget using the implemented endpoint:
+The existing 2026-12-31 **four-independent-source-batch** cohort plan already uses this 5-credit endpoint. Its 8/8/8/6 target split, separate source archive per batch, 24-hour source freshness, and one target-fixture discovery call per batch remain the correct conservative synthetic plan:
 
-| Work | Calls / matches | Credits |
-|---|---:|---:|
-| `list_games` metadata pages | 3 × 2 | 6 |
-| `get_game` prior-match details | 115 × 5 (batch up to 10 IDs, still charged per held match) | 575 |
-| `get_line_at_time` quote receipts | 30 × 5 | 150 |
-| **Total** | | **731** |
+| Free monthly period | Targets | Source plan | Fixture discovery | At-time quote calls | Total |
+|---|---:|---:|---:|---:|---:|
+| 1 | 8 | 456 | 2 | 40 | **498** |
+| 2 | 8 | 456 | 2 | 40 | **498** |
+| 3 | 8 | 456 | 2 | 40 | **498** |
+| 4 | 6 | 356 | 2 | 30 | **388** |
+| **Total** | **30** | **1,724** | **8** | **150** | **1,882** |
 
-Two free monthly periods are still sufficient under the documented 500-credit monthly allowance:
+The earlier 881-credit / two-period scenario reused a single 115-detail source capture across quote receipts and is not a valid complete 30-event cohort budget under the 24-hour freshness rule. The 731-credit arithmetic appended in the initial Jan 1 recheck is also withdrawn: it incorrectly split one source plan across monthly periods and therefore reused stale source data. **Do not use 731 or 881 as the complete cohort budget.** The current code and regression `test_thirty_event_at_time_cohort_fits_four_free_periods_with_8_8_8_6_split` assert four fresh batches / four nominal 500-credit periods and 1,882 credits overall.
 
-- Period A: 98 match details (490) + 3 metadata pages (6) = 496 credits; 4 remain.
-- Period B: 17 match details (85) + 30 at-time quote receipts (150) = 235 credits; 265 remain.
-
-This replaces the earlier 881-credit conservative budget that priced quote receipts through the separate 10-credit `get_line_movement` endpoint. The 731-credit figure is still a synthetic plan: the 115-match union, exact coverage, free-account balance and every response have not been verified against a real API account. Do not spend credits or issue calls without an authorized free account/key. Capture and SHA-attest the complete historical source bundle before any of the 30 quote calls; preserve strict source < at-time captured_at < kickoff. No API call, credit spend, target-outcome read, Supabase operation or model inference occurred in this documentation recheck.
+The 1,882-credit figure remains synthetic, not a measured live fixture-ID union or proof of this account's free-credit entitlement. The current docs confirm endpoint pricing only; no account was accessed, no API key or estimate-only call was used, no provider request was made, and no credits were spent. Each source archive must be captured and SHA-attested before its own at-time quote receipts, preserving strict source < at-time captured_at < kickoff. No target-outcome read, Supabase operation or model inference occurred in this documentation recheck.
