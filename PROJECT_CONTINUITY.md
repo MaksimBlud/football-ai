@@ -1874,3 +1874,8 @@ HUMAN-MERGE only. The new exact-head tests validate code safety, not live infere
 - No main update, merge, production `.pkl` change, Supabase write/DDL, paid request, bet, promotion, schedule change or other-agent setting change occurred. No protected target-outcome fields were selected from Supabase or opened from source artifacts.
 
 HUMAN-MERGE only. Exact-head offline CI proves code behavior on synthetic fixtures, not a live forecast or model superiority.
+
+
+### Additional exact main-reader observation — 2027-01-01 01:55 UTC
+
+The current-main `serie_a_v2_frozen_shadow_preview.py` blob is `799d2e2f8e6f5733e2d2310c7d02546b00714268`. Its `fetch_saved_upcoming_serie_a_quotes(client, *, now)` selects only the market keys and filters by league and future kickoff; it does not select `created_at` or apply a lower `snapshot_time_utc > verified_source_created_at` bound before returning odds values. This is not sufficient source-before-quote enforcement. Draft #1323's exact branch changes the helper to require the verified source cutoff, selects `created_at`, applies the source/current/kickoff bounds in the database query, and then validates `snapshot_time_utc < created_at < commence_time_utc` before inference. That correction is not on main.
