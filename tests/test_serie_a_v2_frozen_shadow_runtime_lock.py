@@ -45,6 +45,11 @@ def test_frozen_shadow_workflow_uses_same_lock_on_python_311_and_312():
     assert "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065" in workflow
     assert "persist-credentials: false" in workflow
     assert "fetch-depth: 0" in workflow
+    assert "ref: ${{ github.event.pull_request.head.sha || github.sha }}" in workflow
+    assert "EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}" in workflow
+    assert 'actual="$(git rev-parse HEAD)"' in workflow
+    assert 'if [[ "$actual" != "$EXPECTED_HEAD" ]]' in workflow
+    assert "FAIL_CLOSED: checkout does not match exact original V2 source head" in workflow
 
 
 def test_frozen_shadow_workflow_guards_the_actual_pr_diff_for_production_pickles():
