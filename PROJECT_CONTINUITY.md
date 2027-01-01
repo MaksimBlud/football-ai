@@ -2317,3 +2317,40 @@ The branch remains Draft and stacked. The successful offline CI proves that the 
 ### Frozen V2 state
 
 Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, with 19 ordered features, 20×2 weights, `active_lambda=0`, `shadow_lambda=1`, historical stability FAILED, and prospective gate CLOSED 0/30. No weights, feature definitions, scaler, imputer, production `.pkl`, Supabase data/schema, schedules, or other-agent settings changed. No Brier/LogLoss comparison on an admissible independent cohort exists; no superiority claim is made.
+
+
+## Run 11 follow-up — 2027-01-01 10:48 UTC — exact main workflow and runtime recheck
+
+### Main workflow definitions (read-only)
+
+Fresh default-branch SHA remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. The four original V2 workflow definitions are still active in GitHub Actions:
+
+| Workflow | Main file blob | Schedule (UTC) | Current-main access shape |
+|---|---|---:|---|
+| Free Real-Quote Diagnostic | `60bd304153e5c731ff6246c76fe2f3ace1bc0dcb` | `13 6 * * *` | Public Football-Data fetch is still unconditional; Supabase URL/key are job-wide |
+| Original Forward-Only Preview | `48ce3b0d8e31c4cf293b94500e9c320047311467` | `8 8 * * *` | Supabase URL/key and GitHub token are job-wide; quote read precedes source-archive discovery |
+| Current-Form Source Capture | `9722416862b42d55ff7181003353c39620f23cf2` | `50 5 * * *` | Supabase URL/key are job-wide; current-season CSV is fetched and fully parsed |
+| Current-Form Forward-Only Preview | `6ebbcaff290a78e9ccffa4ac9a09bc0982eaff35` | `18 8 * * *` | Supabase URL/key and GitHub token are job-wide |
+
+These are existing schedules; this audit did not edit or dispatch any workflow. The root default-deny PR #1119 already removes job-wide credentials and gates external steps in these workflows. The additional #1324 source-specific gate overlaps the free-diagnostic workflow already changed by #1119; do not merge #1324 independently without restacking/reviewing the combined diff.
+
+### Source/quote call-order and parser recheck
+
+- In main `serie_a_v2_forward_capture.py` blob `5db02cbd1367ed25b994b152acf371421859a014`, `main()` still calls `fetch_saved_upcoming_serie_a_quotes(...)` before `discover_archives(...)`. The source-before-quote fix remains in the stacked chain #1304 → #1305 → #1306 → #1322 → #1323.
+- In main `serie_a_v2_current_form_forward_capture.py` blob `326ac1921ce901a31aa6d73e6cbddb0782071964`, `main()` verifies the latest source archive before creating the Supabase client, but then calls the quote reader without `source_after_utc`. The server-side source cutoff and strict persisted quote timestamp are still only in open PRs #1322 and #1094; they are not in main.
+- In main `serie_a_v2_current_form_source_capture.py` blob `9f48a4a6e78d5d7ffa193ec6f24b394162f36ab4`, `validate_current_season_csv()` still calls `pd.read_csv(BytesIO(raw), low_memory=False)` before date filtering and result-field exclusion. The byte-prefix outcome-blind parser remains in #1308, with identity restack #1312.
+- Main `serie_a_v2_frozen_shadow_preview.py` blob `799d2e2f8e6f5733e2d2310c7d02546b00714268` still has the smaller top-level forbidden-key guard. The recursive normalized alias guard and timezone-offset checks remain in #678; #678 overlaps #1094 on forward modules/tests and must be integrated rather than independently merged.
+
+### Actual Actions run-list window
+
+- Read-only GitHub Actions run listing for main, `created=2027-01-01T06:00:00Z..2027-01-01T10:48:00Z`, returned 93 runs.
+- No run in that returned window used any of the four original V2 workflow names/paths above. The only relevant name matches were the unrelated `Serie A Live Cycle` (#53108126528, failure), `Multi-Market V2 Cycle` (#53107811774, success), and `Serie A Results Sync` (#53101014902, success). None is evidence of an Original MARKET_ANCHOR_1X2_V2 forward capture.
+- Do not infer a V2 quote capture or prediction from unrelated workflow success. No new original-V2 source archive, quote cohort, or prospective forecast was established in this window.
+
+### Supabase timestamp-only confirmation
+
+A fresh SELECT-only aggregate on `public.odds_snapshots` used only `event_id`, `league`, `snapshot_time_utc`, `created_at`, and `commence_time_utc`. The strict test remains `snapshot_time_utc < created_at < commence_time_utc`: 3,966 total rows, 3,915 strict pre-match rows, 51 late rows, 327 unique strict events, and 0 strict future rows/events. Serie A remains 625 total / 620 strict / 5 late / 63 strict events; latest strict persisted observation is 2026-10-13 14:48:53 UTC. No odds values, scores, result fields, or settlement data were selected.
+
+### Binding interpretation
+
+The live main workflows remain technically active but do not currently provide a newly evidenced Original V2 prospective cohort. The already-prepared root hold and chronology/parser chains are the correct work items; no duplicate implementation was created. Original candidate SHA, ordered 19 features, 20×2 weights, scaler, imputer, `active_lambda=0`, `shadow_lambda=1`, failed stability gate and 0/30 target-outcome gate remain unchanged. No Brier/LogLoss superiority claim is supported.
