@@ -97,6 +97,21 @@ class OriginalV2ContinuityContractTests(unittest.TestCase):
         self.assertIn("152 tests", DOC)
 
 
+    def test_january_1_free_source_screen_respects_provider_rights_and_feature_coverage(self):
+        self.assertIn("2027-01-01 12:48 UTC", DOC)
+        self.assertIn("PitchAPI", DOC)
+        self.assertIn("2026-12-28", DOC)
+        self.assertIn("betting models and betting-related analytics", DOC)
+        self.assertIn("not an acceptable source for this project", DOC)
+        self.assertIn("Highlightly", DOC)
+        self.assertIn("2026-11-03", DOC)
+        self.assertIn("written clarification", DOC)
+        self.assertIn("Football Charts", DOC)
+        self.assertIn("per-match statistics object is paid-plan only", DOC)
+        self.assertIn("StrikerAPI", DOC)
+        self.assertIn("four frozen card inputs missing", DOC)
+
+
 
 if __name__ == "__main__":
     unittest.main()
