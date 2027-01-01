@@ -277,3 +277,24 @@ The offline planner now reports:
 - `free_plan_top_up_conditions_verified=false`.
 
 The synthetic four-period 1,882-credit 30-receipt plan therefore remains a **conditional arithmetic scenario**. It is not proof of this account's current balance, verified-email status, subscription status, next top-up date or entitlement. No account was accessed, no API key was used, no estimate-only or provider request was made, and no credits were spent. The original V2 candidate, 19-feature contract, weights, imputer, scaler, lambdas and evaluation gates remain unchanged.
+
+
+## 2027-01-01 recheck — use the endpoint the capture code actually calls
+
+The exact quote capture implementation in `serie_a_v2_strikerapi_at_time_quote_capture.py` sets `QUOTE_API_URL=/v1/get_line_at_time`; it does not call `get_line_movement`. The current official [get_line_at_time documentation](https://strikerapi.com/docs/get-line-at-time) prices this endpoint at **5 credits per call**, with `estimate_only` available, and says the free plan includes 500 credits/month. Its request is for one `game_id` and one market/time; the response includes `books[].at_time.captured_at` and a separate `closing` object. The validator must continue to project only `at_time` and discard closing/change fields.
+
+Corrected synthetic 30-event budget using the implemented endpoint:
+
+| Work | Calls / matches | Credits |
+|---|---:|---:|
+| `list_games` metadata pages | 3 × 2 | 6 |
+| `get_game` prior-match details | 115 × 5 (batch up to 10 IDs, still charged per held match) | 575 |
+| `get_line_at_time` quote receipts | 30 × 5 | 150 |
+| **Total** | | **731** |
+
+Two free monthly periods are still sufficient under the documented 500-credit monthly allowance:
+
+- Period A: 98 match details (490) + 3 metadata pages (6) = 496 credits; 4 remain.
+- Period B: 17 match details (85) + 30 at-time quote receipts (150) = 235 credits; 265 remain.
+
+This replaces the earlier 881-credit conservative budget that priced quote receipts through the separate 10-credit `get_line_movement` endpoint. The 731-credit figure is still a synthetic plan: the 115-match union, exact coverage, free-account balance and every response have not been verified against a real API account. Do not spend credits or issue calls without an authorized free account/key. Capture and SHA-attest the complete historical source bundle before any of the 30 quote calls; preserve strict source < at-time captured_at < kickoff. No API call, credit spend, target-outcome read, Supabase operation or model inference occurred in this documentation recheck.
