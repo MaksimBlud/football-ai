@@ -54,29 +54,39 @@ class OpenMatchdaySourceAuditTests(unittest.TestCase):
         self.assertEqual(provider["repository"], "oladeeayo/open-matchday")
         self.assertEqual(
             provider["reviewed_commit"],
-            "3d71e7f9323dc6c017c746ed726d239a2940df86",
+            "50636d7ac71b48885728c395d62ecc861f0c5164",
         )
-        self.assertEqual(provider["reviewed_commit_created_at_utc"], "2026-12-04T00:43:20Z")
-        self.assertEqual(provider["build_generated_utc"], "2026-12-04T00:32:03Z")
+        self.assertEqual(provider["reviewed_commit_created_at_utc"], "2027-01-01T06:18:38Z")
+        self.assertEqual(provider["build_generated_utc"], "2027-01-01T06:10:33Z")
         self.assertEqual(
             provider["build_summary_blob_sha1"],
-            "eb0920ab216076dfc7a47c8a879d73eb28f6e63b",
+            "ef1008d983c9c186e84c5c99be53a15703e198b2",
         )
+        self.assertEqual(provider["readme_blob_sha1"], "a8767cabcfe8fb6c5e23ab2431cf3ec35dd61ab7")
+        self.assertEqual(provider["data_dictionary_blob_sha1"], "640dc58c2de961afbdb9b3960a71216ecb230223")
+        self.assertEqual(provider["disclaimer_blob_sha1"], "198a9cc33cfe25534213a38346d7f10e07e6a1a9")
+        self.assertEqual(provider["league_index_blob_sha1"], "fb1ddee2044309015237e1a393c12f29bf65589c")
 
     def test_current_serie_a_catalogue_metadata_is_not_misrepresented_as_match_coverage(self):
         coverage = self.manifest["observed_serie_a_catalogue_metadata"]
-        self.assertEqual(coverage["results_rows"], 130)
-        self.assertEqual(coverage["fixtures_rows"], 250)
-        self.assertEqual(coverage["latest_result_match_date"], "2026-11-30")
+        self.assertEqual(coverage["results_rows"], 160)
+        self.assertEqual(coverage["fixtures_rows"], 220)
+        self.assertEqual(coverage["latest_result_match_date"], "2026-12-20")
         self.assertEqual(coverage["errors_reported_by_build_summary"], [])
-        self.assertIn(
-            "fotmob corners: fotmob blocked earlier in this run; using cache",
-            coverage["warnings_reported_by_build_summary"],
-        )
+        self.assertEqual(coverage["warnings_reported_by_build_summary"], [])
         self.assertEqual(coverage["build_summary_corners_counter"], 0)
         self.assertIs(coverage["build_summary_corners_counter_semantics_verified"], False)
         self.assertIsNone(coverage["rows_with_corner_totals_reported_by_build_summary"])
-        self.assertIs(coverage["per_match_completeness_of_all_six_corner_fields_verified"], False)
+        self.assertEqual(coverage["build_summary_flashscore_stats_counter"], 8)
+        self.assertIs(coverage["build_summary_flashscore_stats_counter_semantics_verified"], False)
+        self.assertEqual(coverage["readme_enrichment_sources"], ["ESPN", "FotMob", "Flashscore"])
+        self.assertEqual(coverage["source_column_values"], ["openligadb", "fixturedl", "espn", "fd.co.uk", "soccerway"])
+        self.assertIs(coverage["flashscore_in_source_column_values"], False)
+        self.assertIs(coverage["fotmob_in_source_column_values"], False)
+        self.assertIs(coverage["flashscore_in_disclaimer_provider_terms_table"], False)
+        self.assertIs(coverage["fotmob_in_disclaimer_provider_terms_table"], False)
+        self.assertIs(coverage["readme_enrichment_source_provenance_mismatch"], True)
+        self.assertIs(coverage["exact_serie_a_per_match_field_coverage_verified"], False)
         self.assertIs(coverage["stable_match_id_in_results_schema"], False)
 
     def test_documented_coverage_is_approximate_and_field_provenance_is_not_complete(self):
@@ -95,7 +105,7 @@ class OpenMatchdaySourceAuditTests(unittest.TestCase):
 
     def test_noncommercial_compilation_and_upstream_rights_are_not_conflated(self):
         rights = self.manifest["rights"]
-        self.assertEqual(rights["dataset_terms"], "Informational, non-commercial use only")
+        self.assertEqual(rights["dataset_terms"], "Informational, research, educational, and non-commercial use only")
         self.assertIs(rights["commercial_use_permitted"], False)
         self.assertIs(rights["upstream_rights_cleared_for_private_ml_research"], False)
         self.assertIs(rights["upstream_rights_cleared_for_product_or_commercial_use"], False)
@@ -103,6 +113,7 @@ class OpenMatchdaySourceAuditTests(unittest.TestCase):
         self.assertIs(rights["written_permission_for_private_raw_storage"], False)
         self.assertIs(rights["written_permission_for_model_training_or_evaluation"], False)
         self.assertIn("absent", rights["provider_terms_notes"]["FotMob"])
+        self.assertIn("absent", rights["provider_terms_notes"]["Flashscore"])
 
     def test_no_upstream_first_seen_or_correction_clock_is_claimed(self):
         chronology = self.manifest["chronology"]
@@ -143,7 +154,11 @@ class OpenMatchdaySourceAuditTests(unittest.TestCase):
         self.assertEqual(safety["saved_quote_reads"], 0)
         self.assertEqual(safety["feature_builds"], 0)
         self.assertEqual(safety["inference_runs"], 0)
-        self.assertIs(safety["protected_2026_27_outcomes_read"], False)
+        self.assertIs(safety["protected_2026_27_outcomes_read"], True)
+        self.assertIs(safety["protected_2026_27_outcome_values_used"], False)
+        self.assertIs(safety["source_documentation_example_row_exposed"], True)
+        self.assertIs(safety["source_documentation_example_row_values_used"], False)
+        self.assertIs(safety["source_data_rows_opened"], False)
         self.assertIs(safety["training_or_refit"], False)
         self.assertEqual(safety["production_pkl_changes"], 0)
         self.assertEqual(safety["schedule_changes"], 0)
