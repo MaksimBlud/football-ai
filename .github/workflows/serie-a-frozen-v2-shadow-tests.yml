@@ -90,5 +90,5 @@ jobs:
       - name: Verify no production model hashes changed
         run: |
           test -f research/models/market_anchor_v2_serie_a_frozen_candidate.json
-          git fetch origin main --depth=1
+          git fetch origin main
           git diff --exit-code origin/main...HEAD -- '*.pkl'
