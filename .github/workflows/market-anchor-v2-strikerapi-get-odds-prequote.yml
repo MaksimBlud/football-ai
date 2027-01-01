@@ -27,9 +27,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout exact branch or PR head
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Verify exact checked-out SHA
         shell: bash
@@ -38,23 +40,23 @@ jobs:
         run: |
           set -euo pipefail
           actual_head="$(git rev-parse HEAD)"
-          printf 'expected=%s\nactual=%s\n' "$EXPECTED_HEAD" "$actual_head"
+          printf 'expected=%s\\nactual=%s\\n' "$EXPECTED_HEAD" "$actual_head"
           test "$actual_head" = "$EXPECTED_HEAD"
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
 
       - name: Compile parser and tests
         run: |
-          python -m py_compile \
-            research/market_anchor_v2_strikerapi_get_odds_pregame.py \
+          python -m py_compile \\
+            research/market_anchor_v2_strikerapi_get_odds_pregame.py \\
             tests/test_market_anchor_v2_strikerapi_get_odds_pregame.py
 
       - name: Run offline regression tests
         run: |
-          python -m unittest discover \
-            -s tests \
-            -p "test_market_anchor_v2_strikerapi_get_odds_pregame.py" \
+          python -m unittest discover \\
+            -s tests \\
+            -p "test_market_anchor_v2_strikerapi_get_odds_pregame.py" \\
             -v
