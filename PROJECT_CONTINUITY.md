@@ -1,3 +1,57 @@
+## 2027-01-01 22:48 UTC — strict pre-match ledger and StrikerAPI feature-source recheck
+
+### Fresh main and actual V2 runtime
+
+- Fresh `main` remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. Main `PROJECT_CONTINUITY.md` still begins with the 2026-10-18 entry; this checkpoint is on the existing documentation PR branch only.
+- Main Original Forward workflow blob remains `48ce3b0d8e31c4cf293b94500e9c320047311467`. The current `serie_a_v2_forward_capture.py::main` still calls `fetch_saved_upcoming_serie_a_quotes` before `discover_archives`; this is the source-before-quote ordering defect. No quote was read by the latest run, but the code path remains unsafe until the source-first chain is integrated.
+- Original Forward [run #53166492011](https://github.com/MaksimBlud/football-ai/actions/runs/53166492011) completed SUCCESS on main: 71 tests passed; the real source ZIP attestation verified artifact `18407533902`, parent run `53154586055`, 10 historical CSVs / 3,800 rows, and ZIP SHA-256 `e5e563507ca10f315247cab06efa0afc2162ec548d6a0997cea332bf87d241b5`. It reported `quotes_seen=0`, `future_quotes_checked=0`, `forecasts_created=0`, `paid_provider_calls=0`, and `supabase_writes=0`. Output artifact `18412846736` SHA-256: `624def941c3539bbb7c2d01e1780b89d21ef7fe2db81b50e330980e51b8a4197`.
+- Current-Form Forward [run #53167683827](https://github.com/MaksimBlud/football-ai/actions/runs/53167683827) completed SUCCESS with 53 tests. It verified source artifact `18404144745`, SHA-256 `bcd32248a9ce53e81672df9d3694c4595c7763309a44fb68a57cb91aa9cb4d79`, containing 10 historical files / 3,960 rows and one current-season feature-input file / 160 rows. It reported `quotes_seen=0`, `v2_current_form_shadow_captured=0`, `target_outcomes_read=false`, and `target_outcomes_scored=false`.
+- Free Real-Quote Diagnostic [run #53154586055](https://github.com/MaksimBlud/football-ai/actions/runs/53154586055) completed SUCCESS with 53 tests and made 10 public Football-Data HTTP requests for the historical CSVs; it scored zero diagnostics and made no paid provider calls or Supabase writes. The official Football-Data policy/AI-use clearance remains unresolved; do not continue this scheduled fetch path without clearance and the root hold.
+
+### Supabase — metadata only
+
+A fresh read-only aggregate selected only `league`, `event_id`, `snapshot_time_utc`, `created_at`, and `commence_time_utc` from `public.odds_snapshots`; a separate query selected only future fixture metadata from `public.matches`.
+
+- Total saved odds snapshots: **3,966**.
+- Rows satisfying quote-row chronology `snapshot_time_utc < created_at < commence_time_utc`: **3,915**.
+- Distinct event IDs in those rows: **327**.
+- Future rows/events satisfying that quote-row chronology: **0 / 0**.
+- Latest strict Serie A snapshot: **2026-10-13 14:48:53.042620 UTC**.
+- Future fixture metadata in `public.matches` from `CURRENT_DATE`: **0 rows**.
+
+This aggregate does **not** prove source-before-quote: the table has no verified source archive SHA or source-workflow completion timestamp. Do not call the 3,915 rows source-attested.
+
+### StrikerAPI documentation recheck — no API request or credit spend
+
+Official docs were re-read on 2027-01-01:
+
+- `get_game` costs 5 credits per held match and now explicitly documents `game_ids` batching up to 10 matches per HTTP request; each match remains billable. Its response includes historical scores/results, team statistics and bookmaker odds. Only prior league matches can enter the original V2 history, and the adapter must discard the returned odds object. See [get_game](https://strikerapi.com/docs/get-game).
+- `get_team_stats` costs 5 credits and documents `last` and `venue` parameters, but its response method says averages are over final matches in the season, **league and cup stages alike**. Its parameter list has no stage selector. It is therefore not a qualified substitute for the original league-only 30-match V2 state window, even though several field names resemble V2 inputs. See [get_team_stats](https://strikerapi.com/docs/get-team-stats).
+- `get_events` costs 10 credits; `events[].type` is only documented as a string, without an enumerated second-yellow/direct-red distinction. Original yellow/red feature parity remains unverified. See [get_events](https://strikerapi.com/docs/get-events).
+- `get_odds` costs 5 credits and its documented response includes scores, results and outcome fields, so any parser must remain outcome-blind. It does not establish equivalence to the original B365/PS/Avg market triplet and must not replace the frozen market anchor. See [get_odds](https://strikerapi.com/docs/get-odds).
+- StrikerAPI's current usage-rights page permits storage, derived values, research and training on every plan, while the free plan history covers the latest two seasons. This is provider-side permission only, not proof of exact field parity or a successful source receipt. See [usage rights](https://strikerapi.com/docs/usage-rights) and [data timing](https://strikerapi.com/docs/timing-and-rights).
+
+The existing #1288 credit planner already uses `list_games(stage=league)` plus grouped `get_game` details and estimates a synthetic 115-detail cohort at 581 credits across two free periods. It is a deterministic offline estimate, not a measured live fixture union or verified entitlement. No provider request, key access, estimate-only call or credit spend occurred.
+
+### Open PR / exact-head status
+
+- [#1119](https://github.com/MaksimBlud/football-ai/pull/1119): exact HEAD `3dcb6f8722b5f7f2726020eb1ea867f63ebf3c29`, **9/9** exact-head PR workflows SUCCESS; open, non-Draft, HUMAN-MERGE only.
+- [#1304](https://github.com/MaksimBlud/football-ai/pull/1304): exact HEAD `9df223826177f6f8976f8cda03b8eb06c0c5e2f1`, dedicated Frozen V2 Shadow workflow **127 tests PASS**. Its base is an older root-hold commit; it must be restacked after #1119. This one dedicated check is not a full 7/7 PR matrix.
+- [#1325](https://github.com/MaksimBlud/football-ai/pull/1325): exact HEAD `4d82e7fb8f446eb04071c6efe79c00e92a9c4608`, dedicated Frozen V2 Shadow workflow **163 tests PASS**. It is stacked on #1323 and is not independently mergeable to main.
+- [#1291](https://github.com/MaksimBlud/football-ai/pull/1291): exact HEAD `a76503f79c8d25b964bb1a529a16f9bb74088b9d`, **7/7** PR workflows SUCCESS; offline get_odds parser only, not provider authorization or market-anchor compatibility.
+- [#1321](https://github.com/MaksimBlud/football-ai/pull/1321): exact HEAD `99d703b1ca4dee00215cd8465d6a8db1f0e3f2c1`, **7/7** PR workflows SUCCESS; OpenPlay remains HOLD because canonical release/rights chain, release bytes and exact card parity are unverified.
+- Existing #1225 exact HEAD before this update was `f2ebb8ffe068b5ac1a5714df8e2791345269e226`, with one exact-head push validation and **8/8** PR workflow runs SUCCESS. This update is on the same documentation branch and requires fresh exact-head CI.
+
+### Frozen V2 invariants
+
+Candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features, 20×2 weights, 3,799 training rows through 2026-06-30, `active_lambda=0`, `shadow_residual_lambda=1`, historical stability gate FAILED, prospective target-outcome gate CLOSED at 0/30, automatic promotion false. No admissible independent Brier/LogLoss comparison exists.
+
+Supabase metadata audit still reports RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. No RLS DDL was run; table-specific policies must be designed and reviewed before any owner-authorized remediation.
+
+No API calls, credit spend, target-outcome reads, feature inference, training, production `.pkl` changes, Supabase writes/DDL, merge, main update, schedule changes or other-agent setting changes occurred in this checkpoint.
+
+---
+
 ## 2027-01-01 21:58 UTC — source-witness predicate and Football-Data rights correction
 
 - **Source-witness correction:** the Supabase aggregate `snapshot_time_utc < created_at < commence_time_utc` proves only quote-row chronology. It is not a full source-before-quote count: `public.odds_snapshots` does not itself carry the verified source archive SHA or the source workflow's completion timestamp. Full Original V2 quote eligibility requires a SHA-verified source archive and its authenticated parent completion, with `source_run_completed_at_utc < snapshot_time_utc < created_at < commence_time_utc`. The current-main Original Forward still queries saved quotes before discovering/verifying the source archive, so its 3,915 historical quote rows must not be described as fully source-attested. The current scheduled Original Forward had `quotes_seen=0`; no actual quote was read, but the ordering defect remains in main. The #1304 source-first chain and the later strict cutoff changes remain unmerged.
