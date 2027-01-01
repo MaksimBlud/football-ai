@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           actual_head="$(git rev-parse HEAD)"
-          printf 'expected=%s actual=%s\\n' "$EXPECTED_HEAD" "$actual_head"
+          printf 'expected=%s actual=%s' "$EXPECTED_HEAD" "$actual_head"
           test "$actual_head" = "$EXPECTED_HEAD"
 
       - name: Set up Python
