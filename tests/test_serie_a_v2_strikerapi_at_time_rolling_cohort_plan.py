@@ -1,0 +1,383 @@
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from math import ceil
+import unittest
+
+from serie_a_v2_strikerapi_credit_plan import (
+    FREE_MONTHLY_CREDITS,
+    GET_GAME_CREDITS,
+    GET_GAME_MAX_IDS_PER_REQUEST,
+    LIST_GAMES_CREDITS,
+    FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA,
+    FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA,
+    FROZEN_LEAGUE_RUNTIME_CONFIG_GIT_BLOB_SHA,
+    FROZEN_SERIE_A_RUNTIME_CONFIG_GIT_BLOB_SHA,
+)
+from serie_a_v2_strikerapi_at_time_rolling_cohort_plan import (
+    AtTimeRollingCohortPlanError,
+    FROZEN_FEATURE_WINDOW,
+    MAX_SOURCE_AGE_SECONDS,
+    plan_at_time_rolling_cohort_capture_budget,
+)
+
+UTC = timezone.utc
+
+
+def iso(value: datetime) -> str:
+    return value.astimezone(UTC).isoformat()
+
+
+def source_plan(targets, quote_as_of, *, detail_count=60, metadata_pages=3, allowance=500):
+    detail_ids = [f"history-{len(targets)}-{i}" for i in range(detail_count)]
+    metadata_credits = metadata_pages * LIST_GAMES_CREDITS
+    detail_credits = detail_count * GET_GAME_CREDITS
+    total = detail_credits + metadata_credits
+    calls = ceil(detail_count / GET_GAME_MAX_IDS_PER_REQUEST)
+    return {
+        "schema_version": 2,
+        "as_of_utc": iso(quote_as_of),
+        "feature_builder_git_blob_sha": FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA,
+        "asof_manifest_git_blob_sha": FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA,
+        "serie_a_runtime_config_git_blob_sha": FROZEN_SERIE_A_RUNTIME_CONFIG_GIT_BLOB_SHA,
+        "league_runtime_config_git_blob_sha": FROZEN_LEAGUE_RUNTIME_CONFIG_GIT_BLOB_SHA,
+        "feature_window": dict(FROZEN_FEATURE_WINDOW),
+        "fixture_count": len(targets),
+        "fixture_plans": [
+            {
+                "fixture_id": row["game_id"],
+                "kickoff_utc": row["kickoff_utc"],
+                "feature_as_of_utc": iso(quote_as_of),
+            }
+            for row in targets
+        ],
+        "unique_required_game_ids": detail_ids,
+        "get_game_match_count": detail_count,
+        "get_game_calls": calls,
+        "get_game_max_ids_per_request": GET_GAME_MAX_IDS_PER_REQUEST,
+        "get_game_credits": detail_credits,
+        "list_games_pages": metadata_pages,
+        "list_games_metadata_credits": metadata_credits,
+        "total_credits": total,
+        "monthly_credit_allowance": allowance,
+        "monthly_batches": [{
+            "month_index": 1,
+            "credits": total,
+            "match_count": detail_count,
+            "get_game_calls": calls,
+            "metadata_credits": metadata_credits,
+            "game_ids": detail_ids,
+        }],
+        "metadata_discovery_included": True,
+        "history_catalog_complete": True,
+        "provider_calls_performed": False,
+        "odds_fields_projected": False,
+        "model_contract_changed": False,
+        "target_outcomes_read": False,
+        "model_inference_performed": False,
+        "market_anchor_available": False,
+    }
+
+
+def window(
+    index: int,
+    source_start: datetime,
+    *,
+    target_count: int = 10,
+    detail_count: int = 60,
+    source_age_seconds: int = 3600,
+    kickoff_days: int = 8,
+    schedule_pages: int = 1,
+):
+    latest = source_start + timedelta(minutes=30)
+    source_end = latest + timedelta(minutes=1)
+    source_witness = source_end + timedelta(minutes=1)
+    schedule_start = source_witness + timedelta(minutes=1)
+    schedule_end = schedule_start + timedelta(minutes=1)
+    schedule_witness = schedule_end + timedelta(minutes=1)
+    quote_as_of = latest + timedelta(seconds=source_age_seconds)
+    if schedule_witness >= quote_as_of:
+        raise AssertionError("synthetic schedule witness must precede quote_as_of")
+    quote_request_start = quote_as_of + timedelta(minutes=1)
+    quote_request_end = quote_request_start + timedelta(minutes=1)
+    kickoff = quote_as_of + timedelta(days=kickoff_days)
+    targets = [
+        {"game_id": f"target-{index}-{i}", "kickoff_utc": iso(kickoff + timedelta(minutes=i))}
+        for i in range(target_count)
+    ]
+    return {
+        "window_id": f"window-{index}",
+        "source_capture_started_at_utc": iso(source_start),
+        "latest_source_capture_at_utc": iso(latest),
+        "source_capture_completed_at_utc": iso(source_end),
+        "source_witness_created_at_utc": iso(source_witness),
+        "schedule_discovery_started_at_utc": iso(schedule_start),
+        "schedule_discovery_completed_at_utc": iso(schedule_end),
+        "schedule_witness_created_at_utc": iso(schedule_witness),
+        "quote_as_of_utc": iso(quote_as_of),
+        "quote_request_started_at_utc": iso(quote_request_start),
+        "quote_request_completed_at_utc": iso(quote_request_end),
+        "target_fixtures": targets,
+        "source_plan": source_plan(targets, quote_as_of, detail_count=detail_count),
+        "schedule_discovery_pages": schedule_pages,
+        "target_outcomes_read": False,
+        "model_inference_performed": False,
+        "market_anchor_available": False,
+    }
+
+
+class AtTimeRollingCohortPlanTests(unittest.TestCase):
+    def test_30_event_cohort_recharges_source_per_window_and_aggregates_months(self):
+        windows = [
+            window(1, datetime(2026, 12, 1, 8, tzinfo=UTC)),
+            window(2, datetime(2027, 1, 1, 8, tzinfo=UTC)),
+            window(3, datetime(2027, 2, 1, 8, tzinfo=UTC)),
+        ]
+        plan = plan_at_time_rolling_cohort_capture_budget(windows)
+        self.assertEqual(plan["cohort_primary_event_count"], 30)
+        self.assertEqual(plan["planned_quote_receipt_count"], 30)
+        self.assertEqual(plan["window_count"], 3)
+        self.assertEqual(plan["quote_endpoint"], "POST /v1/get_line_at_time")
+        self.assertEqual(plan["quote_credits_per_call"], 5)
+        self.assertEqual(plan["total_source_credits"], 918)
+        self.assertEqual(plan["total_schedule_discovery_credits"], 6)
+        self.assertEqual(plan["total_quote_credits"], 150)
+        self.assertEqual(plan["total_credits"], 1074)
+        self.assertEqual(
+            [row["total_credits"] for row in plan["monthly_usage"]],
+            [358, 358, 358],
+        )
+        self.assertEqual(plan["status"], "WITHIN_FREE_ALLOWANCE")
+        self.assertFalse(plan["cross_window_source_cache_assumed"])
+        self.assertTrue(plan["source_recapture_required_per_window"])
+        self.assertFalse(plan["provider_calls_performed"])
+        self.assertFalse(plan["provider_calls_authorized"])
+        self.assertFalse(plan["source_before_quote_runtime_verified"])
+        self.assertFalse(plan["source_freshness_verified"])
+        self.assertFalse(plan["source_archive_sha256_verified"])
+        self.assertFalse(plan["schedule_server_time_witness_verified"])
+        self.assertFalse(plan["target_outcomes_read"])
+        self.assertFalse(plan["model_inference_performed"])
+        self.assertFalse(plan["market_anchor_available"])
+        self.assertFalse(plan["quote_receipt_eligible_for_evaluation"])
+        self.assertFalse(plan["prospective_evaluation_gate_open"])
+        self.assertEqual(plan["active_lambda"], 0.0)
+        self.assertEqual(plan["shadow_lambda"], 1.0)
+
+    def test_24_hour_source_freshness_boundary_is_inclusive(self):
+        start = datetime(2026, 12, 1, 8, tzinfo=UTC)
+        exact = window(1, start, source_age_seconds=MAX_SOURCE_AGE_SECONDS)
+        plan = plan_at_time_rolling_cohort_capture_budget([exact], required_target_events=10)
+        self.assertEqual(
+            plan["windows"][0]["source_age_seconds_at_quote_as_of"],
+            MAX_SOURCE_AGE_SECONDS,
+        )
+        self.assertTrue(plan["source_freshness_planned"])
+        self.assertFalse(plan["source_freshness_verified"])
+
+    def test_source_one_second_older_than_24_hours_fails_closed(self):
+        stale = window(
+            1,
+            datetime(2026, 12, 1, 8, tzinfo=UTC),
+            source_age_seconds=MAX_SOURCE_AGE_SECONDS + 1,
+        )
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "24-hour freshness"):
+            plan_at_time_rolling_cohort_capture_budget([stale])
+
+    def test_source_schedule_and_quote_witness_order_is_mandatory(self):
+        bad = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+        bad["schedule_witness_created_at_utc"] = bad["quote_as_of_utc"]
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "schedule server witness"):
+            plan_at_time_rolling_cohort_capture_budget([bad])
+
+        bad = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+        bad["schedule_discovery_started_at_utc"] = bad["source_witness_created_at_utc"]
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "source witness"):
+            plan_at_time_rolling_cohort_capture_budget([bad])
+
+    def test_quote_request_must_follow_asof_and_finish_before_every_kickoff(self):
+        bad = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+        bad["quote_request_started_at_utc"] = (
+            datetime.fromisoformat(bad["quote_as_of_utc"].replace("Z", "+00:00"))
+            - timedelta(seconds=1)
+        ).isoformat()
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "at/after"):
+            plan_at_time_rolling_cohort_capture_budget([bad])
+
+        bad = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+        kickoff = datetime.fromisoformat(bad["target_fixtures"][0]["kickoff_utc"].replace("Z", "+00:00"))
+        bad["quote_request_completed_at_utc"] = iso(kickoff)
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "precede every kickoff"):
+            plan_at_time_rolling_cohort_capture_budget([bad])
+
+    def test_at_time_archive_window_is_not_mislimited_to_get_odds_96_hours(self):
+        planned = window(
+            1,
+            datetime(2026, 12, 1, 8, tzinfo=UTC),
+            kickoff_days=8,
+        )
+        plan = plan_at_time_rolling_cohort_capture_budget([planned], required_target_events=10)
+        self.assertFalse(plan["provider_96h_limit_applied"])
+        self.assertEqual(plan["windows"][0]["quote_endpoint"], "POST /v1/get_line_at_time")
+
+    def test_source_and_quote_credits_are_allocated_to_actual_utc_request_months(self):
+        source_start = datetime(2026, 12, 31, 22, 0, tzinfo=UTC)
+        latest = source_start + timedelta(minutes=30)
+        source_end = latest + timedelta(minutes=1)
+        source_witness = source_end + timedelta(minutes=1)
+        schedule_start = datetime(2027, 1, 1, 0, 1, tzinfo=UTC)
+        schedule_end = schedule_start + timedelta(minutes=1)
+        schedule_witness = schedule_end + timedelta(minutes=1)
+        quote_as_of = schedule_witness + timedelta(minutes=1)
+        quote_start = quote_as_of + timedelta(minutes=1)
+        quote_end = quote_start + timedelta(minutes=1)
+        kickoff = quote_as_of + timedelta(days=8)
+        targets = [{"game_id": f"target-x-{i}", "kickoff_utc": iso(kickoff)} for i in range(30)]
+        row = {
+            "window_id": "month-boundary",
+            "target_outcomes_read": False,
+            "model_inference_performed": False,
+            "market_anchor_available": False,
+            "source_capture_started_at_utc": iso(source_start),
+            "latest_source_capture_at_utc": iso(latest),
+            "source_capture_completed_at_utc": iso(source_end),
+            "source_witness_created_at_utc": iso(source_witness),
+            "schedule_discovery_started_at_utc": iso(schedule_start),
+            "schedule_discovery_completed_at_utc": iso(schedule_end),
+            "schedule_witness_created_at_utc": iso(schedule_witness),
+            "quote_as_of_utc": iso(quote_as_of),
+            "quote_request_started_at_utc": iso(quote_start),
+            "quote_request_completed_at_utc": iso(quote_end),
+            "target_fixtures": targets,
+            "source_plan": source_plan(targets, quote_as_of, detail_count=60),
+            "schedule_discovery_pages": 1,
+        }
+        plan = plan_at_time_rolling_cohort_capture_budget([row])
+        self.assertEqual(
+            [(x["month_utc"], x["total_credits"]) for x in plan["monthly_usage"]],
+            [("2026-12", 306), ("2027-01", 152)],
+        )
+        self.assertEqual(plan["total_credits"], 458)
+
+    def test_two_windows_in_one_month_report_overage_without_paid_reallocation(self):
+        first = window(
+            1,
+            datetime(2026, 12, 1, 8, tzinfo=UTC),
+            target_count=15,
+            detail_count=80,
+        )
+        second = window(
+            2,
+            datetime(2026, 12, 1, 12, tzinfo=UTC),
+            target_count=15,
+            detail_count=80,
+        )
+        plan = plan_at_time_rolling_cohort_capture_budget([first, second])
+        self.assertEqual(plan["status"], "EXCEEDS_FREE_ALLOWANCE")
+        self.assertEqual(plan["monthly_usage"][0]["total_credits"], 966)
+        self.assertEqual(plan["monthly_usage"][0]["overage_credits"], 466)
+        self.assertTrue(plan["provider_quota_preflight_required"])
+        self.assertFalse(plan["provider_calls_authorized"])
+
+    def test_each_window_must_recapture_after_previous_quote_window(self):
+        first = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+        second = window(2, datetime(2026, 12, 1, 9, tzinfo=UTC))
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "recapture source"):
+            plan_at_time_rolling_cohort_capture_budget([first, second])
+
+    def test_target_ids_must_be_unique_and_cohort_must_have_exactly_30(self):
+        first = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC), target_count=15)
+        second = window(2, datetime(2026, 12, 1, 12, tzinfo=UTC), target_count=15)
+        second["target_fixtures"][0]["game_id"] = first["target_fixtures"][0]["game_id"]
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "unique across"):
+            plan_at_time_rolling_cohort_capture_budget([first, second])
+
+        short = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC), target_count=29)
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "exactly 30"):
+            plan_at_time_rolling_cohort_capture_budget([short])
+
+    def test_source_plan_must_bind_exact_target_fixture_ids_kickoffs_and_asof(self):
+        bad = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+        bad["source_plan"]["fixture_plans"][0]["kickoff_utc"] = "2026-12-30T00:00:00Z"
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "IDs/kickoffs"):
+            plan_at_time_rolling_cohort_capture_budget([bad])
+
+        bad = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+        bad["source_plan"]["fixture_plans"][0]["feature_as_of_utc"] = "2026-12-01T00:00:00Z"
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "feature as-of"):
+            plan_at_time_rolling_cohort_capture_budget([bad])
+
+    def test_historical_detail_ids_cannot_include_primary_target_fixtures(self):
+        bad = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+        bad["source_plan"]["unique_required_game_ids"][0] = bad["target_fixtures"][0]["game_id"]
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "target fixture IDs"):
+            plan_at_time_rolling_cohort_capture_budget([bad])
+
+    def test_source_plan_must_remain_pinned_to_original_v2(self):
+        bad = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+        bad["source_plan"]["feature_builder_git_blob_sha"] = "0" * 40
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "not pinned"):
+            plan_at_time_rolling_cohort_capture_budget([bad])
+
+        bad = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+        bad["source_plan"]["feature_window"]["target_venue_mean_window"] = 10
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "feature window differs"):
+            plan_at_time_rolling_cohort_capture_budget([bad])
+
+    def test_source_catalog_and_single_month_detail_batch_are_required(self):
+        bad = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+        bad["source_plan"]["history_catalog_complete"] = False
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "history_catalog_complete"):
+            plan_at_time_rolling_cohort_capture_budget([bad])
+
+        bad = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+        bad["source_plan"]["monthly_batches"].append(dict(bad["source_plan"]["monthly_batches"][0]))
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "one complete source batch"):
+            plan_at_time_rolling_cohort_capture_budget([bad])
+
+    def test_explicit_false_safety_attestations_are_required_at_window_and_source_plan_levels(self):
+        safety_fields = ("target_outcomes_read", "model_inference_performed", "market_anchor_available")
+
+        for field in safety_fields:
+            missing_window_flag = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+            del missing_window_flag[field]
+            with self.subTest(scope="window", field=field, value="missing"):
+                with self.assertRaisesRegex(AtTimeRollingCohortPlanError, f"{field}=false is required"):
+                    plan_at_time_rolling_cohort_capture_budget([missing_window_flag])
+
+            non_boolean_window_flag = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+            non_boolean_window_flag[field] = 0
+            with self.subTest(scope="window", field=field, value=0):
+                with self.assertRaisesRegex(AtTimeRollingCohortPlanError, f"{field}=false is required"):
+                    plan_at_time_rolling_cohort_capture_budget([non_boolean_window_flag])
+
+            missing_source_flag = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+            del missing_source_flag["source_plan"][field]
+            with self.subTest(scope="source_plan", field=field, value="missing"):
+                with self.assertRaisesRegex(AtTimeRollingCohortPlanError, f"{field}=false is required"):
+                    plan_at_time_rolling_cohort_capture_budget([missing_source_flag])
+
+            non_boolean_source_flag = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+            non_boolean_source_flag["source_plan"][field] = 0
+            with self.subTest(scope="source_plan", field=field, value=0):
+                with self.assertRaisesRegex(AtTimeRollingCohortPlanError, f"{field}=false is required"):
+                    plan_at_time_rolling_cohort_capture_budget([non_boolean_source_flag])
+
+    def test_no_paid_credit_allowance_or_outcome_reads_are_permitted(self):
+        planned = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "cannot exceed"):
+            plan_at_time_rolling_cohort_capture_budget([planned], monthly_credit_allowance=501)
+
+        planned = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+        planned["target_outcomes_read"] = True
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "target_outcomes_read"):
+            plan_at_time_rolling_cohort_capture_budget([planned])
+
+        planned = window(1, datetime(2026, 12, 1, 8, tzinfo=UTC))
+        planned["source_plan"]["provider_calls_performed"] = True
+        with self.assertRaisesRegex(AtTimeRollingCohortPlanError, "provider_calls_performed"):
+            plan_at_time_rolling_cohort_capture_budget([planned])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -268,6 +268,26 @@ def test_provider_card_values_cannot_change_original_features(tmp_path):
     assert first["feature_manifest"]["features"] == second["feature_manifest"]["features"]
 
 
+def test_target_fixture_id_cannot_be_reused_as_a_historical_match(tmp_path):
+    validated = _validated()
+    snapshot = validated["matches"].pop("history-0")
+    snapshot["match"]["game_id"] = "target-game"
+    snapshot["source_receipt"]["game_id"] = "target-game"
+    validated["matches"]["target-game"] = snapshot
+    bundle, digests = _bundle(tmp_path, validated)
+
+    with patch.object(bridge, "verify_private_capture_bundle", return_value=digests):
+        with pytest.raises(
+            bridge.StrikerApiFrozenFeatureManifestError,
+            match="target fixture ID cannot appear in historical source rows",
+        ):
+            bridge.build_strikerapi_frozen_feature_manifest_from_private_bundle(
+                bundle,
+                scheduled_fixture=dict(FIXTURE),
+                feature_as_of_utc=AS_OF,
+            )
+
+
 def test_source_before_quote_receipt_is_mandatory(tmp_path):
     validated = _validated()
     validated["matches"]["history-0"]["source_receipt"]["source_before_quote"] = False

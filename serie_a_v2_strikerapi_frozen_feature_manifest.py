@@ -15,9 +15,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from serie_a_v2_asof_feature_manifest import (
+from serie_a_v2_strikerapi_asof_card_adapter import (
     UNVERIFIED_CARD_FEATURES,
-    build_manifest,
+    build_manifest_with_unverified_card_stats_omitted,
 )
 from serie_a_v2_strikerapi_history_adapter import build_strikerapi_history_frame
 from serie_a_v2_strikerapi_private_capture import (
@@ -271,6 +271,11 @@ def build_strikerapi_frozen_feature_manifest_from_private_bundle(
         quote_time_utc=as_of,
         target_kickoff_utc=fixture["kickoff_utc"],
     )
+    history_game_ids = {str(value).strip() for value in history["_v2_game_id"].tolist()}
+    if fixture["game_id"] in history_game_ids:
+        raise StrikerApiFrozenFeatureManifestError(
+            "target fixture ID cannot appear in historical source rows"
+        )
     feature_time_row = {
         "event_id": fixture["game_id"],
         "league": "SERIE_A",
@@ -279,10 +284,9 @@ def build_strikerapi_frozen_feature_manifest_from_private_bundle(
         "commence_time_utc": fixture["kickoff_utc"].isoformat(),
         "snapshot_time_utc": as_of.isoformat(),
     }
-    report = build_manifest(
+    report = build_manifest_with_unverified_card_stats_omitted(
         history,
         [feature_time_row],
-        ignore_unverified_card_stats=True,
     )
     feature_manifest = report["feature_manifests"][0]
     features = feature_manifest.get("features")

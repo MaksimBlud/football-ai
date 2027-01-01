@@ -379,9 +379,10 @@ def test_validated_strikerapi_rows_feed_exact_frozen_manifest_and_shadow_with_ca
     from datetime import date, timedelta
 
     from historical_football_signal_lab import FEATURE_SETS
-    from serie_a_v2_asof_feature_manifest import (
+    from serie_a_v2_asof_feature_manifest import build_manifest
+    from serie_a_v2_strikerapi_asof_card_adapter import (
         UNVERIFIED_CARD_FEATURES,
-        build_manifest,
+        build_manifest_with_unverified_card_stats_omitted,
     )
     from serie_a_v2_frozen_shadow_preview import shadow_preview
 
@@ -435,10 +436,9 @@ def test_validated_strikerapi_rows_feed_exact_frozen_manifest_and_shadow_with_ca
     with pytest.raises(ValueError, match="unverified or missing history stat"):
         build_manifest(history, [quote])
 
-    report = build_manifest(
+    report = build_manifest_with_unverified_card_stats_omitted(
         history,
         [quote],
-        ignore_unverified_card_stats=True,
     )
     row = report["feature_manifests"][0]
     assert report["candidate_sha256"] == "a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6"
