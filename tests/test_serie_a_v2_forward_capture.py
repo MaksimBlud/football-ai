@@ -303,7 +303,7 @@ def test_source_preflight_completes_parent_and_archive_proof_before_quote_reader
     def fetch_quotes(as_of_utc, source_after_utc):
         order.append("quotes")
         assert as_of_utc == NOW
-        assert source_after_utc == metadata[0]["created_at"].astimezone(timezone.utc)
+        assert source_after_utc == parse_utc("2026-10-13T15:01:00Z")
         return [quote()]
 
     report = capture_forward_with_source_preflight(
@@ -319,7 +319,7 @@ def test_source_preflight_completes_parent_and_archive_proof_before_quote_reader
     assert report["source_preflight"]["source_artifact_sha256"] == metadata[0]["sha256"]
     assert report["source_preflight"]["quote_reader_invoked_after_source_preflight"] is True
     assert report["source_preflight"]["quote_reader_as_of_utc"] == NOW.isoformat()
-    assert report["source_preflight"]["quote_snapshot_lower_bound_utc"] == metadata[0]["created_at"].isoformat()
+    assert report["source_preflight"]["quote_snapshot_lower_bound_utc"] == parse_utc("2026-10-13T15:01:00Z").isoformat()
     assert report["source_preflight"]["all_returned_quote_snapshots_after_source"] is True
     assert report["source_preflight"]["quotes_read"] == 1
     assert report["v2_diagnostic_previews_captured"] == 1
@@ -414,14 +414,47 @@ def test_quote_older_than_verified_source_is_excluded_by_quote_reader_cutoff():
     assert report["rows"] == []
 
 
-def test_preflight_rejects_quote_reader_that_returns_snapshot_at_or_before_source():
+def test_quote_between_artifact_creation_and_parent_completion_is_excluded_server_side():
     raw, metadata = make_source_archive()
-    with pytest.raises(ValueError, match="not strictly after the preflighted source archive"):
+    quote_during_parent_run = quote("2026-10-13T15:00:30Z")
+    parent_completed = parse_utc("2026-10-13T15:01:00Z")
+    cutoffs = []
+
+    def fetch_quotes(_as_of_utc, source_after_utc):
+        cutoffs.append(source_after_utc)
+        return (
+            [quote_during_parent_run]
+            if parse_utc(quote_during_parent_run["snapshot_time_utc"]) > source_after_utc
+            else []
+        )
+
+    report = capture_forward_with_source_preflight(
+        metadata,
+        as_of_utc=NOW,
+        fetch_quotes=fetch_quotes,
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=lambda archive, _now: {
+            "run_id": archive["run_id"],
+            "run_head_sha": archive["head_sha"],
+            "workflow_path": SOURCE_WORKFLOW_PATH,
+            "run_completed_at_utc": parent_completed.isoformat(),
+        },
+    )
+
+    assert cutoffs == [parent_completed]
+    assert report["source_preflight"]["quotes_read"] == 0
+    assert report["quotes_seen"] == 0
+    assert report["v2_diagnostic_previews_captured"] == 0
+
+
+def test_preflight_rejects_quote_reader_that_returns_snapshot_before_parent_completion():
+    raw, metadata = make_source_archive()
+    with pytest.raises(ValueError, match="not strictly after verified source workflow completion"):
         capture_forward_with_source_preflight(
             metadata,
             as_of_utc=NOW,
             fetch_quotes=lambda _as_of_utc, _source_after_utc: [
-                quote("2026-10-13T14:48:53Z")
+                quote("2026-10-13T15:00:30Z")
             ],
             load_archive=lambda _artifact_id: raw,
             verify_parent_run=lambda archive, _now: {
@@ -505,6 +538,7 @@ def test_saved_quote_reader_applies_source_cutoff_server_side_and_selects_create
     assert client.table_name == "odds_snapshots"
     assert "created_at" in client.query.selected.split(",")
     assert ("gt", "snapshot_time_utc", AFTER_CAPTURE.isoformat()) in client.query.filters
+    assert ("gt", "created_at", AFTER_CAPTURE.isoformat()) in client.query.filters
     assert ("lt", "snapshot_time_utc", NOW.isoformat()) in client.query.filters
     assert ("lt", "created_at", NOW.isoformat()) in client.query.filters
     assert ("gt", "commence_time_utc", NOW.isoformat()) in client.query.filters
