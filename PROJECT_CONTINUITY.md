@@ -2036,3 +2036,43 @@ This is still synthetic planning only. No account/key access, estimate-only call
 - Frozen candidate remains MARKET_ANCHOR_1X2_V2, artifact SHA-256 a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6, 19 exact ALL_FOOTBALL features, 20×2 weights, 3,799 training rows through 2026-06-30. Candidate blob SHA is ac1303f6b096664983fbf52443bd0a381b23ba21; original feature-builder blob SHA is 401b3a0893371bfa4a488ec92a4a54af2678c8f7.
 - active_lambda=0 remains exact de-vigged market; shadow_residual_lambda=1 remains research-only. The original stability gate remains FAILED (prior-season dual-metric wins 2/6; bootstrap probability better than market 0.6831 for Brier and 0.6317 for LogLoss, below the 0.95 requirement). Prospective target-outcome gate remains 0/30; no Brier/LogLoss prospective comparison exists and no superiority claim is permitted.
 - No main update, merge, production .pkl change, weight/feature/imputer change, Supabase write/DDL, paid request, StrikerAPI request, target-outcome read, inference, training, promotion, bet, schedule change or other-agent setting change occurred.
+
+## 2027-01-01 05:50 UTC — fresh main, scheduled V2 runtime, provider docs and strict pre-match recheck
+
+### GitHub main and scheduled workflows
+
+- Fresh GitHub branch API confirms main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; `PROJECT_CONTINUITY.md` on main remains the older 2026-10-18 snapshot. This update is confined to this documentation PR branch.
+- Re-read the four current-main V2 workflow definitions. Current-Form Source Capture is active with cron `50 5 * * *`; Free Real-Quote Diagnostic is active with `13 6 * * *`; Original Forward is active with `8 8 * * *`; Current-Form Forward is active with `18 8 * * *`. No cron was edited.
+- The latest scheduled V2 runs visible on main remain Source Capture [#52973537752](https://github.com/MaksimBlud/football-ai/actions/runs/52973537752), Free Real-Quote Diagnostic [#52981000867](https://github.com/MaksimBlud/football-ai/actions/runs/52981000867), Original Forward [#52997862879](https://github.com/MaksimBlud/football-ai/actions/runs/52997862879), and Current-Form Forward [#52999199567](https://github.com/MaksimBlud/football-ai/actions/runs/52999199567). All completed SUCCESS on main, but the two forward runs report zero saved quotes and zero V2 previews. The source run is not a new permitted source-rights grant.
+- At 2027-01-01 05:50:20 UTC, GitHub's scheduled-run query did not yet show a new 05:50 Current-Form Source Capture run. This is recorded as "not yet visible", not as a workflow failure; scheduled-run dispatch may be delayed. The current-main source workflow remains active until the root hold is manually integrated.
+
+### Exact current PR and workflow safety state
+
+- [PR #1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains the direct-main, non-Draft default-deny root hold at exact HEAD `e443383c517fcde8176b9d2bf033c47bf646aa07`, based on current main. Its eight PR validations and exact-head push check [#52384459946](https://github.com/MaksimBlud/football-ai/actions/runs/52384459946) are SUCCESS; the push run reports 119 V2 tests and passes the production-`.pkl` guard. It gates the four scheduled V2 workflows and recovery/shadow paths behind default-false live access, scopes credentials to guarded steps, and preserves cron expressions. HUMAN-MERGE only.
+- [PR #1324](https://github.com/MaksimBlud/football-ai/pull/1324) is a Draft direct-main hold on the same free-diagnostic workflow already gated in #1119. Its exact HEAD `d0ee7199b2171412695fd800e0109c9f2827b301` has 55 passing tests and its source-fetch/artifact-upload steps were skipped. It overlaps #1119 and must not be merged independently ahead of the root hold.
+- [PR #1322](https://github.com/MaksimBlud/football-ai/pull/1322) and [PR #1323](https://github.com/MaksimBlud/football-ai/pull/1323) remain Draft children in the source-before-quote chain. #1323 closes the standalone quote-read bypass; its exact-head dedicated shadow test runs passed 152 tests. Preserve the dependency order and do not merge children before their parent chain.
+- [PR #1288](https://github.com/MaksimBlud/football-ai/pull/1288) remains Draft and stacked on #1286. Its exact HEAD `4c6ff505efa41a4c0e743bee413e93b20e263faa` has two push and three PR workflow runs SUCCESS; the exact-head source-bundle validation reports 343 offline tests. No live StrikerAPI request or real inference occurred.
+- This continuity PR #1225 is still open, non-Draft, direct-main and mergeable. Its previous exact HEAD `1948b8797ca6b28a7aac9d56e4c3fd3e01274b38` had the exact-head push plus all seven applicable PR validations SUCCESS. The present checkpoint requires a new exact-head run after this documentation commit.
+
+### Safe auto-merge workflow check
+
+- Main's Safe Engineering Agent Auto-Merge run [#53091313399](https://github.com/MaksimBlud/football-ai/actions/runs/53091313399) completed SUCCESS but its job log explicitly reports `SAFE_AUTO_MERGE_HEALTHY_NOOP: no eligible bot PR with verified six-check CI`. It did not merge a V2 PR; main SHA remains unchanged. This does not override the V2 HUMAN-MERGE requirement.
+
+### Read-only Supabase pre-match inventory
+
+- A fresh aggregate selected only `league`, `event_id`, `snapshot_time_utc`, `created_at` and `commence_time_utc` from `public.odds_snapshots`; no prices, scores, result fields or settlement rows were selected.
+- Strict chronology predicate: `snapshot_time_utc < created_at < commence_time_utc`.
+- Result: **3,915** strict pre-match rows across **327** events, **0** future strict pre-match rows. Serie A remains **620** strict rows across **63** events out of 625 total rows; five rows fail the strict persisted-before-kickoff predicate. Latest strict Serie A snapshot remains **2026-10-13 14:48:53.042620 UTC**.
+- Supabase security check still reports CRITICAL RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. No DDL or write was performed. Enabling RLS without designed policies can block legitimate access; owner review is required.
+
+### Fresh public provider documentation recheck
+
+- Football-Data's current fair-use page still limits automated downloads to manual use or light automation (at most twice weekly) for personal/academic research and explicitly excludes AI data-training projects. The current-main daily automated source fetch is not cleared by this policy. No Football-Data download was performed in this check. Sources: [fair-use policy](https://football-data.co.uk/contact.php) and [data page](https://football-data.co.uk/data).
+- StrikerAPI's current `get_events` documentation (last updated within the current day) lists `kind=cards` and a generic `events[].type` string, but does not publish an enumerated card-type schema or the exact second-yellow accounting rule. `get_team_stats` publishes `yellow_cards` and `red_cards_total` as per-match averages over final matches, not a match-specific event record. `get_line_at_time` remains 5 credits per call; no provider call or estimate-only request was made. Sources: [get_events](https://strikerapi.com/docs/get-events), [get_team_stats](https://strikerapi.com/docs/get-team-stats), [get_line_at_time](https://strikerapi.com/docs/get-line-at-time), [usage rights](https://strikerapi.com/docs/usage-rights).
+- Therefore the original four card-derived inputs remain unverified and are not mapped from aggregate or ambiguous provider fields. The #1288 path continues to expose only 15 observed original source features and uses the frozen imputer for the four card inputs. No feature, imputer, weight or candidate change is permitted.
+
+### Frozen original model state
+
+- Candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19-feature order and 20×2 weights remain frozen; training rows remain 3,799 through 2026-06-30.
+- `active_lambda=0` remains the market; `shadow_lambda=1` remains research-only. The original stability gate remains FAILED and the prospective primary outcome gate remains **0/30**. No Brier/LogLoss prospective comparison or superiority claim exists.
+- No main update, merge, production `.pkl` change, model refit, feature/weight/imputer change, Supabase write/DDL, paid request, StrikerAPI request, target-outcome read, inference, training, promotion, bet, cron change or other-agent setting change occurred.
