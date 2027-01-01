@@ -377,6 +377,13 @@ def test_full_attested_path_builds_real_frozen_manifest_from_verified_private_bu
     import serie_a_v2_strikerapi_private_capture as private_capture
     from serie_a_v2_strikerapi_frozen_feature_manifest import CARD_FEATURES as FROZEN_CARD_FEATURES
 
+    # Synthetic fixture only: bypass the production rights HOLD inside this offline integration test.
+    monkeypatch.setattr(
+        private_capture,
+        "require_strikerapi_source_capture_authorized",
+        lambda endpoint: {"test_only_authorized": True},
+    )
+
     quote_time = datetime.fromisoformat(QUOTE_TIME.replace("Z", "+00:00"))
     kickoff = datetime.fromisoformat(KICKOFF.replace("Z", "+00:00"))
     request_started = datetime(2026, 12, 2, 16, 45, tzinfo=timezone.utc)
@@ -579,8 +586,21 @@ def test_full_witnessed_quote_to_real_frozen_features_reverifies_both_private_bu
 
     import serie_a_v2_strikerapi_at_time_quote_source_bundle as source_bundle
     import serie_a_v2_strikerapi_private_capture as private_capture
+    import serie_a_v2_strikerapi_at_time_quote_capture as at_time_capture
     import serie_a_v2_strikerapi_schedule_witness as schedule_witness
     from serie_a_v2_strikerapi_frozen_feature_manifest import CARD_FEATURES as FROZEN_CARD_FEATURES
+
+    # Synthetic provider responses only: production rights gate remains HOLD and is tested separately.
+    monkeypatch.setattr(
+        private_capture,
+        "require_strikerapi_source_capture_authorized",
+        lambda endpoint: {"test_only_authorized": True},
+    )
+    monkeypatch.setattr(
+        at_time_capture,
+        "require_strikerapi_quote_capture_authorized",
+        lambda endpoint: {"test_only_authorized": True},
+    )
 
     quote_time = datetime.fromisoformat(QUOTE_TIME.replace("Z", "+00:00"))
     kickoff = datetime.fromisoformat(KICKOFF.replace("Z", "+00:00"))
