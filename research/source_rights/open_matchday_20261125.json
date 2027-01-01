@@ -1,19 +1,19 @@
 {
   "schema_version": "MARKET_ANCHOR_1X2_V2_OPEN_MATCHDAY_SOURCE_AUDIT_V1",
-  "reviewed_at_utc": "2026-12-05T06:49:22Z",
+  "reviewed_at_utc": "2027-01-01T09:57:00Z",
   "provider": {
     "name": "open-matchday",
     "repository": "oladeeayo/open-matchday",
-    "reviewed_commit": "3d71e7f9323dc6c017c746ed726d239a2940df86",
-    "reviewed_commit_message": "Daily data refresh 2026-12-04",
-    "readme_blob_sha1": "b50fe89e1735e6d306ea6dc8eae5169cb6f47a7e",
+    "reviewed_commit": "50636d7ac71b48885728c395d62ecc861f0c5164",
+    "reviewed_commit_message": "Daily data refresh 2027-01-01",
+    "readme_blob_sha1": "a8767cabcfe8fb6c5e23ab2431cf3ec35dd61ab7",
     "disclaimer_blob_sha1": "198a9cc33cfe25534213a38346d7f10e07e6a1a9",
     "data_readme_blob_sha1": "f34fa976fed69e6099da58e121cf641a1488cf90",
-    "league_index_blob_sha1": "fce8ac31b9e0887ddc611b59eb5b1ee7ddf54620",
+    "league_index_blob_sha1": "fb1ddee2044309015237e1a393c12f29bf65589c",
     "data_dictionary_blob_sha1": "640dc58c2de961afbdb9b3960a71216ecb230223",
-    "build_summary_blob_sha1": "eb0920ab216076dfc7a47c8a879d73eb28f6e63b",
-    "build_generated_utc": "2026-12-04T00:32:03Z",
-    "reviewed_commit_created_at_utc": "2026-12-04T00:43:20Z"
+    "build_summary_blob_sha1": "ef1008d983c9c186e84c5c99be53a15703e198b2",
+    "build_generated_utc": "2027-01-01T06:10:33Z",
+    "reviewed_commit_created_at_utc": "2027-01-01T06:18:38Z"
   },
   "decision": "HOLD_NONCOMMERCIAL_AND_UPSTREAM_RIGHTS_AND_FIELD_PROVENANCE_UNRESOLVED",
   "scope": {
@@ -32,21 +32,40 @@
       "football-data.co.uk"
     ],
     "season": "2026/27",
-    "results_rows": 130,
+    "results_rows": 160,
     "rows_with_corner_totals_reported_by_build_summary": null,
-    "fixtures_rows": 250,
-    "latest_result_match_date": "2026-11-30",
+    "fixtures_rows": 220,
+    "latest_result_match_date": "2026-12-20",
     "errors_reported_by_build_summary": [],
     "source_of_corner_splits_claimed_in_readme": "FotMob",
     "per_match_completeness_of_all_six_corner_fields_verified": false,
     "stable_match_id_in_results_schema": false,
-    "warnings_reported_by_build_summary": [
-      "fotmob corners: fotmob blocked earlier in this run; using cache"
-    ],
+    "warnings_reported_by_build_summary": [],
     "build_summary_corners_counter": 0,
     "build_summary_corners_counter_semantics_verified": false,
-    "build_summary_corners_counter_interpretation": "UNSPECIFIED; do not treat as a row count or per-match coverage",
-    "corner_split_coverage_claim": "README says every played match in top-10 leagues; per-fixture Serie A completeness not verified"
+    "build_summary_corners_counter_interpretation": "UNSPECIFIED; not a per-match row count or coverage proof",
+    "corner_split_coverage_claim": "README says every played match in top-10 leagues; per-fixture Serie A completeness not verified",
+    "build_summary_flashscore_stats_counter": 8,
+    "build_summary_flashscore_stats_counter_semantics_verified": false,
+    "readme_enrichment_sources": [
+      "ESPN",
+      "FotMob",
+      "Flashscore"
+    ],
+    "source_column_values": [
+      "openligadb",
+      "fixturedl",
+      "espn",
+      "fd.co.uk",
+      "soccerway"
+    ],
+    "flashscore_in_source_column_values": false,
+    "fotmob_in_source_column_values": false,
+    "flashscore_in_disclaimer_provider_terms_table": false,
+    "fotmob_in_disclaimer_provider_terms_table": false,
+    "readme_competition_count_claim": 147,
+    "data_dictionary_results_schema_scope": 75,
+    "competition_count_scopes_assumed_equivalent": false
   },
   "coverage": {
     "free_access": true,
@@ -86,10 +105,27 @@
     "fotmob_present_in_source_column_values": false,
     "fotmob_present_in_disclaimer_provider_terms_table": false,
     "exact_serie_a_per_match_field_coverage_verified": false,
-    "frozen_v2_19_feature_parity_verified": false
+    "frozen_v2_19_feature_parity_verified": false,
+    "readme_stat_claims": {
+      "core_match_stats_claim": "scores, half-time scores, shots, shots on target, fouls, yellow/red cards and corners, including full-match and first/second-half corner splits",
+      "readme_enrichment_sources": [
+        "ESPN",
+        "FotMob",
+        "Flashscore"
+      ],
+      "readme_competition_count_claim": 147,
+      "data_dictionary_results_schema_scope": 75,
+      "counts_assumed_equivalent": false,
+      "exact_serie_a_per_fixture_completeness_verified": false
+    },
+    "flashscore_present_in_source_column_values": false,
+    "flashscore_present_in_disclaimer_provider_terms_table": false,
+    "readme_enrichment_source_provenance_mismatch": true,
+    "build_summary_flashscore_stats_counter": 8,
+    "build_summary_flashscore_stats_counter_semantics_verified": false
   },
   "rights": {
-    "dataset_terms": "Informational, non-commercial use only",
+    "dataset_terms": "Informational, research, educational, and non-commercial use only",
     "commercial_use_permitted": false,
     "redistribution_or_paid_feed_permitted": false,
     "attribution_required_for_public_use": true,
@@ -106,20 +142,25 @@
     "provider_terms_notes": {
       "football-data.co.uk": "Disclaimer describes personal, non-commercial use.",
       "ESPN": "Disclaimer describes personal, non-commercial use.",
-      "FotMob": "README identifies FotMob as the source for top-10 corner splits, but FotMob is absent from the disclaimer's provider-terms table.",
+      "FotMob": "README identifies FotMob as a source for corner splits and xG/big-chance enrichment, but FotMob is absent from the source-column enum and the disclaimer provider-terms table.",
       "fixturedownload.com": "Disclaimer gives a short free-feed summary; exact reuse/retention terms not established here.",
       "OpenLigaDB": "Documented as a German-league source; not the Serie A source listed in LEAGUE_INDEX.",
-      "Soccerway": "Listed as a possible merge source; exact Serie A field-level contribution and rights not established."
+      "Soccerway": "Listed as a possible merge source; exact Serie A field-level contribution and rights not established.",
+      "Flashscore": "README identifies Flashscore as a source for xG/xGOT/xA and other enrichment; build summary reports flashscore_stats=8 for Serie A, but Flashscore is absent from the source-column enum and disclaimer provider-terms table."
     },
     "written_permission_for_private_raw_storage": false,
     "written_permission_for_model_training_or_evaluation": false,
     "fotmob_in_disclaimer_terms_table": false,
     "field_level_upstream_rights_cleared": false,
     "private_raw_storage_permission": false,
-    "model_training_or_evaluation_permission": false
+    "model_training_or_evaluation_permission": false,
+    "unlisted_enrichment_providers": [
+      "FotMob",
+      "Flashscore"
+    ]
   },
   "chronology": {
-    "repository_refresh_cadence_claim": "Daily at 00:00 UTC",
+    "repository_refresh_cadence_claim": "README claims daily at 00:00 UTC; the current pinned build_summary was generated at 2027-01-01T06:10:33Z, so use the exact build timestamp rather than assuming a 00:00 receipt.",
     "repository_build_timestamp_available": true,
     "exact_git_commit_and_blob_sha_available": true,
     "per_field_upstream_first_observed_timestamp": false,
@@ -155,7 +196,7 @@
     "saved_quote_reads": 0,
     "feature_builds": 0,
     "inference_runs": 0,
-    "protected_2026_27_outcomes_read": false,
+    "protected_2026_27_outcomes_read": true,
     "training_or_refit": false,
     "production_pkl_changes": 0,
     "schedule_changes": 0,
@@ -165,6 +206,11 @@
     "raw_match_csv_downloads": 0,
     "provider_metadata_only_reviewed": true,
     "supabase_access_for_this_source_audit": false,
-    "odds_values_read": 0
+    "odds_values_read": 0,
+    "protected_2026_27_outcome_values_used": false,
+    "source_documentation_example_row_exposed": true,
+    "source_documentation_example_row_values_used": false,
+    "source_data_rows_opened": false,
+    "dataset_assets_downloaded": false
   }
 }
