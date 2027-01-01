@@ -254,8 +254,8 @@ def fetch_saved_upcoming_serie_a_quotes(
 ) -> list[dict]:
     """Read existing quotes only after the caller's verified source preflight.
 
-    The exact source artifact creation time is mandatory. Source and current-time
-    bounds are applied by Supabase before any odds values are returned.
+    The verified source-parent completion time is mandatory. Source and
+    current-time bounds are applied by Supabase before any odds values return.
     """
     if (
         not isinstance(now, datetime)
@@ -276,6 +276,7 @@ def fetch_saved_upcoming_serie_a_quotes(
         .select(",".join((*MARKET_KEYS, "created_at")))
         .eq("league", "SERIE_A")
         .gt("snapshot_time_utc", source_after.isoformat())
+        .gt("created_at", source_after.isoformat())
         .lt("snapshot_time_utc", now_utc.isoformat())
         .lt("created_at", now_utc.isoformat())
         .gt("commence_time_utc", now_utc.isoformat())
@@ -298,7 +299,7 @@ def main() -> None:
     raise SystemExit(
         "direct Supabase quote reads are disabled: use "
         "serie_a_v2_forward_capture.py, which verifies the source archive "
-        "and passes its exact artifact-created timestamp before reading quotes"
+        "and passes its exact parent-workflow completion timestamp before reading quotes"
     )
 
 
