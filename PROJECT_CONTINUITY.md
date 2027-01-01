@@ -2580,3 +2580,37 @@ Candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374
 Supabase Security Advisor still reports RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. No RLS DDL was run; policies must be designed before any owner-authorized remediation.
 
 No model/candidate/weight/scaler/imputer/production `.pkl` changes, no Supabase writes/DDL, no paid API requests, no protected target-outcome reads, no merge/main update, no schedule changes, and no other-agent setting changes.
+
+
+## Run 11 follow-up — 2027-01-01 19:55 UTC
+
+### Fresh main, workflow source, and current scheduled executions
+
+- Fresh `main` is still `84c9f61e0750e73d052a600b201c04a912edb5ae` (committer date 2026-12-06 11:05:01 UTC). The `PROJECT_CONTINUITY.md` file on main still begins with the 2026-10-18 entry; this follow-up is appended only to this documentation PR branch.
+- Main's Original Forward workflow is `.github/workflows/serie-a-v2-forward-preview.yml`, blob `48ce3b0d8e31c4cf293b94500e9c320047311467`. It still uses mutable `actions/checkout@v4`, `actions/setup-python@v5`, and `actions/upload-artifact@v4`; exposes Supabase secrets at job scope; and its reader calls `fetch_saved_upcoming_serie_a_quotes` before `discover_archives`. This is a confirmed main-branch source-before-quote defect, even though the latest run had zero quotes.
+- The latest scheduled Original Forward [run #53166492011](https://github.com/MaksimBlud/football-ai/actions/runs/53166492011) completed SUCCESS on main at 16:33:01 UTC. Its log shows **71 tests passed**; real GitHub source attestation verified source artifact `18407533902`, parent run `53154586055`, 10 pre-prospective CSV files and 3,800 historical results. The quote reader reported `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `paid_provider_calls=0`, `supabase_writes=0`, and `eligible_for_frozen_prospective_cohort=false`. Its uploaded output artifact is `18412846736`, ZIP digest `624def941c3539bbb7c2d01e1780b89d21ef7fe2db81b50e330980e51b8a4197`.
+- Current-Form Forward [run #53167683827](https://github.com/MaksimBlud/football-ai/actions/runs/53167683827) completed SUCCESS at 16:42:50 UTC with **53 tests passed**. It verified current-form source artifact `18404144745`, SHA-256 `bcd32248a9ce53e81672df9d3694c4595c7763309a44fb68a57cb91aa9cb4d79`, 10 historical files / 3,960 historical rows and one current-season file / 160 feature-input rows. Parent source run #53148475763 completed at 13:59:59 UTC; source observation was 13:59:54.916 UTC and archive creation was 13:59:56 UTC. The forward run verified that source at 16:42:44 UTC, then reported `quotes_seen=0`, `v2_current_form_shadow_captured=0`, target outcomes not read/scored, and zero paid calls/writes. The three-second archive-before-parent-completion gap is why #1325's stricter parent-completion cutoff is required.
+- The latest V2-specific main runs found in the current Actions history are #53167683827 and #53166492011; no later V2 forward/source run was present by this checkpoint.
+
+### Supabase pre-match-only recheck
+
+- Read-only timestamp aggregate on `public.odds_snapshots`: **3,966** total snapshots; **3,915** strict rows satisfying `snapshot_time_utc < created_at < commence_time_utc`; **327** unique strict pre-match events; **0** future events with a strict pre-match snapshot. Latest snapshot time is `2026-10-13 14:48:53.04262+00` UTC.
+- Separate metadata-only query on `public.matches` for `match_date >= CURRENT_DATE` returned no rows. No odds prices, score/result columns, settlement fields or target outcomes were selected. No Supabase writes or DDL occurred.
+
+### Root hold and stacked source-before-quote chain
+
+- [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-Draft and mergeable at exact HEAD `3dcb6f8722b5f7f2726020eb1ea867f63ebf3c29`; all **9/9** exact-head PR workflow runs are SUCCESS. Its branch pins checkout/setup-python/upload-artifact actions by full SHA, sets `persist-credentials: false`, moves Supabase/GitHub credentials from job scope into gated steps, and defaults `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false` across the V2 workflows. If manually merged, external source/quote/inference steps remain skipped until separately authorized; existing cron values are preserved. HUMAN-MERGE only.
+- #1119 does **not** by itself fix the Python source-before-quote order. After owner merge, restack #1304 → #1305 → #1306 → #1322 → #1323 → #1325 onto the new main, preserving dependency order. #1304's recorded exact HEAD `9df223826177f6f8976f8cda03b8eb06c0c5e2f1` passed 127 tests; #1322's `c835de65e5bacd1d90edea8f0ad5abc88b6c606a` passed 150; #1323's `cb8adbd0b1518bce035340e04475183a1f0c0984` passed 161; #1325's `4d82e7fb8f446eb04071c6efe79c00e92a9c4608` passed 163 on dedicated exact-head validation. All remain Draft/stacked; do not merge independently.
+- #1308 exact HEAD `0db9f442267a41d12e29e4ef4dab8283c4e259aa` passed 135 offline tests; #1312 exact HEAD `b36deb691ff8e85f3c91aa377a7a2af7e8a384eb` passed 144. Both remain Draft/stacked and are required to replace main's full-file CSV parsing with byte-prefix outcome-blind capture plus exact fixture identity reconciliation.
+- #1324 remains a separate Draft source-access hold, but #1119 already carries a default-deny gate and equivalent secret scoping for the same free-diagnostic workflow. Do not integrate both independently without a diff-level reconciliation.
+- Direct-main [#1294](https://github.com/MaksimBlud/football-ai/pull/1294) remains non-Draft at `3529d645d066575e141bd3695301b8894405c7f0`, with 7/7 PR workflows SUCCESS and 16 exact-head frozen-contract tests. [#1291](https://github.com/MaksimBlud/football-ai/pull/1291) remains non-Draft at `a76503f79c8d25b964bb1a529a16f9bb74088b9d`, with 7/7 PR workflows SUCCESS and 55 parser tests; it is offline parser-only, not provider authorization or market-source compatibility proof.
+- PRs #657, #659 and #660 remain verified merged; do not recreate their changes.
+
+### Frozen original model and safety
+
+- Candidate artifact SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered original features, 20×2 weights, 3,799 training rows through `2026-06-30T23:59:59+00:00`, `active_lambda=0`, `shadow_residual_lambda=1`, historical stability gate FAILED, prospective primary completed-event gate CLOSED at 0/30, and automatic promotion false.
+- No admissible independent prospective Brier/LogLoss comparison exists; no superiority claim is made. No production `.pkl`, candidate, feature order, weights, scaler, imputer, main, schedule, Supabase data/schema or other-agent setting changed. No paid API request, protected 2026/27 outcome read, model inference on real fixtures, merge or promotion occurred.
+
+### Supabase security advisory
+
+- Full-schema metadata audit confirms Supabase Security Advisor's critical public-schema warning: RLS is disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger`, and `public.epl_ai_market_pair_ledger`. No RLS DDL was run. Table-specific policies must be designed and reviewed before any owner-authorized remediation.
