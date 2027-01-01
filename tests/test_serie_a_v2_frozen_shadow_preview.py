@@ -165,27 +165,80 @@ def test_fallback_uses_latest_qualified_observation_only():
         v2_preview.shadow_preview([market(),market()], [features()], as_of_utc=NOW)
 
 
-def test_read_only_saved_supabase_query_does_not_call_provider():
+def test_saved_supabase_quote_reader_requires_verified_source_cutoff_before_query():
+    class DB:
+        def __init__(self): self.table_calls = 0
+        def table(self, name):
+            self.table_calls += 1
+            raise AssertionError("database query must not start without source cutoff")
+    db = DB()
+    with pytest.raises(ValueError, match="verified source artifact cutoff is required"):
+        v2_preview.fetch_saved_upcoming_serie_a_quotes(db, now=NOW)
+    assert db.table_calls == 0
+
+
+def test_saved_supabase_quote_reader_applies_source_and_now_bounds_server_side():
     class Result:
         data = [market()]
     class Q:
         def __init__(self):
             self.calls = []
-        def select(self, v): self.calls.append("select");return self
-        def eq(self, k, v): self.calls.append("eq");assert (k,v)==("league","SERIE_A");return self
-        def gt(self, k, v): self.calls.append("gt"); assert k=="commence_time_utc";return self
-        def order(self, *a, **kw): self.calls.append("order");return self
-        def limit(self, n): self.calls.append("limit");assert n==1000;return self
-        def execute(self): self.calls.append("execute");return Result()
+            self.filters = []
+        def select(self, value):
+            self.calls.append("select")
+            assert "created_at" in value.split(",")
+            return self
+        def eq(self, key, value):
+            self.calls.append("eq")
+            assert (key, value) == ("league", "SERIE_A")
+            return self
+        def gt(self, key, value):
+            self.calls.append("gt")
+            self.filters.append(("gt", key, value))
+            return self
+        def lt(self, key, value):
+            self.calls.append("lt")
+            self.filters.append(("lt", key, value))
+            return self
+        def order(self, *args, **kwargs):
+            self.calls.append("order")
+            return self
+        def limit(self, n):
+            self.calls.append("limit")
+            assert n == 1000
+            return self
+        def execute(self):
+            self.calls.append("execute")
+            return Result()
     class DB:
-        def __init__(self): self.query=Q()
+        def __init__(self): self.query = Q()
         def table(self, name):
-            assert name=="odds_snapshots"
+            assert name == "odds_snapshots"
             return self.query
-    db=DB()
-    assert v2_preview.fetch_saved_upcoming_serie_a_quotes(db,now=NOW)==[market()]
-    assert db.query.calls==["select","eq","gt","order","limit","execute"]
+    db = DB()
+    source_created = NOW - timedelta(minutes=45)
+    assert v2_preview.fetch_saved_upcoming_serie_a_quotes(
+        db, now=NOW, source_after_utc=source_created
+    ) == [market()]
+    assert db.query.calls == [
+        "select", "eq", "gt", "lt", "lt", "gt", "order", "limit", "execute"
+    ]
+    assert db.query.filters == [
+        ("gt", "snapshot_time_utc", source_created.isoformat()),
+        ("lt", "snapshot_time_utc", NOW.isoformat()),
+        ("lt", "created_at", NOW.isoformat()),
+        ("gt", "commence_time_utc", NOW.isoformat()),
+    ]
 
+
+def test_standalone_shadow_cli_refuses_unattested_supabase_quote_read(monkeypatch):
+    monkeypatch.setattr(
+        v2_preview.argparse.ArgumentParser,
+        "parse_args",
+        lambda self: None,
+    )
+    with pytest.raises(SystemExit, match="direct Supabase quote reads are disabled"):
+        v2_preview.main()
 
 def test_research_no_promotion_or_outcome_read_source():
     src = Path("serie_a_v2_frozen_shadow_preview.py").read_text(encoding="utf-8")

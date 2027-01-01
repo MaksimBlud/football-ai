@@ -348,8 +348,15 @@ def _latest_quotes(quotes: list[dict], *, now: datetime) -> list[dict]:
             raise ValueError("quote identity is incomplete")
         kickoff = parse_utc(q["commence_time_utc"])
         snapshot = parse_utc(q["snapshot_time_utc"])
+        if "created_at" not in q:
+            raise ValueError("stored quote row is missing created_at")
+        created_at = parse_utc(q["created_at"])
         if snapshot > now or not snapshot < kickoff:
             raise ValueError("invalid current-form quote timing")
+        if not snapshot < created_at < kickoff:
+            raise ValueError("stored quote is not strictly pre-match")
+        if not created_at < now:
+            raise ValueError("stored quote persisted at or after capture clock")
         identity = (event, home, away, kickoff)
         key = (*identity, snapshot)
         if key in seen:
@@ -576,8 +583,26 @@ def main() -> None:
         verify_parent_run=verify_parent,
         write_sources_to=args.sources_output_dir,
     )
+    if (
+        not isinstance(source_verification, dict)
+        or source_verification.get("verified") is not True
+    ):
+        raise RuntimeError("no verified current-form source archive before quote read")
+    if source_verification.get("fresh_for_new_quote") is not True:
+        raise RuntimeError("verified current-form source archive is stale before quote read")
+    source_created_text = source_verification.get("source_archive_created_at_utc")
+    if not isinstance(source_created_text, str) or not source_created_text:
+        raise RuntimeError("verified current-form source archive lacks its creation timestamp")
+    source_created_at = parse_utc(source_created_text)
+    if not source_created_at < now:
+        raise ValueError("verified current-form source archive is not strictly before quote read")
+
     client = create_client(url, key)
-    quotes = fetch_saved_upcoming_serie_a_quotes(client, now=now)
+    quotes = fetch_saved_upcoming_serie_a_quotes(
+        client,
+        now=now,
+        source_after_utc=source_created_at,
+    )
     report = prepare_forward_capture(
         quotes,
         archives,

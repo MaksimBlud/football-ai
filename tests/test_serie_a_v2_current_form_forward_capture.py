@@ -5,11 +5,15 @@ import json
 import zipfile
 
 import pytest
+from types import SimpleNamespace
+
+import serie_a_v2_current_form_forward_capture as forward_module
 
 from serie_a_v2_current_form_forward_capture import (
     ARTIFACT_NAME,
     MANIFEST_FILENAME,
     SOURCE_WORKFLOW_PATH,
+    _latest_quotes,
     prepare_forward_capture,
     verify_latest_source_archive,
 )
@@ -31,13 +35,18 @@ HEAD = "a" * 40
 def quote(
     snapshot="2026-10-19T05:30:00Z",
     kickoff="2026-10-19T18:00:00Z",
+    created_at=None,
 ):
+    snapshot_dt = datetime.fromisoformat(snapshot.replace("Z", "+00:00"))
+    if created_at is None:
+        created_at = (snapshot_dt + timedelta(seconds=1)).isoformat()
     return {
         "event_id": "v2-current-form-test-event",
         "league": "SERIE_A",
         "home_team": "Juventus",
         "away_team": "Napoli",
         "snapshot_time_utc": snapshot,
+        "created_at": created_at,
         "commence_time_utc": kickoff,
         "home_odds": 2.2,
         "draw_odds": 3.4,
@@ -277,6 +286,43 @@ def test_source_archive_digest_tampering_fails_closed():
         )
 
 
+@pytest.mark.parametrize(
+    "created_at",
+    [
+        "2026-10-19T05:29:59Z",
+        "2026-10-19T05:30:00Z",
+        "2026-10-19T18:00:00Z",
+        "2026-10-19T18:00:01Z",
+    ],
+)
+def test_current_form_quote_requires_created_at_strictly_between_snapshot_and_kickoff(
+    created_at,
+):
+    with pytest.raises(ValueError, match="stored quote is not strictly pre-match"):
+        _latest_quotes(
+            [quote(created_at=created_at)],
+            now=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+        )
+
+
+def test_current_form_quote_requires_created_at_before_capture_clock():
+    with pytest.raises(ValueError, match="persisted at or after capture clock"):
+        _latest_quotes(
+            [quote(created_at="2026-10-19T05:40:00Z")],
+            now=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+        )
+
+
+def test_current_form_quote_requires_created_at_field():
+    row = quote()
+    del row["created_at"]
+    with pytest.raises(ValueError, match="stored quote row is missing created_at"):
+        _latest_quotes(
+            [row],
+            now=datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc),
+        )
+
+
 def test_current_form_quote_cannot_contain_target_outcome_fields():
     raw, archives = make_archive()
     malicious = {**quote(), "result": "H"}
@@ -317,3 +363,144 @@ def test_unverified_parent_cannot_admit_quote():
     assert report["v2_current_form_shadow_captured"] == 0
     assert report["blocked"]["SOURCE_PARENT_UNVERIFIED"] == 1
     assert report["rows"][0]["status"] == "SOURCE_PARENT_UNVERIFIED"
+
+
+
+def _patch_forward_main(monkeypatch, tmp_path, source_verification):
+    fixed_now = datetime(2026, 10, 19, 5, 40, tzinfo=timezone.utc)
+
+    class FixedDateTime:
+        @classmethod
+        def now(cls, tz):
+            assert tz == timezone.utc
+            return fixed_now
+
+    monkeypatch.setattr(forward_module, "datetime", FixedDateTime)
+    monkeypatch.setattr(
+        forward_module.argparse.ArgumentParser,
+        "parse_args",
+        lambda self: SimpleNamespace(
+            output=tmp_path / "forward.json",
+            sources_output_dir=tmp_path / "sources",
+        ),
+    )
+    monkeypatch.setenv("GITHUB_REPOSITORY", forward_module.REPOSITORY)
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-token")
+    monkeypatch.setenv("SUPABASE_URL", "https://supabase.invalid")
+    monkeypatch.setenv("SUPABASE_KEY", "synthetic-read-key")
+    monkeypatch.setattr(forward_module, "discover_archives", lambda **_kwargs: [])
+    monkeypatch.setattr(
+        forward_module,
+        "verify_latest_source_archive",
+        lambda *_args, **_kwargs: source_verification,
+    )
+    return fixed_now
+
+
+def test_current_form_main_fails_before_quote_read_without_verified_source(
+    monkeypatch, tmp_path
+):
+    _patch_forward_main(
+        monkeypatch,
+        tmp_path,
+        {
+            "status": "NO_SOURCE_ARCHIVE",
+            "verified": False,
+            "target_outcomes_read": False,
+            "target_outcomes_scored": False,
+        },
+    )
+    monkeypatch.setattr(
+        forward_module,
+        "create_client",
+        lambda *_args: pytest.fail("Supabase client must not be created without source proof"),
+    )
+    quote_calls = []
+    monkeypatch.setattr(
+        forward_module,
+        "fetch_saved_upcoming_serie_a_quotes",
+        lambda *_args, **_kwargs: quote_calls.append("called"),
+    )
+
+    with pytest.raises(RuntimeError, match="no verified current-form source archive"):
+        forward_module.main()
+
+    assert quote_calls == []
+
+
+def test_current_form_main_fails_before_quote_read_when_source_is_stale(
+    monkeypatch, tmp_path
+):
+    _patch_forward_main(
+        monkeypatch,
+        tmp_path,
+        {
+            "status": "VERIFIED",
+            "verified": True,
+            "fresh_for_new_quote": False,
+            "source_archive_created_at_utc": "2026-10-19T05:00:00+00:00",
+        },
+    )
+    quote_calls = []
+    monkeypatch.setattr(
+        forward_module,
+        "fetch_saved_upcoming_serie_a_quotes",
+        lambda *_args, **_kwargs: quote_calls.append("called"),
+    )
+
+    with pytest.raises(RuntimeError, match="source archive is stale"):
+        forward_module.main()
+
+    assert quote_calls == []
+
+
+def test_current_form_main_passes_exact_verified_source_cutoff_to_quote_reader(
+    monkeypatch, tmp_path
+):
+    source_verification = {
+        "status": "VERIFIED",
+        "verified": True,
+        "fresh_for_new_quote": True,
+        "source_archive_created_at_utc": "2026-10-19T05:30:00+00:00",
+        "target_outcomes_read": False,
+        "target_outcomes_scored": False,
+    }
+    fixed_now = _patch_forward_main(monkeypatch, tmp_path, source_verification)
+    quote_calls = []
+    monkeypatch.setattr(forward_module, "create_client", lambda *_args: object())
+
+    def read_quotes(_client, *, now, source_after_utc):
+        quote_calls.append((now, source_after_utc))
+        return []
+
+    monkeypatch.setattr(
+        forward_module,
+        "fetch_saved_upcoming_serie_a_quotes",
+        read_quotes,
+    )
+    monkeypatch.setattr(
+        forward_module,
+        "prepare_forward_capture",
+        lambda *_args, **_kwargs: {
+            "mode": "RESEARCH_ONLY_CURRENT_FORM_FORWARD_CAPTURE",
+            "candidate_sha256": FROZEN_SHA,
+            "quotes_seen": 0,
+            "v2_current_form_shadow_captured": 0,
+            "blocked": {},
+            "target_outcomes_read": False,
+            "target_outcomes_scored": False,
+            "paid_provider_calls": 0,
+            "production_or_supabase_writes": 0,
+            "no_bet": True,
+        },
+    )
+
+    forward_module.main()
+
+    assert quote_calls == [
+        (
+            fixed_now,
+            datetime(2026, 10, 19, 5, 30, tzinfo=timezone.utc),
+        )
+    ]

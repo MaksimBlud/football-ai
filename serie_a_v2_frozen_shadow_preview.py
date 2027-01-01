@@ -252,10 +252,10 @@ def fetch_saved_upcoming_serie_a_quotes(
     now: datetime,
     source_after_utc: datetime | None = None,
 ) -> list[dict]:
-    """Read only existing strict pre-match observations after a verified source.
+    """Read existing quotes only after the caller's verified source preflight.
 
-    When source_after_utc is supplied, Supabase applies the strict snapshot-time
-    lower bound server-side before returning any odds values.
+    The exact source artifact creation time is mandatory. Source and current-time
+    bounds are applied by Supabase before any odds values are returned.
     """
     if (
         not isinstance(now, datetime)
@@ -263,26 +263,26 @@ def fetch_saved_upcoming_serie_a_quotes(
         or now.utcoffset() is None
     ):
         raise ValueError("quote reader clock must be timezone-aware")
+    if (
+        not isinstance(source_after_utc, datetime)
+        or source_after_utc.tzinfo is None
+        or source_after_utc.utcoffset() is None
+    ):
+        raise ValueError("verified source artifact cutoff is required and must be timezone-aware")
+    source_after = source_after_utc.astimezone(timezone.utc)
+    now_utc = now.astimezone(timezone.utc)
     query = (
         client.table("odds_snapshots")
         .select(",".join((*MARKET_KEYS, "created_at")))
         .eq("league", "SERIE_A")
-    )
-    if source_after_utc is not None:
-        if (
-            not isinstance(source_after_utc, datetime)
-            or source_after_utc.tzinfo is None
-            or source_after_utc.utcoffset() is None
-        ):
-            raise ValueError("source_after_utc must be timezone-aware")
-        source_after = source_after_utc.astimezone(timezone.utc)
-        query = query.gt("snapshot_time_utc", source_after.isoformat())
-    items = (
-        query
-        .gt("commence_time_utc", now.astimezone(timezone.utc).isoformat())
+        .gt("snapshot_time_utc", source_after.isoformat())
+        .lt("snapshot_time_utc", now_utc.isoformat())
+        .lt("created_at", now_utc.isoformat())
+        .gt("commence_time_utc", now_utc.isoformat())
         .order("snapshot_time_utc", desc=True)
-        .limit(1000).execute().data or []
+        .limit(1000)
     )
+    items = query.execute().data or []
     return list(items)
 
 
@@ -294,17 +294,12 @@ def main() -> None:
                         help="External pre-kickoff feature manifest; cannot grant prospective evidence")
     parser.add_argument("--saved-supabase-quotes", action="store_true", required=True,
                         help="Read existing odds_snapshots only; never calls Odds API")
-    args = parser.parse_args()
-    from database import supabase
-    now = datetime.now(timezone.utc)
-    features = json.loads(args.features_json.read_text(encoding="utf-8"))
-    if not isinstance(features, list):
-        raise ValueError("features-json must contain a list")
-    report = shadow_preview(
-        fetch_saved_upcoming_serie_a_quotes(supabase, now=now),
-        features, as_of_utc=now,
+    parser.parse_args()
+    raise SystemExit(
+        "direct Supabase quote reads are disabled: use "
+        "serie_a_v2_forward_capture.py, which verifies the source archive "
+        "and passes its exact artifact-created timestamp before reading quotes"
     )
-    print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))
 
 
 if __name__ == "__main__":
