@@ -13,7 +13,7 @@ The planner pins four sources: `historical_football_signal_lab.py` Git blob SHA 
 Official pages checked on 2026-12-22:
 
 - [StrikerAPI Serie A coverage](https://strikerapi.com/serie-a): page says data updated Dec 22, 2026; 2026-27 has 160 matches / 14,775 events, 2025-26 has 380 matches, box scores are held from 2007-08, and the free plan covers the latest two seasons.
-- [get_game](https://strikerapi.com/docs/get-game): 5 credits per held match. The current endpoint accepts `game_ids` with up to 10 matches in one HTTP request; each match is still charged at 5 credits. One response groups the per-match result objects and includes team box scores, goals, shots, corners, yellow/red cards, key events and odds. The original V2 input needs team goals, corners, yellow/red cards and points derived from the completed score. `get_events` is not needed for those 19 features and costs 10 credits per call.
+- [get_game](https://strikerapi.com/docs/get-game): 5 credits per held match. The current endpoint accepts `game_ids` with up to 10 matches in one HTTP request; each match is still charged at 5 credits. Its example response includes `team_stats[].yellow_cards` and `red_cards`, but the formal response-field list currently enumerates `yellow_cards` and omits `red_cards`. The adapter therefore keeps all four original card inputs unverified until cross-source equivalence is demonstrated. `get_events(kind=cards)` is a separate 10-credit single-game call; its public schema exposes `events[].type` and `team_id` but does not enumerate card event types or second-yellow semantics.
 - [list_games](https://strikerapi.com/docs/list-games): 2 credits per call, default page size 50, supports `stage=league`, `status=final`, and pagination.
 - [Data timing and rights](https://strikerapi.com/docs/timing-and-rights): box scores/events refresh hourly and daily; records may be overwritten and the provider does not keep per-record revision history. The page says storing, deriving and model training are allowed on every plan, subject to the provider's ability to grant those rights.
 
@@ -81,7 +81,7 @@ Official sources: https://strikerapi.com/docs/usage-rights and https://strikerap
 
 Point-in-time limitation: match details refresh hourly and daily; a finished match is refetched for about a day and a half, and the current record is overwritten. The current timing page says that, for soccer, changes to finished-game score/status and player/team counting stats are logged after a match ends. The `get_game_revisions` endpoint page documents `game_id` and `player_id` filters plus `revisions[]` fields (`field`, `old_value`, `new_value`, `revised_at`), but no `team_id` filter or team-stat example. The log began in December 2026, so earlier corrections are absent; `revised_at` is when StrikerAPI saw the change, not when the league made it. Therefore this is not a complete historical version store and cannot replace a raw source snapshot captured and hashed before the target quote.
 
-For any separately authorized capture, preserve the exact private `get_game` response bytes and SHA-256 before the target quote, record the provider `game.updated_at` and local capture time, and require `updated_at <= capture_time < quote_time`. Revalidate the source run and artifact receipt before reading any quote. `get_game` costs 5 credits and exposes match-level `team_stats` including goals, corners, yellow cards and red cards, but also returns an `odds` array: the feature adapter must ignore/drop that array and never use StrikerAPI odds as the MARKET_ANCHOR market baseline. `get_team_stats` is not a substitute: it returns season-level averages over league and cup matches, not exact match rows.
+For any separately authorized capture, preserve the exact private `get_game` response bytes and SHA-256 before the target quote, record the provider `game.updated_at` and local capture time, and require `updated_at <= capture_time < quote_time`. Revalidate the source run and artifact receipt before reading any quote. `get_game` costs 5 credits and its example response includes `team_stats.yellow_cards` and `red_cards`, but the formal response-field list currently documents `yellow_cards` and omits `red_cards`; neither card field is consumed until cross-source equivalence is demonstrated. The response also contains an `odds` array, which the feature adapter must ignore/drop and never use as the MARKET_ANCHOR market baseline. `get_team_stats` is not an exact substitute for this league-only history. Its current docs now expose `last` and `venue` aggregate filters, but the endpoint has no `stage` filter, its published method includes league and cup stages alike, it returns per-match averages rather than match rows, and its response has no points field. Until the provider confirms that `last`/`venue` exclude cup-stage games and exposes compatible point counts, it cannot reproduce the frozen 19-feature inputs; the four card-derived features also remain semantically unverified.
 
 Conclusion: provider permission for private V2 research/model training is now explicitly documented on the free plan; rights are no longer the main blocker. Capture remains HOLD until the user separately authorizes an account/key and we verify per-fixture completeness and the source-before-quote/SHA contract. No StrikerAPI request, download, API-key use or credit spend occurred in this run.
 
@@ -176,3 +176,123 @@ No provider request, key use, credit spend, quote read, target-outcome read, Sup
 The same deterministic fixture generator also supports a denser `8 + 8 + 8 + 6` target split. The endpoint-accurate at-time cohort planner returns four monthly batches of **498, 498, 498 and 388 credits**, for **1,882 credits total**. Each batch remains wholly inside one 500-credit period and retains its own source-before-quote / 24-hour boundary. This is a more credit-efficient synthetic split than the earlier 7 + 7 + 7 + 7 + 2 scenario, but it is still not a measured live provider union or a proof of global optimality.
 
 This remains a budget for 30 planned quote receipts only. It does not mean 30 completed eligible forecasts, does not open the preregistered evaluation gate, and does not authorize provider requests or credit spend.
+
+
+## 2026-12-26 — at-time endpoint budget correction
+
+The current official [get_line_at_time endpoint documentation](https://strikerapi.com/docs/get-line-at-time) lists **5 credits per call**, not the 10-credit rate of `get_line_movement`. It also confirms that the free plan covers the latest two seasons and that an empty answer is refunded. The endpoint returns the chosen-time `at_time` object and a separate `closing` object; the V2 receipt must retain only the former for the requested timestamp and must not substitute closing prices.
+
+The earlier **881-credit** combined example above is specifically a `get_line_movement` scenario. Do not reuse that figure for `get_line_at_time`: 30 at-time quote calls have a nominal quote cost of **150 credits**. This arithmetic alone is not an executable 30-event plan.
+
+In particular, the synthetic 115-detail source plan totals 581 credits across two free periods. It cannot be treated as one source-first batch followed by quotes in the second period: `plan_full_capture_budget` deliberately rejects a source batch that spans monthly resets, because the newest source capture must remain within 24 hours of its quote. Do not add 581 + 150 and call the result a valid single-batch plan. The correct offline entrypoint is `plan_at_time_cohort_capture_budget`, supplied with separate per-batch source plans. Each batch must contain its own complete source detail, schedule-discovery allowance and at-time quote calls, fit within one monthly allowance, and preserve source-before-quote order. A valid cohort total can only be reported after the actual target fixtures and their per-batch history unions are known.
+
+The current rendered [get_line_at_time page](https://strikerapi.com/docs/get-line-at-time) shows `books[].at_time.prices` as a **string** placeholder (`"{...}"`), while the current [OpenAPI 3.1 response schema](https://mcp.strikerapi.com/openapi.json) declares `at_time.prices` as an object with string keys and numeric-or-null values. The OpenAPI schema also allows optional `is_pregame` and `minutes_before_start` fields that the rendered example omits. This is a real provider-documentation mismatch, not evidence that either representation has been observed in a live response.
+
+A direct inspection of the OpenAPI response block adds a second contradiction: its `at_time.prices` schema is an object, but the OpenAPI example in that same response block still serializes `prices` as a string. Thus the mismatch is not only between the rendered endpoint page and OpenAPI; the OpenAPI schema and its own example disagree. The current docs page was marked updated 48 minutes before this review. This remains unresolved without a real owner-authorized response or written provider clarification.
+
+The validator therefore accepts either documented container as an opaque private payload: a non-empty string, or a non-empty object whose values are finite numbers or null. It preserves the exact raw response bytes and SHA separately. It does **not** parse string contents, infer price key semantics, convert American/decimal odds, calculate probabilities, or construct the original market anchor. `market_anchor_available` remains false.
+
+The strict scheduled-kickoff cut is independently computed from the witnessed `scheduled_start` and each `captured_at`: the capture must be strictly earlier than the scheduled kickoff. The provider's `is_pregame` flag is not accepted as a substitute because the timing guide says it can remain true for captures made after the scheduled time; if optional provider fields are present, malformed or explicitly non-pre-game values fail closed. No `minutes_before_scheduled_start` field is documented in this endpoint's OpenAPI response, so the validator computes that interval from the authenticated timestamps.
+
+Official checks: [get_line_at_time](https://strikerapi.com/docs/get-line-at-time), [data timing and rights](https://strikerapi.com/docs/timing-and-rights), [usage rights](https://strikerapi.com/docs/usage-rights). The provider says data may be stored and used for research/model training on the free plan, but raw/bulk odds redistribution is prohibited and no per-dataset source list or full record-revision history is supplied. These limits do not change the project's original `active_lambda=0` market anchor; StrikerAPI receipts remain source/quote evidence only.
+
+No provider request, account/key use, credit spend, target-outcome read, Supabase operation or model change was performed for this correction.
+
+
+## 2026-12-26 — get_team_stats adds last/venue aggregates; exact V2 parity still fails closed
+
+A fresh read of the official [`get_team_stats` documentation](https://strikerapi.com/docs/get-team-stats) on 2026-12-26 shows two parameters now documented: `last` (each club's most recent N matches) and `venue` (`home` or `away`). The endpoint remains 5 credits per call. This is a material addition compared with the earlier season-only description and is recorded here rather than relying on the stale wording.
+
+It still cannot replace the original V2 history adapter. The documented parameter list has no `stage` selector, while the response method says its season aggregate includes league and cup stages alike. The `last`/`venue` wording does not establish that cup matches are excluded. The response is aggregate per-match averages, not an auditable set of individual match rows, and its documented fields contain no points/wins/draws/losses value from which the original `diff_points_5`, `diff_points_10` and `diff_points_venue5` can be reproduced. Yellow/red card totals also remain outside the verified feature mapping because the original Football-Data `HY/AY/HR/AR` semantics have not been established as equivalent, including second-yellow treatment.
+
+Therefore `get_team_stats` may be considered only as a separate diagnostic cross-check until the provider documents league-stage-only behavior and exact point/card semantics. It must not be used to fill or replace any of the frozen 19 inputs. The existing source plan remains based on `list_games` with `stage=league`, followed by exact selected `get_game` detail rows, and continues to discard the `get_game.odds` field. No credit plan was reduced on the basis of this endpoint update.
+
+Official evidence: [`get_team_stats`](https://strikerapi.com/docs/get-team-stats) (last/venue parameters, 5-credit cost, response fields and mixed-stage method); [`list_games`](https://strikerapi.com/docs/list-games) (explicit `stage=league` filter); [original frozen feature builder](https://github.com/MaksimBlud/football-ai/blob/main/historical_football_signal_lab.py) (19-feature calculation). No provider request, API key use, credit spend, Supabase operation, outcome read, inference, model change or workflow schedule change was performed.
+
+
+## 2026-12-26 — card-field parity and credit-boundary correction
+
+The original source's card semantics are now pinned to the live official Football-Data notes: `HY/AY` are team yellow-card counts and `HR/AR` are team red-card counts. The notes explicitly distinguish second-yellow dismissals: in European games the initial yellow is counted as a yellow **plus** a red; English and Scottish yellow-card totals do not include that initial yellow when a second yellow converts to red. Serie A therefore requires the European mapping, not the English/Scottish mapping. See [official Football-Data notes](https://www.football-data.co.uk/notes.txt).
+
+The current StrikerAPI public documentation does not yet prove that mapping:
+
+- `get_game`'s example includes `yellow_cards` and `red_cards`, but its formal response-field list documents `yellow_cards` and omits `red_cards`.
+- `get_events(kind=cards)` costs 10 credits per call and requires one `game_id`; the public schema returns `events[].type` and `team_id`, but does not enumerate card event types or state how a second-yellow dismissal is represented.
+- The `get_events` endpoint accepts `league=seriea` and `kind=cards`, but the public Serie A page publishes only aggregate match-event coverage and does not break card-event coverage out by season. The `2011-12` card-coverage statement in the `get_game` documentation is explicitly for the Premier League and must not be extrapolated to Serie A.
+
+No authenticated StrikerAPI response or same-match Football-Data/StrikerAPI reconciliation was available in this run. Therefore the adapter continues to set `HY`, `AY`, `HR`, and `AR` to missing and uses only the frozen candidate's existing median imputer. The honest coverage is **15/19 observed source features plus four frozen-imputed card features**, not 19/19 observed. No feature definition, order, weight, scaler, imputer, candidate hash, or lambda is changed.
+
+The existing **1,882-credit** 8/8/8/6 plan covers the current `get_game` history-detail batches, metadata discovery, and 30 `get_line_at_time` quote receipts; it does **not** include `get_events` card reconciliation. For the separate synthetic 115-unique-history-detail union, one additional `get_events(kind=cards)` call per detail match would add 1,150 credits (10 × 115). This is only an incremental illustration, not a valid 24-hour source-fresh cohort schedule: the 8/8/8/6 batches would have to be recalculated independently, and a batch that exceeds 500 free credits must be split rather than carried across a monthly reset. No paid tier, API call, or credit spend is authorized or used.
+
+**Hold condition:** keep the four card features imputed until an authenticated, privately retained, SHA-verified same-match sample demonstrates the Serie A second-yellow mapping against the original source semantics. Do not claim full 19/19 source coverage before that check.
+
+## 2026-12-27 correction — 96-hour rolling-window budget
+
+The earlier 881-credit arithmetic is an alternative synthetic scenario using 30 `get_line_movement` receipts at 10 credits each. It is **not** a complete, validated 30-primary-event capture budget because it does not account for rolling source refreshes across the full target period.
+
+The newer direct-main [PR #1241](https://github.com/MaksimBlud/football-ai/pull/1241), exact HEAD `a0eb451cb414ee613cb358b4aca019254f1b8ee5`, is the current planner authority. It caps one quote window at 96 hours because the provider documents hourly refresh only for matches in the next four days. Its synthetic one-window example is 12 target fixtures over four future UTC dates: 40 quote credits (10 per UTC date) + 2 schedule-page credits + 581 source-history credits = 623 credits, allocated 496 + 127 across two monthly free periods.
+
+A 30-target cohort spread across ten days needs three rolling windows (4 + 4 + 2 days), with a new schedule witness and a refreshed/revalidated source archive before each window so newly completed matches are not omitted. The current planner does not yet budget the incremental source updates or prove source freshness across all three windows. Therefore **there is no complete 30-event end-to-end credit budget yet**. Do not present 881, 683, or 623 as the total cost of the full 30-event cohort; 623 applies only to the synthetic 12-target single-window example.
+
+All figures remain synthetic planning only. No StrikerAPI key, request, download or credit spend occurred; no Supabase operation or target-outcome read occurred.
+
+
+## 2026-12-31 correction — 30-event cohort budget with fresh source per batch
+
+The earlier **881-credit / two-period** section above is not a valid budget for the complete 30-primary prospective cohort. It assumes one 115-detail source capture can be reused for all 30 quote receipts. That conflicts with the planner's 24-hour source-freshness boundary and the current cohort contract, which requires an independent source-first capture batch for each target group. The 881-credit arithmetic is retained as a historical single-source-plan scenario only; it must not be used as the 30-event cohort estimate.
+
+The current `plan_at_time_cohort_capture_budget` regression uses four independent source plans with an 8/8/8/6 target split. It includes one target-fixture discovery call per batch, each batch's source details, and 5-credit `get_line_at_time` quote receipts:
+
+| Free monthly period | Targets | Source plan | Fixture discovery | At-time quote calls | Total |
+|---|---:|---:|---:|---:|---:|
+| 1 | 8 | 456 | 2 | 40 | **498** |
+| 2 | 8 | 456 | 2 | 40 | **498** |
+| 3 | 8 | 456 | 2 | 40 | **498** |
+| 4 | 6 | 356 | 2 | 30 | **388** |
+| **Total** | **30** | **1,724** | **8** | **150** | **1,882** |
+
+The exact offline regression is `test_thirty_event_at_time_cohort_fits_four_free_periods_with_8_8_8_6_split`. It asserts 4 batches / 4 monthly periods, totals `[498, 498, 498, 388]`, 1,882 credits overall, and no provider calls, target-outcome reads or evaluation-gate opening. The estimate is still synthetic, not a measured live fixture-ID union or a guarantee of future free-plan entitlement; retries, missing records, additional discovery, witness work or quota changes can increase the requirement.
+
+This means the current code-tested plan is **four free monthly 500-credit allowances**, not two, if the 30-event cohort is executed with independent fresh source bundles. No API request, key use, estimate-only call, download or credit spend was performed. The 30 quote receipts would not themselves open the separate 30-primary-completed-event evaluation gate, and StrikerAPI quotes remain separate from the original saved/de-vigged market (`active_lambda=0`).
+
+
+## 2026-12-31 card diagnostics — observed, not mapped
+
+The current official [get_game response example](https://strikerapi.com/docs/get-game) contains team-level `yellow_cards` and `red_cards`, plus player-level card fields. Its formal response-field list explicitly documents `team_stats[].yellow_cards` but does not document `team_stats[].red_cards` or define how a second-yellow dismissal contributes to either total. The [get_events schema](https://strikerapi.com/docs/get-events) exposes `events[].type` as a string but does not publish an enum or second-yellow counting rule.
+
+The original Football-Data [column notes](https://www.football-data.co.uk/notes.txt) define `HY`, `AY`, `HR`, and `AR` at lines 37–45 and state that English/Scottish yellow-card totals exclude the initial yellow when a second yellow becomes a red, while European games count that yellow as well as the red. That distinction makes an unverified provider-to-CSV mapping unsafe for the original Serie A V2 contract.
+
+The offline prequote validator now preserves numeric provider card totals in a separate `provider_card_diagnostics` projection, tied to the same parent raw-response SHA and per-match receipt. It labels the diagnostic `COMPLETE_NOT_MAPPED` or `PARTIAL_OR_MISSING_NOT_MAPPED`, with `semantics_equivalent_to_football_data=false` and `feature_input_used=false`. The model-facing `team_stats.yellow_cards/red_cards` remain null, so the original `HY/AY/HR/AR` inputs remain missing and the frozen imputer remains unchanged.
+
+This is preparation for a later paired historical-fixture semantic audit only. It is not proof of parity and does not open the card-feature gate. No live provider request, API key use, credit spend, Supabase operation, target-outcome read, inference, training, promotion, or production artifact change occurred.
+
+
+## 2026-12-31 — account-specific free-credit entitlement is not verified
+
+A fresh check of the official [Terms of Service, section 4](https://strikerapi.com/terms) confirms that 500 credits is a **nominal free-tier cap**, not an unconditional promise that every account receives another 500 credits each month. A new account starts with 500 credits. A monthly top-up to 500 is made within about three days after the signup anniversary only if the email is verified, there is no active or past-due paid subscription, and the total balance is below 500. Free credits do not stack or roll over. The same terms also allow storing data and using it for research, backtesting and training one's own models, while prohibiting redistribution of raw/bulk odds or the data as a standalone feed or dataset.
+
+The offline planner now reports:
+- `free_plan_allowance_basis=DOCUMENTED_NOMINAL_FREE_TIER_CAP`;
+- `free_plan_account_entitlement_verified=false`;
+- `free_plan_top_up_conditions_verified=false`.
+
+The synthetic four-period 1,882-credit 30-receipt plan therefore remains a **conditional arithmetic scenario**. It is not proof of this account's current balance, verified-email status, subscription status, next top-up date or entitlement. No account was accessed, no API key was used, no estimate-only or provider request was made, and no credits were spent. The original V2 candidate, 19-feature contract, weights, imputer, scaler, lambdas and evaluation gates remain unchanged.
+
+
+## 2027-01-01 recheck — confirm the implemented at-time endpoint price
+
+The exact quote capture implementation in `serie_a_v2_strikerapi_at_time_quote_capture.py` sets `QUOTE_API_URL=/v1/get_line_at_time`; it does not call `get_line_movement`. The current official [get_line_at_time documentation](https://strikerapi.com/docs/get-line-at-time) prices the endpoint at **5 credits per call**, with `estimate_only` available, and documents 500 credits/month as the nominal free-plan cap. Its request is for one `game_id` and one market/time; the response includes `books[].at_time.captured_at` and a separate `closing` object. The validator must continue to project only `at_time` and discard closing/change fields.
+
+The existing 2026-12-31 **four-independent-source-batch** cohort plan already uses this 5-credit endpoint. Its 8/8/8/6 target split, separate source archive per batch, 24-hour source freshness, and one target-fixture discovery call per batch remain the correct conservative synthetic plan:
+
+| Free monthly period | Targets | Source plan | Fixture discovery | At-time quote calls | Total |
+|---|---:|---:|---:|---:|---:|
+| 1 | 8 | 456 | 2 | 40 | **498** |
+| 2 | 8 | 456 | 2 | 40 | **498** |
+| 3 | 8 | 456 | 2 | 40 | **498** |
+| 4 | 6 | 356 | 2 | 30 | **388** |
+| **Total** | **30** | **1,724** | **8** | **150** | **1,882** |
+
+The earlier 881-credit / two-period scenario reused a single 115-detail source capture across quote receipts and is not a valid complete 30-event cohort budget under the 24-hour freshness rule. The 731-credit arithmetic appended in the initial Jan 1 recheck is also withdrawn: it incorrectly split one source plan across monthly periods and therefore reused stale source data. **Do not use 731 or 881 as the complete cohort budget.** The current code and regression `test_thirty_event_at_time_cohort_fits_four_free_periods_with_8_8_8_6_split` assert four fresh batches / four nominal 500-credit periods and 1,882 credits overall.
+
+The 1,882-credit figure remains synthetic, not a measured live fixture-ID union or proof of this account's free-credit entitlement. The current docs confirm endpoint pricing only; no account was accessed, no API key or estimate-only call was used, no provider request was made, and no credits were spent. Each source archive must be captured and SHA-attested before its own at-time quote receipts, preserving strict source < at-time captured_at < kickoff. No target-outcome read, Supabase operation or model inference occurred in this documentation recheck.

@@ -249,3 +249,77 @@ def test_online_manifest_matches_original_builder_after_frozen_30_match_truncati
         else:
             assert actual == pytest.approx(float(expected), abs=1e-12)
 
+
+
+UNVERIFIED_CARD_COLUMNS = ("HY", "AY", "HR", "AR")
+UNVERIFIED_CARD_FEATURES = (
+    "diff_yellow_5", "diff_yellow_10", "diff_red_5", "diff_red_10",
+)
+
+
+def test_unverified_card_columns_remain_strictly_required_by_default():
+    frame = history().drop(columns=["HY"])
+    with pytest.raises(ValueError, match="required football stats"):
+        build_manifest(frame, [QUOTE])
+
+
+def test_explicit_card_ignore_discards_missing_and_present_values_without_zero_fill():
+    without_cards = history().drop(columns=list(UNVERIFIED_CARD_COLUMNS))
+    missing_report = build_manifest(
+        without_cards, [QUOTE], ignore_unverified_card_stats=True,
+    )
+    row = missing_report["feature_manifests"][0]
+    assert missing_report["card_stats_policy"] == (
+        "IGNORE_UNVERIFIED_CARD_FIELDS_AND_USE_ORIGINAL_FROZEN_MEDIANS"
+    )
+    assert row["unverified_card_features_ignored"] == list(UNVERIFIED_CARD_FEATURES)
+    assert all(row["features"][name] is None for name in UNVERIFIED_CARD_FEATURES)
+    assert row["observed_frozen_feature_count"] + row["median_imputed_frozen_feature_count"] == 19
+    assert missing_report["independently_attested_information_time"] is False
+    assert missing_report["eligible_for_frozen_prospective_cohort"] is False
+    assert missing_report["eligible_for_product_publication"] is False
+
+    supplied_cards = history()
+    for field in UNVERIFIED_CARD_COLUMNS:
+        supplied_cards[field] = 999
+    supplied_report = build_manifest(
+        supplied_cards, [QUOTE], ignore_unverified_card_stats=True,
+    )
+    supplied = supplied_report["feature_manifests"][0]["features"]
+    assert all(supplied[name] is None for name in UNVERIFIED_CARD_FEATURES)
+    assert supplied == row["features"]
+
+
+def test_original_shadow_uses_frozen_card_medians_for_explicitly_ignored_fields():
+    from serie_a_v2_frozen_shadow_preview import load_verified_original
+
+    report = build_manifest(
+        history().drop(columns=list(UNVERIFIED_CARD_COLUMNS)),
+        [QUOTE],
+        ignore_unverified_card_stats=True,
+    )
+    row = report["feature_manifests"][0]
+    now = datetime(2026, 10, 13, 15, 1, tzinfo=timezone.utc)
+    actual = shadow_preview([QUOTE], [row], as_of_utc=now)
+    assert actual["scored"] == 1
+    actual_row = actual["previews"][0]
+    assert set(UNVERIFIED_CARD_FEATURES).issubset(
+        actual_row["median_imputed_feature_names"]
+    )
+    assert actual_row["source_data_quality"] == "PARTIAL_MEDIAN_IMPUTATION"
+    assert actual_row["no_bet"] is True
+
+    candidate = load_verified_original()
+    median_filled = deepcopy(row)
+    for name in UNVERIFIED_CARD_FEATURES:
+        index = candidate["features"].index(name)
+        median_filled["features"][name] = candidate["imputer_medians"][index]
+    reference = shadow_preview([QUOTE], [median_filled], as_of_utc=now)
+    assert reference["scored"] == 1
+    assert actual_row["shadow_v2_residual_1x2"] == pytest.approx(
+        reference["previews"][0]["shadow_v2_residual_1x2"],
+        abs=1e-12,
+    )
+    assert actual_row["active_market_fallback_1x2"] == pytest.approx(
+        actual_row["market_1x2"], abs=1e-12,
+    )

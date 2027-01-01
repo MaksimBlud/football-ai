@@ -20,6 +20,11 @@ from serie_a_runtime_config import SERIE_A_RUNTIME_CONFIG
 from serie_a_v2_frozen_shadow_preview import load_verified_original, parse_utc
 
 STATS = ("HC", "AC", "HY", "AY", "HR", "AR")
+CORE_STATS = ("HC", "AC")
+UNVERIFIED_CARD_STATS = ("HY", "AY", "HR", "AR")
+UNVERIFIED_CARD_FEATURES = (
+    "diff_yellow_5", "diff_yellow_10", "diff_red_5", "diff_red_10",
+)
 REQUIRED = frozenset(("Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "FTR", *STATS))
 FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA = "401b3a0893371bfa4a488ec92a4a54af2678c8f7"
 
@@ -55,11 +60,26 @@ def _canonical(team: str) -> str:
     return V2_HISTORICAL_TEAM_ALIASES.get(known, known)
 
 
-def _validate_history(history: pd.DataFrame) -> pd.DataFrame:
-    missing = REQUIRED - set(history.columns)
+def _validate_history(
+    history: pd.DataFrame, *, ignore_unverified_card_stats: bool = False,
+) -> pd.DataFrame:
+    """Validate core history; optionally discard all unverified card columns.
+
+    The opt-in never trusts or parses provider card values. It sets HY/AY/HR/AR
+    to missing so the original frozen V2 imputer supplies its stored medians.
+    Strict validation remains the default for existing Football-Data inputs.
+    """
+    if not isinstance(ignore_unverified_card_stats, bool):
+        raise ValueError("ignore_unverified_card_stats must be an explicit boolean")
+    required = REQUIRED.difference(UNVERIFIED_CARD_STATS) if ignore_unverified_card_stats else REQUIRED
+    missing = required - set(history.columns)
     if missing:
         raise ValueError("historical source lacks required football stats: " + ", ".join(sorted(missing)))
     frame = history.copy()
+    if ignore_unverified_card_stats:
+        # Do not consume supplied provider card totals, even if they look numeric.
+        for field in UNVERIFIED_CARD_STATS:
+            frame[field] = float("nan")
     frame["_match_date"] = pd.to_datetime(frame["Date"], dayfirst=True, format="mixed", errors="raise")
     if frame["_match_date"].isna().any():
         raise ValueError("unparseable historical match date")
@@ -67,10 +87,15 @@ def _validate_history(history: pd.DataFrame) -> pd.DataFrame:
         raise ValueError("expected date-only historical source")
     if frame["FTR"].isna().any() or not frame["FTR"].isin(("H", "D", "A")).all():
         raise ValueError("invalid/missing historical result")
-    for field in ("FTHG", "FTAG", *STATS):
+    for field in ("FTHG", "FTAG", *CORE_STATS):
         frame[field] = pd.to_numeric(frame[field], errors="coerce")
         if frame[field].isna().any() or (frame[field] < 0).any():
             raise ValueError("unverified or missing history stat: " + field)
+    if not ignore_unverified_card_stats:
+        for field in UNVERIFIED_CARD_STATS:
+            frame[field] = pd.to_numeric(frame[field], errors="coerce")
+            if frame[field].isna().any() or (frame[field] < 0).any():
+                raise ValueError("unverified or missing history stat: " + field)
     if ((frame["FTHG"] > frame["FTAG"]) != (frame["FTR"] == "H")).any() or (
         (frame["FTHG"] < frame["FTAG"]) != (frame["FTR"] == "A")
     ).any():
@@ -98,13 +123,24 @@ def _stats_asof(frame: pd.DataFrame, *, before_day: datetime) -> dict[str, deque
     return histories
 
 
-def build_manifest(history: pd.DataFrame, quotes: list[dict]) -> dict:
+def build_manifest(
+    history: pd.DataFrame, quotes: list[dict], *,
+    ignore_unverified_card_stats: bool = False,
+) -> dict:
+    """Build the unchanged 19-feature manifest.
+
+    The explicit opt-in discards every unverified provider card field and leaves
+    the four original card features missing for the frozen median imputer.
+    It does not change model eligibility or any feature definition.
+    """
     _verify_original_feature_builder()
     original = load_verified_original()
     names = list(original["features"])
     if names != list(FEATURE_SETS["ALL_FOOTBALL"]):
         raise ValueError("original V2 feature order drift")
-    frame = _validate_history(history)
+    frame = _validate_history(
+        history, ignore_unverified_card_stats=ignore_unverified_card_stats,
+    )
     selected: dict[str, tuple[datetime, dict]] = {}
     for row in quotes:
         if row.get("league") != "SERIE_A":
@@ -181,12 +217,19 @@ def build_manifest(history: pd.DataFrame, quotes: list[dict]) -> dict:
             "history_coverage": history_coverage,
             "observed_frozen_feature_count": sum(v is not None for v in values.values()),
             "median_imputed_frozen_feature_count": sum(v is None for v in values.values()),
+            "unverified_card_features_ignored": (
+                list(UNVERIFIED_CARD_FEATURES) if ignore_unverified_card_stats else []
+            ),
         })
     return {
         "schema_version": "SERIE_A_V2_DATE_ONLY_DIAGNOSTIC_FEATURES_V1",
         "candidate_sha256": original["artifact_sha256"],
         "feature_count": len(names),
         "historical_match_rows": len(frame),
+        "card_stats_policy": (
+            "IGNORE_UNVERIFIED_CARD_FIELDS_AND_USE_ORIGINAL_FROZEN_MEDIANS"
+            if ignore_unverified_card_stats else "STRICT_REQUIRED_VERIFIED_CARD_STATS"
+        ),
         "feature_manifests": manifests,
         "independently_attested_information_time": False,
         "eligible_for_frozen_prospective_cohort": False,
@@ -202,6 +245,11 @@ def main() -> None:
     p.add_argument("--saved-quotes-json", required=True, type=Path)
     p.add_argument("--manifest-json", required=True, type=Path)
     p.add_argument("--audit-json", required=True, type=Path)
+    p.add_argument(
+        "--ignore-unverified-card-stats",
+        action="store_true",
+        help="discard HY/AY/HR/AR entirely and leave the four original card features missing for frozen median imputation",
+    )
     args = p.parse_args()
     if args.manifest_json == args.audit_json:
         raise ValueError("audit and manifest paths must differ")
@@ -210,7 +258,10 @@ def main() -> None:
     quotes = json.loads(args.saved_quotes_json.read_text(encoding="utf-8"))
     if not isinstance(quotes, list):
         raise ValueError("saved quotes must be a JSON array")
-    result = build_manifest(history, quotes)
+    result = build_manifest(
+        history, quotes,
+        ignore_unverified_card_stats=args.ignore_unverified_card_stats,
+    )
     args.manifest_json.write_text(json.dumps(result["feature_manifests"], indent=2), encoding="utf-8")
     audit = {k: v for k, v in result.items() if k != "feature_manifests"}
     audit["existing_history_sha256"] = hashlib.sha256(historical_bytes).hexdigest()

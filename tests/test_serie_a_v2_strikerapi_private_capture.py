@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import serie_a_v2_strikerapi_private_capture as capture
 
@@ -34,8 +35,8 @@ def valid_item(game_id: str = "740916") -> dict:
             "starts_at": "2026-12-01T18:00:00.000Z",
             "updated_at": "2026-12-01T22:00:00.000Z",
             "result": "H",
-            "home": {"team_id": "382", "score": 2},
-            "away": {"team_id": "359", "score": 1},
+            "home": {"team_id": "382", "name": "Home FC", "score": 2},
+            "away": {"team_id": "359", "name": "Away FC", "score": 1},
         },
         "team_stats": [
             {
@@ -122,6 +123,13 @@ class FakeSession:
 
 class PrivateCaptureClientTests(unittest.TestCase):
     def setUp(self):
+        self.rights_gate_patch = patch.object(
+            capture,
+            "require_strikerapi_source_capture_authorized",
+            return_value={"test_only_authorized": True},
+        )
+        self.rights_gate_patch.start()
+        self.addCleanup(self.rights_gate_patch.stop)
         self.expected = {
             "740916": {
                 "expected_season": 2026,

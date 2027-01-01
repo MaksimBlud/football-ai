@@ -102,3 +102,36 @@ The schedule-witnessed manual capture now completes the third server-time anchor
    source witness server time < schedule witness server time < every provider at_time.captured_at <= quote witness server time < kickoff.
 
 The private quote bundle is re-verified before the comment is created. If the witness fails, the local bundle is retained for audit but the wrapper raises and the receipt remains evaluation-ineligible. quote_receipt_eligible_for_evaluation remains false even when all three timestamps and hashes pass. CI uses synthetic comments and fake quote bundles only; it creates no real comments, makes no StrikerAPI call, spends no credits and performs no Supabase operation.
+
+
+## 2026-12-26 — one target-bound source bundle for V2 history and quote witness
+
+The server-witness branch is extended with the original V2 history adapter and frozen feature-manifest bridge. The batch source validator records the same target game ID, ordered home/away team IDs and kickoff on every historical source receipt. The feature builder rechecks those target identity fields against the outcome-blind scheduled fixture before constructing the original 19-feature manifest. The at-time quote client reads the same verified private source bundle and independently requires those target identity fields before any quote request.
+
+The offline integration regression passes one synthetic private bundle through both the frozen feature-manifest builder and the existing target-quote source verifier, then compares the derived target fixture identity. The history adapter still uses only prior goals/corners and identity; unverified yellow/red-card semantics remain excluded, leaving the four original frozen card features missing for the original frozen imputer. The 19-feature order, candidate SHA, medians, scaler, weights and lambda values are unchanged.
+
+This closes the bundle-schema mismatch between the feature and quote branches. It does not resolve the provider at_time prices representation/source-priority contract, does not execute a real quote request or inference, and does not open the 30-primary-completed-event evaluation gate. All tests are offline and synthetic. No API calls/credits, GitHub comments, Supabase operations, target-outcome reads, production artifacts, schedules or main changes.
+
+
+### 2026-12-31 — zero-extra-call opaque card-event diagnostic
+
+The current `get_game` reference documents a `key_events` array with `type`, `team_id`, `minute` and `added_minute`, and its example contains a `yellow-card` event. The same 5-credit `get_game` call can request up to 10 match IDs; the docs do **not** enumerate or define `red-card` / `second-yellow-card` semantics or guarantee complete Serie A card-event coverage. See the [get_game response example and limits](https://strikerapi.com/docs/get-game).
+
+The offline prequote validator now preserves only opaque card-like event type counts and minute metadata in a separate `provider_card_event_diagnostics` projection. It drops player names, text and outcome fields, and marks `semantics_equivalent_to_football_data=false` and `feature_input_used=false`. Missing `key_events` is reported as missing, not as zero cards. The model-facing `yellow_cards/red_cards` remain null, so the four frozen card-derived V2 inputs still go through the original imputer and remain blocked from compatibility claims.
+
+This diagnostic is derived from the same raw `get_game` response and does not add a `get_events` call or spend credits. No credit saving is booked and no card mapping is approved until an authorized real same-match sample proves event coverage and the exact second-yellow/red counting convention. The new tests use synthetic fixtures only; no provider call, API key, account access, credit spend, Supabase operation or target-outcome read occurred.
+
+
+## 2027-01-01 — fail-closed rights gate on every direct provider capture entrypoint
+
+The three direct provider POST clients in this branch now call the SHA-pinned StrikerAPI rights gate before API-key validation, source-bundle access, or HTTP session use:
+
+- `serie_a_v2_strikerapi_private_capture.py` — `POST /v1/get_game` source capture;
+- `serie_a_v2_strikerapi_target_quote_capture.py` — legacy `POST /v1/get_line_movement`, which is not the selected quote endpoint and is rejected;
+- `serie_a_v2_strikerapi_at_time_quote_capture.py` — `POST /v1/get_line_at_time` quote capture.
+
+The branch carries the exact SHA-pinned candidate manifest blob `e501d4169d171a5054206998f2c7d3cbab36e43e`. Its current decision remains HOLD, with source capture, frozen inference and project model training all false and project-specific upstream rights clearance unproven. Therefore every provider POST remains denied. The manifest is not a permission grant; it is the explicit evidence the runtime gate reads and rejects.
+
+Offline regression tests verify the manifest's Git blob SHA, prove source and quote gates reject the current HOLD, exercise all three clients with a counting fake session and assert zero HTTP POSTs, reject the legacy `get_line_movement` endpoint under a synthetic otherwise-allowed manifest, and inventory the direct POST entrypoints. Existing client tests patch only the gate function in their synthetic fixtures so their previous validator coverage remains offline.
+
+No API key, account, provider call, estimate-only call, credit spend, quote capture, feature inference, Supabase operation, target-outcome read, production artifact change, schedule change or main update occurred. The gate remains fail-closed until rights, 19-feature completeness/card semantics and the point-in-time quote contract are independently cleared.

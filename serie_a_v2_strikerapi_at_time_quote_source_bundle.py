@@ -1,9 +1,10 @@
-"""Bind the at-time 1X2 capture to a re-verified private StrikerAPI source bundle.
+"""Bind a pre-match at-time quote to its verified private source and frozen V2 features.
 
-This is a manual-only bridge. It does not call the provider by itself; the only
-provider call is the explicit get_line_at_time request inside the low-level client.
-When explicitly invoked it also publishes a hash-only QUOTE_BUNDLE GitHub comment;
-no workflow invokes it and it never writes to Supabase.
+All capture/composition entry points are manual-only. An explicit capture call
+makes the documented StrikerAPI get_line_at_time request and publishes a hash-only
+QUOTE_BUNDLE GitHub comment. The joined feature-input helper then re-verifies the
+private quote bundle and builds the original 19-feature manifest. No workflow
+invokes these entry points; they never write to Supabase or run model inference.
 """
 from __future__ import annotations
 
@@ -512,6 +513,10 @@ def capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness
 
     schedule_payload = verified_schedule_witness["payload"]
     attestation.update({
+        "source_witness_authenticated": True,
+        "source_witness_comment_id": verified_source_witness["comment_id"],
+        "source_witness_created_at_utc": verified_source_witness["created_at_utc"],
+        "source_witness_payload_sha256": verified_source_witness["payload_sha256"],
         "schedule_witness_authenticated": True,
         "schedule_witness_comment_id": verified_schedule_witness["comment_id"],
         "schedule_witness_created_at_utc": schedule_time.isoformat(),
@@ -536,3 +541,238 @@ def capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness
         "target_outcomes_read": False,
     })
     return result
+
+def capture_strikerapi_at_time_and_build_attested_v2_input(
+    source_bundle_path: str | Path,
+    source_game_id: str | int,
+    *,
+    schedule_request_body: bytes,
+    schedule_response_body: bytes,
+    schedule_response_received_at_utc: datetime | str,
+    source_witness_comment_id: int,
+    schedule_witness_comment_id: int,
+    github_token: str,
+    github_session: Any,
+    repository: str,
+    issue_number: int,
+    expected_author: str,
+    api_key: str,
+    private_dir: str | Path,
+    session: Any,
+    clock=lambda: datetime.now(timezone.utc),
+) -> dict[str, Any]:
+    """Capture a witnessed pre-kickoff quote, then build the same-source frozen V2 features.
+
+    This is an explicit manual-only composition of the existing source/schedule/
+    quote capture and attested frozen-feature builder. It does not parse bookmaker
+    prices, calculate a market anchor, run shadow inference, read outcomes, or
+    write to Supabase. Raw quote prices remain in the private quote bundle only.
+    """
+    captured = capture_strikerapi_at_time_from_verified_source_bundle_with_schedule_witness(
+        source_bundle_path,
+        source_game_id,
+        schedule_request_body=schedule_request_body,
+        schedule_response_body=schedule_response_body,
+        schedule_response_received_at_utc=schedule_response_received_at_utc,
+        source_witness_comment_id=source_witness_comment_id,
+        schedule_witness_comment_id=schedule_witness_comment_id,
+        github_token=github_token,
+        github_session=github_session,
+        repository=repository,
+        issue_number=issue_number,
+        expected_author=expected_author,
+        api_key=api_key,
+        private_dir=private_dir,
+        session=session,
+        clock=clock,
+    )
+    if not isinstance(captured, Mapping):
+        raise AtTimeSourceBundleError("schedule-witnessed quote capture returned malformed output")
+    attestation = captured.get("source_bundle_attestation")
+    if not isinstance(attestation, Mapping):
+        raise AtTimeSourceBundleError("quote capture lacks its source/schedule/quote attestation")
+
+    required_true = (
+        "source_before_quote_verified",
+        "source_witness_authenticated",
+        "schedule_witness_authenticated",
+        "schedule_witness_precedes_all_quote_captures",
+        "quote_witness_authenticated",
+        "quote_bundle_server_time_attested",
+    )
+    if any(attestation.get(name) is not True for name in required_true):
+        raise AtTimeSourceBundleError("source/schedule/quote witness chain is incomplete")
+    proof = attestation.get("source_schedule_quote_order")
+    if (
+        not isinstance(proof, Mapping)
+        or proof.get("source_before_schedule_server_time_attested") is not True
+        or proof.get("schedule_before_quote_server_time_attested") is not True
+        or proof.get("quote_receipt_eligible_for_evaluation") is not False
+        or attestation.get("quote_receipt_eligible_for_evaluation") is not False
+        or attestation.get("target_outcomes_read") is not False
+    ):
+        raise AtTimeSourceBundleError("quote witness proof is incomplete or evaluation eligibility changed")
+
+    private_capture = captured.get("private_capture")
+    if not isinstance(private_capture, Mapping) or not private_capture.get("bundle_path"):
+        raise AtTimeSourceBundleError("verified quote capture lacks its private bundle path")
+    try:
+        quote_digests = verify_private_at_time_quote_bundle(private_capture["bundle_path"])
+    except Exception as exc:
+        raise AtTimeSourceBundleError("private quote bundle failed final SHA and projection re-verification") from exc
+    if (
+        quote_digests.get("manifest_sha256") != attestation.get("quote_bundle_manifest_sha256")
+        or quote_digests.get("source_archive_sha256") != attestation.get("source_bundle_archive_sha256")
+        or quote_digests.get("source_archive_sha256") != attestation.get("quote_bundle_source_archive_sha256")
+    ):
+        raise AtTimeSourceBundleError("quote bundle SHA does not match the witnessed source/quote attestation")
+
+    try:
+        source_receipt, source_digests = source_capture._load_verified_source_receipt(
+            Path(source_bundle_path),
+            source_game_id,
+        )
+    except Exception as exc:
+        raise AtTimeSourceBundleError("source bundle failed final verification before frozen feature build") from exc
+    if source_digests.get("manifest_sha256") != attestation.get("source_bundle_manifest_sha256"):
+        raise AtTimeSourceBundleError("feature source bundle differs from the quote-witnessed source bundle")
+    feature_as_of = _utc(source_receipt.get("quote_time_utc"), "source receipt quote_time_utc")
+
+    from serie_a_v2_strikerapi_attested_feature_manifest import (
+        FROZEN_SHA,
+        build_strikerapi_attested_frozen_feature_manifest_from_private_bundle,
+    )
+
+    try:
+        feature_result = build_strikerapi_attested_frozen_feature_manifest_from_private_bundle(
+            str(source_bundle_path),
+            source_game_id,
+            source_witness_comment_id=source_witness_comment_id,
+            schedule_witness_comment_id=schedule_witness_comment_id,
+            schedule_request_body=schedule_request_body,
+            schedule_response_body=schedule_response_body,
+            target_game_id=attestation.get("target_game_id"),
+            schedule_response_received_at_utc=schedule_response_received_at_utc,
+            feature_as_of_utc=feature_as_of.isoformat(),
+            repository=repository,
+            issue_number=issue_number,
+            expected_author=expected_author,
+            token=github_token,
+            session=github_session,
+        )
+    except Exception as exc:
+        raise AtTimeSourceBundleError("attested original frozen V2 feature build failed after quote verification") from exc
+    if not isinstance(feature_result, Mapping):
+        raise AtTimeSourceBundleError("attested frozen feature builder returned malformed output")
+
+    expected_feature_bindings = {
+        "candidate_sha256": FROZEN_SHA,
+        "feature_count": 19,
+        "source_bundle_manifest_sha256": attestation.get("source_bundle_manifest_sha256"),
+        "source_witness_comment_id": attestation.get("source_witness_comment_id"),
+        "schedule_witness_comment_id": attestation.get("schedule_witness_comment_id"),
+        "schedule_request_sha256": attestation.get("schedule_request_sha256"),
+        "schedule_response_sha256": attestation.get("schedule_response_sha256"),
+    }
+    for field, expected in expected_feature_bindings.items():
+        if feature_result.get(field) != expected:
+            raise AtTimeSourceBundleError(f"frozen feature manifest does not bind the witnessed {field}")
+    if (
+        _utc(feature_result.get("feature_as_of_utc"), "feature manifest as-of") != feature_as_of
+        or not feature_as_of < _utc(attestation.get("quote_witness_created_at_utc"), "quote witness server time")
+        < _utc(attestation.get("target_kickoff_utc"), "quote target kickoff")
+        or _utc(feature_result.get("target_kickoff_utc"), "feature manifest kickoff")
+        != _utc(attestation.get("target_kickoff_utc"), "quote target kickoff")
+        or feature_result.get("target_event_id") != attestation.get("target_game_id")
+        or feature_result.get("source_bundle_verified") is not True
+        or feature_result.get("source_before_quote_verified") is not True
+        or feature_result.get("source_witness_authenticated") is not True
+        or _utc(feature_result.get("source_witness_created_at_utc"), "feature source witness time")
+        != _utc(attestation.get("source_witness_created_at_utc"), "quote source witness time")
+        or feature_result.get("schedule_witness_authenticated") is not True
+        or _utc(feature_result.get("schedule_witness_created_at_utc"), "feature schedule witness time")
+        != _utc(attestation.get("schedule_witness_created_at_utc"), "quote schedule witness time")
+        or feature_result.get("fixture_identity_authenticated") is not True
+        or feature_result.get("target_outcomes_read") is not False
+        or feature_result.get("target_outcomes_scored") is not False
+        or feature_result.get("evaluation_gate_open") is not False
+        or feature_result.get("eligible_for_frozen_prospective_cohort") is not False
+        or feature_result.get("eligible_for_product_publication") is not False
+        or feature_result.get("no_bet") is not True
+    ):
+        raise AtTimeSourceBundleError("frozen feature manifest violates the pre-match research-only contract")
+
+    books = captured.get("books")
+    if not isinstance(books, list) or not books:
+        raise AtTimeSourceBundleError("verified quote capture has no bookmaker snapshots")
+    schedule_time = _utc(attestation.get("schedule_witness_created_at_utc"), "schedule witness server time")
+    quote_witness_time = _utc(attestation.get("quote_witness_created_at_utc"), "quote witness server time")
+    kickoff = _utc(attestation.get("target_kickoff_utc"), "target kickoff")
+    bookmaker_captures = []
+    for index, row in enumerate(books):
+        if not isinstance(row, Mapping):
+            raise AtTimeSourceBundleError(f"bookmaker capture {index} is malformed")
+        bookmaker = row.get("bookmaker")
+        if not isinstance(bookmaker, str) or not bookmaker.strip():
+            raise AtTimeSourceBundleError(f"bookmaker capture {index} lacks its bookmaker name")
+        captured_at = _utc(row.get("captured_at_utc"), f"bookmaker capture {index} time")
+        if not schedule_time < captured_at <= quote_witness_time or not captured_at < kickoff:
+            raise AtTimeSourceBundleError(f"bookmaker capture {index} falls outside the witnessed pre-kickoff window")
+        bookmaker_captures.append({
+            "bookmaker": bookmaker.strip(),
+            "captured_at_utc": captured_at.isoformat(),
+        })
+
+    feature_manifest = feature_result.get("feature_manifest")
+    feature_values = feature_manifest.get("features") if isinstance(feature_manifest, Mapping) else None
+    if not isinstance(feature_values, Mapping) or len(feature_values) != 19:
+        raise AtTimeSourceBundleError("original frozen feature manifest does not contain exactly 19 features")
+
+    return {
+        "schema_version": "SERIE_A_V2_STRIKERAPI_WITNESSED_QUOTE_FEATURE_INPUT_V1",
+        "mode": "SOURCE_SCHEDULE_QUOTE_AND_FROZEN_FEATURES_VERIFIED_NO_INFERENCE",
+        "candidate_sha256": feature_result["candidate_sha256"],
+        "feature_as_of_utc": feature_result["feature_as_of_utc"],
+        "target_event_id": feature_result["target_event_id"],
+        "target_kickoff_utc": feature_result["target_kickoff_utc"],
+        "target_home_team": feature_result["target_home_team"],
+        "target_away_team": feature_result["target_away_team"],
+        "historical_match_rows": feature_result["historical_match_rows"],
+        "feature_count": feature_result["feature_count"],
+        "feature_manifest": dict(feature_manifest),
+        "card_stats_policy": feature_result["card_stats_policy"],
+        "source_bundle_manifest_sha256": attestation["source_bundle_manifest_sha256"],
+        "source_bundle_archive_sha256": attestation["source_bundle_archive_sha256"],
+        "quote_bundle_manifest_sha256": quote_digests["manifest_sha256"],
+        "quote_bundle_source_archive_sha256": quote_digests["source_archive_sha256"],
+        "quote_bundle_request_body_sha256": quote_digests["request_body_sha256"],
+        "quote_bundle_response_body_sha256": quote_digests["response_body_sha256"],
+        "quote_bundle_validated_projection_sha256": quote_digests["validated_projection_sha256"],
+        "source_witness_comment_id": attestation["source_witness_comment_id"],
+        "source_witness_created_at_utc": attestation["source_witness_created_at_utc"],
+        "schedule_witness_comment_id": attestation["schedule_witness_comment_id"],
+        "schedule_witness_created_at_utc": attestation["schedule_witness_created_at_utc"],
+        "schedule_request_sha256": attestation["schedule_request_sha256"],
+        "schedule_response_sha256": attestation["schedule_response_sha256"],
+        "quote_witness_comment_id": attestation["quote_witness_comment_id"],
+        "quote_witness_created_at_utc": attestation["quote_witness_created_at_utc"],
+        "quote_witness_payload_sha256": attestation["quote_witness_payload_sha256"],
+        "source_schedule_quote_order": dict(proof),
+        "bookmaker_captures": bookmaker_captures,
+        "source_before_quote_verified": True,
+        "schedule_witness_authenticated": True,
+        "quote_capture_verified": True,
+        "feature_manifest_verified": True,
+        "market_anchor_available": False,
+        "shadow_inference_executed": False,
+        "target_outcomes_read": False,
+        "target_outcomes_scored": False,
+        "evaluation_gate_open": False,
+        "eligible_for_frozen_prospective_cohort": False,
+        "eligible_for_product_publication": False,
+        "no_bet": True,
+        "the_odds_api_calls": 0,
+        "supabase_writes": 0,
+        "production_artifact_changes": 0,
+        "training_or_promotion": False,
+    }

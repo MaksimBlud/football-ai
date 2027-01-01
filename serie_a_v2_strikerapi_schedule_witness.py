@@ -312,17 +312,23 @@ def build_schedule_witness_payload(
     source_id = source_witness.get("comment_id")
     if type(source_id) is not int or source_id <= 0:
         raise ScheduleWitnessError("source witness comment ID is invalid")
-    request = _strict_object(request_body, "list_games request", max_bytes=MAX_REQUEST_BYTES)
-    _, target = _project_page(
-        request_body, response_body,
-        target_game_id=target_game_id,
-        response_received_at_utc=response_received_at_utc,
-    )
     client_observed_time = _utc(
         response_received_at_utc,
         "caller-supplied list_games observation time",
     )
-    kickoff = _utc(target["kickoff_utc"], "scheduled kickoff")
+    source_server_time = _utc(
+        source_witness.get("created_at_utc"),
+        "source witness GitHub server time",
+    )
+    request = _strict_object(request_body, "list_games request", max_bytes=MAX_REQUEST_BYTES)
+    # Use the authenticated source-witness time for the initial projection.
+    # The caller clock is diagnostic only; the schedule witness is re-projected
+    # at its own GitHub server time before it can establish chronology.
+    _, target = _project_page(
+        request_body, response_body,
+        target_game_id=target_game_id,
+        response_received_at_utc=source_server_time,
+    )
     source_target = _source_target(source_payload.get("target_fixture"))
     schedule_source_target = {
         "game_id": target["game_id"],
@@ -332,9 +338,6 @@ def build_schedule_witness_payload(
     }
     if source_target != schedule_source_target:
         raise ScheduleWitnessError("source witness and scheduled list_games fixture identities differ")
-    if client_observed_time >= kickoff:
-        raise ScheduleWitnessError("caller-supplied list_games observation must precede kickoff")
-
     return {
         "schema_version": SCHEDULE_WITNESS_SCHEMA,
         "kind": "SCHEDULE_RESPONSE",
@@ -414,16 +417,9 @@ def verify_schedule_witness_comment(
     if actual != expected or _canonical(actual).decode("utf-8") != raw_json:
         raise ScheduleWitnessError("schedule witness comment does not match the exact request, response and source witness")
     source_time = _utc(source_witness.get("created_at_utc"), "source witness server time")
-    client_observed_time = _utc(
-        response_received_at_utc,
-        "caller-supplied list_games observation time",
-    )
     kickoff = _utc(expected["target_fixture"]["kickoff_utc"], "target kickoff")
-    if client_observed_time > created:
-        raise ScheduleWitnessError(
-            "caller-supplied list_games observation cannot be later than the GitHub server witness"
-        )
-    # The caller clock is diagnostic only. Re-project at the GitHub server time,
+    # The caller clock is diagnostic only and is never compared with server time.
+    # Re-project at the GitHub server time,
     # which is the first independently trusted upper bound for these exact bytes.
     _, server_time_target = _project_page(
         request_body,
@@ -672,12 +668,12 @@ def verify_source_schedule_quote_order(
 
     source_time = _utc(source_witness.get("created_at_utc"), "source witness server time")
     schedule_time = _utc(schedule_witness.get("created_at_utc"), "schedule witness server time")
-    client_observed_time = _utc(
+    _utc(
         schedule_payload.get("client_observed_at_utc"),
         "caller-supplied list_games observation time",
     )
-    if client_observed_time > schedule_time:
-        raise ScheduleWitnessError("caller-supplied list_games observation is later than its server witness")
+    # This caller clock is retained only as diagnostic metadata. The trusted
+    # chronology below uses GitHub server-created timestamps exclusively.
     quote_time = _utc(quote_witness.get("created_at_utc"), "quote witness server time")
     kickoff = _utc(kickoff_utc, "target kickoff")
     if not source_time < schedule_time < quote_time < kickoff:

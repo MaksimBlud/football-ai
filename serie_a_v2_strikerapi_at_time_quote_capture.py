@@ -31,6 +31,10 @@ from serie_a_v2_strikerapi_private_capture import (
     _sha256,
     _write_once,
 )
+from serie_a_v2_strikerapi_rights_gate import (
+    StrikerApiRightsGateError,
+    require_strikerapi_quote_capture_authorized,
+)
 
 QUOTE_API_URL = "https://mcp.strikerapi.com/v1/get_line_at_time"
 QUOTE_API_PATH = "/v1/get_line_at_time"
@@ -90,6 +94,29 @@ def _finite_number(value: Any, label: str) -> float:
     if not math.isfinite(number):
         raise AtTimeQuoteError(f"{label} must be a finite number")
     return number
+
+def _validate_prices_payload(value: Any, label: str) -> tuple[str | dict[str, Any], str]:
+    """Preserve either currently published prices shape without interpreting odds.
+
+    The rendered endpoint page says string while the OpenAPI 3.1 response schema
+    says object<string, number|null>. The exact REST response bytes are retained
+    separately; this projection accepts either documented container and never
+    converts prices to decimal odds, probabilities, or a market anchor.
+    """
+    if isinstance(value, str):
+        return _text(value, label), "string"
+    if isinstance(value, dict):
+        if not value:
+            raise AtTimeQuoteError(f"{label} object must not be empty")
+        preserved: dict[str, Any] = {}
+        for key, price in value.items():
+            if not isinstance(key, str) or not key.strip():
+                raise AtTimeQuoteError(f"{label} object keys must be non-empty strings")
+            if price is not None:
+                _finite_number(price, f"{label}.{key}")
+            preserved[key] = price
+        return preserved, "object"
+    raise AtTimeQuoteError(f"{label} must match a documented string or object payload")
 
 
 def _validate_fixture_identity_binding(
@@ -327,14 +354,40 @@ def validate_strikerapi_at_time_market_quote(
         at_time = book.get("at_time")
         if not isinstance(at_time, dict):
             raise AtTimeQuoteError(f"{label}.at_time is missing")
-        allowed_at_time_keys = {"captured_at", "minutes_before_time", "line", "prices"}
+        allowed_at_time_keys = {
+            "captured_at", "minutes_before_time", "is_pregame",
+            "minutes_before_start", "line", "prices",
+        }
         if set(at_time) - allowed_at_time_keys:
             raise AtTimeQuoteError(f"{label}.at_time contains unexpected fields")
         captured_at = _utc(at_time.get("captured_at"), f"{label}.at_time.captured_at")
-        if captured_at > requested_time:
-            raise AtTimeQuoteError(f"{label}.at_time capture is after the requested time")
         if captured_at >= kickoff:
             raise AtTimeQuoteError(f"{label}.at_time capture is not pre-kickoff")
+        if captured_at > requested_time:
+            raise AtTimeQuoteError(f"{label}.at_time capture is after the requested time")
+        # Strict eligibility is derived from captured_at < the independently
+        # witnessed scheduled_start. Provider is_pregame alone is looser and
+        # may remain true after the scheduled kickoff.
+        provider_is_pregame = at_time.get("is_pregame")
+        if provider_is_pregame is not None and type(provider_is_pregame) is not bool:
+            raise AtTimeQuoteError(f"{label}.at_time.is_pregame must be boolean or null")
+        if provider_is_pregame is False:
+            raise AtTimeQuoteError(f"{label}.at_time is not pre-game by provider status")
+        provider_minutes_before_start = at_time.get("minutes_before_start")
+        if provider_minutes_before_start is not None:
+            provider_minutes_before_start = _finite_number(
+                provider_minutes_before_start,
+                f"{label}.at_time.minutes_before_start",
+            )
+            if provider_minutes_before_start <= 0:
+                raise AtTimeQuoteError(
+                    f"{label}.at_time is not before the provider-adjusted start"
+                )
+        minutes_before_scheduled_start = (
+            kickoff - captured_at
+        ).total_seconds() / 60.0
+        if minutes_before_scheduled_start <= 0:
+            raise AtTimeQuoteError(f"{label}.at_time is not strictly before scheduled kickoff")
         if source_captured >= captured_at:
             raise AtTimeQuoteError(
                 f"{label}.at_time capture does not postdate the verified source archive"
@@ -348,12 +401,21 @@ def validate_strikerapi_at_time_market_quote(
         line = at_time.get("line")
         if line is not None:
             raise AtTimeQuoteError("moneyline at_time line must be null")
-        prices = _text(at_time.get("prices"), f"{label}.at_time.prices")
+        prices, prices_payload_type = _validate_prices_payload(
+            at_time.get("prices"), f"{label}.at_time.prices"
+        )
         books_out.append(
             {
                 "bookmaker": bookmaker,
                 "captured_at_utc": captured_at.isoformat(),
                 "minutes_before_requested_time": round(minutes_before, 1),
+                "minutes_before_scheduled_start": round(minutes_before_scheduled_start, 1),
+                "provider_is_pregame": provider_is_pregame,
+                "provider_minutes_before_start": (
+                    None if provider_minutes_before_start is None
+                    else round(provider_minutes_before_start, 1)
+                ),
+                "prices_payload_type": prices_payload_type,
                 "prices_raw": prices,
             }
         )
@@ -636,6 +698,10 @@ def capture_strikerapi_at_time_market_quote(
     This function is never called by GitHub Actions. The caller must authenticate the
     source archive's parent provenance before supplying its exact bytes and capture time.
     """
+    try:
+        require_strikerapi_quote_capture_authorized(f"POST {QUOTE_API_PATH}")
+    except StrikerApiRightsGateError as exc:
+        raise AtTimeQuoteError(f"StrikerAPI quote rights gate denied request: {exc}") from exc
     if not isinstance(api_key, str) or not api_key.strip() or "\r" in api_key or "\n" in api_key:
         raise AtTimeQuoteError("an explicit non-empty StrikerAPI API key is required")
     if not callable(getattr(session, "post", None)):

@@ -19,6 +19,10 @@ from typing import Any, Callable, Mapping
 from serie_a_v2_strikerapi_prequote_validator import (
     validate_strikerapi_prequote_batch_exchange,
 )
+from serie_a_v2_strikerapi_rights_gate import (
+    StrikerApiRightsGateError,
+    require_strikerapi_source_capture_authorized,
+)
 
 API_URL = "https://mcp.strikerapi.com/v1/get_game"
 API_PATH = "/v1/get_game"
@@ -400,6 +404,10 @@ def capture_strikerapi_prequote_batch(
     explicitly supply an API key, HTTP session, quote/kickoff metadata and a
     private directory outside the repository and GitHub workspace.
     """
+    try:
+        require_strikerapi_source_capture_authorized(f"POST {API_PATH}")
+    except StrikerApiRightsGateError as exc:
+        raise PrivateCaptureError(f"StrikerAPI source rights gate denied request: {exc}") from exc
     if (not isinstance(api_key, str) or not api_key.strip()
             or "\r" in api_key or "\n" in api_key):
         raise PrivateCaptureError("an explicit non-empty StrikerAPI API key is required")
