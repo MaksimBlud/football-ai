@@ -1995,3 +1995,44 @@ The existing #1288 Draft branch was updated only in `research/MARKET_ANCHOR_V2_S
 The 5-credit `get_line_at_time` endpoint price was already represented by `GET_LINE_AT_TIME_CREDITS=5` and `plan_at_time_cohort_capture_budget`. The documentation now matches the tested **1,882-credit / four-independent-source-batch** 30-event scenario (8/8/8/6, one fresh source bundle per batch, 24-hour source freshness). The 731-credit two-period arithmetic appended in an intermediate draft was withdrawn because it reused stale source data; the historical 881-credit single-source scenario is also not a valid complete cohort budget.
 
 This is still synthetic planning only. No account/key access, estimate-only call, StrikerAPI request, credit spend, target-outcome read, Supabase operation, model inference, training, promotion, or production artifact change occurred. #1288 remains Draft and HUMAN-MERGE only.
+
+
+## 2027-01-01 04:50 UTC — fresh rights, provider coverage, exact-head and strict pre-match recheck
+
+### GitHub and current-main safety
+
+- Fresh GitHub API read confirms main remains 84c9f61e0750e73d052a600b201c04a912edb5ae. Main PROJECT_CONTINUITY.md blob remains 2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b, opening snapshot dated 2026-10-18; this newer continuity is still on PR #1225, not main.
+- Main Current-Form Source Capture workflow is still active. Main source code still fully parses the current-season CSV before date filtering; main Original Forward still calls its saved-quote reader before archive discovery. #1308/#1312 and #1322/#1323 remain unmerged, so neither the byte-level outcome-blind parser nor the source-before-quote reader is yet in main.
+- Root hold PR #1119 remains open, non-Draft, direct-main and mergeable at exact HEAD e443383c517fcde8176b9d2bf033c47bf646aa07. Exact push #52384459946 passed 119 tests; all 8 PR workflows on that SHA are SUCCESS. It gates current-form source, original forward, current-form forward, free diagnostic, frozen tests and candidate recovery behind default-false live access without changing existing cron expressions. HUMAN-MERGE only; no merge was performed.
+- #1324 overlaps #1119's free-diagnostic workflow hold and must not be independently integrated without a fresh overlap review.
+
+### Corrected characterization of the StrikerAPI integration PR
+
+- PR #1288 is not merely a credit-plan documentation change: it now contains the 25-file integration of exact prior-match StrikerAPI history, a SHA-bound private source bundle, a server-witnessed at-time quote path, and the unchanged original frozen 19-feature manifest.
+- Current exact HEAD is 4c6ff505efa41a4c0e743bee413e93b20e263faa; it is still Draft and stacked on #1286 (which is itself Draft and stacked on #1285). It is not a direct-main merge candidate.
+- Exact-head push runs #53085746682 and #53085746997, plus PR runs #53085748399, #53085748413 and #53085748433, all completed SUCCESS. The exact-head bundle log ran nine offline suites: 22 + 24 + 78 + 29 + 48 + 14 + 101 + 23 + 4 = 343 tests; frozen candidate and production .pkl immutability guards passed. No live StrikerAPI request or real inference occurred.
+- The adapter can build 15/19 observed original source features from exact prior Serie A match details. The four card-derived inputs diff_yellow_5, diff_yellow_10, diff_red_5, diff_red_10 remain null and use only the original frozen imputer. Provider card values are retained only as diagnostics and explicitly not mapped to model features. Do not claim 19/19 observed parity.
+- The at-time quote validator uses only books[].at_time and excludes closing/change fields from the model-facing projection. The raw provider response is retained only in the owner-private local capture bundle, not uploaded; this private/raw separation must remain intact.
+
+### Fresh public provider and rights check
+
+- Current StrikerAPI Serie A page, data updated 2026-12-31, lists 160 matches and 14,775 match events for 2026-27 and 380 matches for 2025-26. The free plan covers the latest two seasons. get_game and get_line_at_time are 5 credits per call; get_events(kind=cards) is 10 credits and its documented event type remains a generic string. This is public coverage evidence, not a live authenticated payload or exact fixture-ID comparison.
+- StrikerAPI usage rights explicitly allow storage, derived values, research, backtesting and training one's own models on every plan while the account remains open, but prohibit redistribution of raw/bulk odds or data as a standalone feed/dataset. Its terms state that 500 monthly free credits are conditional on account status and do not roll over. No account or API key was accessed; no API call or credit was spent.
+- The current tested 30-event at-time plan remains a synthetic 1,882-credit / four independent source batches (8/8/8/6; 498/498/498/388 nominal credits), with a fresh SHA-attested source bundle before each batch and a 24-hour source freshness limit. Account-specific free-credit entitlement is unverified; this is not a guaranteed executable budget.
+- The card-field parity hold remains: StrikerAPI's public get_game example and formal field list do not establish the original Football-Data second-yellow accounting for Serie A. Football-Data notes say European games count the initial yellow plus red for a second-yellow dismissal. No authenticated same-match reconciliation exists. Keep all four card inputs frozen-imputed until parity is proven.
+
+### Fresh Football-Data restriction
+
+- The official Football-Data data page, updated 2026-12-31, says the free files are intended for private individuals and academic research, not commercial or AI data-training projects. The current fair data usage notice limits automated downloads to light use, at most twice weekly, and excludes AI data-training projects. The main Current-Form Source Capture is daily and remains active until #1119 is manually integrated. Do not continue automated Football-Data collection or use it for additional model training absent rights clearance. No download was performed in this recheck.
+
+### Fresh Supabase metadata-only recheck
+
+- Strict predicate was explicitly snapshot_time_utc < created_at < commence_time_utc; no equality was counted. All leagues: 3,915 strict rows across 327 events, 0 future strict rows. Serie A: 620 strict rows across 63 events out of 625 total rows; 5 rows are at/after kickoff. Latest strict snapshot is 2026-10-13 14:48:53.042620 UTC, persisted 14:48:53.157404 UTC.
+- Serie A 2026-27 league_finished_results query selected only season, match_date, home_team, away_team: 163 metadata rows / 163 unique fixture identities, 2026-08-22 through 2026-12-20. No score, result, goals, odds or settlement fields were selected. The public StrikerAPI season count of 160 and Supabase metadata count of 163 are not directly comparable; do not infer a mismatch without exact identity-set evidence.
+- Existing source artifacts remain in the public repository and not expired: 18333427450 (source capture), 18335524034 (free diagnostic) and 18343279790 (current-form forward, including used source ZIPs), all listed with 2027-03-31 expiry. No artifact bytes were downloaded or inspected and none was deleted.
+
+### Binding original V2 state
+
+- Frozen candidate remains MARKET_ANCHOR_1X2_V2, artifact SHA-256 a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6, 19 exact ALL_FOOTBALL features, 20×2 weights, 3,799 training rows through 2026-06-30. Candidate blob SHA is ac1303f6b096664983fbf52443bd0a381b23ba21; original feature-builder blob SHA is 401b3a0893371bfa4a488ec92a4a54af2678c8f7.
+- active_lambda=0 remains exact de-vigged market; shadow_residual_lambda=1 remains research-only. The original stability gate remains FAILED (prior-season dual-metric wins 2/6; bootstrap probability better than market 0.6831 for Brier and 0.6317 for LogLoss, below the 0.95 requirement). Prospective target-outcome gate remains 0/30; no Brier/LogLoss prospective comparison exists and no superiority claim is permitted.
+- No main update, merge, production .pkl change, weight/feature/imputer change, Supabase write/DDL, paid request, StrikerAPI request, target-outcome read, inference, training, promotion, bet, schedule change or other-agent setting change occurred.
