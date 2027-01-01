@@ -426,16 +426,16 @@ def capture_forward_with_source_preflight(
 
     # This is deliberately the first invocation of the saved-quote reader.
     # The server-side query must exclude every quote snapshot at or before the
-    # exact artifact creation time already authenticated above.
-    quotes = fetch_quotes(now, source_created)
+    # exact successful parent-workflow completion time authenticated above.
+    quotes = fetch_quotes(now, parent_completed)
     if not isinstance(quotes, list):
         raise ValueError("saved quote reader must return a list")
     for quote_row in quotes:
         if not isinstance(quote_row, dict) or "snapshot_time_utc" not in quote_row:
             raise ValueError("saved quote reader returned malformed quote metadata")
-        if not source_created < parse_utc(quote_row["snapshot_time_utc"]):
+        if not parent_completed < parse_utc(quote_row["snapshot_time_utc"]):
             raise ValueError(
-                "saved quote snapshot is not strictly after the preflighted source archive"
+                "saved quote snapshot is not strictly after verified source workflow completion"
             )
 
     def load_verified_archive(requested_id: int) -> bytes:
@@ -468,7 +468,7 @@ def capture_forward_with_source_preflight(
         "source_parent_run_completed_at_utc": parent_completed.isoformat(),
         "quote_reader_invoked_after_source_preflight": True,
         "quote_reader_as_of_utc": now.isoformat(),
-        "quote_snapshot_lower_bound_utc": source_created.isoformat(),
+        "quote_snapshot_lower_bound_utc": parent_completed.isoformat(),
         "all_returned_quote_snapshots_after_source": True,
         "quotes_read": len(quotes),
         "target_outcomes_read": False,
