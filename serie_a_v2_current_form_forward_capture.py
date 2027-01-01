@@ -596,12 +596,21 @@ def main() -> None:
     source_created_at = parse_utc(source_created_text)
     if not source_created_at < now:
         raise ValueError("verified current-form source archive is not strictly before quote read")
+    source_parent_run = source_verification.get("parent_run")
+    if not isinstance(source_parent_run, dict):
+        raise RuntimeError("verified current-form source archive lacks its parent-run proof")
+    source_parent_completed_text = source_parent_run.get("run_completed_at_utc")
+    if not isinstance(source_parent_completed_text, str) or not source_parent_completed_text:
+        raise RuntimeError("verified current-form source archive lacks successful parent completion time")
+    source_parent_completed_at = parse_utc(source_parent_completed_text)
+    if not source_created_at <= source_parent_completed_at < now:
+        raise ValueError("verified current-form source parent completion clock is inconsistent")
 
     client = create_client(url, key)
     quotes = fetch_saved_upcoming_serie_a_quotes(
         client,
         now=now,
-        source_after_utc=source_created_at,
+        source_after_utc=source_parent_completed_at,
     )
     report = prepare_forward_capture(
         quotes,
