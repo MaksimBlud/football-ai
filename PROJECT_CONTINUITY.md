@@ -2187,3 +2187,21 @@ This is still synthetic planning only. No account/key access, estimate-only call
 - Original frozen candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; exactly 19 original ordered features and the original 20×2 weights remain unchanged.
 - Stability gate remains FAILED; prospective primary completed-event target-outcome gate remains CLOSED at 0/30. No independent prospective Brier or LogLoss exists and no superiority over market is claimed. `active_lambda=0` remains the market; `shadow_lambda=1` remains research-only.
 - No merge, main write, production `.pkl` change, model refit, feature/weight/imputer change, Supabase write/DDL, paid request, StrikerAPI request, target-outcome read, inference, training, promotion, bet, cron change or other-agent setting change occurred.
+
+
+## 2027-01-01 08:04 UTC — rights gate integrated into the witnessed StrikerAPI feature branch
+
+- Updated the existing Draft PR #1288 branch (not main) with exact HEAD `1cf40803644c9d4adc7567725e9fb850a2e6499d`. Its base remains the #1286 server-witness branch; it is still Draft and must not be merged independently of its parent.
+- The previous #1288 HEAD `9c3f1b6cf52c6aeac4b9b0c4d36ed1d13b0ca2ea` exposed an integration-test issue: two synthetic feature-manifest tests exercised the new production rights gate without a test-only fake authorization. They failed 2/78; this was not a provider failure. Added test-scoped monkeypatches only to those two synthetic integration tests. No production gate or manifest permission was weakened.
+- At final HEAD, the SHA-pinned runtime gate module is `serie_a_v2_strikerapi_rights_gate.py` (blob `5a15bd315adda3fd8d7283dfbd812b4190b9eccb`) and the exact manifest is `research/source_rights/strikerapi_v2_candidate.json` (Git blob SHA-1 `e501d4169d171a5054206998f2c7d3cbab36e43e`). The manifest decision remains `HOLD_PER_FIXTURE_COMPLETENESS_CARD_SEMANTICS_AND_POINT_IN_TIME_UNVERIFIED`; source capture, frozen inference and project model training remain false, and project-specific upstream rights clearance remains unproven.
+- The gate is now invoked before API-key validation, source-bundle access or HTTP session use in all three direct provider POST clients: `get_game`, legacy `get_line_movement`, and `get_line_at_time`. The legacy `get_line_movement` endpoint is rejected even under a synthetic otherwise-allowed manifest; only the selected `get_line_at_time` endpoint is eligible after all independent rights and coverage gates pass.
+- Four new offline tests verify exact manifest SHA/HOLD, zero HTTP POSTs across all three clients, rejection of legacy `get_line_movement`, and guard-before-POST inventory. Existing synthetic client tests patch only the gate function in their own test fixtures. No live provider request, estimate-only call, API key/account access or credit spend occurred.
+
+Exact final-HEAD validation:
+- Push [#53110544924](https://github.com/MaksimBlud/football-ai/actions/runs/53110544924) — SUCCESS; exact checkout, 78 tests passed, fail-closed rights-gate regression passed, frozen candidate and production artifact guards passed.
+- Push [#53110544933](https://github.com/MaksimBlud/football-ai/actions/runs/53110544933) — SUCCESS; 78 tests passed, rights-gate regression and immutability guard passed.
+- PR [#53110550659](https://github.com/MaksimBlud/football-ai/actions/runs/53110550659) — SUCCESS; exact-head source-bundle validation.
+- PR [#53110550674](https://github.com/MaksimBlud/football-ai/actions/runs/53110550674) — SUCCESS; verified source-bundle validation.
+- PR [#53110550694](https://github.com/MaksimBlud/football-ai/actions/runs/53110550694) — SUCCESS; private-capture and fail-closed rights-gate validation.
+
+The branch remains Draft and stacked. The successful offline CI proves that the current HOLD is enforced before network access; it does not grant provider rights, prove the 19-feature source contract, authorize live capture or open the prospective target-outcome gate.
