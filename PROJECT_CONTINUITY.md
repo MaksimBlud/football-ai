@@ -2285,3 +2285,35 @@ The branch remains Draft and stacked. The successful offline CI proves that the 
 - The current documentation is not sufficient to prove per-field upstream rights, stable field definitions, full 2026/27 card coverage, source timestamps, or source-before-quote chronology. The non-commercial compilation restriction and upstream restrictions remain disqualifying for the project's commercial use; do not download or integrate this source. Existing #1091 already contains a non-commercial/upstream-rights HOLD audit, but its pinned build snapshot is 2026-12-04 and is stale for current coverage claims. Do not create another duplicate audit.
 - **Blinding hygiene:** separate open Draft PR #1215 explicitly records that a result-bearing 2026/27 CSV was inadvertently opened during its earlier repository-path check; it quarantines those rows and says not to use them for features, forecasts, cohorts or evaluation. Do not use any #1215 result data or claim that branch is outcome-blind. This run did not open a raw CSV or target-cohort outcome. The public DATA_DICTIONARY contains a documentation example row with a past 2026/27 score; that example was not used for any V2 calculation, feature, cohort or evaluation. If the project gate treats any such documentation example as protected, mark this metadata review as exposed and quarantine it too.
 - No new source-audit PR was created. #1091 remains the existing rights audit; #1215 remains a separately documented blinding-incident branch. Both conclusions remain HOLD pending source-specific upstream permissions and a field-by-field, timestamped provenance proof.
+
+## Run 11 follow-up — 2027-01-01 10:06 UTC
+
+### Fresh main and live runtime
+
+- Fresh main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`; no main update or merge was performed.
+- Re-read the active Original Forward workflow. Its last found main run is [#52997862879](https://github.com/MaksimBlud/football-ai/actions/runs/52997862879); it completed without a usable quote/preview cohort (0 quotes, 0 future quotes, 0 V2 previews). The latest found Current-Form Forward [#52999199567](https://github.com/MaksimBlud/football-ai/actions/runs/52999199567) has 0 quotes and 0 current-form shadows. Free Diagnostic [#52981000867](https://github.com/MaksimBlud/football-ai/actions/runs/52981000867) has 0 quoted fixtures and 0 scored diagnostics. Current-Form Source Capture [#52973537752](https://github.com/MaksimBlud/football-ai/actions/runs/52973537752) reports 160 feature-input rows; that is not a prospective outcome cohort.
+- No newer V2 scheduled run was found in the repository's scheduled-run listing through 2027-01-01 09:57 UTC. Do not infer a live run or a prediction from the absence of a run.
+- Main still has the Original Forward source/quote ordering defect and the full-CSV outcome-blind parser defect. Existing fixes remain in the open stacked chains: #1304 → #1305 → #1306 → #1322 → #1323, and #1308 → #1312. Do not duplicate or merge these branches independently.
+
+### Open integration state
+
+- Root default-deny hold [#1119](https://github.com/MaksimBlud/football-ai/pull/1119) remains open, non-Draft and mergeable at exact HEAD `e443383c517fcde8176b9d2bf033c47bf646aa07`; 8/8 exact-head PR workflows passed and the dedicated shadow suite logged 119 tests. HUMAN-MERGE only.
+- #678 and #1094 are both open, non-Draft, direct-main PRs but overlap in `serie_a_v2_frozen_shadow_preview.py`, `tests/test_serie_a_v2_frozen_shadow_preview.py`, and `serie_a_v2_live_diagnostic_report.py`. Do not merge either independently; restack/integrate first.
+- #1324 overlaps the free-diagnostic workflow already gated by #1119; do not merge it independently.
+- #1091 has been refreshed rather than duplicated. Its current HEAD is `b4b2a1b4914e4af886a1ebc5fd24dacfaf5efaa8`; exact Push and PR audit both passed 8 tests on Python 3.11 and 3.12 with the production `.pkl` guard, and all six repository PR validations passed. It remains a source HOLD, not an integration authorization.
+
+### Open-Matchday metadata refresh — no dataset rows opened
+
+- Current upstream main is `50636d7ac71b48885728c395d62ecc861f0c5164`, committed 2027-01-01 06:18:38 UTC. The pinned build summary was generated 2027-01-01 06:10:33 UTC; Serie A aggregate metadata reports 160 results, 220 fixtures, latest result date 2026-12-20, no build errors/warnings. The `corners=0` and `flashscore_stats=8` counters have undocumented semantics and are not row-coverage evidence.
+- Current README names FotMob and Flashscore as enrichment sources; the row-level `source` enum and DISCLAIMER provider-terms table omit both. Upstream rights, field-level provenance, exact per-match coverage, and 19-feature parity remain unverified. The source remains non-commercial and HOLD.
+- During documentation-only inspection, one result-bearing current-season example embedded in DATA_DICTIONARY was visible. No values were used; no dataset CSV or release row was opened. This is recorded as a potential protected 2026/27 documentation-example exposure and excluded from all model work. It does not count toward the prospective cohort. The 30-primary-completed-forecast outcome gate remains CLOSED at 0/30.
+
+### Supabase pre-match-only audit
+
+- SELECT-only aggregate on `public.odds_snapshots` used league, event identity and timestamps only; no odds prices or result fields were selected.
+- Total 3,966 rows; 3,915 satisfy `snapshot_time_utc < created_at < commence_time_utc`; 51 are late; 327 unique events have strict pre-match rows; future strict rows/events: 0. Serie A: 625 total / 620 strict / 5 late; latest strict snapshot 2026-10-13 14:48:53 UTC.
+- No Supabase write or DDL occurred. The separate public-schema metadata audit still reports RLS disabled on `teams`, `predictions`, `match_statistics`, `league_prediction_ledger`, and `epl_ai_market_pair_ledger`; surface this as a security issue, but do not enable RLS without reviewed policies.
+
+### Frozen V2 state
+
+Original candidate SHA remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, with 19 ordered features, 20×2 weights, `active_lambda=0`, `shadow_lambda=1`, historical stability FAILED, and prospective gate CLOSED 0/30. No weights, feature definitions, scaler, imputer, production `.pkl`, Supabase data/schema, schedules, or other-agent settings changed. No Brier/LogLoss comparison on an admissible independent cohort exists; no superiority claim is made.
