@@ -31,6 +31,10 @@ from serie_a_v2_strikerapi_private_capture import (
     _sha256,
     _write_once,
 )
+from serie_a_v2_strikerapi_rights_gate import (
+    StrikerApiRightsGateError,
+    require_strikerapi_quote_capture_authorized,
+)
 
 QUOTE_API_URL = "https://mcp.strikerapi.com/v1/get_line_at_time"
 QUOTE_API_PATH = "/v1/get_line_at_time"
@@ -694,6 +698,10 @@ def capture_strikerapi_at_time_market_quote(
     This function is never called by GitHub Actions. The caller must authenticate the
     source archive's parent provenance before supplying its exact bytes and capture time.
     """
+    try:
+        require_strikerapi_quote_capture_authorized(f"POST {QUOTE_API_PATH}")
+    except StrikerApiRightsGateError as exc:
+        raise AtTimeQuoteError(f"StrikerAPI quote rights gate denied request: {exc}") from exc
     if not isinstance(api_key, str) or not api_key.strip() or "\r" in api_key or "\n" in api_key:
         raise AtTimeQuoteError("an explicit non-empty StrikerAPI API key is required")
     if not callable(getattr(session, "post", None)):

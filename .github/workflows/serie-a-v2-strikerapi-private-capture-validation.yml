@@ -5,14 +5,21 @@ on:
     branches:
       - research/v2-strikerapi-private-capture-client-20261223-run11
       - research/v2-private-capture-bounded-verify-20261223-run11
+      - research/v2-witnessed-frozen-feature-manifest-20261226-run11
     paths:
       - "serie_a_v2_strikerapi_private_capture.py"
+      - "serie_a_v2_strikerapi_rights_gate.py"
+      - "research/source_rights/strikerapi_v2_candidate.json"
+      - "tests/test_serie_a_v2_strikerapi_rights_gate_feature_branch.py"
       - "tests/test_serie_a_v2_strikerapi_private_capture.py"
       - "research/MARKET_ANCHOR_V2_STRIKERAPI_PRIVATE_CAPTURE_CLIENT.md"
       - ".github/workflows/serie-a-v2-strikerapi-private-capture-validation.yml"
   pull_request:
     paths:
       - "serie_a_v2_strikerapi_private_capture.py"
+      - "serie_a_v2_strikerapi_rights_gate.py"
+      - "research/source_rights/strikerapi_v2_candidate.json"
+      - "tests/test_serie_a_v2_strikerapi_rights_gate_feature_branch.py"
       - "tests/test_serie_a_v2_strikerapi_private_capture.py"
       - "research/MARKET_ANCHOR_V2_STRIKERAPI_PRIVATE_CAPTURE_CLIENT.md"
       - ".github/workflows/serie-a-v2-strikerapi-private-capture-validation.yml"
@@ -52,7 +59,9 @@ jobs:
           python -m py_compile \
             serie_a_v2_strikerapi_prequote_validator.py \
             serie_a_v2_strikerapi_private_capture.py \
-            tests/test_serie_a_v2_strikerapi_private_capture.py
+            serie_a_v2_strikerapi_rights_gate.py \
+            tests/test_serie_a_v2_strikerapi_private_capture.py \
+            tests/test_serie_a_v2_strikerapi_rights_gate_feature_branch.py
 
       - name: Run offline fake-session and private-bundle regressions
         run: |
@@ -60,6 +69,10 @@ jobs:
             -s tests \
             -p "test_serie_a_v2_strikerapi_private_capture.py" \
             -v
+
+      - name: Run fail-closed StrikerAPI rights-gate regressions
+        run: |
+          python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_rights_gate_feature_branch.py" -v
 
       - name: Enforce no production model artifact changes
         run: |

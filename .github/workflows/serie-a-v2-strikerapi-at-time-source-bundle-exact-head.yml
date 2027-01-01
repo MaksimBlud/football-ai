@@ -13,6 +13,9 @@ on:
       - research/v2-witnessed-frozen-feature-manifest-20261226-run11
     paths:
       - "serie_a_v2_strikerapi_at_time_quote_capture.py"
+      - "serie_a_v2_strikerapi_rights_gate.py"
+      - "research/source_rights/strikerapi_v2_candidate.json"
+      - "tests/test_serie_a_v2_strikerapi_rights_gate_feature_branch.py"
       - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
       - "serie_a_v2_strikerapi_schedule_witness.py"
       - "tests/test_serie_a_v2_strikerapi_schedule_witness.py"
@@ -53,6 +56,9 @@ on:
       - research/v2-at-time-quote-bundle-server-witness-20261225-run11
     paths:
       - "serie_a_v2_strikerapi_at_time_quote_capture.py"
+      - "serie_a_v2_strikerapi_rights_gate.py"
+      - "research/source_rights/strikerapi_v2_candidate.json"
+      - "tests/test_serie_a_v2_strikerapi_rights_gate_feature_branch.py"
       - "serie_a_v2_strikerapi_at_time_quote_source_bundle.py"
       - "serie_a_v2_strikerapi_schedule_witness.py"
       - "tests/test_serie_a_v2_strikerapi_schedule_witness.py"
@@ -116,6 +122,8 @@ jobs:
             serie_a_v2_strikerapi_private_capture.py \
             serie_a_v2_strikerapi_target_quote_capture.py \
             serie_a_v2_strikerapi_at_time_quote_capture.py \
+            serie_a_v2_strikerapi_rights_gate.py \
+            tests/test_serie_a_v2_strikerapi_rights_gate_feature_branch.py \
             serie_a_v2_strikerapi_at_time_quote_source_bundle.py \
             serie_a_v2_strikerapi_credit_plan.py \
             serie_a_v2_strikerapi_schedule_witness.py \
@@ -143,6 +151,10 @@ jobs:
             tests/test_serie_a_v2_frozen_shadow_preview.py \
             tests/test_serie_a_v2_strikerapi_frozen_feature_manifest.py \
             tests/test_serie_a_v2_strikerapi_attested_feature_manifest.py
+
+      - name: Run fail-closed StrikerAPI rights-gate regressions
+        run: |
+          python -m unittest discover -s tests -p "test_serie_a_v2_strikerapi_rights_gate_feature_branch.py" -v
 
       - name: Enforce frozen candidate and production artifact immutability
         env:
