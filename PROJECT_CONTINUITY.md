@@ -2121,3 +2121,11 @@ This is still synthetic planning only. No account/key access, estimate-only call
 - Frozen candidate artifact SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; the candidate JSON blob SHA is `ac1303f6b096664983fbf52443bd0a381b23ba21`. The 19-feature order and 20×2 weights remain unchanged; training rows remain 3,799 through 2026-06-30.
 - Stability gate remains FAILED; prospective primary outcome gate remains 0/30. No Brier/LogLoss prospective comparison or superiority claim exists. `active_lambda=0` remains the exact de-vigged market; `shadow_lambda=1` remains research-only.
 - No main update, merge, production `.pkl` change, model refit, feature/weight/imputer change, Supabase write/DDL, paid request, StrikerAPI request, target-outcome read, inference, training, promotion, bet, cron change or other-agent setting change occurred.
+
+
+### 2027-01-01 — independent continuity archive preservation check
+
+- Independently compared the current-main `PROJECT_CONTINUITY.md` at base blob `2ce2b5f8a60333f3cc4a0cfdc9c27e7fbdb9741b` with the two archive files in this PR.
+- Current-main file: 279,733 characters / 6,152 lines / 3,989 nonblank lines. Archive part 1: 433,897 characters; part 2: 608,042 characters. The two files plus the single joining newline total 1,041,940 characters, matching the PR body's stated archived audit-trail length.
+- All **3,989 nonblank lines** from current main were found as exact line matches, in original order, in the concatenated archive files. This is an independently verified ordered line-preservation check; it is not a byte-for-byte comparison of the reorganized archive files.
+- The continuity PR therefore does not simply discard the current-main nonblank history. The snapshot/archive structure still requires human review, especially because the PR is 191 commits ahead and changes six files. HUMAN-MERGE remains mandatory.
