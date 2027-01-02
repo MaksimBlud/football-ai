@@ -60,6 +60,8 @@ def require_v2_current_form_access() -> dict:
         "provider_rights_cleared": True,
         "private_storage_cleared": True,
     }
+
+
 CURRENT_SEASON_START = date(2026, 7, 1)
 CURRENT_SEASON_END = date(2027, 6, 30)
 MAX_COMPLETED_METADATA_ROWS = 1000
