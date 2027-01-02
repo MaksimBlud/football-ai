@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import unittest
+from pathlib import Path
 
 import serie_a_v2_strikerapi_schedule_first_receipt as receipt
 from serie_a_v2_strikerapi_schedule_first_witness_chain import (
@@ -299,6 +301,22 @@ class ScheduleFirstReceiptTests(unittest.TestCase):
         with self.assertRaisesRegex(receipt.ScheduleReceiptError, "remain outcome-blind"):
             receipt.render_schedule_first_witness_body(bad)
 
+    def test_workflow_pkl_guard_detects_exact_suffix(self):
+        workflow_path = (
+            Path(__file__).resolve().parents[1]
+            / ".github"
+            / "workflows"
+            / "serie-a-v2-schedule-first-witness-semantic-validation.yml"
+        )
+        workflow = workflow_path.read_text(encoding="utf-8")
+        self.assertIn("grep -Eq '[.]pkl
+    unittest.main()
+", workflow)
+        self.assertIn("synthetic/production_model.pkl", workflow)
+        self.assertIn("synthetic/production_model.pkl.backup", workflow)
+        pattern = re.compile(r"[.]pkl$")
+        self.assertIsNotNone(pattern.search("synthetic/production_model.pkl"))
+        self.assertIsNone(pattern.search("synthetic/production_model.pkl.backup"))
 
 if __name__ == "__main__":
     unittest.main()
