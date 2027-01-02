@@ -1,9 +1,14 @@
+import hashlib
+from pathlib import Path
 import sys
 
 import pytest
 
 import serie_a_v2_current_form_forward_capture as forward_capture
 import serie_a_v2_current_form_source_capture as source_capture
+from serie_a_v2_current_form_forward_capture import (
+    EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1,
+)
 
 
 FLAGS = (
@@ -55,3 +60,14 @@ def test_cli_entrypoints_fail_closed_before_argument_parsing_or_external_io(
         match="current-form V2 external access is held",
     ):
         module.main()
+
+
+
+def test_forward_capture_pins_the_exact_current_form_source_script_blob():
+    source_path = Path(source_capture.__file__)
+    raw = source_path.read_bytes()
+    git_blob = hashlib.sha1(
+        b"blob " + str(len(raw)).encode("ascii") + b"\\0" + raw
+    ).hexdigest()
+
+    assert git_blob == EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1
