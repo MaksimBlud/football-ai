@@ -1057,11 +1057,17 @@ def test_frozen_v2_shadow_workflow_checks_committed_pickle_changes_against_main(
     assert "git diff --exit-code -- '*.pkl'" not in text
 
 
-def test_original_forward_source_preflight_stacked_base_runs_pr_validation():
-    """Stacked source-before-quote PRs must validate against the root-hold base."""
+def test_original_forward_source_preflight_branch_has_exact_push_and_pr_filters():
+    """The source-preflight branch must run exact push CI and inherit root-hold PR CI."""
     lines = _workflow(".github/workflows/serie-a-frozen-v2-shadow-tests.yml").splitlines()
+    push_index = lines.index("  push:")
+    push_branches_index = lines.index("    branches:", push_index)
+    push_paths_index = lines.index("    paths:", push_branches_index)
+    push_branches = [line.strip()[2:] for line in lines[push_branches_index + 1:push_paths_index]]
+    assert "research/v2-original-forward-source-preflight-restack-on-1119-20270102-run11" in push_branches
+
     pull_request_index = lines.index("  pull_request:")
-    branches_index = lines.index("    branches:", pull_request_index)
-    paths_index = lines.index("    paths:", branches_index)
-    branches = [line.strip()[2:] for line in lines[branches_index + 1:paths_index]]
-    assert "research/v2-root-hold-restack-main-20261206-run11" in branches
+    pr_branches_index = lines.index("    branches:", pull_request_index)
+    pr_paths_index = lines.index("    paths:", pr_branches_index)
+    pr_branches = [line.strip()[2:] for line in lines[pr_branches_index + 1:pr_paths_index]]
+    assert "research/v2-root-hold-restack-main-20261206-run11" in pr_branches
