@@ -2765,3 +2765,14 @@ No provider request, API key use, credit spend, target-outcome read, Supabase wr
 - The #1225 continuity branch remains separate from main. The credit-period correction is research-planning semantics only; it does not change original V2 features, weights, candidate, `active_lambda=0`, `shadow_lambda=1`, model artifacts, or any production path.
 
 No provider request, API key use, credit spend, target-outcome read, Supabase write/DDL, model inference/training/refit, production `.pkl` change, schedule/cron change, other-agent setting change, main update or merge occurred. HUMAN-MERGE only.
+
+
+## 2027-01-02 02:10 UTC — credit planner correction validated
+
+- PR #1241 current HEAD is `60564e74fbe86c0401f54dd215485a9080a2d85b`, base main `84c9f61e0750e73d052a600b201c04a912edb5ae`. It is open, ready for review, mergeable, and **not merged**.
+- Exact-head push [run #53233214703](https://github.com/MaksimBlud/football-ai/actions/runs/53233214703) passed: 59 source-credit planner tests + 20 rolling-cohort planner tests = **79/79 PASS**; exact SHA checkout and frozen candidate / production `.pkl` guards PASS.
+- All **7/7** PR validation workflows passed on that exact HEAD: Research #53233214648, Product #53233214672, Ligue 1 #53233214697, Eredivisie #53233214704, Bundesliga #53233214730, Serie A #53233214777, and the dedicated offline credit-plan run #53233214703.
+- Compare to main: 85 commits ahead / 0 behind, seven new planner/test/documentation/workflow files; no production model or data-path files changed. The new status is explicitly scenario-only: the account's signup anniversary, eligibility and live credit balance remain unverified. No provider request was made.
+- The previous `dc8823e` unvalidated checkpoint is superseded by this exact-head result.
+
+No model inference, training/refit, provider request, API key use, credit spend, Supabase write/DDL, protected outcome read, production artifact change, cron change, main update or merge occurred. HUMAN-MERGE only.
