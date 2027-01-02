@@ -186,3 +186,6 @@ The older `plan_full_capture_budget` and `plan_get_odds_quote_requests` function
 The current data-timing page documents a partial correction log since December 2026 for final score/status and player/team counting-stat changes after matches finish. However, the `get_game_revisions` endpoint page does not fully enumerate the team-stat revision contract, and most current records are overwritten without earlier versions or revision IDs. The one-credit `get_changes_since` feed can include final-score corrections, so it must not be queried league-wide before the protected-outcome gate. This is partial correction evidence, not complete point-in-time history.
 
 No provider request, key use, credit spend, Supabase operation, target-outcome read, feature calculation, inference, training, production artifact change, main update, merge, or schedule change occurred.
+
+
+Runtime integration remains unproven as of 2027-01-02: the StrikerAPI feature/source adapter and rights gate remain in separate Draft research PRs, the rights manifest is HOLD, no live `get_line_at_time` response has been inspected, and the endpoint schema mismatch is unresolved. The rolling-cohort plan is therefore a scenario calculator only, not a request authorization or a prospective forecast.
