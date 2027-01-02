@@ -170,3 +170,14 @@ Sources checked 2026-12-27: [StrikerAPI usage rights](https://strikerapi.com/doc
 All offline source and quote budget entrypoints now reject a caller-supplied monthly allowance above the documented 500-credit Free plan. A larger allowance would silently plan against paid credits, which is not permitted for this V2 recovery task. Lower test/planning caps remain supported.
 
 Budget outputs explicitly state that prior account-wide StrikerAPI usage is not included, the actual remaining balance is not verified, a provider-dashboard quota preflight is required, and no provider calls are authorized. Any `remaining_credits` field is nominal headroom before prior account usage, not proof of available credits. No API call or credit was spent.
+
+
+## 2027-01-02 — approved-candidate at-time quote planner
+
+The earlier `get_line_movement` and `get_odds` planners remain offline-only legacy scenarios. They are **not** the project runtime-allowlisted quote path. The only quote endpoint retained as an approved candidate by the V2 rights-gate work is `POST /v1/get_line_at_time`; runtime access is still HOLD and no provider call is authorized.
+
+The credit planner now has `plan_get_line_at_time_quote_requests()` and `plan_full_capture_budget_with_get_line_at_time()`. They model exactly one game per request at **5 credits**, with no date batching. Each planned request binds a source archive SHA-256, source capture time, parent workflow completion time, request time and scheduled kickoff. Planning rejects a missing/invalid SHA, a source parent completing at or after the request, a source archive older than 24 hours, a request at/after kickoff, duplicate game IDs, or a naive timestamp. The combined planner allocates the at-time requests only after the source batches and never performs a provider request.
+
+The requested `at` timestamp is not the provider's actual `at_time.captured_at`. A future runtime must still verify each bookmaker's actual capture time is strictly after the source archive and strictly before kickoff. The current endpoint page/OpenAPI mismatch for `at_time.prices` remains unresolved; the plan records `DOCS_OPENAPI_MISMATCH`, leaves runtime authorization false, and does not use the later `closing` block. StrikerAPI receipts remain chronology evidence only, not the frozen market anchor; `active_lambda=0`, `shadow_lambda=1`.
+
+**Budget correction:** a synthetic seven-fixture source plan with 93 historical detail matches costs 468 credits before quote receipts. Seven `get_line_at_time` requests add 35 credits, for **503 total**. The planner therefore places six quote calls in the first 500-credit scenario bucket (498 total) and one in the next bucket (5 credits). This is a synthetic allocation, not an account-balance or signup-anniversary check. No live schedule was verified, no provider request or credit spend occurred, and no protected target outcome was read.
