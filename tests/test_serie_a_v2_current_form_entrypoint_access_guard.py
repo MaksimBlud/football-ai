@@ -67,7 +67,7 @@ def test_forward_capture_pins_the_exact_current_form_source_script_blob():
     source_path = Path(source_capture.__file__)
     raw = source_path.read_bytes()
     git_blob = hashlib.sha1(
-        b"blob " + str(len(raw)).encode("ascii") + b"\\0" + raw
+        b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw
     ).hexdigest()
 
     assert git_blob == EXPECTED_CURRENT_FORM_SOURCE_CAPTURE_SCRIPT_BLOB_SHA1
