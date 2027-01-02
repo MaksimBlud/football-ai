@@ -448,3 +448,32 @@ def test_main_checks_access_then_discovers_and_preflights_source_before_quote_ca
     assert "fetch_saved_upcoming_serie_a_quotes(" in source
     assert "from database import supabase" in source
 
+
+
+def test_source_archive_sha_failure_does_not_write_unverified_bytes_or_read_quotes(tmp_path):
+    raw, metadata = make_source_archive()
+    order = []
+    output_dir = tmp_path / "verified-source-archives"
+
+    def verify_parent(archive, before_time):
+        order.append("parent")
+        assert before_time == NOW
+        return {
+            "run_id": archive["run_id"],
+            "run_head_sha": archive["head_sha"],
+            "workflow_path": SOURCE_WORKFLOW_PATH,
+            "run_completed_at_utc": "2026-10-13T15:01:00Z",
+        }
+
+    with pytest.raises(ValueError, match="archive digest mismatch"):
+        capture_forward_with_source_preflight(
+            metadata,
+            as_of_utc=NOW,
+            fetch_quotes=lambda _as_of_utc: order.append("quotes") or [quote()],
+            load_archive=lambda _artifact_id: order.append("archive") or raw + b"tampered",
+            verify_parent_run=verify_parent,
+            write_archives_to=output_dir,
+        )
+
+    assert order == ["parent", "archive"]
+    assert not output_dir.exists()
