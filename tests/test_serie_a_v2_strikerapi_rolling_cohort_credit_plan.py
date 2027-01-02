@@ -210,7 +210,7 @@ class RollingCohortCreditPlanTests(unittest.TestCase):
     def test_monthly_allowance_cannot_be_raised_above_free_plan(self):
         w = window(1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z",
                    "2026-12-01T10:00:00Z", ids("a", 30), "2026-12-02T18:00:00Z")
-        with self.assertRaisesRegex(CohortPlanError, "cannot exceed the 500-credit Free plan"):
+        with self.assertRaisesRegex(CohortPlanError, "only a scenario ceiling and cannot exceed 500 credits"):
             plan_rolling_cohort_credit_budget([w], monthly_credit_allowance=501)
 
     def test_calendar_month_scenario_overage_is_reported_without_claiming_provider_period(self):
