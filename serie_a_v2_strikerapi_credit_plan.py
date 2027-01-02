@@ -24,7 +24,18 @@ GET_ODDS_API_MAX_DAYS_PER_RANGE = 7
 GET_ODDS_REFRESH_HORIZON_DAYS = 4
 GET_ODDS_MAX_DAYS_PER_RANGE = 4
 GET_ODDS_MAX_MATCHES_PER_PAGE = 40
+# 500 is a nominal balance top-up ceiling, not a fresh allowance per UTC month.
 FREE_MONTHLY_CREDITS = 500
+
+
+def _credit_period_metadata() -> dict[str, Any]:
+    return {
+        "credit_budget_semantics": "SYNTHETIC_500_CREDIT_CAPACITY_SCENARIO_ONLY",
+        "provider_free_top_up_basis": "CONDITIONAL_SIGNUP_ANNIVERSARY_TOP_UP_TO_500",
+        "provider_credit_periods_verified": False,
+        "account_signup_anniversary_verified": False,
+        "provider_credit_feasibility": "UNVERIFIED",
+    }
 FROZEN_HISTORY_WINDOW = 30
 FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA = "401b3a0893371bfa4a488ec92a4a54af2678c8f7"
 FROZEN_ASOF_MANIFEST_GIT_BLOB_SHA = "06393c494e454149e679b2a0826c194de94ed3f5"
@@ -298,7 +309,7 @@ def plan_feature_window_calls(
         if type(value) is not int or value <= 0:
             raise ValueError(f"{name} must be a positive integer")
     if monthly_credit_allowance > FREE_MONTHLY_CREDITS:
-        raise ValueError("monthly_credit_allowance cannot exceed the 500-credit Free plan; paid-credit planning is forbidden")
+        raise ValueError("monthly_credit_allowance is only a scenario ceiling and cannot exceed 500 credits; paid-credit planning is forbidden")
     if list_games_page_size > LIST_GAMES_MAX_PAGE_SIZE:
         raise ValueError(f"list_games_page_size cannot exceed {LIST_GAMES_MAX_PAGE_SIZE}")
     normalized_catalog_counts: dict[str, int] | None = None
@@ -484,6 +495,7 @@ def plan_feature_window_calls(
         get_game_credits=get_game_credits,
     )
     return {
+        **_credit_period_metadata(),
         "schema_version": 2,
         "as_of_utc": as_of.isoformat(),
         "feature_builder_git_blob_sha": FROZEN_FEATURE_BUILDER_GIT_BLOB_SHA,
@@ -523,12 +535,13 @@ def plan_feature_window_calls(
         "total_credits": metadata_cost + detail_cost,
         "monthly_credit_allowance": monthly_credit_allowance,
         "monthly_batches": batches,
+        "credit_batch_basis": "SYNTHETIC_500_CREDIT_CAPACITY_BUCKETS_NOT_PROVIDER_TOP_UP_PERIODS",
         "months_needed_at_free_allowance": len(batches),
         "status": (
             "METADATA_COST_NOT_INCLUDED" if not metadata_discovery_included
             else "NO_CALLS_REQUIRED" if not batches
-            else "WITHIN_ONE_FREE_MONTH" if len(batches) == 1
-            else "REQUIRES_MULTIPLE_FREE_MONTHS"
+            else "SCENARIO_ONLY" if len(batches) == 1
+            else "SCENARIO_ONLY"
         ),
         "get_events_calls": 0,
         "provider_calls_performed": False,
@@ -567,7 +580,7 @@ def plan_full_capture_budget(
     if type(allowance) is not int or allowance <= 0:
         raise ValueError("source plan monthly_credit_allowance must be a positive integer")
     if allowance > FREE_MONTHLY_CREDITS:
-        raise ValueError("source plan monthly_credit_allowance cannot exceed the 500-credit Free plan; paid-credit planning is forbidden")
+        raise ValueError("source plan monthly_credit_allowance is only a scenario ceiling and cannot exceed 500 credits; paid-credit planning is forbidden")
     if type(source_total) is not int or source_total < 0:
         raise ValueError("source plan total_credits must be a non-negative integer")
     if target_quote_count and allowance < get_line_movement_credits:
@@ -644,12 +657,16 @@ def plan_full_capture_budget(
     quote_credits = target_quote_count * get_line_movement_credits
     total_months = len(combined_batches)
     return {
+        **_credit_period_metadata(),
         "schema_version": 1,
         "source_total_credits": source_total,
         "target_quote_count": target_quote_count,
         "get_line_movement_calls": target_quote_count,
         "get_line_movement_credits_per_call": get_line_movement_credits,
         "get_line_movement_credits": quote_credits,
+        "target_quote_endpoint_outcome_blind": False,
+        "eligible_for_prospective_target_quote_capture": False,
+        "target_outcomes_read": False,
         "total_credits": source_total + quote_credits,
         "monthly_credit_allowance": allowance,
         "prior_account_usage_included": False,
@@ -657,6 +674,7 @@ def plan_full_capture_budget(
         "provider_quota_preflight_required": True,
         "provider_calls_authorized": False,
         "monthly_batches": combined_batches,
+        "credit_batch_basis": "SYNTHETIC_500_CREDIT_CAPACITY_BUCKETS_NOT_PROVIDER_TOP_UP_PERIODS",
         "months_needed": total_months,
         "quote_capture_starts_after_source_month": len(source_batches),
         "source_capture_completes_before_quote_capture": True,
@@ -672,8 +690,8 @@ def plan_full_capture_budget(
         "provider_calls_performed": False,
         "status": (
             "NO_QUOTES_REQUIRED" if target_quote_count == 0
-            else "WITHIN_ONE_FREE_MONTH" if total_months <= 1
-            else "REQUIRES_MULTIPLE_FREE_MONTHS"
+            else "SCENARIO_ONLY" if total_months <= 1
+            else "SCENARIO_ONLY"
         ),
     }
 
@@ -882,7 +900,7 @@ def plan_full_capture_budget_with_get_odds(
     if type(allowance) is not int or allowance <= 0:
         raise ValueError("source plan monthly_credit_allowance must be a positive integer")
     if allowance > FREE_MONTHLY_CREDITS:
-        raise ValueError("source plan monthly_credit_allowance cannot exceed the 500-credit Free plan; paid-credit planning is forbidden")
+        raise ValueError("source plan monthly_credit_allowance is only a scenario ceiling and cannot exceed 500 credits; paid-credit planning is forbidden")
     if type(source_total) is not int or source_total < 0:
         raise ValueError("source plan total_credits must be a non-negative integer")
     if schedule_discovery_pages and allowance < LIST_GAMES_CREDITS:
@@ -1052,6 +1070,7 @@ def plan_full_capture_budget_with_get_odds(
 
     total_months = len(combined_batches)
     return {
+        **_credit_period_metadata(),
         "schema_version": 1,
         "endpoint": "POST /v1/get_odds",
         "source_total_credits": source_total,
@@ -1063,6 +1082,9 @@ def plan_full_capture_budget_with_get_odds(
         "get_odds_single_game_calls": quote_plan.get("single_game_calls"),
         "get_odds_date_batch_calls": quote_plan.get("date_batch_calls"),
         "get_odds_quote_credits": quote_credits,
+        "target_quote_endpoint_runtime_authorized": False,
+        "eligible_for_prospective_target_quote_capture": False,
+        "target_outcomes_read": False,
         "total_credits": source_total + schedule_discovery_credits + quote_credits,
         "monthly_credit_allowance": allowance,
         "prior_account_usage_included": False,
@@ -1070,6 +1092,7 @@ def plan_full_capture_budget_with_get_odds(
         "provider_quota_preflight_required": True,
         "provider_calls_authorized": False,
         "monthly_batches": combined_batches,
+        "credit_batch_basis": "SYNTHETIC_500_CREDIT_CAPACITY_BUCKETS_NOT_PROVIDER_TOP_UP_PERIODS",
         "months_needed": total_months,
         "source_capture_completes_before_schedule_and_quote_capture": True,
         "schedule_discovery_completes_before_quote_capture": True,
@@ -1092,7 +1115,7 @@ def plan_full_capture_budget_with_get_odds(
         "credit_plan_is_execution": False,
         "status": (
             "NO_QUOTES_REQUIRED" if target_quote_count == 0 and schedule_discovery_pages == 0
-            else "WITHIN_ONE_FREE_MONTH" if total_months <= 1
-            else "REQUIRES_MULTIPLE_FREE_MONTHS"
+            else "SCENARIO_ONLY" if total_months <= 1
+            else "SCENARIO_ONLY"
         ),
     }
