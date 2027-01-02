@@ -1154,7 +1154,7 @@ class GetLineAtTimeQuotePlannerTests(unittest.TestCase):
             ],
         }
         quote_plan = plan_get_line_at_time_quote_requests(
-            [self.target(f"g{i}", kickoff=f"2026-12-03T{20+i:02d}:00:00Z") for i in range(7)],
+            [self.target(f"g{i}") for i in range(7)],
             request_started_at_utc="2026-12-02T20:00:05Z",
         )
         combined = plan_full_capture_budget_with_get_line_at_time(source_plan, quote_plan)
