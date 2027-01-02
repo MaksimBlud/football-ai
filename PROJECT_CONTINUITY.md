@@ -2776,3 +2776,13 @@ No provider request, API key use, credit spend, target-outcome read, Supabase wr
 - The previous `dc8823e` unvalidated checkpoint is superseded by this exact-head result.
 
 No model inference, training/refit, provider request, API key use, credit spend, Supabase write/DDL, protected outcome read, production artifact change, cron change, main update or merge occurred. HUMAN-MERGE only.
+
+
+## 2027-01-02 02:15 UTC — upstream rights boundary for the frozen training source
+
+- Rechecked the official Football-Data fair-data policy, updated **31 December 2026**. It limits the free CSV/Excel archive to private personal betting or academic research, with manual or light automated access, and explicitly excludes commercial or AI data-training projects. The policy says that use outside those purposes should be assumed unlicensed unless a suitable paid source is used.
+- The original V2 recovery record identifies the frozen candidate's **3,799-row training fingerprint** as matching the original 2016/17–2025/26 CSV sources, and the original source archive contains ten Football-Data CSVs. Therefore the original candidate's training provenance is not cleared for a commercial AI product by the current free Football-Data policy. Do not infer that existing weights are commercially cleared; keep V2 research-only until the project's rights basis is established. Do not retrain or alter the frozen weights as a workaround.
+- The current StrikerAPI usage-rights page says its data may be stored, derived, used for research/model training, and displayed in the user's own commercial app; it also says it does not grant league rights and prohibits redistribution of the raw data as a feed/file/API. Its Free plan covers the latest two seasons and uses a 500-credit balance top-up tied to the account signup anniversary. This may support prospective research capture if the account and upstream rights gates are verified, but it does not retroactively clear Football-Data training provenance.
+- The current `get_line_at_time` documentation shows per-book `at_time.captured_at` and also a separate `closing.captured_at` that may be after kickoff. Runtime validation must use only the actual `at_time.captured_at`, reject null timestamps, and never treat closing as a pre-match point-in-time quote. The `get_line_movement` response includes final score and result fields and remains ineligible for protected target capture.
+
+No provider request, credit spend, target-outcome read, Supabase write/DDL, model inference/training/refit, production artifact change, cron change, main update or merge occurred. HUMAN-MERGE only.
