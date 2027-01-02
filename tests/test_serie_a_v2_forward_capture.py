@@ -4,6 +4,9 @@ from io import BytesIO
 import json
 from datetime import datetime, timezone
 import zipfile
+import inspect
+
+import serie_a_v2_forward_capture as forward_capture
 
 import pytest
 
@@ -14,11 +17,24 @@ from serie_a_v2_frozen_shadow_preview import FROZEN_SHA
 from serie_a_v2_forward_capture import (
     ARTIFACT_NAME, ARCHIVE_REPORT, SOURCE_DIR,
     discover_archives, prepare_forward_capture, verify_source_run,
-    SOURCE_WORKFLOW_PATH,
+    capture_forward_with_source_preflight, SOURCE_WORKFLOW_PATH,
 )
 
 NOW = datetime(2026, 10, 14, 7, 0, tzinfo=timezone.utc)
 AFTER_CAPTURE = datetime(2026, 10, 14, 6, 0, tzinfo=timezone.utc)
+
+
+_REAL_REQUIRE_V2_FORWARD_ACCESS = forward_capture.require_v2_forward_access
+
+
+@pytest.fixture(autouse=True)
+def _allow_only_synthetic_forward_access(monkeypatch):
+    """Fixture callbacks are synthetic; external V2 access remains default-deny."""
+    monkeypatch.setattr(
+        forward_capture,
+        "require_v2_forward_access",
+        lambda: {"status": "SYNTHETIC_TEST_ONLY"},
+    )
 
 
 def quote(ts="2026-10-14T06:00:00Z"):
@@ -256,3 +272,208 @@ def test_catalog_rejects_missing_parent_run_identity_even_with_valid_digest():
     with pytest.raises(ValueError,match="missing GitHub parent run identity"):
         discover_archives(token="test-token",
                           get=lambda url,headers,timeout:Response())
+
+def test_source_preflight_completes_parent_and_archive_proof_before_quote_reader():
+    raw, metadata = make_source_archive()
+    order = []
+
+    def verify_parent(archive, before_time):
+        order.append("parent")
+        assert archive["artifact_id"] == 123
+        assert before_time == NOW
+        return {
+            "run_id": 456,
+            "run_head_sha": "a" * 40,
+            "workflow_path": SOURCE_WORKFLOW_PATH,
+            "run_completed_at_utc": "2026-10-13T15:01:00Z",
+        }
+
+    def load_archive(artifact_id):
+        order.append("archive")
+        assert artifact_id == 123
+        return raw
+
+    def fetch_quotes(as_of_utc):
+        order.append("quotes")
+        assert as_of_utc == NOW
+        return [quote()]
+
+    report = capture_forward_with_source_preflight(
+        metadata,
+        as_of_utc=NOW,
+        fetch_quotes=fetch_quotes,
+        load_archive=load_archive,
+        verify_parent_run=verify_parent,
+    )
+
+    assert order == ["parent", "archive", "quotes"]
+    assert report["source_preflight"]["verified"] is True
+    assert report["source_preflight"]["source_artifact_sha256"] == metadata[0]["sha256"]
+    assert report["source_preflight"]["quote_reader_invoked_after_source_preflight"] is True
+    assert report["source_preflight"]["quote_reader_as_of_utc"] == NOW.isoformat()
+    assert report["source_preflight"]["quotes_read"] == 1
+    assert report["v2_diagnostic_previews_captured"] == 1
+    assert report["eligible_for_frozen_prospective_cohort"] is False
+    assert report["no_bet"] is True
+
+
+def test_source_parent_identity_failure_stops_before_archive_or_quote_read():
+    _, metadata = make_source_archive()
+    order = []
+
+    with pytest.raises(ValueError, match="source parent workflow identity mismatch"):
+        capture_forward_with_source_preflight(
+            metadata,
+            as_of_utc=NOW,
+            fetch_quotes=lambda _as_of_utc: order.append("quotes") or [quote()],
+            load_archive=lambda _artifact_id: order.append("archive") or b"unused",
+            verify_parent_run=lambda _archive, _now: order.append("parent") or {
+                "run_id": 999,
+                "run_head_sha": "b" * 40,
+                "workflow_path": SOURCE_WORKFLOW_PATH,
+                "run_completed_at_utc": "2026-10-13T15:01:00Z",
+            },
+        )
+
+    assert order == ["parent"]
+
+
+def test_source_archive_sha_failure_stops_before_quote_read():
+    raw, metadata = make_source_archive()
+    order = []
+
+    with pytest.raises(ValueError, match="archive digest mismatch"):
+        capture_forward_with_source_preflight(
+            metadata,
+            as_of_utc=NOW,
+            fetch_quotes=lambda _as_of_utc: order.append("quotes") or [quote()],
+            load_archive=lambda _artifact_id: order.append("archive") or raw + b"tampered",
+            verify_parent_run=lambda archive, _now: order.append("parent") or {
+                "run_id": archive["run_id"],
+                "run_head_sha": archive["head_sha"],
+                "workflow_path": SOURCE_WORKFLOW_PATH,
+                "run_completed_at_utc": "2026-10-13T15:01:00Z",
+            },
+        )
+
+    assert order == ["parent", "archive"]
+
+
+def test_missing_prior_source_stops_before_quote_read():
+    _, metadata = make_source_archive()
+    future_metadata = [{
+        **metadata[0],
+        "created_at": NOW.replace(hour=8),
+    }]
+    calls = []
+
+    with pytest.raises(RuntimeError, match="no original V2 source archive before quote read"):
+        capture_forward_with_source_preflight(
+            future_metadata,
+            as_of_utc=NOW,
+            fetch_quotes=lambda _as_of_utc: calls.append("quotes") or [quote()],
+            load_archive=lambda _artifact_id: calls.append("archive") or b"",
+            verify_parent_run=lambda *_args: calls.append("parent") or {},
+        )
+
+    assert calls == []
+
+
+def test_quote_older_than_verified_source_is_not_backfilled():
+    raw, metadata = make_source_archive()
+    report = capture_forward_with_source_preflight(
+        metadata,
+        as_of_utc=NOW,
+        fetch_quotes=lambda _as_of_utc: [quote("2026-10-13T14:48:53Z")],
+        load_archive=lambda _artifact_id: raw,
+        verify_parent_run=lambda archive, _now: {
+            "run_id": archive["run_id"],
+            "run_head_sha": archive["head_sha"],
+            "workflow_path": SOURCE_WORKFLOW_PATH,
+            "run_completed_at_utc": "2026-10-13T15:01:00Z",
+        },
+    )
+    assert report["v2_diagnostic_previews_captured"] == 0
+    assert report["rows"][0]["status"] == "NO_EARLIER_SOURCE_ARCHIVE"
+    assert report["rows"][0]["v2_preview"] is None
+
+
+def test_live_forward_access_requires_three_explicit_manual_clearances(monkeypatch):
+    monkeypatch.setattr(
+        forward_capture,
+        "require_v2_forward_access",
+        _REAL_REQUIRE_V2_FORWARD_ACCESS,
+    )
+    monkeypatch.setenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", "true")
+    monkeypatch.delenv("MARKET_ANCHOR_V2_PROVIDER_RIGHTS_CLEARED", raising=False)
+    monkeypatch.delenv("MARKET_ANCHOR_V2_PRIVATE_STORAGE_CLEARED", raising=False)
+    with pytest.raises(PermissionError, match="MARKET_ANCHOR_V2_PROVIDER_RIGHTS_CLEARED"):
+        forward_capture.require_v2_forward_access()
+
+    monkeypatch.setenv("MARKET_ANCHOR_V2_PROVIDER_RIGHTS_CLEARED", "true")
+    with pytest.raises(PermissionError, match="MARKET_ANCHOR_V2_PRIVATE_STORAGE_CLEARED"):
+        forward_capture.require_v2_forward_access()
+
+    monkeypatch.setenv("MARKET_ANCHOR_V2_PRIVATE_STORAGE_CLEARED", "true")
+    result = forward_capture.require_v2_forward_access()
+    assert result["status"] == "EXPLICIT_MANUAL_CLEARANCE_PRESENT"
+    assert result["live_access_allowed"] is True
+
+
+def test_external_archive_discovery_is_blocked_before_http_without_clearance(monkeypatch):
+    monkeypatch.setattr(
+        forward_capture,
+        "require_v2_forward_access",
+        _REAL_REQUIRE_V2_FORWARD_ACCESS,
+    )
+    monkeypatch.delenv("MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED", raising=False)
+    calls = []
+
+    with pytest.raises(PermissionError, match="original V2 forward access is held"):
+        forward_capture.discover_archives(
+            token="synthetic-token",
+            get=lambda *args, **kwargs: calls.append((args, kwargs)),
+        )
+
+    assert calls == []
+
+
+def test_main_checks_access_then_discovers_and_preflights_source_before_quote_callback():
+    source = inspect.getsource(forward_capture.main)
+    assert source.index("require_v2_forward_access()") < source.index("discover_archives")
+    assert source.index("archives = discover_archives") < source.index(
+        "capture_forward_with_source_preflight"
+    )
+    assert "def fetch_quotes_after_source_preflight" in source
+    assert "fetch_saved_upcoming_serie_a_quotes(" in source
+    assert "from database import supabase" in source
+
+
+
+def test_source_archive_sha_failure_does_not_write_unverified_bytes_or_read_quotes(tmp_path):
+    raw, metadata = make_source_archive()
+    order = []
+    output_dir = tmp_path / "verified-source-archives"
+
+    def verify_parent(archive, before_time):
+        order.append("parent")
+        assert before_time == NOW
+        return {
+            "run_id": archive["run_id"],
+            "run_head_sha": archive["head_sha"],
+            "workflow_path": SOURCE_WORKFLOW_PATH,
+            "run_completed_at_utc": "2026-10-13T15:01:00Z",
+        }
+
+    with pytest.raises(ValueError, match="archive digest mismatch"):
+        capture_forward_with_source_preflight(
+            metadata,
+            as_of_utc=NOW,
+            fetch_quotes=lambda _as_of_utc: order.append("quotes") or [quote()],
+            load_archive=lambda _artifact_id: order.append("archive") or raw + b"tampered",
+            verify_parent_run=verify_parent,
+            write_archives_to=output_dir,
+        )
+
+    assert order == ["parent", "archive"]
+    assert not output_dir.exists()
