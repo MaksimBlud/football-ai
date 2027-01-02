@@ -79,3 +79,6 @@ The rolling planner also accepts the endpoint currently permitted by the V2 runt
 - `market_anchor_available=false`, `provider_calls_authorized=false`, `target_outcomes_read=false`, and `model_inference_performed=false` remain invariant.
 
 The older `get_odds` budget remains a separate offline arithmetic path and is not authorized by the current runtime gate. No endpoint was called, no API key was used, and no credits were spent. The live `get_line_at_time` response contract remains unverified because endpoint documentation and OpenAPI disagree on the type of `at_time.prices`.
+
+
+**Current planner status:** `SCENARIO_ONLY_ACCOUNT_PERIOD_UNVERIFIED`. The calendar-month scenario is not provider-credit feasibility, and no provider request is authorized by this planner.
