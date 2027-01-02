@@ -10,15 +10,12 @@ from serie_a_v2_strikerapi_credit_plan import (
     FROZEN_LEAGUE_RUNTIME_CONFIG_GIT_BLOB_SHA,
     GET_GAME_CREDITS,
     GET_LINE_MOVEMENT_CREDITS,
-    GET_LINE_AT_TIME_CREDITS,
     GET_ODDS_SINGLE_GAME_CREDITS,
     GET_ODDS_DAY_CREDITS,
     GET_ODDS_REFRESH_HORIZON_DAYS,
     plan_full_capture_budget,
     plan_get_odds_quote_requests,
     plan_full_capture_budget_with_get_odds,
-    plan_get_line_at_time_quote_requests,
-    plan_full_capture_budget_with_get_line_at_time,
     LIST_GAMES_CREDITS,
     LIST_GAMES_DEFAULT_PAGE_SIZE,
     LIST_GAMES_MAX_PAGE_SIZE,
@@ -1005,178 +1002,6 @@ class GetOddsQuotePlannerTests(unittest.TestCase):
                     plan_full_capture_budget_with_get_odds(
                         self.source_plan(), quote_plan, schedule_discovery_pages=value
                     )
-
-
-class GetLineAtTimeQuotePlannerTests(unittest.TestCase):
-    def target(
-        self,
-        game_id,
-        *,
-        kickoff="2026-12-03T20:00:00Z",
-        source_captured="2026-12-02T09:00:00Z",
-        parent_completed="2026-12-02T09:01:00Z",
-        source_sha="a" * 64,
-    ):
-        return {
-            "game_id": game_id,
-            "kickoff_utc": kickoff,
-            "source_archive_captured_at_utc": source_captured,
-            "source_parent_completed_at_utc": parent_completed,
-            "source_archive_sha256": source_sha,
-        }
-
-    def test_at_time_plan_uses_one_game_per_five_credit_request_and_binds_source_sha(self):
-        plan = plan_get_line_at_time_quote_requests(
-            [self.target("g1"), self.target("g2", kickoff="2026-12-04T20:00:00Z")],
-            request_started_at_utc="2026-12-02T20:00:05Z",
-        )
-        self.assertEqual(GET_LINE_AT_TIME_CREDITS, 5)
-        self.assertEqual(plan["endpoint"], "POST /v1/get_line_at_time")
-        self.assertEqual(plan["quote_http_calls"], 2)
-        self.assertEqual(plan["single_game_calls"], 2)
-        self.assertEqual(plan["date_batch_calls"], 0)
-        self.assertEqual(plan["quote_credits"], 10)
-        self.assertEqual(plan["requests"][0]["request_body"], {
-            "at": "2026-12-02T20:00:05Z",
-            "game_id": "g1",
-            "league": "seriea",
-            "market": "moneyline",
-        })
-        self.assertEqual(plan["requests"][0]["source_receipt"]["source_archive_sha256"], "a" * 64)
-        self.assertFalse(plan["provider_calls_authorized"])
-        self.assertFalse(plan["provider_calls_performed"])
-        self.assertFalse(plan["actual_at_time_captured_at_verified"])
-        self.assertTrue(plan["at_time_captured_at_verification_required"])
-        self.assertEqual(plan["response_schema_status"], "DOCS_OPENAPI_MISMATCH")
-        self.assertFalse(plan["strikerapi_quote_receipts_are_market_anchor"])
-        self.assertEqual(plan["active_lambda"], 0.0)
-        self.assertEqual(plan["shadow_lambda"], 1.0)
-
-    def test_at_time_plan_rejects_source_parent_completion_not_before_request(self):
-        with self.assertRaisesRegex(ValueError, "source parent workflow must complete before the quote request"):
-            plan_get_line_at_time_quote_requests(
-                [self.target("g1", parent_completed="2026-12-02T20:00:05Z")],
-                request_started_at_utc="2026-12-02T20:00:05Z",
-            )
-
-    def test_at_time_plan_rejects_source_older_than_24_hours(self):
-        with self.assertRaisesRegex(ValueError, "no more than 24 hours old"):
-            plan_get_line_at_time_quote_requests(
-                [self.target(
-                    "g1",
-                    source_captured="2026-12-01T19:59:59Z",
-                    parent_completed="2026-12-01T20:00:00Z",
-                )],
-                request_started_at_utc="2026-12-02T20:00:05Z",
-            )
-
-    def test_at_time_plan_accepts_exactly_24_hour_source_age(self):
-        plan = plan_get_line_at_time_quote_requests(
-            [self.target(
-                "g1",
-                source_captured="2026-12-01T20:00:05Z",
-                parent_completed="2026-12-01T20:01:00Z",
-            )],
-            request_started_at_utc="2026-12-02T20:00:05Z",
-        )
-        self.assertEqual(plan["quote_credits"], 5)
-
-    def test_at_time_plan_rejects_request_at_or_after_kickoff(self):
-        with self.assertRaisesRegex(ValueError, "strictly before scheduled kickoff"):
-            plan_get_line_at_time_quote_requests(
-                [self.target("g1", kickoff="2026-12-02T20:00:05Z")],
-                request_started_at_utc="2026-12-02T20:00:05Z",
-            )
-
-    def test_at_time_plan_rejects_invalid_source_sha(self):
-        with self.assertRaisesRegex(ValueError, "64-character hexadecimal SHA-256"):
-            plan_get_line_at_time_quote_requests(
-                [self.target("g1", source_sha="not-a-sha")],
-                request_started_at_utc="2026-12-02T20:00:05Z",
-            )
-
-    def test_at_time_plan_rejects_duplicate_game_ids(self):
-        with self.assertRaisesRegex(ValueError, "duplicate target game IDs"):
-            plan_get_line_at_time_quote_requests(
-                [self.target("g1"), self.target("g1", kickoff="2026-12-04T20:00:00Z")],
-                request_started_at_utc="2026-12-02T20:00:05Z",
-            )
-
-    def test_at_time_plan_rejects_naive_request_timestamp(self):
-        with self.assertRaisesRegex(ValueError, "explicit UTC offset"):
-            plan_get_line_at_time_quote_requests(
-                [self.target("g1")],
-                request_started_at_utc="2026-12-02T20:00:05",
-            )
-
-    def test_zero_targets_requires_no_at_time_calls_or_credits(self):
-        plan = plan_get_line_at_time_quote_requests(
-            [],
-            request_started_at_utc="2026-12-02T20:00:05Z",
-        )
-        self.assertEqual(plan["target_quote_count"], 0)
-        self.assertEqual(plan["quote_http_calls"], 0)
-        self.assertEqual(plan["quote_credits"], 0)
-        self.assertEqual(plan["requests"], [])
-        self.assertFalse(plan["provider_calls_performed"])
-
-    def test_full_capture_budget_allocates_at_time_calls_after_source_batches(self):
-        quote_plan = plan_get_line_at_time_quote_requests(
-            [self.target("g1"), self.target("g2", kickoff="2026-12-04T20:00:00Z")],
-            request_started_at_utc="2026-12-02T20:00:05Z",
-        )
-        combined = plan_full_capture_budget_with_get_line_at_time(
-            GetOddsQuotePlannerTests().source_plan(),
-            quote_plan,
-        )
-        self.assertEqual(combined["endpoint"], "POST /v1/get_line_at_time")
-        self.assertEqual(combined["get_line_at_time_calls"], 2)
-        self.assertEqual(combined["get_line_at_time_credits_per_call"], 5)
-        self.assertEqual(combined["get_line_at_time_quote_credits"], 10)
-        self.assertEqual(combined["total_credits"], 591)
-        self.assertEqual(combined["months_needed"], 2)
-        self.assertEqual(combined["monthly_batches"][0]["total_credits"], 496)
-        self.assertEqual(combined["monthly_batches"][1]["total_credits"], 95)
-        self.assertTrue(combined["source_capture_completes_before_quote_capture"])
-        self.assertFalse(combined["provider_calls_authorized"])
-        self.assertFalse(combined["target_quote_endpoint_runtime_authorized"])
-        self.assertFalse(combined["actual_at_time_captured_at_verified"])
-
-    def test_seven_fixture_468_credit_source_plan_spills_one_at_time_quote_to_next_period(self):
-        source_plan = {
-            "monthly_credit_allowance": 500,
-            "metadata_discovery_included": True,
-            "history_catalog_complete": True,
-            "provider_calls_performed": False,
-            "total_credits": 468,
-            "monthly_batches": [
-                {"month_index": 1, "credits": 468, "match_count": 93, "get_game_calls": 10, "metadata_credits": 3},
-            ],
-        }
-        quote_plan = plan_get_line_at_time_quote_requests(
-            [self.target(f"g{i}") for i in range(7)],
-            request_started_at_utc="2026-12-02T20:00:05Z",
-        )
-        combined = plan_full_capture_budget_with_get_line_at_time(source_plan, quote_plan)
-        self.assertEqual(combined["source_total_credits"], 468)
-        self.assertEqual(combined["get_line_at_time_quote_credits"], 35)
-        self.assertEqual(combined["total_credits"], 503)
-        self.assertEqual(combined["months_needed"], 2)
-        self.assertEqual(combined["monthly_batches"][0]["total_credits"], 498)
-        self.assertEqual(combined["monthly_batches"][0]["quote_credits"], 30)
-        self.assertEqual(combined["monthly_batches"][1]["quote_credits"], 5)
-
-    def test_combined_at_time_budget_rejects_legacy_get_odds_quote_plan(self):
-        legacy = plan_get_odds_quote_requests(
-            [],
-            request_started_at_utc="2026-12-02T20:00:05Z",
-        )
-        with self.assertRaisesRegex(ValueError, "must target POST /v1/get_line_at_time"):
-            plan_full_capture_budget_with_get_line_at_time(
-                GetOddsQuotePlannerTests().source_plan(),
-                legacy,
-            )
-
 
 
 if __name__ == "__main__":
