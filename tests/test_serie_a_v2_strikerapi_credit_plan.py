@@ -646,7 +646,7 @@ class FeatureWindowPlannerTests(unittest.TestCase):
     def test_monthly_allowance_above_free_plan_fails_closed(self):
         history = [game("past", 1, "A", "X")]
         target = upcoming("target", 2, "A", "B")
-        with self.assertRaisesRegex(ValueError, "cannot exceed the 500-credit Free plan"):
+        with self.assertRaisesRegex(ValueError, "only a scenario ceiling and cannot exceed 500 credits"):
             plan_feature_window_calls(
                 history,
                 [target],
@@ -749,7 +749,7 @@ class FullCaptureBudgetTests(unittest.TestCase):
 
     def test_source_plan_allowance_above_free_plan_is_rejected(self):
         self.source_plan["monthly_credit_allowance"] = 501
-        with self.assertRaisesRegex(ValueError, "cannot exceed the 500-credit Free plan"):
+        with self.assertRaisesRegex(ValueError, "only a scenario ceiling and cannot exceed 500 credits"):
             plan_full_capture_budget(self.source_plan, 30)
 
     def test_source_batches_must_be_consecutive(self):
@@ -935,6 +935,11 @@ class GetOddsQuotePlannerTests(unittest.TestCase):
         self.assertEqual(combined["schedule_discovery_credits"], 2)
         self.assertEqual(combined["get_odds_quote_credits"], 40)
         self.assertEqual(combined["total_credits"], 623)
+        self.assertEqual(combined["status"], "SCENARIO_ONLY")
+        self.assertEqual(combined["provider_credit_feasibility"], "UNVERIFIED")
+        self.assertFalse(combined["provider_credit_periods_verified"])
+        self.assertFalse(combined["target_quote_endpoint_runtime_authorized"])
+        self.assertFalse(combined["eligible_for_prospective_target_quote_capture"])
         self.assertEqual(combined["months_needed"], 2)
         self.assertEqual(combined["monthly_batches"][0]["total_credits"], 496)
         self.assertEqual(combined["monthly_batches"][1]["schedule_discovery_credits"], 2)
@@ -968,6 +973,9 @@ class GetOddsQuotePlannerTests(unittest.TestCase):
             schedule_discovery_pages=1,
         )
         self.assertEqual(combined["get_odds_quote_credits"], 450)
+        self.assertEqual(combined["status"], "SCENARIO_ONLY")
+        self.assertEqual(combined["provider_credit_feasibility"], "UNVERIFIED")
+        self.assertFalse(combined["target_quote_endpoint_runtime_authorized"])
         self.assertEqual(combined["schedule_discovery_credits"], 2)
         self.assertEqual(combined["months_needed"], 3)
         self.assertEqual(combined["monthly_batches"][1]["get_odds_quote_credits"], 410)
@@ -980,7 +988,7 @@ class GetOddsQuotePlannerTests(unittest.TestCase):
             [],
             request_started_at_utc="2026-12-27T09:00:00Z",
         )
-        with self.assertRaisesRegex(ValueError, "cannot exceed the 500-credit Free plan"):
+        with self.assertRaisesRegex(ValueError, "only a scenario ceiling and cannot exceed 500 credits"):
             plan_full_capture_budget_with_get_odds(source, quote_plan)
 
     def test_combined_budget_rejects_bad_schedule_page_count(self):
