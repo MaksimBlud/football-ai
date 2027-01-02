@@ -47,7 +47,7 @@ def test_supabase_credentials_are_step_scoped_behind_the_shared_root_hold():
         "- name: Capture frozen historical seasons plus gated current-form source",
         1,
     )[0]
-    assert f"if: ${{ env.{FLAG} != 'true' }}" in skip
+    assert "if: ${{ env.MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED != 'true' }}" in skip
 
 
 def test_source_artifact_upload_is_gated_and_uses_immutable_action_sha():
