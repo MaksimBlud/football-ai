@@ -2755,3 +2755,13 @@ This is an offline planning and documentation improvement only. No provider call
 - No new live quote, full 19-feature vector, V2 forecast, eligible prospective evaluation, Brier or LogLoss result exists. The 30-primary-completed-event outcome gate remains closed.
 
 No provider request, API key use, credit spend, target-outcome read, Supabase write/DDL, model inference/training/refit, production `.pkl` change, frozen candidate/feature/weight/lambda change, schedule/cron change, other-agent setting change, main update or merge occurred. HUMAN-MERGE only.
+
+
+## 2027-01-02 02:05 UTC — credit-period semantics correction and PR status
+
+- Rechecked the current [StrikerAPI Terms](https://strikerapi.com/terms): 500 free credits are the starting balance; if email is verified, no active/past-due paid subscription exists, and the total balance is below 500, the provider conditionally tops the balance up to 500 within about three days after each monthly signup anniversary. This is not a guaranteed fresh 500-credit allowance at each UTC calendar-month boundary.
+- The previous #1241 rolling-credit plan treated UTC calendar-month buckets as free-credit periods. That was too strong. The #1241 branch now labels the 500-credit buckets as synthetic capacity scenarios only, sets provider credit feasibility to `UNVERIFIED`, records the account signup anniversary and actual balance as unverified, and changes the rolling status to `SCENARIO_ONLY_ACCOUNT_PERIOD_UNVERIFIED`. Legacy `get_line_movement` is explicitly marked outcome-bearing/ineligible for prospective target quotes; `get_odds` remains runtime-unauthorized. The outcome-blind `get_line_at_time` path remains planning-only.
+- Updated #1241 HEAD: `dc8823e74e955a10c627f063267b91beecd5b0f8`. The previous 79/79 tests and 7/7 PR validation apply only to old HEAD `87686a05dfc05d3bb6737104d20ed666b7684b84`; no new exact-head workflow run was returned for `dc8823e`. PR #1241 was converted back to Draft to prevent merging an unvalidated HEAD.
+- The #1225 continuity branch remains separate from main. The credit-period correction is research-planning semantics only; it does not change original V2 features, weights, candidate, `active_lambda=0`, `shadow_lambda=1`, model artifacts, or any production path.
+
+No provider request, API key use, credit spend, target-outcome read, Supabase write/DDL, model inference/training/refit, production `.pkl` change, schedule/cron change, other-agent setting change, main update or merge occurred. HUMAN-MERGE only.
