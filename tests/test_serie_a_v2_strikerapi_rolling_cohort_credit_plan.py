@@ -159,7 +159,7 @@ def line_at_time_window(i, month, start, complete, quote, target_ids, kickoff, s
 
 
 class RollingCohortCreditPlanTests(unittest.TestCase):
-    def test_30_event_cohort_is_aggregated_by_calendar_month_without_cross_window_cache(self):
+    def test_30_event_calendar_month_buckets_are_scenario_only_without_cross_window_cache(self):
         windows = [
             window(1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-02T08:00:00Z",
                    "2026-12-02T09:00:00Z", ids("a", 10), "2026-12-03T18:00:00Z",
@@ -173,9 +173,15 @@ class RollingCohortCreditPlanTests(unittest.TestCase):
         ]
         plan = plan_rolling_cohort_credit_budget(windows)
         self.assertEqual(plan["cohort_primary_event_count"], 30)
-        self.assertEqual([x["month_utc"] for x in plan["monthly_usage"]], ["2026-12", "2027-01", "2027-02"])
-        self.assertEqual([x["total_credits"] for x in plan["monthly_usage"]], [254, 302, 202])
-        self.assertEqual(plan["status"], "WITHIN_FREE_ALLOWANCE")
+        self.assertEqual([x["month_utc"] for x in plan["calendar_month_scenario"]], ["2026-12", "2027-01", "2027-02"])
+        self.assertEqual([x["total_credits"] for x in plan["calendar_month_scenario"]], [254, 302, 202])
+        self.assertEqual(plan["status"], "SCENARIO_ONLY_ACCOUNT_PERIOD_UNVERIFIED")
+        self.assertEqual(plan["credit_period_basis"], "UTC_CALENDAR_MONTH_SCENARIO_ONLY")
+        self.assertEqual(plan["provider_free_top_up_basis"], "CONDITIONAL_SIGNUP_ANNIVERSARY_TOP_UP_TO_500")
+        self.assertEqual(plan["provider_credit_feasibility"], "UNVERIFIED")
+        self.assertFalse(plan["provider_credit_periods_verified"])
+        self.assertFalse(plan["account_signup_anniversary_verified"])
+        self.assertTrue(plan["calendar_month_scenario_within_500_credit_ceiling"])
         self.assertFalse(plan["cross_window_source_cache_assumed"])
         self.assertFalse(plan["target_outcomes_read"])
         self.assertFalse(plan["model_inference_performed"])
@@ -187,7 +193,7 @@ class RollingCohortCreditPlanTests(unittest.TestCase):
         self.assertFalse(plan["actual_remaining_credit_balance_verified"])
         self.assertTrue(plan["provider_quota_preflight_required"])
         self.assertFalse(plan["provider_calls_authorized"])
-        self.assertTrue(plan["monthly_usage"][0]["remaining_credits_is_nominal_only"])
+        self.assertTrue(plan["calendar_month_scenario"][0]["remaining_credits_is_nominal_only"])
 
     def test_repeated_history_is_conservatively_charged_again_in_each_window(self):
         source = source_plan(40)
@@ -199,7 +205,7 @@ class RollingCohortCreditPlanTests(unittest.TestCase):
         ]
         plan = plan_rolling_cohort_credit_budget(windows)
         self.assertEqual(plan["total_source_credits"], 400)
-        self.assertEqual(plan["monthly_usage"][0]["source_credits"], 400)
+        self.assertEqual(plan["calendar_month_scenario"][0]["source_credits"], 400)
 
     def test_monthly_allowance_cannot_be_raised_above_free_plan(self):
         w = window(1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z",
@@ -207,7 +213,7 @@ class RollingCohortCreditPlanTests(unittest.TestCase):
         with self.assertRaisesRegex(CohortPlanError, "cannot exceed the 500-credit Free plan"):
             plan_rolling_cohort_credit_budget([w], monthly_credit_allowance=501)
 
-    def test_month_overage_is_reported_instead_of_hidden(self):
+    def test_calendar_month_scenario_overage_is_reported_without_claiming_provider_period(self):
         windows = [
             window(1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z",
                    "2026-12-01T10:00:00Z", ids("a", 10), "2026-12-02T18:00:00Z",
@@ -217,9 +223,11 @@ class RollingCohortCreditPlanTests(unittest.TestCase):
                    source_plan(40)),
         ]
         plan = plan_rolling_cohort_credit_budget(windows)
-        self.assertEqual(plan["status"], "EXCEEDS_FREE_ALLOWANCE")
-        self.assertEqual(plan["monthly_usage"][0]["total_credits"], 754)
-        self.assertEqual(plan["monthly_usage"][0]["overage_credits"], 254)
+        self.assertEqual(plan["status"], "SCENARIO_ONLY_ACCOUNT_PERIOD_UNVERIFIED")
+        self.assertEqual(plan["calendar_month_scenario"][0]["total_credits"], 754)
+        self.assertEqual(plan["calendar_month_scenario"][0]["overage_vs_500_credit_scenario_ceiling"], 254)
+        self.assertFalse(plan["calendar_month_scenario_within_500_credit_ceiling"])
+        self.assertEqual(plan["provider_credit_feasibility"], "UNVERIFIED")
 
     def test_source_before_quote_and_quote_before_kickoff_are_mandatory(self):
         bad = [window(1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-01T11:00:00Z",
@@ -407,8 +415,8 @@ class LineAtTimeQuotePlannerTests(unittest.TestCase):
         self.assertEqual(plan["cohort_primary_event_count"], 30)
         self.assertEqual(plan["quote_endpoints"], ["POST /v1/get_line_at_time"])
         self.assertEqual(plan["total_quote_credits"], 150)
-        self.assertEqual([row["quote_credits"] for row in plan["monthly_usage"]], [50, 50, 50])
-        self.assertEqual([row["total_credits"] for row in plan["monthly_usage"]], [254, 302, 202])
+        self.assertEqual([row["quote_credits"] for row in plan["calendar_month_scenario"]], [50, 50, 50])
+        self.assertEqual([row["total_credits"] for row in plan["calendar_month_scenario"]], [254, 302, 202])
         self.assertFalse(plan["provider_calls_authorized"])
         self.assertFalse(plan["provider_calls_performed"])
         self.assertFalse(plan["market_anchor_available"])
