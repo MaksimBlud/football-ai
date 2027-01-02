@@ -192,3 +192,16 @@ def test_v2_code_does_not_reference_production_pickle_paths():
     assert "football_model_xgboost_elo.pkl" not in text
     assert "joblib.dump" not in text
     assert "--production" not in text
+
+
+def test_continuity_snapshot_pins_current_strikerapi_prematch_limits():
+    doc = (ROOT / "PROJECT_CONTINUITY.md").read_text(encoding="utf-8")
+    assert "160 finished 2026-27 matches" in doc
+    assert "2,080 rows" in doc
+    assert "captured_at < scheduled_start" in doc
+    assert "get_season_file" in doc
+    assert "paid-plan only" in doc
+    assert "source_parity_status=UNVERIFIED" in doc
+    assert "active_lambda=0" in doc
+    assert "shadow_residual_lambda=1" in doc
+    assert "0/30" in doc
