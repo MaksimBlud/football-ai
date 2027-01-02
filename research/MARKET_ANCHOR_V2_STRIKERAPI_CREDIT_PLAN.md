@@ -1,6 +1,8 @@
 # MARKET_ANCHOR_1X2_V2 — StrikerAPI minimum-credit and batched-request plan (research only)
 
-**Checked:** 2026-12-23. **Decision remains HOLD for live capture.** This note and the companion planner do not create an account, call the provider, spend credits, read odds, read target outcomes, write Supabase, or change the frozen model.
+**Checked:** 2026-12-23. **Decision remains HOLD for live capture.**
+
+> **2027-01-02 credit-period clarification:** The “month” and `monthly_batches` calculations below are synthetic 500-credit capacity buckets only. The provider's conditional top-up is tied to the account signup anniversary and current balance; the actual account anniversary, eligibility and balance are not verified. These buckets cannot establish that the account can execute the plan without paid credits. This note and the companion planner do not create an account, call the provider, spend credits, read odds, read target outcomes, write Supabase, or change the frozen model.
 
 
 ## 2026-12-30 endpoint-schema refresh — exact feature completeness remains the constraint
