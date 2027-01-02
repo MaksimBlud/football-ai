@@ -11,6 +11,7 @@ import re
 from typing import Any
 
 FREE_MONTHLY_CREDITS = 500
+GET_LINE_AT_TIME_CREDITS = 5
 MAX_SOURCE_AGE_SECONDS = 24 * 60 * 60
 FROZEN_SOURCE_BLOBS = {
     "feature_builder_git_blob_sha": "401b3a0893371bfa4a488ec92a4a54af2678c8f7",
@@ -210,7 +211,8 @@ def _quote(plan: Any, target_kickoffs: Mapping[str, datetime], quote_time: datet
         cost = _int(request.get("credits"), f"{window_id}.quote request credits")
         mode = request.get("request_mode")
         if mode == "single_game":
-            if len(normalized_ids) != 1 or cost != 5:
+            expected_cost = GET_LINE_AT_TIME_CREDITS if endpoint == "POST /v1/get_line_at_time" else 5
+            if len(normalized_ids) != 1 or cost != expected_cost:
                 raise CohortPlanError(f"{window_id}: invalid single-game quote cost")
             game_id = normalized_ids[0]
             request_date = _date(request.get("date"), f"{window_id}.single-game request date")
