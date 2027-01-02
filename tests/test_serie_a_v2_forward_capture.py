@@ -482,6 +482,13 @@ def test_source_archive_sha_failure_does_not_write_unverified_bytes_or_read_quot
 
 def test_original_forward_main_fails_closed_before_argparse_or_external_io(monkeypatch):
     """The real CLI entrypoint must deny access before parsing args or touching I/O."""
+    # The module-wide fixture stubs the guard for synthetic callback tests;
+    # restore the production guard for this direct-entrypoint regression.
+    monkeypatch.setattr(
+        forward_capture,
+        "require_v2_forward_access",
+        _REAL_REQUIRE_V2_FORWARD_ACCESS,
+    )
     for name in (
         forward_capture.LIVE_ACCESS_FLAG,
         forward_capture.PROVIDER_RIGHTS_FLAG,
