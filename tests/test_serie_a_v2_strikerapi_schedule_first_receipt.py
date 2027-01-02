@@ -199,7 +199,10 @@ class ScheduleFirstReceiptTests(unittest.TestCase):
             )
 
     def test_ambiguous_team_date_page_is_rejected(self):
-        rows = [fixture(), fixture(game_id="740917", away_id="30")]
+        second = fixture(game_id="740917", away_id="30")
+        second["away"]["name"] = "Inter"
+        second["away"]["abbrev"] = "INT"
+        rows = [fixture(), second]
         with self.assertRaisesRegex(receipt.ScheduleReceiptError, "exactly one fixture"):
             receipt.build_schedule_first_witness_payload(
                 self.request, response_bytes(response_data(games=rows)),
