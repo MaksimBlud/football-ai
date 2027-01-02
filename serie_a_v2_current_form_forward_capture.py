@@ -28,6 +28,7 @@ from serie_a_v2_current_form_source_capture import (
     MANIFEST_FILENAME, MIN_COMPLETED_FEATURE_SOURCE_EVENTS,
     REQUIRED_COLUMNS, current_season_event_identities,
     event_identity_set_sha256, validate_current_season_csv,
+    require_v2_current_form_access,
 )
 from serie_a_v2_frozen_shadow_preview import (
     FROZEN_SHA, fetch_saved_upcoming_serie_a_quotes, parse_utc, shadow_preview, _guard_outcome_free,
@@ -626,6 +627,7 @@ def prepare_forward_capture(
 
 
 def main() -> None:
+    require_v2_current_form_access()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--sources-output-dir", type=Path, required=True)
