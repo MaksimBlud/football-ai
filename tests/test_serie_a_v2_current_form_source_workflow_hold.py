@@ -9,7 +9,7 @@ def test_daily_schedule_is_preserved_and_public_source_access_is_default_deny():
     assert 'MARKET_ANCHOR_V2_SOURCE_ACCESS_ALLOWED: "false"' in text
     assert "workflow_dispatch:" in text
     assert "pull_request:" in text
-    assert "ref: \${{ github.event.pull_request.head.sha || github.sha }}" in text
+    assert "ref: ${{ github.event.pull_request.head.sha || github.sha }}" in text
     assert 'echo "PASS: exact source HEAD $actual"' in text
 
 
@@ -27,8 +27,8 @@ def test_supabase_credentials_and_source_capture_are_inside_the_closed_gate():
         1,
     )[0]
     assert "MARKET_ANCHOR_V2_SOURCE_ACCESS_ALLOWED == 'true'" in capture
-    assert "SUPABASE_URL: \${{ secrets.SUPABASE_URL }}" in capture
-    assert "SUPABASE_KEY: \${{ secrets.SUPABASE_KEY }}" in capture
+    assert "SUPABASE_URL: ${{ secrets.SUPABASE_URL }}" in capture
+    assert "SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}" in capture
 
     skip = text.split(
         "- name: Keep public CSV source access disabled pending rights clearance",
