@@ -36,6 +36,32 @@ CURRENT_URL = f"{PUBLIC_BASE}/{CURRENT_CODE}/{SERIE_A_RUNTIME_CONFIG.finished_re
 CURRENT_FILENAME = f"serie_a_{CURRENT_CODE}.csv"
 MANIFEST_FILENAME = "serie_a_v2_current_form_source_manifest.json"
 MIN_COMPLETED_FEATURE_SOURCE_EVENTS = 30
+
+LIVE_ACCESS_FLAG = "MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED"
+PROVIDER_RIGHTS_FLAG = "MARKET_ANCHOR_V2_PROVIDER_RIGHTS_CLEARED"
+PRIVATE_STORAGE_FLAG = "MARKET_ANCHOR_V2_PRIVATE_STORAGE_CLEARED"
+
+
+def require_v2_current_form_access() -> dict:
+    """Require explicit owner clearance before current-form source or quote I/O."""
+    required = (LIVE_ACCESS_FLAG, PROVIDER_RIGHTS_FLAG, PRIVATE_STORAGE_FLAG)
+    missing = [
+        name for name in required
+        if os.environ.get(name, "false").strip().casefold() != "true"
+    ]
+    if missing:
+        raise PermissionError(
+            "current-form V2 external access is held; explicit owner clearance is "
+            "required for: " + ", ".join(missing)
+        )
+    return {
+        "status": "EXPLICIT_MANUAL_CLEARANCE_PRESENT",
+        "live_access_allowed": True,
+        "provider_rights_cleared": True,
+        "private_storage_cleared": True,
+    }
+
+
 CURRENT_SEASON_START = date(2026, 7, 1)
 CURRENT_SEASON_END = date(2027, 6, 30)
 MAX_COMPLETED_METADATA_ROWS = 1000
@@ -698,6 +724,7 @@ def capture_source_archive(
 
 
 def main() -> None:
+    require_v2_current_form_access()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()

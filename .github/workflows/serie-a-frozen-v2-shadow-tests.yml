@@ -8,6 +8,7 @@ on:
       - research/v2-workflow-live-access-hold-20261110-run11
       - research/v2-root-hold-restack-main-20261206-run11
       - research/v2-current-form-byte-prefix-restack-on-1328-20270102-run11
+      - research/v2-current-form-entrypoint-access-guard-on-1331-20270102-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
@@ -29,6 +30,7 @@ on:
       - "tests/test_serie_a_v2_current_form_forward_capture.py"
       - "tests/test_serie_a_v2_workflow_external_access_hold.py"
       - "tests/test_serie_a_v2_current_form_source_workflow_hold.py"
+      - "tests/test_serie_a_v2_current_form_entrypoint_access_guard.py"
       - "experiments/market_anchor_1x2_v2_current_form_policy.json"
       - "research/SERIE_A_V2_CURRENT_FORM_FORWARD_ONLY_CONTRACT_20261018.md"
       - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
@@ -43,6 +45,7 @@ on:
       - main
       - research/v2-root-hold-restack-main-20261206-run11
       - research/v2-current-form-source-hold-integration-20270102-run11
+      - research/v2-current-form-byte-prefix-restack-on-1328-20270102-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
@@ -64,6 +67,7 @@ on:
       - "tests/test_serie_a_v2_current_form_forward_capture.py"
       - "tests/test_serie_a_v2_workflow_external_access_hold.py"
       - "tests/test_serie_a_v2_current_form_source_workflow_hold.py"
+      - "tests/test_serie_a_v2_current_form_entrypoint_access_guard.py"
       - "experiments/market_anchor_1x2_v2_current_form_policy.json"
       - "research/SERIE_A_V2_CURRENT_FORM_FORWARD_ONLY_CONTRACT_20261018.md"
       - ".github/workflows/serie-a-v2-current-form-source-capture.yml"
@@ -111,8 +115,8 @@ jobs:
           python -m pip install pytest numpy pandas scipy scikit-learn requests supabase
       - name: Run actual restored V2 weights against strict synthetic fixture inputs
         run: |
-          python -m py_compile serie_a_v2_frozen_shadow_preview.py serie_a_v2_asof_feature_manifest.py serie_a_v2_live_diagnostic_report.py serie_a_v2_prequote_source_archive_gate.py serie_a_v2_forward_capture.py serie_a_v2_attest_real_source.py serie_a_v2_current_form_source_capture.py serie_a_v2_current_form_forward_capture.py tests/test_serie_a_v2_current_form_source_workflow_hold.py
-          python -m pytest -q tests/test_serie_a_v2_frozen_shadow_preview.py tests/test_serie_a_v2_asof_feature_manifest.py tests/test_serie_a_v2_atalanta_alias.py tests/test_serie_a_v2_live_diagnostic_report.py tests/test_serie_a_v2_prequote_source_archive_gate.py tests/test_serie_a_v2_forward_capture.py tests/test_serie_a_v2_manual_quote_trigger_contract.py tests/test_serie_a_v2_attest_real_source.py tests/test_serie_a_v2_current_form_source_capture.py tests/test_serie_a_v2_current_form_forward_capture.py tests/test_serie_a_v2_workflow_external_access_hold.py tests/test_serie_a_v2_current_form_source_workflow_hold.py
+          python -m py_compile serie_a_v2_frozen_shadow_preview.py serie_a_v2_asof_feature_manifest.py serie_a_v2_live_diagnostic_report.py serie_a_v2_prequote_source_archive_gate.py serie_a_v2_forward_capture.py serie_a_v2_attest_real_source.py serie_a_v2_current_form_source_capture.py serie_a_v2_current_form_forward_capture.py tests/test_serie_a_v2_current_form_source_workflow_hold.py tests/test_serie_a_v2_current_form_entrypoint_access_guard.py
+          python -m pytest -q tests/test_serie_a_v2_frozen_shadow_preview.py tests/test_serie_a_v2_asof_feature_manifest.py tests/test_serie_a_v2_atalanta_alias.py tests/test_serie_a_v2_live_diagnostic_report.py tests/test_serie_a_v2_prequote_source_archive_gate.py tests/test_serie_a_v2_forward_capture.py tests/test_serie_a_v2_manual_quote_trigger_contract.py tests/test_serie_a_v2_attest_real_source.py tests/test_serie_a_v2_current_form_source_capture.py tests/test_serie_a_v2_current_form_forward_capture.py tests/test_serie_a_v2_workflow_external_access_hold.py tests/test_serie_a_v2_current_form_source_workflow_hold.py tests/test_serie_a_v2_current_form_entrypoint_access_guard.py
       - name: Verify no production model hashes changed
         shell: bash
         run: |
