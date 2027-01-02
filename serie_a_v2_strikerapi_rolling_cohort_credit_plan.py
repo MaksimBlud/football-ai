@@ -169,12 +169,20 @@ def _source(plan: Any, window_id: str, start_month: tuple[int, int],
 
 def _quote(plan: Any, target_kickoffs: Mapping[str, datetime], quote_time: datetime,
            schedule_pages: int, window_id: str) -> int:
-    if not isinstance(plan, Mapping) or plan.get("endpoint") != "POST /v1/get_odds":
-        raise CohortPlanError(f"{window_id}: quote plan must use reviewed get_odds")
+    endpoint = plan.get("endpoint") if isinstance(plan, Mapping) else None
+    if endpoint not in {"POST /v1/get_odds", "POST /v1/get_line_at_time"}:
+        raise CohortPlanError(f"{window_id}: quote plan must use reviewed get_odds or get_line_at_time")
     for flag in ("provider_calls_performed", "target_outcomes_read",
                  "model_inference_performed", "market_anchor_available"):
         if plan.get(flag) is not False:
             raise CohortPlanError(f"{window_id}: {flag}=false is required")
+    if endpoint == "POST /v1/get_line_at_time":
+        if plan.get("actual_book_capture_times_verified") is not False:
+            raise CohortPlanError(f"{window_id}: offline line-at-time plan cannot claim actual book capture timestamps")
+        if plan.get("source_before_actual_book_capture_verified") is not False:
+            raise CohortPlanError(f"{window_id}: offline line-at-time plan cannot claim source-before-actual-book-capture")
+        if plan.get("quote_capture_attestation_required") is not True:
+            raise CohortPlanError(f"{window_id}: line-at-time plan must require actual capture attestation")
     request_started = _utc(plan.get("request_started_at_utc"), f"{window_id}.quote request start")
     if request_started != quote_time:
         raise CohortPlanError(f"{window_id}: quote request clock differs from the window quote time")
@@ -208,11 +216,21 @@ def _quote(plan: Any, target_kickoffs: Mapping[str, datetime], quote_time: datet
             request_date = _date(request.get("date"), f"{window_id}.single-game request date")
             if request_date != target_dates[game_id]:
                 raise CohortPlanError(f"{window_id}: single-game request date differs from target kickoff date")
-            expected_body = {"game_id": game_id, "league": "seriea"}
+            if endpoint == "POST /v1/get_line_at_time":
+                expected_body = {
+                    "game_id": game_id,
+                    "market": "moneyline",
+                    "at": quote_time.isoformat().replace("+00:00", "Z"),
+                    "league": "seriea",
+                }
+            else:
+                expected_body = {"game_id": game_id, "league": "seriea"}
             if not isinstance(request.get("request_body"), Mapping) or dict(request["request_body"]) != expected_body:
-                raise CohortPlanError(f"{window_id}: single-game request body does not bind the exact Serie A target")
+                raise CohortPlanError(f"{window_id}: single-game request body does not bind the exact Serie A target and quote contract")
             single_calls += 1
         elif mode == "date_batch":
+            if endpoint != "POST /v1/get_odds":
+                raise CohortPlanError(f"{window_id}: get_line_at_time supports only single-game quote requests")
             start_day = _date(request.get("date"), f"{window_id}.date-batch start date")
             end_day = _date(request.get("end_date"), f"{window_id}.date-batch end date")
             days = request.get("day_count")
@@ -367,8 +385,9 @@ def plan_rolling_cohort_credit_budget(
         totals["schedule_discovery_credits"] += schedule_credits
         totals["quote_credits"] += quote_credits
         event_count += len(target_ids)
+        quote_endpoint = window["quote_plan"]["endpoint"]
         summaries.append({
-            "window_id": wid, "target_quote_count": len(target_ids),
+            "window_id": wid, "quote_endpoint": quote_endpoint, "target_quote_count": len(target_ids),
             "source_credits": source_total, "source_months": source_months,
             "source_completion_month_utc": f"{source_complete_month[0]:04d}-{source_complete_month[1]:02d}",
             "latest_source_capture_at_utc": latest_source_capture.isoformat(),
@@ -416,6 +435,12 @@ def plan_rolling_cohort_credit_budget(
         "source_freshness_verified": False,
         "source_before_quote_order_planned": True,
         "quote_capture_precedes_every_target_kickoff": True,
+        "quote_endpoints": sorted({row["quote_endpoint"] for row in summaries}),
+        "quote_capture_timestamp_verified": False,
+        "source_before_actual_book_capture_verified": False,
+        "actual_book_capture_attestation_required": any(
+            row["quote_endpoint"] == "POST /v1/get_line_at_time" for row in summaries
+        ),
         "timestamps_are_planning_inputs": True,
         "server_time_witness_verified": False,
         "owner_token_verified": False,
