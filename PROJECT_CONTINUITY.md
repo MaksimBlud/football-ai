@@ -2887,3 +2887,49 @@ The subsequent current-form forward run [53167683827](https://github.com/MaksimB
 **Fresh Supabase read-only metadata audit at 2027-01-02 02:51 UTC:** `public.league_finished_results` returned **163 raw metadata rows**, which become **160 canonical unique fixture identities** after the same `Atalanta BC -> Atalanta` normalization used by the source gate (only `match_date,home_team,away_team` selected; latest date `2026-12-20`). The three duplicate canonical identities were `2026-08-23 Atalanta/Sassuolo`, `2026-08-31 Atalanta/Bologna`, and `2026-09-05 AS Roma/Atalanta`; each appeared once with `Atalanta` and once with `Atalanta BC`. This exactly reconciles to the **160** current-season rows in the SHA-attested January 1 archive; no unexplained three-row delta remains. `public.odds_snapshots` returned **0** distinct future event IDs satisfying `commence_time_utc > now` and `snapshot_time_utc < commence_time_utc`. `public.matches` returned **0** future Serie A fixture metadata rows. No odds, scores, result, settlement or prediction correctness columns were selected in these audit queries.
 
 **Gate interpretation:** the feature-input metadata count exceeds the preregistered minimum of 30, but no eligible saved pre-kickoff quote exists. Therefore there are **0/30 eligible prospective forecasts** and the separate target-outcome evaluation gate remains CLOSED. Do not read target outcomes, backfill the October 13 cohort, or infer model quality from these source-only runs. The next scheduled source refresh may update the 160-row archive to the latest available source; it must retain the existing rights, SHA, same-day exclusion and source-before-quote rules.
+
+## 2027-01-02 09:49 UTC — run 11 fresh GitHub, pre-match and source-rights recheck
+
+**Main remains** `84c9f61e0750e73d052a600b201c04a912edb5ae`. A fresh GET of `refs/heads/main` returned the same SHA; the latest main commit is still dated 2026-12-06. No main update or merge was performed.
+
+### Current exact-head PR and CI state
+
+- Root default-deny [#1119](https://github.com/MaksimBlud/football-ai/pull/1119): HEAD `3dcb6f8722b5f7f2726020eb1ea867f63ebf3c29`, clean/mergeable, **10/10** exact-head check-runs SUCCESS. It pins the affected actions, disables persisted checkout credentials, moves Supabase/GitHub credentials into gated steps, and sets `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED=false`. The external source, quote, inference and artifact-upload steps remain disabled by default. HUMAN-MERGE only.
+- Child [#1328](https://github.com/MaksimBlud/football-ai/pull/1328): HEAD `2f2ec53b609628c472b22ea8f1d7272d32fdeaaf`, base exactly #1119 HEAD, clean, not merged. Its exact-head dedicated shadow run [#53275048726](https://github.com/MaksimBlud/football-ai/actions/runs/53275048726) passed **122 tests** and the production `.pkl` diff guard. This is one dedicated shadow check, not the full main-target PR matrix.
+- Continuity [#1225](https://github.com/MaksimBlud/football-ai/pull/1225): HEAD `361ad5ec8c844de6ac777c7b2d3217f54565c684`; **9/9** exact-head PR checks SUCCESS, including exact-head-continuity. Still open and not merged.
+- Source-before-quote [#1304](https://github.com/MaksimBlud/football-ai/pull/1304): HEAD `2d807b3b134f4ad8d8b4e9bd1cdc2f2fd5eeaf29`, 2/2 dedicated shadow checks SUCCESS, Draft. It remains stacked on an earlier root-hold base; restack only after the owner manually integrates #1119. Main's `serie_a_v2_forward_capture.py` still calls `fetch_saved_upcoming_serie_a_quotes` before `discover_archives`, so this defect is not fixed on main.
+- #1305 remains Draft and `mergeable_state=dirty`; #1306, #1322, #1323 and #1325 remain dependent stacked changes. Their old successful shadow runs do not make the chain independently mergeable.
+- [#1241](https://github.com/MaksimBlud/football-ai/pull/1241) current HEAD `c008ef0767e644d8d277f92b2dd7ffc887f2a4e7`: **8/8** exact-head check-runs SUCCESS. The credit planner is offline/scenario-only; the live account balance and signup-anniversary top-up are unverified.
+- [#1291](https://github.com/MaksimBlud/football-ai/pull/1291) current HEAD `a76503f79c8d25b964bb1a529a16f9bb74088b9d`: **8/8** checks SUCCESS, 55 offline parser tests. It does not call StrikerAPI or establish original-market compatibility.
+- [#1313](https://github.com/MaksimBlud/football-ai/pull/1313) current HEAD `36baead62cf0e60b7e7fca24c5f22460764a84e3`: 3/3 rights-gate/offline checks SUCCESS. The rights manifest remains HOLD and absent from its base; the HTTP boundary denies provider calls.
+- #1085 and #1086 both add the same `research/locks/market-anchor-v2-frozen-shadow.lock` path to different V2 validation workflows. They must be diff-reconciled before either is integrated independently.
+
+### Fresh Supabase pre-match-only audit
+
+Read-only SQL selected only event identifiers, league and timestamps from `public.odds_snapshots`:
+
+- **3,966** snapshot rows across nine leagues and **327** unique event IDs;
+- **3,915** rows satisfy strict chronology `snapshot_time_utc < created_at < commence_time_utc`;
+- **0** rows / events have a future kickoff with that strict chronology;
+- latest snapshot is Serie A, `2026-10-13 14:48:53 UTC`.
+
+A separate metadata-only query on `public.matches` returned **3,981** fixture rows, **0** rows with `match_date >= CURRENT_DATE`, and latest fixture date `2027-01-01`. No odds prices, score/result columns, settlements or prediction correctness fields were selected. The `odds_snapshots` schema still has no source-archive SHA or successful source-workflow-run identity, so its timestamp ordering alone cannot prove source-before-quote.
+
+### Current official StrikerAPI documentation
+
+Rechecked on 2027-01-02:
+
+- `get_line_at_time` costs **5 credits** per call; the free plan advertises a 500-credit monthly balance and the latest two seasons of history. No request or estimate-only call was made.
+- The strict point-in-time cut is `minutes_before_scheduled_start > 0`; `is_pregame` alone is looser and may include a capture after scheduled kickoff. Null `captured_at` is not a valid point-in-time quote.
+- Rendered endpoint documentation still types `at_time.prices` as a string, while the OpenAPI contract was previously observed as an object and the example is string-shaped. No live wire response was obtained, so the contract remains unverified.
+- Provider terms permit storage, research and model training on its plans, but explicitly do not grant league rights and do not publish a per-dataset upstream source list. The source-rights manifest remains HOLD; no credit was spent.
+
+### Frozen original model and evaluation
+
+The main candidate file's Git blob remains `ac1303f6b096664983fbf52443bd0a381b23ba21`; its embedded candidate SHA-256 is `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`. It still contains the original **19 ordered features**, **20×2 weights**, **3,799** training rows, fingerprint `f27ab985ae90bb8e94ba8d548847695888c232f43b3e9be93074f39e1a7a5098`, training cutoff 2026-06-30, `active_lambda=0`, `shadow_residual_lambda=1`, and `stability_gate_passed=false`.
+
+No admissible prospective V2 forecasts exist: **0/30**. The first target-outcome read gate remains CLOSED; no independent Brier/LogLoss comparison or market-superiority claim exists. The original weights, feature order, scaler, imputer and contract remain unchanged.
+
+Supabase metadata continues to flag RLS disabled on `public.teams`, `public.predictions`, `public.match_statistics`, `public.league_prediction_ledger` and `public.epl_ai_market_pair_ledger`. No RLS DDL was run; policies require separate review.
+
+No provider request, API key use, credit spend, target-outcome read, Supabase write/DDL, production `.pkl` change, main update, merge, cron/schedule change or other-agent setting change occurred.
