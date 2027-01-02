@@ -10,6 +10,7 @@ from datetime import date, datetime, timedelta, timezone
 import re
 from typing import Any
 
+# 500 is a nominal balance top-up ceiling, not a fresh allowance per UTC month.
 FREE_MONTHLY_CREDITS = 500
 GET_LINE_AT_TIME_CREDITS = 5
 MAX_SOURCE_AGE_SECONDS = 24 * 60 * 60
@@ -293,7 +294,12 @@ def plan_rolling_cohort_credit_budget(
     expected_primary_event_count: int = 30,
     monthly_credit_allowance: int = FREE_MONTHLY_CREDITS,
 ) -> dict[str, Any]:
-    """Sum per-window full source and quote plans without assuming cross-window cache."""
+    """Return a UTC-calendar-month scenario; provider credit feasibility is unverified.
+
+    The provider's Free balance is conditionally topped up around each account
+    signup anniversary, not reset to 500 at each UTC month boundary. The legacy
+    monthly_credit_allowance parameter is retained as a nominal scenario ceiling.
+    """
     if not isinstance(windows, Sequence) or isinstance(windows, (str, bytes)) or not windows:
         raise CohortPlanError("windows must be a non-empty sequence")
     if type(expected_primary_event_count) is not int or expected_primary_event_count <= 0:
@@ -301,7 +307,7 @@ def plan_rolling_cohort_credit_budget(
     if type(monthly_credit_allowance) is not int or monthly_credit_allowance <= 0:
         raise CohortPlanError("monthly_credit_allowance must be positive")
     if monthly_credit_allowance > FREE_MONTHLY_CREDITS:
-        raise CohortPlanError("monthly_credit_allowance cannot exceed the 500-credit Free plan; paid-credit planning is forbidden")
+        raise CohortPlanError("monthly_credit_allowance is only a scenario ceiling and cannot exceed 500 credits; paid-credit planning is forbidden")
 
     monthly: dict[str, dict[str, int]] = {}
     seen_windows: set[str] = set()
@@ -405,31 +411,42 @@ def plan_rolling_cohort_credit_budget(
         row = monthly[month]
         used = sum(row.values())
         usage.append({
-            "month_utc": month, **row, "total_credits": used,
+            "month_utc": month,
+            "period_basis": "UTC_CALENDAR_MONTH_SCENARIO_ONLY",
+            **row,
+            "total_credits": used,
             "remaining_credits": monthly_credit_allowance - used,
             "remaining_credits_is_nominal_only": True,
             "prior_account_usage_included": False,
             "actual_remaining_credit_balance_verified": False,
-            "overage_credits": max(0, used - monthly_credit_allowance),
-            "within_free_allowance": used <= monthly_credit_allowance,
+            "overage_vs_500_credit_scenario_ceiling": max(0, used - monthly_credit_allowance),
+            "within_500_credit_scenario_ceiling": used <= monthly_credit_allowance,
+            "provider_credit_period_verified": False,
         })
-    fits = all(row["within_free_allowance"] for row in usage)
+    scenario_fits = all(row["within_500_credit_scenario_ceiling"] for row in usage)
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "cohort_primary_event_count": event_count,
         "expected_primary_event_count": expected_primary_event_count,
-        "monthly_credit_allowance": monthly_credit_allowance,
+        "credit_period_basis": "UTC_CALENDAR_MONTH_SCENARIO_ONLY",
+        "credit_budget_semantics": "SCENARIO_ONLY_NOT_PROVIDER_TOP_UP_PERIOD",
+        "provider_free_top_up_basis": "CONDITIONAL_SIGNUP_ANNIVERSARY_TOP_UP_TO_500",
+        "provider_credit_periods_verified": False,
+        "account_signup_anniversary_verified": False,
+        "provider_credit_feasibility": "UNVERIFIED",
+        "scenario_credit_ceiling_credits": monthly_credit_allowance,
         "prior_account_usage_included": False,
         "actual_remaining_credit_balance_verified": False,
         "provider_quota_preflight_required": True,
         "provider_calls_authorized": False,
-        "budget_status_scope": "planned_usage_only_excludes_prior_account_usage",
-        "monthly_usage": usage,
+        "budget_status_scope": "UTC_CALENDAR_MONTH_SCENARIO_ONLY; ACCOUNT_SIGNUP_ANNIVERSARY_AND_BALANCE_UNVERIFIED",
+        "calendar_month_scenario": usage,
+        "calendar_month_scenario_bucket_count": len(usage),
+        "calendar_month_scenario_within_500_credit_ceiling": scenario_fits,
         "total_source_credits": totals["source_credits"],
         "total_schedule_discovery_credits": totals["schedule_discovery_credits"],
         "total_quote_credits": totals["quote_credits"],
         "total_credits": sum(totals.values()),
-        "months_needed": len(usage),
         "cross_window_source_cache_assumed": False,
         "source_recapture_is_conservative": True,
         "source_freshness_limit_seconds": MAX_SOURCE_AGE_SECONDS,
@@ -454,6 +471,6 @@ def plan_rolling_cohort_credit_budget(
         "shadow_lambda": 1,
         "prospective_evaluation_gate_open": False,
         "provider_calls_performed": False,
-        "status": "WITHIN_FREE_ALLOWANCE" if fits else "EXCEEDS_FREE_ALLOWANCE",
+        "status": "SCENARIO_ONLY_ACCOUNT_PERIOD_UNVERIFIED",
         "windows": summaries,
     }
