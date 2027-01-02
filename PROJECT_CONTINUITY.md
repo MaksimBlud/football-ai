@@ -2737,3 +2737,21 @@ No PR was merged; main, production `.pkl`, original weights, Supabase, schedules
 - No new Original Forward or Current-Form Forward run appeared on main. The last Original Forward remains 0 quotes / 0 forecasts. Supabase future snapshots and future fixture metadata remain zero.
 
 This is an offline planning and documentation improvement only. No provider call, API-key use, credit spend, Supabase write/DDL, target-outcome read, inference, training/refit, production artifact change, schedule change, main change, merge or other-agent setting change occurred.
+
+
+## 2027-01-02 01:50 UTC — fresh main/runtime/Supabase recheck
+
+- Main remains `84c9f61e0750e73d052a600b201c04a912edb5ae`. The current main `PROJECT_CONTINUITY.md` still ends at the 2026-10-10 append-only checkpoint; the newer consolidated continuity record remains this open PR, not main.
+- Re-read the current main Original Forward and Current-Form workflow files and fetched the actual job logs:
+  - Original Forward [run #53166492011](https://github.com/MaksimBlud/football-ai/actions/runs/53166492011): 71 regression tests passed; the historical source archive SHA-256 is `e5e563507ca10f315247cab06efa0afc2162ec548d6a0997cea332bf87d241b5`; the run reports `quotes_seen=0`, `future_quotes_checked=0`, and `forecasts_created=0`.
+  - Current-Form Forward [run #53167683827](https://github.com/MaksimBlud/football-ai/actions/runs/53167683827): 53 tests passed, 160 current-season history rows, `quotes_seen=0`, and `v2_current_form_shadow_captured=0`.
+  - Current-Form Source [run #53148475763](https://github.com/MaksimBlud/football-ai/actions/runs/53148475763): 19 tests passed; its feature-source input gate reports 160 completed historical fixtures and `target_outcomes_scored=false`. This is a feature-input count, not the 30-event prospective evaluation gate.
+- Fresh read-only Supabase metadata query selected no scores, prices or outcome fields:
+  - `public.odds_snapshots`: 3,966 rows / 327 event IDs; 3,915 rows meet `snapshot_time_utc < created_at < commence_time_utc`; zero future strict rows or events; latest strict snapshot `2026-10-13T14:48:53Z`.
+  - `public.league_finished_results` for `SERIE_A` / `2026-2027`: 163 distinct fixture identities; 152 rows have no source label and all 163 lack `source_updated_at_utc`. Only identity/provenance metadata was selected, not results.
+  - `public.matches`: zero future Serie A fixture metadata rows at this audit time.
+- Fresh official StrikerAPI documentation recheck (accessed 2027-01-02): `get_line_at_time` remains 5 credits and outcome-blind in its documented response; its rendered docs still type `at_time.prices` as a string while the current OpenAPI schema types it as an object, with a string example. OpenAPI also lists optional `is_pregame` and `minutes_before_start`; the existing at-time parser already validates those when present and retains the strict `captured_at < scheduled_start` cut. No live wire response was obtained. `get_line_movement` still returns match score/result and must not be used for protected target quotes before the evaluation gate.
+- Exact-head rechecks: root hold PR #1119 HEAD `3dcb6f8722b5f7f2726020eb1ea867f63ebf3c29` has 9/9 PR validation workflows SUCCESS; PR #1241 HEAD `87686a05dfc05d3bb6737104d20ed666b7684b84` has 79/79 offline tests and 7/7 PR validation workflows SUCCESS; this continuity PR's previous HEAD `540d3359fac6c643df2a28558dbbd5ee85156029` had 10/10 exact-head contract tests and 8/8 PR validation workflows SUCCESS.
+- No new live quote, full 19-feature vector, V2 forecast, eligible prospective evaluation, Brier or LogLoss result exists. The 30-primary-completed-event outcome gate remains closed.
+
+No provider request, API key use, credit spend, target-outcome read, Supabase write/DDL, model inference/training/refit, production `.pkl` change, frozen candidate/feature/weight/lambda change, schedule/cron change, other-agent setting change, main update or merge occurred. HUMAN-MERGE only.
