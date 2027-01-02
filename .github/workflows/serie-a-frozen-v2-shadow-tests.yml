@@ -7,6 +7,7 @@ on:
     branches:
       - research/v2-workflow-live-access-hold-20261110-run11
       - research/v2-root-hold-restack-main-20261206-run11
+      - research/v2-current-form-byte-prefix-restack-on-1328-20270102-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
@@ -41,6 +42,7 @@ on:
     branches:
       - main
       - research/v2-root-hold-restack-main-20261206-run11
+      - research/v2-current-form-source-hold-integration-20270102-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
