@@ -477,3 +477,40 @@ def test_source_archive_sha_failure_does_not_write_unverified_bytes_or_read_quot
 
     assert order == ["parent", "archive"]
     assert not output_dir.exists()
+
+
+
+def test_original_forward_main_fails_closed_before_argparse_or_external_io(monkeypatch):
+    """The real CLI entrypoint must deny access before parsing args or touching I/O."""
+    for name in (
+        forward_capture.LIVE_ACCESS_FLAG,
+        forward_capture.PROVIDER_RIGHTS_FLAG,
+        forward_capture.PRIVATE_STORAGE_FLAG,
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    # If the access guard is ever moved below argparse, this invalid argument
+    # causes SystemExit instead of the expected PermissionError.
+    monkeypatch.setattr(
+        "sys.argv",
+        ["serie_a_v2_forward_capture", "--unexpected-before-clearance"],
+    )
+    external_calls = []
+    monkeypatch.setattr(
+        forward_capture,
+        "discover_archives",
+        lambda **kwargs: external_calls.append("github-artifact-discovery"),
+    )
+    monkeypatch.setattr(
+        forward_capture,
+        "capture_forward_with_source_preflight",
+        lambda *args, **kwargs: external_calls.append("source-or-quote-capture"),
+    )
+
+    with pytest.raises(
+        PermissionError,
+        match="original V2 forward access is held",
+    ):
+        forward_capture.main()
+
+    assert external_calls == []
