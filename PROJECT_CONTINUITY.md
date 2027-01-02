@@ -1,3 +1,37 @@
+## 2027-01-02 08:56 UTC — exact Original Forward log audit and shared source-hold integration
+
+### Fresh main and actual Original Forward run
+
+- Re-read main at `84c9f61e0750e73d052a600b201c04a912edb5ae`; `PROJECT_CONTINUITY.md` on main remains older than this research branch.
+- Original Forward workflow is still active. The latest scheduled Original Forward run returned by the main-commit schedule inventory is [#53166492011](https://github.com/MaksimBlud/football-ai/actions/runs/53166492011), created **2027-01-01 16:32:17 UTC** (not 2026-10-17). No newer Jan 2 Original Forward scheduled run was returned as of 08:56 UTC; this is an inventory observation, not a workflow-failure claim.
+- Exact run log: **71 tests passed**. Source attestation reports `source_archive_sha256_verified=true`, source artifact ID `18407533902`, parent source run `53154586055`, 10 pre-prospective source files and 3,800 historical results.
+- Forward capture reports `quotes_seen=0`, `future_quotes_checked=0`, `v2_diagnostic_previews_captured=0`, `forecasts_created=0`, `paid_provider_calls=0`, and `supabase_writes=0`. Output artifact `18412846736` has uploaded ZIP SHA-256 `624def941c3539bbb7c2d01e1780b89d21ef7fe2db81b50e330980e51b8a4197`. This is source/runtime evidence, not a forecast or quality result.
+
+### Runtime security finding and root hold
+
+- The actual Original Forward job log shows `actions/checkout@v4` with `persist-credentials: true`, and `SUPABASE_URL`, `SUPABASE_KEY`, and `GITHUB_TOKEN` inherited at job scope (values masked by GitHub). This unnecessarily exposes credentials to offline dependency/test steps.
+- The original main `serie_a_v2_forward_capture.py` still calls `fetch_saved_upcoming_serie_a_quotes(...)` before `discover_archives(...)`. The preceding workflow source-attestation step is not consumed by the forward script and does not change this in-process ordering. Source-before-quote remains unintegrated on main.
+- Root-hold PR [#1119](https://github.com/MaksimBlud/football-ai/pull/1119), HEAD `3dcb6f8722b5f7f2726020eb1ea867f63ebf3c29`, base main `84c9f61e0750e73d052a600b201c04a912edb5ae`, is clean and has **10/10 exact-head checks SUCCESS**. It moves credentials into gated steps, disables persisted checkout credentials, and keeps live V2 access and artifact upload default-deny without changing schedules. HUMAN-MERGE only.
+
+### Current-form source workflow integration
+
+- Standalone [#1327](https://github.com/MaksimBlud/football-ai/pull/1327), HEAD `6b721cc9980e34b78e567b76c395cf65fbec210c`, had 8/8 checks SUCCESS and correctly skipped the live source capture with `MARKET_ANCHOR_V2_SOURCE_ACCESS_ALLOWED=false`. However, its separate flag conflicts with the root-hold test inventory's single shared `MARKET_ANCHOR_V2_LIVE_ACCESS_ALLOWED` flag. It was converted to Draft and marked superseded; do not merge independently.
+- Compatible child [#1328](https://github.com/MaksimBlud/football-ai/pull/1328) is based on #1119 and reuses the shared root-hold flag. Current HEAD `2f2ec53b609628c472b22ea8f1d7272d32fdeaaf`; base is #1119 HEAD `3dcb6f8722b5f7f2726020eb1ea867f63ebf3c29`. Dedicated exact-head shadow run [#53275048726](https://github.com/MaksimBlud/football-ai/actions/runs/53275048726) is SUCCESS: exact checkout verified, **122 tests passed**, production `.pkl` diff guard passed. This is a dedicated stacked shadow check, not the full main-target PR matrix. Review only; do not merge before the parent root hold.
+
+### Fresh pre-match data audit
+
+- Read-only `public.odds_snapshots` aggregation across all leagues: **3,966** snapshots, **327** unique event IDs, **3,915** rows satisfy the simple chronology `snapshot_time_utc < created_at < commence_time_utc`, and **0** rows satisfy the strict predicate for a currently future kickoff. Serie A: 625 snapshots / 63 event IDs / 620 chronology-valid rows; latest Serie A snapshot `2026-10-13 14:48:53 UTC`.
+- The table has no verified source archive SHA or source-workflow completion witness. These timestamps are not source-before-quote proof. No odds prices, scores, results or target outcomes were selected.
+- Original frozen candidate SHA-256 remains `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`; 19 ordered features, 20×2 weights, 3,799 training rows, `active_lambda=0`, `shadow_lambda=1` research-only. Prospective primary completed events remain 0/30; the outcome-read gate remains closed.
+
+### Rights and safety
+
+- Football-Data's policy updated 2026-12-31 limits the free feed to personal/academic research and excludes commercial or AI-training projects; the daily capture remains disabled pending rights clearance.
+- OpenPlay remains unqualified: the public README declares CC-BY 4.0 and describes a historical snapshot through 2025/26, not a 2026/27 feed; the documented reader's `nlbair/openplay` data repository/release is still not resolvable by the GitHub API, while `lmmaster/openplay` has no discoverable release. No assets were downloaded.
+- No provider calls, credit spend, target-outcome reads, inference, training/refit, production artifact changes, Supabase writes/DDL, cron changes, main update or merge occurred.
+
+---
+
 ## 2027-01-02 05:00 UTC — source-independent schedule-first receipt builder and fresh exact-head checks
 
 ### New safe engineering result — Draft PR #1326
@@ -14,7 +48,7 @@
 
 - Main remains 84c9f61e0750e73d052a600b201c04a912edb5ae. Main PROJECT_CONTINUITY.md remains older than the current research branch.
 - Re-read main serie_a_v2_forward_capture.py and its workflow. The reader still requests saved upcoming quotes before discovering/verifying source archives; source-before-quote is not integrated on main.
-- Main scheduled Actions inventory still has no later Original Forward run after #53166492011 (2026-10-17). That run passed 71 tests and verified the historical source ZIP SHA, but recorded quotes_seen=0 and forecasts_created=0. Current-Form run #53167683827 likewise had 53 tests and zero shadow captures. These are infrastructure/source checks, not prospective V2 forecasts.
+- Main scheduled Actions inventory still has no later Original Forward run after #53166492011 (2027-01-01 16:32 UTC). That run passed 71 tests and verified the historical source ZIP SHA, but recorded quotes_seen=0 and forecasts_created=0. Current-Form run #53167683827 likewise had 53 tests and zero shadow captures. These are infrastructure/source checks, not prospective V2 forecasts.
 - Read-only Supabase pre-match aggregates: public.odds_snapshots has 625 Serie A rows / 63 event IDs; 620 satisfy snapshot_time_utc < commence_time_utc; zero rows/events have a future kickoff under that strict predicate. Latest Serie A snapshot remains 2026-10-13 14:48:53 UTC. public.league_structural_v2_observations also has no future-kickoff pre-match event rows. No odds prices, scores, results, or target outcomes were selected.
 - Existing odds snapshots do not carry a verified source archive SHA or source-workflow completion witness; chronology alone is not source-before-quote proof.
 
