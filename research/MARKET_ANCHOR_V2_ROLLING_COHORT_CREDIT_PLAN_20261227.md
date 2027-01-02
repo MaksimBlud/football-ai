@@ -62,3 +62,16 @@ This is a planning check only: timestamps remain caller-supplied, `source_freshn
 The dedicated offline CI now compiles and executes both the single-window credit planner tests and the rolling-cohort planner tests. The Research PR Validation workflow does not run these V2-specific test files, so they are included explicitly in the dedicated workflow path filters and commands.
 
 No provider request, API key, credit spend, Supabase operation, outcome read, feature calculation, inference, training, production artifact change, main update, merge, or schedule change.
+
+
+## Runtime-gated `get_line_at_time` quote budget — 2027-01-02
+
+The rolling planner also accepts the endpoint currently permitted by the V2 runtime rights gate: `POST /v1/get_line_at_time`.
+
+- One target game per request; 5 credits per target.
+- Exact request contract is pinned to `game_id`, `market=moneyline`, `at` (UTC requested time), and `league=seriea`. Date-batch requests are rejected for this endpoint.
+- This remains an **offline budget only**. The planner sets `actual_book_capture_times_verified=false` and `source_before_actual_book_capture_verified=false`, and requires later per-book capture attestation. The actual capture validator in the separate runtime-gate branch must verify every returned bookmaker `captured_at` against the source archive timestamp and kickoff.
+- The synthetic 30-event test allocates 150 quote credits and produces monthly totals 254 / 302 / 202 across three synthetic windows. These values are not a measured live cohort, do not prove the account's free balance, and do not establish complete fixture coverage.
+- `market_anchor_available=false`, `provider_calls_authorized=false`, `target_outcomes_read=false`, and `model_inference_performed=false` remain invariant.
+
+The older `get_odds` budget remains a separate offline arithmetic path and is not authorized by the current runtime gate. No endpoint was called, no API key was used, and no credits were spent. The live `get_line_at_time` response contract remains unverified because endpoint documentation and OpenAPI disagree on the type of `at_time.prices`.
