@@ -309,9 +309,7 @@ class ScheduleFirstReceiptTests(unittest.TestCase):
             / "serie-a-v2-schedule-first-witness-semantic-validation.yml"
         )
         workflow = workflow_path.read_text(encoding="utf-8")
-        self.assertIn("grep -Eq '[.]pkl
-    unittest.main()
-", workflow)
+        self.assertIn("grep -Eq '[.]pkl", workflow)
         self.assertIn("synthetic/production_model.pkl", workflow)
         self.assertIn("synthetic/production_model.pkl.backup", workflow)
         pattern = re.compile(r"[.]pkl$")
