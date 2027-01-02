@@ -1,3 +1,45 @@
+## 2027-01-02 12:45 UTC — real current-form source witness and zero-quote forward run
+
+### Fresh main and actual scheduled source capture
+
+- Re-read main at `84c9f61e0750e73d052a600b201c04a912edb5ae`. The current-form source workflow remains active and its main job still has job-wide Supabase credentials plus checkout `persist-credentials: true`; root-hold PRs have not been merged.
+- Actual scheduled run [#53298701174](https://github.com/MaksimBlud/football-ai/actions/runs/53298701174) ran on that exact main SHA from 2027-01-02 12:40:21 UTC to 12:41:19 UTC and completed SUCCESS. Its offline suite passed **19 tests**.
+- The read-only feature-input gate selected only `match_date,home_team,away_team`, counted **160** completed 2026/27 Serie A primary events, and passed the separate 30-event *feature-input* gate. This is not the 30-event prospective outcome-evaluation gate.
+- Source report: 10 frozen historical CSVs plus current 2026/27 I1 CSV (11 files total), frozen candidate SHA `a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6`, 160 prior-day current-season rows, target outcome evaluation gate closed, `target_outcomes_read=false`, `target_outcomes_scored=false`, `paid_provider_calls=0`, `supabase_writes=0`.
+- Artifact #18466356756: ZIP SHA-256 `554af7f480fc1aae5e745d391a3cde3f114a65e95a4382d2f147d5226715cc65`; manifest SHA-256 `bcc40097d7ce35517d7b4ce38a05b9381401eb18b24f422b3c0fd3a7f0520d87`; current-season raw CSV SHA-256 `87c891ce0421128c0a4d456c317d9c4050f04f6a742c3e95a065311b2f5518d0`. Source observed at 12:41:14.274 UTC; artifact uploaded at 12:41:15 UTC. The downloaded ZIP hash was independently recomputed and matched the GitHub artifact digest. Only the manifest and ZIP entry names were inspected; no CSV body, score, result, or target outcome was opened in this audit.
+- Important parser caveat: main's `validate_current_season_csv` still calls full-file `pandas.read_csv` before filtering same-day/future rows. The 160 prior-day rows were intended as lagged features, but the main parser does not meet the stronger byte-level rule that same-day/future outcome tails remain opaque and un-tokenized. Do not treat the manifest's `target_outcomes_read=false` flag as proof of byte-level outcome blindness. Draft [#1308](https://github.com/MaksimBlud/football-ai/pull/1308) contains the byte-prefix parser and filtered-only archive fix; it passed 135 offline tests on its own HEAD, but compare against current #1119 shows it is **diverged, 20 ahead / 2 behind**, so it must be restacked and revalidated before merge consideration. [#1312](https://github.com/MaksimBlud/football-ai/pull/1312) is stacked on #1308.
+
+### Actual current-form forward run — source verified, no quote
+
+- The source-capture completion triggered [Current-Form Forward run #53298811064](https://github.com/MaksimBlud/football-ai/actions/runs/53298811064), which completed SUCCESS on main at 12:41:54 UTC. Its offline suite passed **53 tests**.
+- It verified source artifact #18466356756 and exact ZIP SHA, authenticated parent run #53298701174 (completed 12:41:19 UTC), checked the source timestamp (12:41:14.274 UTC), and verified the source before invoking the saved-quote reader. Source age at verification was 36 seconds.
+- Actual result: `quotes_seen=0`, `v2_current_form_shadow_captured=0`; all seven block counters were zero. No forecast or preview was created. `target_outcomes_read=false`, `target_outcomes_scored=false`, paid calls 0, production/Supabase writes 0. This is the first observed successful source-before-quote runtime proof for the **current-form** path, not for Original Forward and not a prediction-quality result.
+- Original Forward remains a separate unresolved path: its main script still reads saved quotes before discovering/verifying source archives, and no newer Jan 2 Original Forward run was returned.
+
+### New exact-head CI guard — PR #1329
+
+- Draft [#1329](https://github.com/MaksimBlud/football-ai/pull/1329), HEAD `a1201e34500e3e8dffbefe8f7d73ea31b7c03c45`, is stacked on #1326 HEAD `4147361fecb6040e8f4a198929444ecfd7e07138`.
+- It fixes the production-`.pkl` guard regex from an over-escaped pattern to `[.]pkl$` and adds positive `.pkl`, negative `.pkl.backup`, and workflow-contract regressions.
+- Exact PR run [#53293525039](https://github.com/MaksimBlud/football-ai/actions/runs/53293525039) and push run [#53293520483](https://github.com/MaksimBlud/football-ai/actions/runs/53293520483) both completed SUCCESS. The exact PR job passed 49 existing witness-chain tests plus 17 receipt/guard tests, checked out the exact PR head, and passed the production artifact guard. #1329 remains Draft and must not be separated from its parent stack.
+
+### Current root-hold and data state
+
+- #1119 remains open, non-Draft, clean, HEAD `3dcb6f8722b5f7f2726020eb1ea867f63ebf3c29`, with **9/9** exact-head PR validation workflows SUCCESS. #1328 remains stacked on that exact HEAD; its dedicated exact-head shadow run #53275048726 passed 122 tests. HUMAN-MERGE only.
+- #1328 adds the shared root-hold to the current-form source workflow. Until #1119/#1328 are manually integrated, the main daily source-capture workflow remains live and continues to upload raw current-season CSV bytes. The separate Football-Data rights/cadence hold #1324 is Draft and overlaps this workflow; no rights clearance is inferred.
+- Read-only all-league Supabase aggregate: 3,966 odds snapshots / 327 event IDs / 3,915 rows with `snapshot_time_utc < created_at < commence_time_utc` / **0 future strict events**. Latest snapshot 2026-10-13 14:48:53 UTC; latest `created_at` 14:48:53.157 UTC. No prices, scores, results, or target outcomes were selected. The existing table still has no source-archive SHA and parent-workflow completion witness.
+- Original candidate, 19-feature order, 20×2 weights, imputer/scaler and training fingerprint remain unchanged. `active_lambda=0`; `shadow_lambda=1` research-only; prospective evaluation remains 0/30 and closed.
+
+### Fresh provider documentation
+
+- Official StrikerAPI pages were refreshed 2027-01-02. Serie A odds history lists 160 finished 2026/27 matches, 100% coverage, and 2,080 rows; this is provider coverage metadata, not a local capture or an outcome evaluation. [Serie A odds coverage](https://strikerapi.com/data/serie-a-odds-history).
+- `get_line_at_time` documentation distinguishes `at_time` from closing; use only the as-of quote and require a non-null capture timestamp strictly before scheduled kickoff. `get_odds` includes results and closing-oriented data and is not a substitute for an as-of quote. [Timing and rights](https://strikerapi.com/docs/timing-and-rights) · [get_odds](https://strikerapi.com/docs/get-odds).
+- The provider says it keeps the current version of each record and generally does not retain per-record revision history (with limited final-score/stat correction logs). A locally captured response SHA can prove the exact bytes received, but cannot establish an upstream revision history that the provider does not expose. No provider call or credit spend occurred.
+
+### Safety
+
+No main update, PR merge, production `.pkl` change, Supabase write/DDL, paid request, model refit, threshold change, bet, promotion, schedule/cron change, or other-agent setting change occurred. Protected target-outcome evaluation remains closed.
+
+
 ## 2027-01-02 08:56 UTC — exact Original Forward log audit and shared source-hold integration
 
 ### Fresh main and actual Original Forward run
