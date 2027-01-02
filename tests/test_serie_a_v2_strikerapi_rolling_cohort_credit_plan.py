@@ -5,6 +5,7 @@ from datetime import date
 
 from serie_a_v2_strikerapi_rolling_cohort_credit_plan import (
     CohortPlanError,
+    GET_LINE_AT_TIME_CREDITS,
     FROZEN_SOURCE_BLOBS,
     MAX_SOURCE_AGE_SECONDS,
     plan_rolling_cohort_credit_budget,
@@ -105,6 +106,56 @@ def window(i, month, start, complete, quote, target_ids, kickoff, source=None, p
         "source_plan": source_value, "quote_plan": quote_plan(fixtures, quote),
         "schedule_discovery_pages": pages, "schedule_discovery_completed_at_utc": start,
     }
+
+
+def line_at_time_quote_plan(target_fixtures, quote_time):
+    requests = []
+    target_dates = [fixture["kickoff_utc"][:10] for fixture in target_fixtures]
+    for fixture in target_fixtures:
+        game_id = fixture["game_id"]
+        requests.append({
+            "request_mode": "single_game",
+            "date": fixture["kickoff_utc"][:10],
+            "target_game_ids": [game_id],
+            "provider_match_count": None,
+            "day_count": 0,
+            "credits": GET_LINE_AT_TIME_CREDITS,
+            "request_body": {
+                "game_id": game_id,
+                "market": "moneyline",
+                "at": quote_time,
+                "league": "seriea",
+            },
+        })
+    same_day_count = sum(day == quote_time[:10] for day in target_dates)
+    return {
+        "endpoint": "POST /v1/get_line_at_time",
+        "request_started_at_utc": quote_time,
+        "request_utc_date": quote_time[:10],
+        "target_quote_count": len(target_fixtures),
+        "target_quote_days": len(set(target_dates)),
+        "same_day_target_count": same_day_count,
+        "future_target_count": len(target_fixtures) - same_day_count,
+        "single_game_calls": len(requests),
+        "date_batch_calls": 0,
+        "date_batch_days": 0,
+        "quote_http_calls": len(requests),
+        "quote_credits": len(target_fixtures) * GET_LINE_AT_TIME_CREDITS,
+        "quote_requests": requests,
+        "provider_calls_performed": False,
+        "target_outcomes_read": False,
+        "model_inference_performed": False,
+        "market_anchor_available": False,
+        "actual_book_capture_times_verified": False,
+        "source_before_actual_book_capture_verified": False,
+        "quote_capture_attestation_required": True,
+    }
+
+
+def line_at_time_window(i, month, start, complete, quote, target_ids, kickoff, source=None, pages=0):
+    result = window(i, month, start, complete, quote, target_ids, kickoff, source, pages)
+    result["quote_plan"] = line_at_time_quote_plan(result["target_fixtures"], quote)
+    return result
 
 
 class RollingCohortCreditPlanTests(unittest.TestCase):
@@ -335,6 +386,74 @@ class RollingCohortCreditPlanTests(unittest.TestCase):
         with self.assertRaisesRegex(CohortPlanError, "not pinned to the original V2"):
             plan_rolling_cohort_credit_budget([w])
 
+
+
+
+
+class LineAtTimeQuotePlannerTests(unittest.TestCase):
+    def test_synthetic_30_event_cohort_budgets_only_get_line_at_time_quotes(self):
+        windows = [
+            line_at_time_window(1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-02T08:00:00Z",
+                               "2026-12-02T09:00:00Z", ids("a", 10), "2026-12-03T18:00:00Z",
+                               source_plan(40), pages=2),
+            line_at_time_window(2, "2027-01", "2027-01-05T08:00:00Z", "2027-01-05T09:00:00Z",
+                               "2027-01-05T10:00:00Z", ids("b", 10), "2027-01-06T18:00:00Z",
+                               source_plan(50), pages=1),
+            line_at_time_window(3, "2027-02", "2027-02-01T08:00:00Z", "2027-02-02T08:00:00Z",
+                               "2027-02-02T09:00:00Z", ids("c", 10), "2027-02-03T18:00:00Z",
+                               source_plan(30), pages=1),
+        ]
+        plan = plan_rolling_cohort_credit_budget(windows)
+        self.assertEqual(plan["cohort_primary_event_count"], 30)
+        self.assertEqual(plan["quote_endpoints"], ["POST /v1/get_line_at_time"])
+        self.assertEqual(plan["total_quote_credits"], 150)
+        self.assertEqual([row["quote_credits"] for row in plan["monthly_usage"]], [50, 50, 50])
+        self.assertEqual([row["total_credits"] for row in plan["monthly_usage"]], [254, 302, 202])
+        self.assertFalse(plan["provider_calls_authorized"])
+        self.assertFalse(plan["provider_calls_performed"])
+        self.assertFalse(plan["market_anchor_available"])
+        self.assertFalse(plan["quote_capture_timestamp_verified"])
+        self.assertFalse(plan["source_before_actual_book_capture_verified"])
+        self.assertTrue(plan["actual_book_capture_attestation_required"])
+        self.assertFalse(plan["target_outcomes_read"])
+        self.assertFalse(plan["model_inference_performed"])
+        self.assertEqual(plan["active_lambda"], 0)
+        self.assertEqual(plan["shadow_lambda"], 1)
+
+    def test_line_at_time_quote_plan_rejects_wrong_market_or_requested_time(self):
+        value = line_at_time_window(
+            1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-02T08:00:00Z",
+            "2026-12-02T09:00:00Z", ["target-a"], "2026-12-03T18:00:00Z",
+        )
+        value["quote_plan"]["quote_requests"][0]["request_body"]["market"] = "spread"
+        with self.assertRaisesRegex(CohortPlanError, "quote contract"):
+            plan_rolling_cohort_credit_budget([value])
+
+        value = line_at_time_window(
+            1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-02T08:00:00Z",
+            "2026-12-02T09:00:00Z", ["target-a"], "2026-12-03T18:00:00Z",
+        )
+        value["quote_plan"]["quote_requests"][0]["request_body"]["at"] = "2026-12-02T09:00:01Z"
+        with self.assertRaisesRegex(CohortPlanError, "quote contract"):
+            plan_rolling_cohort_credit_budget([value])
+
+    def test_line_at_time_quote_plan_rejects_date_batch_requests(self):
+        value = line_at_time_window(
+            1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-02T08:00:00Z",
+            "2026-12-02T09:00:00Z", ["target-a"], "2026-12-03T18:00:00Z",
+        )
+        value["quote_plan"]["quote_requests"][0]["request_mode"] = "date_batch"
+        with self.assertRaisesRegex(CohortPlanError, "only single-game"):
+            plan_rolling_cohort_credit_budget([value])
+
+    def test_line_at_time_quote_plan_cannot_claim_actual_capture_attestation(self):
+        value = line_at_time_window(
+            1, "2026-12", "2026-12-01T08:00:00Z", "2026-12-02T08:00:00Z",
+            "2026-12-02T09:00:00Z", ["target-a"], "2026-12-03T18:00:00Z",
+        )
+        value["quote_plan"]["actual_book_capture_times_verified"] = True
+        with self.assertRaisesRegex(CohortPlanError, "cannot claim actual book capture timestamps"):
+            plan_rolling_cohort_credit_budget([value])
 
 if __name__ == "__main__":
     unittest.main()
