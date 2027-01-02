@@ -1065,3 +1065,20 @@ def test_original_forward_source_preflight_stacked_base_runs_pr_validation():
     paths_index = lines.index("    paths:", branches_index)
     branches = [line.strip()[2:] for line in lines[branches_index + 1:paths_index]]
     assert "research/v2-root-hold-restack-main-20261206-run11" in branches
+
+
+
+def test_current_form_byte_prefix_restack_has_exact_push_and_pr_filters():
+    """The byte-prefix restack must validate its exact head and inherit the root-hold base."""
+    lines = _workflow(".github/workflows/serie-a-frozen-v2-shadow-tests.yml").splitlines()
+    push_index = lines.index("  push:")
+    push_branches_index = lines.index("    branches:", push_index)
+    push_paths_index = lines.index("    paths:", push_branches_index)
+    push_branches = [line.strip()[2:] for line in lines[push_branches_index + 1:push_paths_index]]
+    assert "research/v2-current-form-byte-prefix-restack-on-1328-20270102-run11" in push_branches
+
+    pull_request_index = lines.index("  pull_request:")
+    pr_branches_index = lines.index("    branches:", pull_request_index)
+    pr_paths_index = lines.index("    paths:", pr_branches_index)
+    pr_branches = [line.strip()[2:] for line in lines[pr_branches_index + 1:pr_paths_index]]
+    assert "research/v2-current-form-source-hold-integration-20270102-run11" in pr_branches
