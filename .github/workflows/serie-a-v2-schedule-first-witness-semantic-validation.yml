@@ -12,10 +12,12 @@ on:
     branches:
       - research/v2-list-games-date-team-scoped-summary-20261228-run11
       - research/v2-schedule-first-witness-semantic-final-20261230-run11
+      - research/v2-schedule-first-manual-receipt-20270102-run11
   push:
     branches:
       - research/v2-schedule-first-witness-semantic-guard-20261230-run11
       - research/v2-schedule-first-manual-receipt-20270102-run11
+      - research/v2-schedule-first-pkl-guard-fix-20270102-run11
 
 permissions:
   contents: read
@@ -84,7 +86,17 @@ jobs:
           BASE_REF: ${{ github.base_ref || 'main' }}
         run: |
           git fetch origin "$BASE_REF"
-          if git diff --name-only "origin/$BASE_REF...HEAD" | grep -E '\\.pkl$'; then
+          if printf '%s\n' 'synthetic/production_model.pkl' | grep -Eq '[.]pkl$'; then
+            echo "PASS: production .pkl guard detects the exact suffix"
+          else
+            echo "FAIL_CLOSED: production .pkl guard self-test did not match"
+            exit 1
+          fi
+          if printf '%s\n' 'synthetic/production_model.pkl.backup' | grep -Eq '[.]pkl$'; then
+            echo "FAIL_CLOSED: production .pkl guard overmatched a non-.pkl suffix"
+            exit 1
+          fi
+          if git diff --name-only "origin/$BASE_REF...HEAD" | grep -Eq '[.]pkl$'; then
             echo "FAIL_CLOSED: production model artifact change detected"
             exit 1
           fi
