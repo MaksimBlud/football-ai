@@ -2727,3 +2727,13 @@ No model/candidate/weight/scaler/imputer/production `.pkl` changes, no Supabase 
 - StrikerAPI's current `get_line_at_time` docs still disagree with OpenAPI on `at_time.prices` type (string in endpoint docs/example, object in OpenAPI). No live response was requested. Provider terms permit model training but preserve upstream-source restrictions; no rights manifest was changed.
 
 No PR was merged; main, production `.pkl`, original weights, Supabase, schedules and other agents' settings were not changed. No provider request, credit spend, target-outcome read, model inference, training/refit or auto-promotion occurred.
+
+
+## Run 11 follow-up delta — 2027-01-02 01:04 UTC
+
+- PR #1241 advanced from `7942819e001daadb122d51c2730e682a81fcc042` to `87686a05dfc05d3bb6737104d20ed666b7684b84` after documenting the new line-at-time budget. Exact-head push #53226783032 passed 79/79 offline tests; the exact-head PR validation matrix passed 7/7.
+- The rolling budget code accepts `POST /v1/get_line_at_time` only as one-game requests at 5 credits each, pins the `moneyline` / `seriea` / UTC `at` body, rejects date batching, and explicitly leaves actual per-book capture timestamps and source-before-actual-capture proof unverified. It requires the runtime attestation; it does not authorize provider calls or claim a market anchor.
+- The synthetic 30-event cohort is still synthetic (150 quote credits; 254/302/202 total credits across three simulated windows). No live fixture IDs, account balance, source completeness or real 30-event budget has been established.
+- No new Original Forward or Current-Form Forward run appeared on main. The last Original Forward remains 0 quotes / 0 forecasts. Supabase future snapshots and future fixture metadata remain zero.
+
+This is an offline planning and documentation improvement only. No provider call, API-key use, credit spend, Supabase write/DDL, target-outcome read, inference, training/refit, production artifact change, schedule change, main change, merge or other-agent setting change occurred.
