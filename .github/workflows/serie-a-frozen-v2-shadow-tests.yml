@@ -8,6 +8,7 @@ on:
       - research/v2-workflow-live-access-hold-20261110-run11
       - research/v2-root-hold-restack-main-20261206-run11
       - research/v2-original-forward-source-preflight-restack-on-1119-20270102-run11
+      - research/v2-original-forward-cli-entrypoint-runtime-test-on-1330-20270102-run11
     paths:
       - "serie_a_v2_frozen_shadow_preview.py"
       - "serie_a_v2_asof_feature_manifest.py"
