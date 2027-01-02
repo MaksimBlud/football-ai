@@ -1,3 +1,55 @@
+## 2027-01-02 05:00 UTC — source-independent schedule-first receipt builder and fresh exact-head checks
+
+### New safe engineering result — Draft PR #1326
+
+- Added PR #1326: https://github.com/MaksimBlud/football-ai/pull/1326
+- Exact HEAD: 4147361fecb6040e8f4a198929444ecfd7e07138; base is the exact #1320 HEAD 53089c7a874fcf09840f4640e744f5c80126d9c9. PR is Draft, open, unmerged, and currently clean/mergeable against that stacked base.
+- New offline module: serie_a_v2_strikerapi_schedule_first_receipt.py. It builds the exact team/date-scoped 2026/27 Serie A list_games request and, from already-captured exact request/response bytes, builds the existing SCHEDULE_RESPONSE witness payload without requiring a prior source bundle. This removes the source-bundle/game-ID bootstrap circularity at the offline receipt-building layer.
+- It reuses project_scheduled_fixture_response and rejects non-zero completed-match summaries, non-null result/score, market-tainted or undocumented fields, incomplete pagination, wrong team/date, ambiguous team/date pages, duplicate JSON keys, non-canonical request bytes, and any response not strictly before kickoff.
+- The owner-posted comment body contains only request/response SHA-256, fixture identity, and fixed target_outcomes_read=false, evaluation_eligible=false, no_bet=true flags. Raw bytes remain private. Client observation time is explicitly unverified; the existing schedule-first chain must still authenticate the later GitHub server comment timestamp and enforce schedule < source < quote < kickoff.
+- Exact-head Actions run #53251093822: SUCCESS on HEAD 4147361fecb6040e8f4a198929444ecfd7e07138. It compiled the frozen projection, ran 49 existing schedule-first witness-chain tests and 16 new receipt tests, verified exact checkout SHA, and passed the production .pkl guard. First attempt #53251052796 failed only because the ambiguity test fixture reused identical team names and was correctly rejected earlier by the existing projector; the test fixture was corrected to distinct opponents and the new exact-head run passed.
+- No provider request, GitHub comment POST, Supabase operation, credit spend, target-outcome read, odds read, model inference, production artifact change, cron change, or main mutation occurred. This PR is not a live runtime adapter or source-rights clearance.
+
+### Fresh main / Original Forward / data status
+
+- Main remains 84c9f61e0750e73d052a600b201c04a912edb5ae. Main PROJECT_CONTINUITY.md remains older than the current research branch.
+- Re-read main serie_a_v2_forward_capture.py and its workflow. The reader still requests saved upcoming quotes before discovering/verifying source archives; source-before-quote is not integrated on main.
+- Main scheduled Actions inventory still has no later Original Forward run after #53166492011 (2026-10-17). That run passed 71 tests and verified the historical source ZIP SHA, but recorded quotes_seen=0 and forecasts_created=0. Current-Form run #53167683827 likewise had 53 tests and zero shadow captures. These are infrastructure/source checks, not prospective V2 forecasts.
+- Read-only Supabase pre-match aggregates: public.odds_snapshots has 625 Serie A rows / 63 event IDs; 620 satisfy snapshot_time_utc < commence_time_utc; zero rows/events have a future kickoff under that strict predicate. Latest Serie A snapshot remains 2026-10-13 14:48:53 UTC. public.league_structural_v2_observations also has no future-kickoff pre-match event rows. No odds prices, scores, results, or target outcomes were selected.
+- Existing odds snapshots do not carry a verified source archive SHA or source-workflow completion witness; chronology alone is not source-before-quote proof.
+
+### Current PR and exact-head state
+
+- #1119 root default-deny hold: open, non-Draft, clean against main, HEAD 3dcb6f8722b5f7f2726020eb1ea867f63ebf3c29; 10/10 check runs SUCCESS. It gates live V2 source/quote/inference and artifact-upload steps while preserving existing cron expressions. It touches original and related V2 workflows; review scope before manual merge.
+- #1324 daily Football-Data rights hold: Draft, HEAD d0ee7199b2171412695fd800e0109c9f2827b301; 14 check runs SUCCESS. It overlaps the free-diagnostic workflow changed by #1119; do not merge #1324 independently. Restack/reconcile it after #1119.
+- #1225 Continuity: open, non-Draft, clean against main, current HEAD dd5fe9fac26cbecbd8208735c9ba6dca816965db; all 9 exact-head/PR check runs SUCCESS. This entry is being added on this existing documentation branch, not main.
+- #1241 credit planner: open, non-Draft, clean against main, HEAD c008ef0767e644d8d277f92b2dd7ffc887f2a4e7; 8/8 check runs SUCCESS. It remains a scenario planner only; actual free-account balance and anniversary date are unverified, and no credits were spent.
+- #1321 OpenPlay historical audit: open, non-Draft, HEAD 99d703b1ca4dee00215cd8465d6a8db1f0e3f2c1; 8/8 checks SUCCESS. Decision remains HOLD: canonical release path/tag is unresolved, upstream WhoScored/Opta rights chain is not independently established, card semantics are not proven equivalent to Football-Data, and the archive has no 2026/27 feed. No asset was downloaded.
+- #1320 schedule-first semantic verifier: Draft, HEAD 53089c7a874fcf09840f4640e744f5c80126d9c9; its dedicated semantic check passed. #1326 is stacked on #1320 and adds the source-independent schedule receipt builder.
+- #1304 source-before-quote: Draft, HEAD 2d807b3b134f4ad8d8b4e9bd1cdc2f2fd5eeaf29, base is the root-hold restack branch. Its exact-head shadow-tests checks passed, but it is a stacked PR with dedicated shadow tests rather than a full main-target PR matrix; restack and rerun full validation after the root hold is manually integrated.
+- #657, #659 and #660 remain previously merged; no PR was merged in this run.
+
+### Provider and rights recheck
+
+- Current official StrikerAPI get_line_at_time docs (fresh page read 2027-01-02) show at_time.prices as a string, a separate closing object with a later captured_at, 5 credits per call, and 500 credits/month on the free plan. Closing data and implied_probability_change are not eligible substitutes for a prospective at-time quote. No endpoint was called and no credits were used. The public OpenAPI endpoint was not accessible in this web pass, so no new claim is made about an OpenAPI/schema mismatch.
+- get_odds remains unsuitable for live capture without the rights gate and outcome-blind parser; its documented response can expose completed-game score/result/outcome fields. #1291 remains offline parser research only.
+- Football-Data policy updated 2026-12-31 restricts the free service to personal/academic research and excludes commercial or AI data-training projects. Do not run its scheduled fetch path pending rights clearance. Root hold #1119 remains unmerged; the daily schedule itself has not been changed.
+- OpenPlay remains a historical candidate only and is not qualified for ingestion or current-season coverage.
+
+### Frozen V2 invariants
+
+- Original candidate SHA-256 remains a9d5abc2eee762991a5272d8bb530f76cd008b4b4a3eb48ff2072f374626ade6.
+- Original 19 ordered features, 20×2 weights, imputer/scaler and feature builder remain unchanged.
+- active_lambda=0 remains the market; shadow_lambda=1 remains research-only.
+- Historical stability gate remains FAILED. Prospective primary completed events remain 0/30; protected 2026/27 outcomes remain unopened.
+- No Brier/LogLoss superiority claim is allowed without the preregistered independent sample and completed frozen gate.
+
+### Security advisory (no remediation performed)
+
+- Supabase table metadata still reports RLS disabled on public.teams, public.predictions, public.match_statistics, public.league_prediction_ledger, and public.epl_ai_market_pair_ledger. This is a separate security concern, not part of V2 restoration. No DDL or policy changes were made because they require an explicit policy design and approval.
+
+---
+
 ## 2027-01-01 23:51 UTC — current-main run inventory and StrikerAPI OpenAPI field confirmation
 
 - Re-read current default branch at `84c9f61e0750e73d052a600b201c04a912edb5ae`. The current-main scheduled Actions inventory still shows only Original Forward #53166492011, Current-Form Forward #53167683827, Free Real-Quote Diagnostic #53154586055 and Current-Form Source Capture #53148475763; no later V2 scheduled run was returned for this main SHA. This is an inventory observation, not a workflow-failure claim. The Original Forward ordering defect remains unchanged on main.
