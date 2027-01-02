@@ -1,3 +1,23 @@
+## 2027-01-02 13:03 UTC — clean restacks for Original Forward and byte-prefix current-form source
+
+### Original Forward source-before-quote restack
+- Draft [#1330](https://github.com/MaksimBlud/football-ai/pull/1330) is a clean restack of #1304 directly on current #1119 HEAD `3dcb6f8722b5f7f2726020eb1ea867f63ebf3c29`; compare is 4 ahead / 0 behind.
+- Exact HEAD `ab1e8298890fccbbe5b41633d12ea33cf8655f4c`: push run [#53300550320](https://github.com/MaksimBlud/football-ai/actions/runs/53300550320) SUCCESS, 128 tests; stacked PR run [#53300576718](https://github.com/MaksimBlud/football-ai/actions/runs/53300576718) SUCCESS, 128 tests. Both verified exact HEAD and no production `.pkl` changes.
+- The old #1304 PR is closed as superseded by #1330. #1330 remains Draft, based on #1119; it is not merged.
+
+### Byte-prefix current-form source restack
+- Draft [#1331](https://github.com/MaksimBlud/football-ai/pull/1331) restacks #1308 + #1312 directly on #1328 HEAD `2f2ec53b609628c472b22ea8f1d7272d32fdeaaf`; compare is 6 ahead / 0 behind.
+- Exact source workflow blob pin is `415c16fd699ec3d5ad8be51f37f3ade9cc20d070`; exact source script blob pin is `f3d30f3711091710340f866f23b6d20befc76aa7`.
+- Exact HEAD `44a8853197772cc742f2c566d90f5382791b9c6e`: push run [#53300852540](https://github.com/MaksimBlud/football-ai/actions/runs/53300852540) SUCCESS, 148 tests; stacked PR run [#53300909042](https://github.com/MaksimBlud/football-ai/actions/runs/53300909042) SUCCESS, 148 tests. Both verified exact HEAD and no production `.pkl` changes.
+- The byte-prefix parser decodes only header/date/identity prefixes for same-day/future rows, archives only validated prior-day rows, and reconciles exact canonical fixture identity sets. The inherited #1328 root hold remains false; this PR does not enable source capture.
+- Old #1308 and #1312 PRs are closed as superseded by #1331. #1331 remains Draft, based on #1328; it is not merged.
+
+### Merge order and remaining constraints
+- Human review/merge order for these stacks is #1119 first; then #1328; then #1331. #1330 is a sibling of #1328 under #1119 and must be reviewed separately.
+- #1305/#1306 are still separate Draft artifact-streaming/private-storage work on the older Original Forward chain; they have not been copied into #1330 and still require restack. #1306 intentionally fails closed while the repository is public.
+- No PR was merged, main was not changed, and no source/quote API calls or Supabase writes occurred.
+
+
 ## 2027-01-02 12:45 UTC — real current-form source witness and zero-quote forward run
 
 ### Fresh main and actual scheduled source capture
